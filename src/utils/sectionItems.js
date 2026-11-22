@@ -209,6 +209,7 @@ export const SECTION_ITEMS = {
     kind: "pages",
     items: [
       { id: "settings.products",        icon: "🏷️", label: "Products Catalog" },
+      { id: "settings.employees",       icon: "👥", label: "Employees" },
       { id: "settings.staff-directory", icon: "🧑‍🍳", label: "Staff Directory" },
       { id: "settings.inventory",       icon: "🗃️", label: "Data Inventory" },
       { id: "settings.date-tree",       icon: "📆", label: "Date Tree Explorer" },

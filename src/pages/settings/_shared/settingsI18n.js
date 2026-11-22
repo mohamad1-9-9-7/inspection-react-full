@@ -56,6 +56,8 @@ export const ST = {
   tExcelBackupD:    { en: "All branches → ZIP + Excel", ar: "كل الفروع → ZIP + Excel" },
   tProducts:        { en: "Products Catalog",      ar: "كتالوج المنتجات" },
   tProductsD:       { en: "Add / edit products & barcodes for dropdowns", ar: "إضافة / تعديل المنتجات والباركود للقوائم" },
+  tEmployees:       { en: "Employees",              ar: "الموظفين" },
+  tEmployeesD:      { en: "Names, numbers, job titles, place of work and their errors", ar: "الأسماء والأرقام والمسمّيات ومكان العمل وأخطاؤهم" },
   tStaffDirectory:  { en: "Staff Directory",        ar: "سجل الموظفين" },
   tStaffDirectoryD: { en: "Employee numbers & names used by the QCS forms", ar: "الأرقام الوظيفية وأسماء الموظفين المستخدمة في نماذج QCS" },
   tAccounts:        { en: "Account Management",    ar: "إدارة الحسابات" },

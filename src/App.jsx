@@ -886,10 +886,27 @@ function useSecurityGuard() {
   }, [location.pathname]);
 }
 
+/* Settings → Employees keeps the edited company register on the server.
+   Loaded once per signed-in session (dynamic import: the register module
+   pulls the big OHC list, which must not land in the main bundle). */
+let employeesLoaded = false;
+function useCompanyEmployeesFetch() {
+  const location = useLocation();
+  useEffect(() => {
+    const u = getCurrentUser();
+    if (employeesLoaded || !(u.username || u.id)) return;
+    employeesLoaded = true;
+    import("./utils/companyEmployees")
+      .then((m) => m.loadCompanyEmployees())
+      .catch(() => { employeesLoaded = false; });
+  }, [location.pathname]);
+}
+
 export default function App() {
   useSecurityGuard();
   useSubscriptionFetch();
   useSecuritySettingsFetch();
+  useCompanyEmployeesFetch();
   return (
     <Suspense
       fallback={

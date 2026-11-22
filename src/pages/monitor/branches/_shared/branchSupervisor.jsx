@@ -13,7 +13,8 @@
 //   before saving: if (!sup.confirmOtherBranch()) return;
 // ───────────────────────────────────────────────────────────────────────────
 import React, { useMemo, useState } from "react";
-import { COMPANY_DIRECTORY, normalizeEmpNo, useStaffDirectory } from "./staffRegistry";
+import { COMPANY_DIRECTORY, companyEntry, normalizeEmpNo, useStaffDirectory } from "./staffRegistry";
+import { useEmployeesVersion } from "../../../../utils/companyEmployees";
 import { makeEmployeeFinder, DEFAULT_QA_VERIFIER } from "../ftr1/ftr1Signatures";
 import { EmpNoField } from "../ftr1/CreatorBadge";
 
@@ -40,10 +41,9 @@ export function branchMatcher(branch) {
   return () => true;
 }
 
-const COMPANY_BY_NO = new Map(COMPANY_DIRECTORY.map((d) => [normalizeEmpNo(d.empNo), d]));
-
 export function useBranchSupervisor(branch, { verifiedKey = "verifiedBy", verifiedDefault = DEFAULT_QA_VERIFIER } = {}) {
   const dir = useStaffDirectory();
+  const empVersion = useEmployeesVersion(); // Settings → Employees edits re-run the branch check
   const find = makeEmployeeFinder(dir.byNo);
   const isOwn = useMemo(() => branchMatcher(branch), [branch]);
 
@@ -54,7 +54,7 @@ export function useBranchSupervisor(branch, { verifiedKey = "verifiedBy", verifi
   const match = find(empNo);
   const name = match ? match.name : norm(empNo) ? "" : legacyName;
   const unknown = !!norm(empNo) && !dir.loading && !match;
-  const homeBranch = COMPANY_BY_NO.get(normalizeEmpNo(empNo))?.branch || "";
+  const homeBranch = companyEntry(empNo)?.branch || "";
   const otherBranch = !!match && !!homeBranch && !isOwn(homeBranch) ? homeBranch : "";
 
   // This branch's people first, then the Staff Directory.
@@ -67,10 +67,11 @@ export function useBranchSupervisor(branch, { verifiedKey = "verifiedBy", verifi
       seen.add(k);
       out.push({ empNo: p.empNo, name: p.name });
     };
-    COMPANY_DIRECTORY.filter((d) => isOwn(d.branch)).forEach(push);
+    COMPANY_DIRECTORY.filter((d) => d.active !== false && isOwn(d.branch)).forEach(push);
     (dir.staff || []).filter((s) => s.active !== false).forEach(push);
     return out;
-  }, [isOwn, dir.staff]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOwn, dir.staff, empVersion]);
 
   const sameAsChecker = !!name && !!norm(verifiedBy) && name.toLowerCase() === norm(verifiedBy).toLowerCase();
 

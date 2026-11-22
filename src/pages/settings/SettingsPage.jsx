@@ -16,6 +16,7 @@ import {
   FiSearch,
   FiSliders,
   FiUserCheck,
+  FiUsers,
 } from "react-icons/fi";
 import logo from "../../assets/almawashi-logo.jpg";
 
@@ -23,6 +24,7 @@ import BackupTab from "./BackupTab";
 import ExcelBackupTab from "./ExcelBackupTab";
 import ProductsTab from "./ProductsTab";
 import StaffDirectoryTab from "./StaffDirectoryTab";
+import EmployeesRegisterTab from "./EmployeesRegisterTab";
 import DataInventory from "./tools/DataInventory";
 import BulkExport from "./tools/BulkExport";
 import DateTree from "./tools/DateTree";
@@ -129,6 +131,16 @@ const SECTIONS = [
         glow: "rgba(20,184,166,.30)",
       },
       {
+        id: "employees",
+        Icon: FiUsers,
+        title: "Employees",
+        desc: "Names, numbers, job titles, place of work + errors",
+        tk: "tEmployees",
+        dk: "tEmployeesD",
+        grad: "linear-gradient(135deg,#6366f1,#4338ca)",
+        glow: "rgba(99,102,241,.30)",
+      },
+      {
         id: "staff-directory",
         Icon: FiUserCheck,
         title: "Staff Directory",
@@ -200,6 +212,8 @@ function toolComponent(active) {
       return <ExcelBackupTab />;
     case "products":
       return <ProductsTab />;
+    case "employees":
+      return <EmployeesRegisterTab />;
     case "staff-directory":
       return <StaffDirectoryTab />;
     case "complaint-numbers":

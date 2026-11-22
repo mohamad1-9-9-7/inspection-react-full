@@ -27,6 +27,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import API_BASE from "../../../../config/api";
 import { EMPLOYEES } from "../../../ohc/OHCUpload";
+import { onEmployeesChanged } from "../../../../utils/companyEmployees";
 
 export const STAFF_TYPE = "staff_directory";
 const STAFF_KEY = "config";
@@ -142,16 +143,25 @@ const sortStaff = (list) =>
 
 /* ══════════════════════════════════════ دليل الشركة (read-only) */
 
-/** All company employees as { empNo, name, job, branch }, sorted by number. */
-export const COMPANY_DIRECTORY = Object.entries(EMPLOYEES || {})
+/** All company employees as { empNo, name, job, branch }, sorted by number.
+    The array is rebuilt IN PLACE when Settings → Employees saves, so every
+    module holding this reference sees the edited register. */
+const buildDirectory = () => Object.entries(EMPLOYEES || {})
   .map(([empNo, rec]) => ({
     empNo: String(empNo).trim(),
     name: String(rec?.name || "").trim(),
     job: String(rec?.job || "").trim(),
     branch: String(rec?.branch || "").trim(),
+    active: rec?.active === false ? false : true,
   }))
   .filter((d) => d.empNo && d.name)
   .sort((a, b) => Number(a.empNo) - Number(b.empNo) || a.empNo.localeCompare(b.empNo));
+
+export const COMPANY_DIRECTORY = buildDirectory();
+let COMPANY_BY_NO = new Map(COMPANY_DIRECTORY.map((d) => [normalizeEmpNo(d.empNo), d]));
+
+/** One employee from the company register by number (or null). */
+export const companyEntry = (empNo) => COMPANY_BY_NO.get(normalizeEmpNo(empNo)) || null;
 
 /** Branch labels present in the company record, with a head count each. */
 export function companyBranches() {
@@ -180,9 +190,16 @@ export function companyJobs(branches = []) {
 }
 
 /** The company branches that make up the QCS site — the sensible import default. */
-export const QCS_COMPANY_BRANCHES = COMPANY_DIRECTORY.map((d) => d.branch)
+const qcsBranches = () => COMPANY_DIRECTORY.map((d) => d.branch)
   .filter((b, i, arr) => b && arr.indexOf(b) === i)
   .filter((b) => /QUASIS/i.test(b));
+export const QCS_COMPANY_BRANCHES = qcsBranches();
+
+onEmployeesChanged(() => {
+  COMPANY_DIRECTORY.splice(0, COMPANY_DIRECTORY.length, ...buildDirectory());
+  COMPANY_BY_NO = new Map(COMPANY_DIRECTORY.map((d) => [normalizeEmpNo(d.empNo), d]));
+  QCS_COMPANY_BRANCHES.splice(0, QCS_COMPANY_BRANCHES.length, ...qcsBranches());
+});
 
 /**
  * Search the company directory. Every term in the query must match somewhere on

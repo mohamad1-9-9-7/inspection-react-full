@@ -16,6 +16,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import API_BASE from "../../config/api";
 import { INSPECTION_BRANCHES } from "../inspection/inspectionBranches";
 import { EMPLOYEES } from "../ohc/OHCUpload";
+import { onEmployeesChanged } from "../../utils/companyEmployees";
 
 export const WF_TYPE = "workforce_config";
 const WF_KEY = "config";
@@ -85,14 +86,21 @@ export const ALL_BRANCHES = INSPECTION_BRANCHES.map((b) => ({
    الموظف بمكان غلط. الملحمة بتنحدّد يدوياً من هون وبس — وهي مصدر الحقيقة. */
 
 /** كل موظفي الشركة كمصفوفة مرتّبة بالرقم — { empNo, name }. */
-export const DIRECTORY = Object.entries(EMPLOYEES)
+const buildDirectory = () => Object.entries(EMPLOYEES)
   .map(([empNo, rec]) => ({
     empNo: String(empNo).trim(),
     name: rec?.name || "",
   }))
   .sort((a, b) => Number(a.empNo) - Number(b.empNo) || a.empNo.localeCompare(b.empNo));
 
-const DIR_BY_NO = new Map(DIRECTORY.map((d) => [d.empNo, d]));
+export const DIRECTORY = buildDirectory();
+let DIR_BY_NO = new Map(DIRECTORY.map((d) => [d.empNo, d]));
+
+// الإعدادات ← الموظفين: التعديل بيعيد بناء الدليل بمكانه.
+onEmployeesChanged(() => {
+  DIRECTORY.splice(0, DIRECTORY.length, ...buildDirectory());
+  DIR_BY_NO = new Map(DIRECTORY.map((d) => [d.empNo, d]));
+});
 
 /** موظف من الدليل حسب رقمه (أو null). */
 export const directoryEntry = (empNo) => DIR_BY_NO.get(String(empNo || "").trim()) || null;

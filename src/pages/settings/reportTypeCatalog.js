@@ -462,6 +462,7 @@ export const BRANCHES = [
   {
     id: "SYSTEM", card: "settings", label: "System Configuration", emoji: "⚙️", accent: "#475569",
     types: [
+      ["company_employees",         "Employees Register (config)"],
       ["staff_directory",           "Staff Directory (config)"],
       ["shelf_life_config",         "Shelf Life Rules (config)"],
       ["account_groups",            "Account Groups (config)"],
