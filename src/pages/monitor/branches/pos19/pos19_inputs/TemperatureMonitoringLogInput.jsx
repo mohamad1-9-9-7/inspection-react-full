@@ -251,15 +251,16 @@ export default function TemperatureMonitoringLogInput() {
     <div style={{ background: "linear-gradient(120deg, #f6f8fa 65%, #e0f2fe 100%)", padding: "1.25rem", borderRadius: 14, boxShadow: "0 4px 18px #bae6fd55", color: "#0b1f4d" }}>
       <ReportHeader
         title="Temperature Control Record"
+        subtitle="Coolers & Freezer — CCP"
+        bilingual={false}
         fields={[
           { label: "Document No", value: FORM_REF },
           { label: "Branch", value: BRANCH },
           { label: "Section", value: "Kitchen" },
           { label: "Report Date", type: "date", value: reportDate, onChange: setReportDate, note: dateNote },
+          { label: "Units", value: "3 coolers + 1 freezer" },
         ]}
       />
-
-      <div style={band2}>TEMPERATURE CONTROL CHECKLIST (CCP) — COOLERS & FREEZER</div>
 
       <div style={{ margin: "8px 0 10px", display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
         <Link to="/monitor/branch-temp/pos19" style={{ background: "#2563eb", color: "#fff", borderRadius: 8, padding: "6px 12px", fontWeight: 800, textDecoration: "none" }}>📱 Phone entry & QR</Link>
@@ -277,7 +278,6 @@ export default function TemperatureMonitoringLogInput() {
       </div>
 
       <div style={{ marginTop: 6 }}>
-        <h4 style={{ color: "#0369a1", margin: "0 0 4px", fontWeight: 900, textAlign: "center" }}>Temperatures & Product Matching</h4>
         <TemperatureMatchingReport
           units={coolers}
           unitBadge={(unit) => (
@@ -311,6 +311,5 @@ export default function TemperatureMonitoringLogInput() {
 }
 
 /* ==== Styles ==== */
-const band2 = { width: "100%", textAlign: "center", background: "#dde3e9", color: "#2c3e50", fontWeight: 700, padding: "6px 4px", border: "1px solid #9aa4ae", marginBottom: 8, boxSizing: "border-box" };
 const rulesBox = { border: "1px solid #9aa4ae", background: "#f1f5f9", padding: "8px 10px", fontSize: "0.92rem", marginBottom: 10 };
 const saveBtn = { background: "linear-gradient(180deg,#10b981,#059669)", color: "#fff", border: "none", padding: "10px 18px", borderRadius: 10, cursor: "pointer", fontWeight: 800, fontSize: "0.95rem", boxShadow: "0 6px 14px rgba(16,185,129,.3)" };

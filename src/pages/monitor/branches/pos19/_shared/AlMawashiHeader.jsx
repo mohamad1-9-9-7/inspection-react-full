@@ -107,14 +107,16 @@ function fixedCell(cell, kitchen) {
   return { ...cell, value: noPos19(cell.value) };
 }
 
-export default function AlMawashiHeader({ title, subtitle, fields = [] }) {
+/* bilingual=false: the page has its own labels (e.g. the temperature cards,
+   where an Arabic twin under SOME time labels pushed those columns out of line). */
+export default function AlMawashiHeader({ title, subtitle, fields = [], bilingual = true }) {
   const rootRef = useRef(null);
 
   // Decorate the surrounding form's headers/labels with their Arabic twin
   // (same behaviour the previous gradient ReportHeader provided).
   useEffect(() => {
     const root = rootRef.current?.parentElement;
-    if (!root) return;
+    if (!root || !bilingual) return;
     root.classList.add("pos19-bilingual-scope");
     const cells = root.querySelectorAll("th, label, strong");
     cells.forEach((el) => {
