@@ -61,7 +61,7 @@ function evaluateCCP(row) {
 
 function emptyRow() {
   return {
-    cycleType: "",          // Blast Chill | Blast Freeze
+    cycleType: "Blast Chill", // default — the kitchen has a blast chiller (Blast Freeze stays selectable)
     productCode: "",
     productName: "",
     batchNo: "",
@@ -89,7 +89,7 @@ export default function BlastFreezerInput() {
   const day = usePos19Day(TYPE, reportDate, {
     onLoad: (p) => {
       // older rows kept the code as productNameCode and a Verified By per row
-      const list = Array.isArray(p.entries) ? p.entries.map((e) => ({ ...emptyRow(), productCode: e.productNameCode || "", ...e })) : [];
+      const list = Array.isArray(p.entries) ? p.entries.map((e) => ({ ...emptyRow(), productCode: e.productNameCode || "", ...e, cycleType: e.cycleType || "Blast Chill" })) : [];
       setRows(list.length ? list : Array.from({ length: ROW_COUNT }, () => emptyRow()));
       setVerifiedBy(p.verifiedBy || list.find((r) => r.verifiedBy)?.verifiedBy || "");
       sig.load(p);
@@ -177,7 +177,7 @@ export default function BlastFreezerInput() {
 
   async function handleSave() {
     const entries = rows
-      .filter((r) => Object.entries(r).some(([k, v]) => k !== "totalMinutes" && String(v || "").trim() !== ""))
+      .filter((r) => Object.entries(r).some(([k, v]) => !["totalMinutes", "cycleType"].includes(k) && String(v || "").trim() !== ""))
       .map((r) => ({ ...r, productNameCode: r.productCode }));
     if (entries.length === 0) {
       alert("لا يوجد بيانات للحفظ.");
@@ -286,7 +286,6 @@ export default function BlastFreezerInput() {
                   <td style={{ ...tdCell, fontWeight: 700, background: "#f8fafc" }}>{idx + 1}</td>
                   <td style={tdCell}>
                     <select value={r.cycleType} onChange={(e) => updateRow(idx, "cycleType", e.target.value)} style={inputStyle}>
-                      <option value=""></option>
                       <option value="Blast Chill">Blast Chill</option>
                       <option value="Blast Freeze">Blast Freeze</option>
                     </select>

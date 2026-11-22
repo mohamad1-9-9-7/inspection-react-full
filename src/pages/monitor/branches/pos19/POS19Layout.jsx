@@ -5,6 +5,8 @@
 import React, { useEffect, useMemo, useState, useRef, useCallback, Suspense, lazy } from "react";
 import { reportTabFilter } from "../../../../utils/reportPerms";
 import { useSearchParams } from "react-router-dom";
+import { getPerms } from "../../../../utils/perms";
+import { useNavLayout, NavLayoutSettings } from "./_shared/navLayout";
 import {
   FiActivity,
   FiAlertTriangle,
@@ -202,6 +204,10 @@ function POS19LayoutInner({ TABS }) {
   const [cursor, setCursor] = useState(-1);
 
   const searchRef = useRef(null);
+  /* Sections + order come from the server config record (admin-editable). */
+  const { layout, save: saveLayout } = useNavLayout(TABS, GROUPS);
+  const [showSettings, setShowSettings] = useState(false);
+  const isAdmin = useMemo(() => { try { return !!getPerms().isAdmin; } catch { return false; } }, []);
 
   useEffect(() => {
     if (requestedTab && TAB_IDS.has(requestedTab)) setActive(requestedTab);
@@ -232,12 +238,14 @@ function POS19LayoutInner({ TABS }) {
     if (pinnedItems.length) {
       out.push({ key: "__pinned", label: "PINNED · المثبتة", color: "#facc15", Icon: IconStarFilled, items: pinnedItems, pinnable: true, collapsible: true });
     }
-    GROUPS.forEach((g) => {
-      const items = TABS.filter((t) => t.group === g.key);
-      if (items.length) out.push({ key: g.key, label: `${g.label} · ${g.labelAr}`, color: g.color, Icon: g.Icon, items, pinnable: true, collapsible: true });
+    const byKey = Object.fromEntries(TABS.map((t) => [t.key, t]));
+    layout.sections.forEach((g) => {
+      const items = layout.order.map((k) => byKey[k]).filter((t) => t && layout.assign[t.key] === g.key);
+      const Icon = GROUPS.find((x) => x.key === g.key)?.Icon || FiSliders;
+      if (items.length) out.push({ key: g.key, label: g.labelAr ? `${g.label} · ${g.labelAr}` : g.label, color: g.color || "#94a3b8", Icon, items, pinnable: true, collapsible: true });
     });
     return out;
-  }, [searching, results, pinned]);
+  }, [searching, results, pinned, layout, TABS]);
 
   /* Flat list of currently visible rows — drives arrow-key navigation. */
   const visibleItems = useMemo(() => {
@@ -478,9 +486,18 @@ function POS19LayoutInner({ TABS }) {
             <div className="k19-footer-sub">
               {TABS.length} reports{pinned.length ? ` · ${pinned.length} pinned` : ""}
             </div>
+            {isAdmin && (
+              <button type="button" className="k19-settings-btn" onClick={() => setShowSettings(true)} title="Arrange reports and sections">
+                ⚙️ Sidebar settings · إعدادات القائمة
+              </button>
+            )}
           </div>
         )}
       </aside>
+
+      {showSettings && (
+        <NavLayoutSettings tabs={TABS} layout={layout} defaultGroups={GROUPS} onSave={saveLayout} onClose={() => setShowSettings(false)} />
+      )}
 
       {/* ── Main ── */}
       <main className="k19-main">
@@ -543,7 +560,7 @@ const STYLES = `
     --border:   #e2e8f0;
     --canvas:   #f8fafc;
     --surface:  #ffffff;
-    --sb-w:     304px;
+    --sb-w:     360px;
 
     display: block;
     min-height: 100vh;
@@ -926,6 +943,13 @@ const STYLES = `
     70% { box-shadow: 0 0 0 8px rgba(34,197,94,0); }
     100% { box-shadow: 0 0 0 0 rgba(34,197,94,0); }
   }
+  .k19-settings-btn {
+    margin-top: 10px; width: 100%;
+    border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.06);
+    color: #e7e5e4; border-radius: 9px; padding: 8px 10px;
+    font-family: inherit; font-size: 12px; font-weight: 800; cursor: pointer; text-align: left;
+  }
+  .k19-settings-btn:hover { background: rgba(255,255,255,.12); color: #fff; }
   .k19-footer-sub {
     font-size: 10px;
     color: #a8a29e;
