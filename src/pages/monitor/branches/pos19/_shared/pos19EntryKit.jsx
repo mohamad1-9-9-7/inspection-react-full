@@ -502,3 +502,40 @@ export function SignOffFooter({ sig, verifiedBy, setVerifiedBy, style }) {
     </div>
   );
 }
+
+/* ══════════════════════════════════════ Two-box choice */
+
+/**
+ * Two boxes side by side (e.g. Yes | No, √ | ✗). Tapping the chosen box again
+ * clears it. `options` = [{ value, label, tone: "ok" | "bad" }, …] (two).
+ */
+export function TwoChoice({ value = "", onChange, options, disabled = false }) {
+  const TONE = {
+    ok:  { on: "#16a34a", soft: "#dcfce7" },
+    bad: { on: "#dc2626", soft: "#fee2e2" },
+  };
+  return (
+    <div style={{ display: "flex", gap: 4, justifyContent: "center" }}>
+      {options.map((o) => {
+        const on = value === o.value;
+        const t = TONE[o.tone] || TONE.ok;
+        return (
+          <button
+            key={o.value}
+            type="button"
+            disabled={disabled}
+            aria-pressed={on}
+            onClick={() => onChange(on ? "" : o.value)}
+            style={{
+              flex: "1 1 0", minWidth: 34, height: 32, borderRadius: 7, cursor: disabled ? "default" : "pointer",
+              border: `1px solid ${on ? t.on : "#cbd5e1"}`, background: on ? t.on : "#fff",
+              color: on ? "#fff" : "#475569", fontWeight: 900, fontSize: 13, padding: "0 4px",
+            }}
+          >
+            {o.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
