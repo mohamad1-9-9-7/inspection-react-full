@@ -425,6 +425,9 @@ export default function CookingTemperatureMonitoringView() {
                 <span><TempPill value="68" /> &nbsp;&lt; {CRITICAL_TEMP}°C — corrective action required / يتطلب إجراءً تصحيحياً</span>
               </div>
 
+              {record?.payload?.layout === "per-product" && !editing ? (
+                <PerProductTable entries={record?.payload?.entries || []} payload={record?.payload || {}} />
+              ) : (
               <ResponsiveTableWrap style={{ border: "1px solid #cbd5e1" }}>
                 <table style={UI.table}>
                   <thead>
@@ -475,6 +478,7 @@ export default function CookingTemperatureMonitoringView() {
                   </tbody>
                 </table>
               </ResponsiveTableWrap>
+              )}
 
               <div style={UI.notes}>
                 <div style={{ fontWeight: 950, marginBottom: 8, fontSize: 15.5, color: "#92400e" }}>⚠️ NOTES — ملاحظات</div>
@@ -494,5 +498,61 @@ export default function CookingTemperatureMonitoringView() {
         )}
       </ResponsiveReportLayout>
     </div>
+  );
+}
+
+
+/* Sheets saved by the one-product-per-row input (payload.layout "per-product"). */
+function PerProductTable({ entries, payload }) {
+  const th = { ...UI.thCell, whiteSpace: "pre-line" };
+  const tone = (r) => (r === "FAIL" ? { color: "#991b1b", background: "#fee2e2" } : r ? { color: "#166534", background: "#dcfce7" } : {});
+  return (
+    <>
+      <ResponsiveTableWrap style={{ border: "1px solid #cbd5e1" }}>
+        <table style={UI.table}>
+          <thead>
+            <tr>
+              <th style={th}>#</th>
+              <th style={th}>Item Code</th>
+              <th style={th}>Product</th>
+              <th style={th}>Limit</th>
+              <th style={th}>Method</th>
+              <th style={th}>Batch / Qty</th>
+              <th style={th}>Start</th>
+              <th style={th}>End</th>
+              <th style={th}>Core °C</th>
+              <th style={th}>Re-check °C</th>
+              <th style={th}>Result</th>
+              <th style={th}>Corrective Action / Remarks</th>
+            </tr>
+          </thead>
+          <tbody>
+            {entries.length === 0 && (
+              <tr><td colSpan={12} style={{ ...UI.td, padding: 28, color: "#64748b", fontWeight: 800 }}>No products recorded for this date.</td></tr>
+            )}
+            {entries.map((r, i) => (
+              <tr key={i}>
+                <td style={UI.rowNo}>{i + 1}</td>
+                <td style={{ ...UI.td, fontWeight: 800 }}>{safe(r.productCode)}</td>
+                <td style={{ ...UI.td, textAlign: "start", fontWeight: 700 }}>{safe(r.productName)}</td>
+                <td style={UI.td}>{safe(r.criticalLimit)}</td>
+                <td style={UI.td}>{safe(r.method)}</td>
+                <td style={UI.td}>{safe(r.batch)}</td>
+                <td style={UI.td}>{safe(r.startTime)}</td>
+                <td style={UI.td}>{safe(r.endTime)}</td>
+                <td style={UI.td}><TempPill value={r.coreTemp} /></td>
+                <td style={UI.td}>{r.recheckTemp ? <TempPill value={r.recheckTemp} /> : ""}</td>
+                <td style={{ ...UI.td, fontWeight: 900, ...tone(r.result) }}>{safe(r.result)}</td>
+                <td style={{ ...UI.td, textAlign: "start" }}>{[r.correctiveAction, r.remarks].filter(Boolean).join(" · ")}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </ResponsiveTableWrap>
+      <div style={{ marginTop: 12, display: "flex", justifyContent: "space-between", gap: 16, fontWeight: 800, fontSize: 13 }}>
+        <span>Checked by: {safe(payload.checkedBy) || "—"}</span>
+        <span>Verified by: {safe(payload.verifiedBy) || "—"}</span>
+      </div>
+    </>
   );
 }

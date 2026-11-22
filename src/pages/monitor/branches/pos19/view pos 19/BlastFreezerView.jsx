@@ -197,7 +197,7 @@ export default function BlastFreezerView() {
       const wb = new ExcelJS.Workbook();
       const ws = wb.addWorksheet("BlastFreezer");
       const border = { top: { style: "thin", color: { argb: "1F3B70" } }, left: { style: "thin", color: { argb: "1F3B70" } }, bottom: { style: "thin", color: { argb: "1F3B70" } }, right: { style: "thin", color: { argb: "1F3B70" } } };
-      const COL_HEADERS = ["SL", "Cycle Type", "Product Name", "Batch No", "Quantity", "Start Time", "Start °C", "End Time", "End °C", "Total (min)", "Cabinet °C", "Equipment ID", "CCP Met", "Corrective Action", "Operator", "Verified By"];
+      const COL_HEADERS = ["SL", "Cycle Type", "Product Name", "Batch No", "Quantity", "Start Time", "Start °C", "End Time", "End °C", "Total (min)", "Cabinet °C", "Item Code", "CCP Met", "Corrective Action", "Operator"];
       ws.columns = [{ width: 4 }, { width: 14 }, { width: 20 }, { width: 12 }, { width: 10 }, { width: 10 }, { width: 9 }, { width: 10 }, { width: 9 }, { width: 10 }, { width: 11 }, { width: 12 }, { width: 9 }, { width: 22 }, { width: 14 }, { width: 14 }];
       ws.mergeCells(1, 1, 1, COL_HEADERS.length);
       const r1 = ws.getCell(1, 1);
@@ -224,8 +224,8 @@ export default function BlastFreezerView() {
         ws.getRow(rIdx).values = [
           i + 1, safe(e.cycleType), safe(e.productName), safe(e.batchNo), safe(e.quantity),
           safe(e.startTime), safe(e.startTemp), safe(e.endTime), safe(e.endTemp),
-          safe(e.totalMinutes), safe(e.cabinetTemp), safe(e.equipmentId),
-          safe(e.ccpMet), safe(e.correctiveAction), safe(e.operator), safe(e.verifiedBy),
+          safe(e.totalMinutes), safe(e.cabinetTemp), safe(e.productCode || e.productNameCode),
+          safe(e.ccpMet), safe(e.correctiveAction), safe(e.operator),
         ];
         ws.getRow(rIdx).eachCell((cell) => {
           cell.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
@@ -442,7 +442,6 @@ export default function BlastFreezerView() {
                     <col style={{ width: 80 }} />
                     <col style={{ width: 150 }} />
                     <col style={{ width: 110 }} />
-                    <col style={{ width: 110 }} />
                     {editing && <col style={{ width: 70 }} />}
                   </colgroup>
                   <thead>
@@ -458,11 +457,10 @@ export default function BlastFreezerView() {
                       <th style={thCell}>End °C</th>
                       <th style={thCell}>Min</th>
                       <th style={thCell}>Cab °C</th>
-                      <th style={thCell}>Equip ID</th>
+                      <th style={thCell}>Item Code</th>
                       <th style={thCell}>CCP</th>
                       <th style={thCell}>Corrective Action</th>
                       <th style={thCell}>Operator</th>
-                      <th style={thCell}>Verified By</th>
                       {editing && <th style={thCell}>—</th>}
                     </tr>
                   </thead>
@@ -483,13 +481,12 @@ export default function BlastFreezerView() {
                             <td style={tdCell}>{safe(r.endTemp)}</td>
                             <td style={tdCell}>{safe(r.totalMinutes)}</td>
                             <td style={tdCell}>{safe(r.cabinetTemp)}</td>
-                            <td style={tdCell}>{safe(r.equipmentId)}</td>
+                            <td style={{ ...tdCell, fontWeight: 800 }}>{safe(r.productCode || r.productNameCode)}</td>
                             <td style={{ ...tdCell, fontWeight: 700, color: r.ccpMet === "Yes" ? "#15803d" : r.ccpMet === "No" ? "#b91c1c" : "#475569" }}>
                               {safe(r.ccpMet)}
                             </td>
                             <td style={tdCell}>{safe(r.correctiveAction)}</td>
                             <td style={tdCell}>{r.operator ? <SignatureName name={safe(r.operator)} underline={false} /> : ""}</td>
-                            <td style={tdCell}>{r.verifiedBy ? <SignatureName name={safe(r.verifiedBy)} underline={false} /> : ""}</td>
                           </tr>
                         );
                       })
@@ -515,11 +512,10 @@ export default function BlastFreezerView() {
                             <td style={tdCell}><input type="number" step="0.1" value={r.endTemp || ""} onChange={(e) => upd(i, "endTemp", e.target.value)} style={inputStyle} /></td>
                             <td style={{ ...tdCell, background: "#f1f5f9", fontWeight: 700 }}>{r.totalMinutes === "" ? "—" : r.totalMinutes}</td>
                             <td style={tdCell}><input type="number" step="0.1" value={r.cabinetTemp || ""} onChange={(e) => upd(i, "cabinetTemp", e.target.value)} style={inputStyle} /></td>
-                            <td style={tdCell}><input value={r.equipmentId || ""} onChange={(e) => upd(i, "equipmentId", e.target.value)} style={inputStyle} /></td>
+                            <td style={tdCell}><input value={r.productCode || r.productNameCode || ""} onChange={(e) => upd(i, "productCode", e.target.value)} style={inputStyle} /></td>
                             <td style={{ ...tdCell, fontWeight: 700, color: r.ccpMet === "Yes" ? "#15803d" : r.ccpMet === "No" ? "#b91c1c" : "#475569" }}>{safe(r.ccpMet) || "—"}</td>
                             <td style={tdCell}><input value={r.correctiveAction || ""} onChange={(e) => upd(i, "correctiveAction", e.target.value)} style={inputStyle} /></td>
                             <td style={tdCell}><input value={r.operator || ""} onChange={(e) => upd(i, "operator", e.target.value)} style={inputStyle} /></td>
-                            <td style={tdCell}><input value={r.verifiedBy || ""} onChange={(e) => upd(i, "verifiedBy", e.target.value)} style={inputStyle} /></td>
                             <td style={tdCell}><button onClick={() => delRow(i)} style={btn("#dc2626")}>Del</button></td>
                           </tr>
                         );
@@ -527,6 +523,13 @@ export default function BlastFreezerView() {
                     )}
                   </tbody>
                 </table>
+              </div>
+
+              <div style={{ marginTop: 14, fontWeight: 900, display: "flex", justifyContent: "space-between", gap: 16 }}>
+                <div style={{ flex: 1 }}><SignatureName label="Checked By" name={safe(record.payload?.checkedBy) || "—"} align="start" /></div>
+                <div style={{ flex: 1, display: "flex", justifyContent: "flex-end" }}>
+                  <SignatureName label="Verified By" name={safe(record.payload?.verifiedBy || (record.payload?.entries || []).find((x) => x?.verifiedBy)?.verifiedBy) || "—"} align="end" />
+                </div>
               </div>
 
               <div style={{ marginTop: 14, padding: "10px 12px", background: "#f0f9ff", border: "1px solid #bae6fd", borderRadius: 8, fontSize: 12, color: "#0c4a6e" }}>
