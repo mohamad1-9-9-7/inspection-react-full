@@ -212,6 +212,7 @@ export default function DailyCleaningChecklistInput() {
           { label: "Branch", value: BRANCH },
           { label: "Section", value: "Kitchen" },
           { label: "Report Date", type: "date", value: date, onChange: setDate, note: dateStatus.note },
+          { label: "Classification", value: "Official" },
         ]}
       />
 
