@@ -33,10 +33,20 @@ function emptyRow(name = "") {
   return base;
 }
 
+// Al Warqa Kitchen food-contact equipment (rows stay editable; + Add Row for more).
 const DEFAULT_EQUIP = [
-  "Cutting Board, Knives, Wrapping Machine, Weighing Scale",
-  "Slicer, Grater",
-  "Bone saw Machine , Mincer",
+  "Cutting Boards (colour-coded), Knives",
+  "Worktop Tables, Weighing Scale",
+  "Slicer, Grater, Food Processor / Mixer",
+  "Mincer",
+  "Grill / Griddle, Cooking Range",
+  "Fryers, Oven",
+  "Pots, Pans, Trays, Containers",
+  "Ladles, Tongs, Spatulas, Serving Utensils",
+  "Bain-marie / Hot Holding",
+  "Blast Chiller",
+  "Thermometer Probes",
+  "Packing Table, Label Printer",
 ];
 
 /* ── الخارق 1 Design Tokens ── */
