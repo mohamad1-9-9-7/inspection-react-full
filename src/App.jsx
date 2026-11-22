@@ -3,10 +3,7 @@ import { Routes, Route, Navigate, useParams, useLocation } from "react-router-do
 import { Suspense, lazy, useEffect } from "react";
 import GlobalDatePicker from "./components/GlobalDatePicker";
 import ScannedLinkOpener from "./components/ScannedLinkOpener";
-import ThemeToggle from "./components/ThemeToggle";
-import AccessibilityMenu from "./components/AccessibilityMenu";
-import AlertsBell from "./components/AlertsBell";
-import LanguageSwitcher from "./components/LanguageSwitcher";
+import TopTools from "./components/TopTools";
 import RouteTitle from "./components/RouteTitle";
 import GlobalTimePicker from "./components/GlobalTimePicker";
 import OutboxBar from "./components/OutboxBar";
@@ -907,10 +904,8 @@ export default function App() {
       <GlobalDatePicker />
       <ScannedLinkOpener />
       <GlobalTimePicker />
-      <ThemeToggle />
-      <AccessibilityMenu />
-      <LanguageSwitcher />
-      <AlertsBell />
+      {/* alerts · language · text size · day/night — one row at the top-right */}
+      <TopTools />
       <RouteTitle />
       <Routes>
         {/* الجذر */}
