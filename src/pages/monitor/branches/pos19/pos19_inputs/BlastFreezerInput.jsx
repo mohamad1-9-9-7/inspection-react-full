@@ -2,7 +2,10 @@
 import React, { useMemo, useState } from "react";
 import ReportHeader from "../_shared/AlMawashiHeader";
 import useReportDateStatus from "../_shared/useReportDateStatus";
-import { usePos19Day, savePos19Report, DayStatus, todayDubai, FoodItemInput } from "../_shared/pos19EntryKit";
+import {
+  usePos19Day, savePos19Report, DayStatus, todayDubai,
+  usePos19CheckedBy, SignOffFooter, ProductCodeInput, LockedName, Time12Input, parseTime12,
+} from "../_shared/pos19EntryKit";
 
 const TYPE     = "pos19_blast_freezer_ccp";
 const BRANCH   = "POS 19";
@@ -26,12 +29,18 @@ const CCP_LIMITS = {
   freeze: { fromC: 60, toC: -18, maxMinutes: 240, cabinetMaxC: -35 },
 };
 
+/** "02:05 PM" (or an old "14:05") → minutes after midnight. */
+function minutesOf(t) {
+  const p = parseTime12(t);
+  if (!p) return NaN;
+  return ((p.h % 12) + (p.ap === "PM" ? 12 : 0)) * 60 + Number(p.m);
+}
 function diffMinutes(start, end) {
   if (!start || !end) return "";
-  const [sh, sm] = start.split(":").map(Number);
-  const [eh, em] = end.split(":").map(Number);
-  if ([sh, sm, eh, em].some((n) => Number.isNaN(n))) return "";
-  let mins = eh * 60 + em - (sh * 60 + sm);
+  const a = minutesOf(start);
+  const b = minutesOf(end);
+  if (Number.isNaN(a) || Number.isNaN(b)) return "";
+  let mins = b - a;
   if (mins < 0) mins += 24 * 60; // crossed midnight
   return mins;
 }
@@ -53,6 +62,7 @@ function evaluateCCP(row) {
 function emptyRow() {
   return {
     cycleType: "",          // Blast Chill | Blast Freeze
+    productCode: "",
     productName: "",
     batchNo: "",
     quantity: "",
@@ -62,11 +72,9 @@ function emptyRow() {
     endTemp: "",
     totalMinutes: "",       // auto-filled
     cabinetTemp: "",        // equipment running temperature
-    equipmentId: "",
     ccpMet: "",             // Yes / No
     correctiveAction: "",
     operator: "",
-    verifiedBy: "",
   };
 }
 
@@ -76,12 +84,21 @@ export default function BlastFreezerInput() {
   const ROW_COUNT = 8;
   const [rows, setRows] = useState(() => Array.from({ length: ROW_COUNT }, () => emptyRow()));
   const [saving, setSaving] = useState(false);
+  const [verifiedBy, setVerifiedBy] = useState("");
+  const sig = usePos19CheckedBy();
   const day = usePos19Day(TYPE, reportDate, {
     onLoad: (p) => {
-      const list = Array.isArray(p.entries) ? p.entries.map((e) => ({ ...emptyRow(), ...e })) : [];
+      // older rows kept the code as productNameCode and a Verified By per row
+      const list = Array.isArray(p.entries) ? p.entries.map((e) => ({ ...emptyRow(), productCode: e.productNameCode || "", ...e })) : [];
       setRows(list.length ? list : Array.from({ length: ROW_COUNT }, () => emptyRow()));
+      setVerifiedBy(p.verifiedBy || list.find((r) => r.verifiedBy)?.verifiedBy || "");
+      sig.load(p);
     },
-    onBlank: () => setRows(Array.from({ length: ROW_COUNT }, () => emptyRow())),
+    onBlank: () => {
+      setRows(Array.from({ length: ROW_COUNT }, () => emptyRow()));
+      setVerifiedBy("");
+      sig.reset();
+    },
   });
   const dateStatus = useReportDateStatus(TYPE, reportDate, { editing: day.editing });
 
@@ -118,20 +135,19 @@ export default function BlastFreezerInput() {
   const colDefs = useMemo(() => ([
     <col key="sl"     style={{ width: 40 }} />,
     <col key="cycle"  style={{ width: 130 }} />,
+    <col key="code"   style={{ width: 100 }} />,
     <col key="prod"   style={{ width: 180 }} />,
     <col key="batch"  style={{ width: 100 }} />,
     <col key="qty"    style={{ width: 90 }} />,
-    <col key="st"     style={{ width: 80 }} />,
+    <col key="st"     style={{ width: 165 }} />,
     <col key="stT"    style={{ width: 80 }} />,
-    <col key="et"     style={{ width: 80 }} />,
+    <col key="et"     style={{ width: 165 }} />,
     <col key="etT"    style={{ width: 80 }} />,
     <col key="dur"    style={{ width: 80 }} />,
     <col key="cab"    style={{ width: 90 }} />,
-    <col key="equip"  style={{ width: 100 }} />,
     <col key="met"    style={{ width: 80 }} />,
     <col key="ca"     style={{ width: 150 }} />,
     <col key="op"     style={{ width: 110 }} />,
-    <col key="ver"    style={{ width: 110 }} />,
   ]), []);
 
   function updateRow(idx, key, val) {
@@ -160,20 +176,25 @@ export default function BlastFreezerInput() {
   function addRow() { setRows((prev) => [...prev, emptyRow()]); }
 
   async function handleSave() {
-    const entries = rows.filter((r) =>
-      Object.values(r).some((v) => String(v || "").trim() !== "")
-    );
+    const entries = rows
+      .filter((r) => Object.entries(r).some(([k, v]) => k !== "totalMinutes" && String(v || "").trim() !== ""))
+      .map((r) => ({ ...r, productNameCode: r.productCode }));
     if (entries.length === 0) {
       alert("لا يوجد بيانات للحفظ.");
       return;
     }
+    const unknown = entries.findIndex((r) => String(r.productCode || "").trim() && !String(r.productName || "").trim());
+    if (unknown >= 0) { alert(`Row ${unknown + 1}: item code "${entries[unknown].productCode}" is not in the product catalog.`); return; }
+    const failNoCA = entries.findIndex((r) => r.ccpMet === "No" && !String(r.correctiveAction || "").trim());
+    if (failNoCA >= 0) { alert(`Row ${failNoCA + 1}: the CCP was not met — write the corrective action.`); return; }
+    if (sig.errors.length) { alert("⚠️ " + sig.errors.join("\n")); return; }
     try {
       setSaving(true);
       await savePos19Report({
         type: TYPE,
         day,
         dateStatus,
-        label: `POS 19 Blast Freezer ${reportDate}`,
+        label: `Al Warqa Kitchen Blast Freezer ${reportDate}`,
         payload: {
           branch: BRANCH,
           formRef: FORM_REF,
@@ -182,6 +203,8 @@ export default function BlastFreezerInput() {
           reportDate,
           month: monthText,
           entries,
+          ...sig.fields(),
+          verifiedBy,
         },
       });
     } finally {
@@ -240,6 +263,7 @@ export default function BlastFreezerInput() {
             <tr>
               <th style={thCell}>SL</th>
               <th style={thCell}>Cycle Type</th>
+              <th style={thCell}>Item Code</th>
               <th style={thCell}>Product Name</th>
               <th style={thCell}>Batch No</th>
               <th style={thCell}>Quantity</th>
@@ -249,11 +273,9 @@ export default function BlastFreezerInput() {
               <th style={thCell}>End Temp (°C)</th>
               <th style={thCell}>Total (min)</th>
               <th style={thCell}>Cabinet Temp (°C)</th>
-              <th style={thCell}>Equipment ID</th>
               <th style={thCell}>CCP Met</th>
               <th style={thCell}>Corrective Action</th>
               <th style={thCell}>Operator</th>
-              <th style={thCell}>Verified By</th>
             </tr>
           </thead>
           <tbody>
@@ -269,22 +291,21 @@ export default function BlastFreezerInput() {
                       <option value="Blast Freeze">Blast Freeze</option>
                     </select>
                   </td>
-                  <td style={tdCell}><FoodItemInput value={r.productName} code={r.productNameCode || ""} onChange={(name, code) => setRows((prev) => prev.map((row, i) => i === idx ? { ...row, productName: name, productNameCode: code } : row))} style={inputStyle} placeholder="Product" /></td>
+                  <td style={tdCell}><ProductCodeInput code={r.productCode} name={r.productName} onChange={({ code, name }) => setRows((prev) => prev.map((row, i) => i === idx ? { ...row, productCode: code, productName: name } : row))} style={inputStyle} /></td>
+                  <td style={tdCell}><LockedName name={r.productName} /></td>
                   <td style={tdCell}><input type="text" value={r.batchNo} onChange={(e) => updateRow(idx, "batchNo", e.target.value)} style={inputStyle} /></td>
                   <td style={tdCell}><input type="text" value={r.quantity} onChange={(e) => updateRow(idx, "quantity", e.target.value)} style={inputStyle} placeholder="kg / pcs" /></td>
-                  <td style={tdCell}><input type="time" value={r.startTime} onChange={(e) => updateRow(idx, "startTime", e.target.value)} style={inputStyle} /></td>
+                  <td style={tdCell}><Time12Input value={r.startTime} onChange={(v) => updateRow(idx, "startTime", v)} /></td>
                   <td style={tdCell}><input type="number" step="0.1" value={r.startTemp} onChange={(e) => updateRow(idx, "startTemp", e.target.value)} style={inputStyle} placeholder="°C" /></td>
-                  <td style={tdCell}><input type="time" value={r.endTime} onChange={(e) => updateRow(idx, "endTime", e.target.value)} style={inputStyle} /></td>
+                  <td style={tdCell}><Time12Input value={r.endTime} onChange={(v) => updateRow(idx, "endTime", v)} /></td>
                   <td style={tdCell}><input type="number" step="0.1" value={r.endTemp} onChange={(e) => updateRow(idx, "endTemp", e.target.value)} style={inputStyle} placeholder="°C" /></td>
                   <td style={{ ...tdCell, background: "#f1f5f9", fontWeight: 700 }}>{r.totalMinutes === "" ? "—" : r.totalMinutes}</td>
                   <td style={tdCell}><input type="number" step="0.1" value={r.cabinetTemp} onChange={(e) => updateRow(idx, "cabinetTemp", e.target.value)} style={inputStyle} placeholder="°C" /></td>
-                  <td style={tdCell}><input type="text" value={r.equipmentId} onChange={(e) => updateRow(idx, "equipmentId", e.target.value)} style={inputStyle} placeholder="BF-01" /></td>
                   <td style={{ ...tdCell, fontWeight: 700, color: r.ccpMet === "Yes" ? "#15803d" : r.ccpMet === "No" ? "#b91c1c" : "#475569" }}>
                     {r.ccpMet || "—"}
                   </td>
                   <td style={tdCell}><input type="text" value={r.correctiveAction} onChange={(e) => updateRow(idx, "correctiveAction", e.target.value)} style={inputStyle} /></td>
                   <td style={tdCell}><input type="text" value={r.operator} onChange={(e) => updateRow(idx, "operator", e.target.value)} style={inputStyle} /></td>
-                  <td style={tdCell}><input type="text" value={r.verifiedBy} onChange={(e) => updateRow(idx, "verifiedBy", e.target.value)} style={inputStyle} /></td>
                 </tr>
               );
             })}
@@ -301,6 +322,8 @@ export default function BlastFreezerInput() {
       <div style={{ marginTop: 14, padding: "10px 12px", background: "#f0f9ff", border: "1px solid #bae6fd", borderRadius: 8, fontSize: 12, color: "#0c4a6e" }}>
         <strong>Notes:</strong> Use a calibrated probe thermometer (sanitized between products). Insert the probe at the geometric centre of the thickest product piece for an accurate core temperature reading. If a cycle fails the CCP, the lot must be re-blasted, diverted, or discarded — never released to service.
       </div>
+
+      <SignOffFooter sig={sig} verifiedBy={verifiedBy} setVerifiedBy={setVerifiedBy} />
 
       {/* Save */}
       <div style={{ display: "flex", gap: 8, marginTop: 16, flexWrap: "wrap" }}>

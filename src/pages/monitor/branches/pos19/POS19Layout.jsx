@@ -1,5 +1,5 @@
 // src/pages/monitor/branches/pos19/POS19Layout.jsx
-// POS 19 — Al Warqa Kitchen — Input forms.
+// Al Warqa Kitchen (branch id "POS 19") — Input forms.
 // Collapsible smart sidebar (same shell as QCSReport.jsx), kitchen-tuned.
 
 import React, { useEffect, useMemo, useState, useRef, useCallback, Suspense, lazy } from "react";
@@ -29,7 +29,6 @@ import {
 const CleaningProgrammeScheduleInput = lazy(() => import("./pos19_inputs/CleaningProgrammeScheduleInput"));
 const DailyCleaningButcheryInput = lazy(() => import("./pos19_inputs/DailyCleaningButcheryInput"));
 const EquipmentInspectionSanitizingLogInput = lazy(() => import("./pos19_inputs/EquipmentInspectionSanitizingLogInput"));
-const FoodTemperatureVerificationInput = lazy(() => import("./pos19_inputs/FoodTemperatureVerificationInput"));
 const GlassItemsConditionChecklistInput = lazy(() => import("./pos19_inputs/GlassItemsConditionChecklistInput"));
 const HotHoldingTemperatureLogInput = lazy(() => import("./pos19_inputs/HotHoldingTemperatureLogInput"));
 const OilQualityMonitoringInput = lazy(() => import("./pos19_inputs/OilQualityMonitoringInput"));
@@ -73,50 +72,43 @@ const IconStar = ({ size = 14, filled }) => (
   </svg>
 );
 
-/* ===== Groups (kitchen flow: receive → cook/store → clean → verify) ===== */
+/* ===== Groups — two sections: every-day sheets, and sheets filled when the event happens ===== */
 const GROUPS = [
-  { key: "operations",  label: "RECEIVING & TRACEABILITY", labelAr: "الاستلام والتتبع", color: "#c084fc", Icon: FiTruck },
-  { key: "temperature", label: "TEMPERATURE CONTROL",      labelAr: "مراقبة الحرارة",   color: "#38bdf8", Icon: FiThermometer },
-  { key: "cleaning",    label: "CLEANING & SANITIZING",    labelAr: "التنظيف والتعقيم", color: "#2dd4bf", Icon: FiDroplet },
-  { key: "quality",     label: "QUALITY & COMPLIANCE",     labelAr: "الجودة والامتثال", color: "#f87171", Icon: FiShield },
+  { key: "daily",    label: "DAILY REPORTS",     labelAr: "تقارير يومية",  color: "#38bdf8", Icon: FiCalendar },
+  { key: "asNeeded", label: "AS-NEEDED REPORTS", labelAr: "حسب الحاجة",   color: "#f59e0b", Icon: FiAlertTriangle },
 ];
 
 const IconStarFilled = (p) => <IconStar {...p} filled />;
 
 /* ===== Reports ===== */
 const TABS = [
-  // ── Receiving & Traceability ──
-  { key: "receivingLog",           group: "operations",  title: "Receiving Log",                        titleAr: "سجل الاستلام",                          cadence: "Per Delivery", cadenceAr: "لكل استلام",         Icon: FiTruck,        accent: "#7c3aed", Comp: ReceivingLogInput },
-  { key: "traceability",           group: "operations",  title: "Traceability Log",                     titleAr: "سجل التتبع",                            cadence: "Per Batch",    cadenceAr: "لكل دفعة",           Icon: FiLink,         accent: "#a855f7", Comp: TraceabilityLogInput },
-  { key: "finishedProduct",        group: "operations",  title: "Finished Product Monitoring",          titleAr: "قائمة مراقبة المنتج النهائي",           cadence: "Daily",        cadenceAr: "يومي",               Icon: FiPackage,      accent: "#8b5cf6", Comp: FinishedProductMonitoringInput },
+  // ── Daily ──
+  { key: "temperatureMonitoring", group: "daily", title: "Coolers & Freezer Temperature", titleAr: "درجات حرارة المبردات والفريزر", cadence: "Daily", cadenceAr: "يومي", Icon: FiThermometer, accent: "#0369a1", Comp: TemperatureMonitoringLogInput },
+  { key: "dryStore", group: "daily", title: "Dry Store Temp & Humidity", titleAr: "حرارة ورطوبة المخزن الجاف", cadence: "Daily", cadenceAr: "يومي", Icon: FiArchive, accent: "#78716c", Comp: DryStoreTempHumidityInput },
+  { key: "personalHygiene", group: "daily", title: "Personal Hygiene Checklist", titleAr: "قائمة التحقق من النظافة الشخصية", cadence: "Daily", cadenceAr: "يومي", Icon: FiShield, accent: "#d97706", Comp: PersonalHygieneChecklistInput },
+  { key: "dailyCleaningButchery", group: "daily", title: "Daily Cleaning Checklist", titleAr: "التنظيف اليومي", cadence: "Daily", cadenceAr: "يومي", Icon: FiDroplet, accent: "#14b8a6", Comp: DailyCleaningButcheryInput },
+  { key: "equipmentInspection", group: "daily", title: "Equipment Inspection & Sanitizing", titleAr: "سجل فحص وتعقيم المعدات", cadence: "Every 4 Hours", cadenceAr: "كل 4 ساعات", Icon: FiTool, accent: "#0f766e", Comp: EquipmentInspectionSanitizingLogInput },
+  { key: "sanitizerConcentration", group: "daily", title: "Sanitizer Concentration", titleAr: "سجل التحقق من تركيز المطهر", cadence: "Daily", cadenceAr: "يومي", Icon: FiDroplet, accent: "#06b6d4", Comp: SanitizerConcentrationVerificationInput },
+  { key: "vegSanitation", group: "daily", title: "Veg / Fruits Sanitizer Concentration", titleAr: "تركيز تعقيم الخضار والفواكه", cadence: "CCP", cadenceAr: "نقطة تحكم حرجة", Icon: FiDroplet, accent: "#22c55e", Comp: VegSanitationInput },
+  { key: "oilQuality", group: "daily", title: "Oil Quality (Test Strips)", titleAr: "جودة الزيت (شرائح الفحص)", cadence: "Daily", cadenceAr: "يومي", Icon: FiActivity, accent: "#ca8a04", Comp: OilQualityMonitoringInput },
+  { key: "cookingTemperature", group: "daily", title: "Cooking Temperature Record", titleAr: "سجل درجة حرارة الطبخ", cadence: "Per Batch", cadenceAr: "لكل دفعة", Icon: FiThermometer, accent: "#f97316", Comp: CookingTemperatureMonitoringInput },
+  { key: "hotHoldingTemp", group: "daily", title: "Hot Holding Temperature Log", titleAr: "سجل حرارة الحفظ الساخن", cadence: "Daily", cadenceAr: "يومي", Icon: FiThermometer, accent: "#ef4444", Comp: HotHoldingTemperatureLogInput },
+  { key: "finishedProduct", group: "daily", title: "Finished Product Monitoring", titleAr: "مراقبة المنتج النهائي", cadence: "Daily", cadenceAr: "يومي", Icon: FiPackage, accent: "#8b5cf6", Comp: FinishedProductMonitoringInput },
 
-  // ── Temperature Control ──
-  { key: "temperatureMonitoring",  group: "temperature", title: "Temperature Monitoring Log",           titleAr: "سجل مراقبة درجات الحرارة",              cadence: "Daily",        cadenceAr: "يومي",               Icon: FiThermometer,  accent: "#0369a1", Comp: TemperatureMonitoringLogInput },
-  { key: "foodTempVerification",   group: "temperature", title: "Food Temperature Verification",        titleAr: "سجل التحقق من درجات حرارة الطعام",      cadence: "Daily",        cadenceAr: "يومي",               Icon: FiThermometer,  accent: "#0284c7", Comp: FoodTemperatureVerificationInput },
-  { key: "cookingTemperature",     group: "temperature", title: "Cooking Temperature Record",           titleAr: "سجل مراقبة درجة حرارة الطبخ",           cadence: "Per Batch",    cadenceAr: "لكل دفعة",           Icon: FiThermometer,  accent: "#f97316", Comp: CookingTemperatureMonitoringInput },
-  { key: "hotHoldingTemp",         group: "temperature", title: "Hot Holding Temperature Log",          titleAr: "سجل مراقبة درجة حرارة الحفظ الساخن",    cadence: "Daily",        cadenceAr: "يومي",               Icon: FiThermometer,  accent: "#ef4444", Comp: HotHoldingTemperatureLogInput },
-  { key: "reheating",              group: "temperature", title: "Reheating Temperature Log",            titleAr: "سجل مراقبة درجة حرارة إعادة التسخين",   cadence: "Per Batch",    cadenceAr: "لكل دفعة",           Icon: FiThermometer,  accent: "#fb923c", Comp: ReheatingLogInput },
-  { key: "cooling",                group: "temperature", title: "Cooling Temperature Log",              titleAr: "سجل مراقبة درجة حرارة التبريد",         cadence: "Per Batch",    cadenceAr: "لكل دفعة",           Icon: FiThermometer,  accent: "#3b82f6", Comp: CoolingLogInput },
-  { key: "defrosting",             group: "temperature", title: "Defrosting Record",                    titleAr: "سجل إذابة التجميد",                     cadence: "Per Batch",    cadenceAr: "لكل دفعة",           Icon: FiThermometer,  accent: "#38bdf8", Comp: DefrostingRecordInput },
-  { key: "blastFreezer",           group: "temperature", title: "Blast Freezer / Chiller Log",          titleAr: "سجل التجميد والتبريد السريع",           cadence: "CCP",          cadenceAr: "نقطة تحكم حرجة",     Icon: FiThermometer,  accent: "#0ea5e9", Comp: BlastFreezerInput },
-  { key: "dryStore",               group: "temperature", title: "Dry Store Temp & Humidity",            titleAr: "سجل حرارة ورطوبة المخزن الجاف",         cadence: "Daily",        cadenceAr: "يومي",               Icon: FiArchive,      accent: "#78716c", Comp: DryStoreTempHumidityInput },
-  { key: "calibration",            group: "temperature", title: "Thermometer Calibration Log",          titleAr: "سجل معايرة موازين الحرارة",             cadence: "Weekly",       cadenceAr: "أسبوعي",             Icon: FiSliders,      accent: "#6366f1", Comp: CalibrationLogInput },
-
-  // ── Cleaning & Sanitizing ──
-  { key: "cleaningProgramme",      group: "cleaning",    title: "Cleaning Programme Schedule",          titleAr: "جدول برنامج التنظيف",                   cadence: "Monthly",      cadenceAr: "شهري",               Icon: FiCalendar,     accent: "#0d9488", Comp: CleaningProgrammeScheduleInput },
-  { key: "dailyCleaningButchery",  group: "cleaning",    title: "Daily Cleaning — Butchery",            titleAr: "التنظيف اليومي – الملحمة",              cadence: "Daily",        cadenceAr: "يومي",               Icon: FiDroplet,      accent: "#14b8a6", Comp: DailyCleaningButcheryInput },
-  { key: "equipmentInspection",    group: "cleaning",    title: "Equipment Inspection & Sanitizing",    titleAr: "سجل فحص وتعقيم المعدات",                cadence: "Every 4 Hours",cadenceAr: "كل 4 ساعات",         Icon: FiTool,         accent: "#0f766e", Comp: EquipmentInspectionSanitizingLogInput },
-  { key: "sanitizerConcentration", group: "cleaning",    title: "Sanitizer Concentration",              titleAr: "سجل التحقق من تركيز المطهر",            cadence: "Daily",        cadenceAr: "يومي",               Icon: FiDroplet,      accent: "#06b6d4", Comp: SanitizerConcentrationVerificationInput },
-  { key: "vegSanitation",          group: "cleaning",    title: "Sanitation Record — Veg / Fruits",     titleAr: "سجل تعقيم الخضروات والفواكه",           cadence: "CCP",          cadenceAr: "نقطة تحكم حرجة",     Icon: FiDroplet,      accent: "#22c55e", Comp: VegSanitationInput },
-
-  // ── Quality & Compliance ──
-  { key: "personalHygiene",        group: "quality",     title: "Personal Hygiene Checklist",           titleAr: "قائمة التحقق من النظافة الشخصية",       cadence: "Daily",        cadenceAr: "يومي",               Icon: FiShield,       accent: "#d97706", Comp: PersonalHygieneChecklistInput },
-  { key: "oilQuality",             group: "quality",     title: "Oil Quality Monitoring",               titleAr: "نموذج مراقبة جودة الزيت",               cadence: "Daily",        cadenceAr: "يومي",               Icon: FiActivity,     accent: "#ca8a04", Comp: OilQualityMonitoringInput },
-  { key: "glassItemsCondition",    group: "quality",     title: "Glass Items Condition",                titleAr: "قائمة مراقبة حالة الأدوات الزجاجية",    cadence: "Weekly",       cadenceAr: "أسبوعي",             Icon: FiShield,       accent: "#f59e0b", Comp: GlassItemsConditionChecklistInput },
-  { key: "woodenItemsCondition",   group: "quality",     title: "Wooden Items Condition",               titleAr: "قائمة مراقبة حالة الأدوات الخشبية",     cadence: "Weekly",       cadenceAr: "أسبوعي",             Icon: FiArchive,      accent: "#b45309", Comp: WoodenItemsConditionChecklistInput },
-  { key: "nonConformance",         group: "quality",     title: "Non-Conformance Report",               titleAr: "تقرير عدم المطابقة",                    cadence: "As Needed",    cadenceAr: "عند الحاجة",         Icon: FiAlertTriangle,accent: "#dc2626", Comp: NonConformanceReportInput },
-  { key: "staffSickness",          group: "quality",     title: "Staff Sickness / Injury",              titleAr: "مرض الموظفين / إصابات العمل",           cadence: "As Needed",    cadenceAr: "عند الحاجة",         Icon: FiActivity,     accent: "#ec4899", Comp: StaffSicknessPOS19 },
-  { key: "employeeReturnToWork",   group: "quality",     title: "Employee Return to Work",              titleAr: "عودة الموظف إلى العمل",                 cadence: "As Needed",    cadenceAr: "عند الحاجة",         Icon: FiUserCheck,    accent: "#10b981", Comp: ReturnToWorkPOS19 },
+  // ── As needed ──
+  { key: "receivingLog", group: "asNeeded", title: "Receiving Log", titleAr: "سجل الاستلام", cadence: "Per Delivery", cadenceAr: "لكل استلام", Icon: FiTruck, accent: "#7c3aed", Comp: ReceivingLogInput },
+  { key: "traceability", group: "asNeeded", title: "Traceability Log", titleAr: "سجل التتبع", cadence: "Per Batch", cadenceAr: "لكل دفعة", Icon: FiLink, accent: "#a855f7", Comp: TraceabilityLogInput },
+  { key: "reheating", group: "asNeeded", title: "Reheating Temperature Log", titleAr: "سجل حرارة إعادة التسخين", cadence: "Per Batch", cadenceAr: "لكل دفعة", Icon: FiThermometer, accent: "#fb923c", Comp: ReheatingLogInput },
+  { key: "cooling", group: "asNeeded", title: "Cooling Temperature Log", titleAr: "سجل حرارة التبريد", cadence: "Per Batch", cadenceAr: "لكل دفعة", Icon: FiThermometer, accent: "#3b82f6", Comp: CoolingLogInput },
+  { key: "defrosting", group: "asNeeded", title: "Defrosting Record", titleAr: "سجل إذابة التجميد", cadence: "Per Batch", cadenceAr: "لكل دفعة", Icon: FiThermometer, accent: "#38bdf8", Comp: DefrostingRecordInput },
+  { key: "blastFreezer", group: "asNeeded", title: "Blast Freezer / Chiller Log", titleAr: "سجل التجميد والتبريد السريع", cadence: "CCP", cadenceAr: "نقطة تحكم حرجة", Icon: FiThermometer, accent: "#0ea5e9", Comp: BlastFreezerInput },
+  { key: "calibration", group: "asNeeded", title: "Thermometer Calibration Log", titleAr: "سجل معايرة موازين الحرارة", cadence: "Weekly", cadenceAr: "أسبوعي", Icon: FiSliders, accent: "#6366f1", Comp: CalibrationLogInput },
+  { key: "cleaningProgramme", group: "asNeeded", title: "Cleaning Programme Schedule", titleAr: "جدول برنامج التنظيف", cadence: "Monthly", cadenceAr: "شهري", Icon: FiCalendar, accent: "#0d9488", Comp: CleaningProgrammeScheduleInput },
+  { key: "glassItemsCondition", group: "asNeeded", title: "Glass Items Condition", titleAr: "حالة الأدوات الزجاجية", cadence: "Weekly", cadenceAr: "أسبوعي", Icon: FiShield, accent: "#f59e0b", Comp: GlassItemsConditionChecklistInput },
+  { key: "woodenItemsCondition", group: "asNeeded", title: "Wooden Items Condition", titleAr: "حالة الأدوات الخشبية", cadence: "Weekly", cadenceAr: "أسبوعي", Icon: FiArchive, accent: "#b45309", Comp: WoodenItemsConditionChecklistInput },
+  { key: "nonConformance", group: "asNeeded", title: "Non-Conformance Report", titleAr: "تقرير عدم المطابقة", cadence: "As Needed", cadenceAr: "عند الحاجة", Icon: FiAlertTriangle, accent: "#dc2626", Comp: NonConformanceReportInput },
+  { key: "staffSickness", group: "asNeeded", title: "Staff Sickness / Injury", titleAr: "مرض الموظفين / إصابات العمل", cadence: "As Needed", cadenceAr: "عند الحاجة", Icon: FiActivity, accent: "#ec4899", Comp: StaffSicknessPOS19 },
+  { key: "employeeReturnToWork", group: "asNeeded", title: "Employee Return to Work", titleAr: "عودة الموظف إلى العمل", cadence: "As Needed", cadenceAr: "عند الحاجة", Icon: FiUserCheck, accent: "#10b981", Comp: ReturnToWorkPOS19 },
 ];
 
 const TAB_IDS = new Set(TABS.map((t) => t.key));
@@ -125,7 +117,6 @@ const GROUP_LABEL = Object.fromEntries(GROUPS.map((g) => [g.key, `${g.label} ${g
 
 /* ===== UI preferences (localStorage — UI only, no report data) ===== */
 const LS_PINNED   = "pos19_nav_pinned_v1";
-const LS_RECENT   = "pos19_nav_recent_v1";
 const LS_GROUPS   = "pos19_nav_closed_groups_v1";
 const LS_COLLAPSE = "pos19_nav_collapsed_v1";
 
@@ -191,7 +182,7 @@ export default function POS19Layout() {
     return (
       <div style={{ maxWidth: 520, margin: "60px auto", padding: 24, textAlign: "center", background: "#fff",
                     border: "1px solid #e2e8f0", borderRadius: 16, fontWeight: 700, color: "#475569" }}>
-        🔒 No input forms of POS 19 are enabled for your account.
+        🔒 No input forms of Al Warqa Kitchen are enabled for your account.
         <div style={{ marginTop: 8, fontWeight: 600 }}>Ask an administrator to grant the form you need.</div>
       </div>
     );
@@ -207,7 +198,6 @@ function POS19LayoutInner({ TABS }) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => readLS(LS_COLLAPSE, false));
   const [query, setQuery] = useState("");
   const [pinned, setPinned] = useState(() => readLS(LS_PINNED, []));
-  const [recent, setRecent] = useState(() => readLS(LS_RECENT, []));
   const [closedGroups, setClosedGroups] = useState(() => readLS(LS_GROUPS, []));
   const [cursor, setCursor] = useState(-1);
 
@@ -242,20 +232,12 @@ function POS19LayoutInner({ TABS }) {
     if (pinnedItems.length) {
       out.push({ key: "__pinned", label: "PINNED · المثبتة", color: "#facc15", Icon: IconStarFilled, items: pinnedItems, pinnable: true, collapsible: true });
     }
-    const recentItems = recent
-      .map((k) => TABS.find((t) => t.key === k))
-      .filter(Boolean)
-      .filter((t) => !pinned.includes(t.key) && t.key !== active)
-      .slice(0, 3);
-    if (recentItems.length) {
-      out.push({ key: "__recent", label: "RECENT · الأخيرة", color: "#94a3b8", Icon: FiClock, items: recentItems, pinnable: false, collapsible: true });
-    }
     GROUPS.forEach((g) => {
       const items = TABS.filter((t) => t.group === g.key);
-      if (items.length) out.push({ key: g.key, label: g.label, color: g.color, Icon: g.Icon, items, pinnable: true, collapsible: true });
+      if (items.length) out.push({ key: g.key, label: `${g.label} · ${g.labelAr}`, color: g.color, Icon: g.Icon, items, pinnable: true, collapsible: true });
     });
     return out;
-  }, [searching, results, pinned, recent, active]);
+  }, [searching, results, pinned]);
 
   /* Flat list of currently visible rows — drives arrow-key navigation. */
   const visibleItems = useMemo(() => {
@@ -270,14 +252,7 @@ function POS19LayoutInner({ TABS }) {
   useEffect(() => { setCursor(searching ? 0 : -1); }, [query, searching]);
 
   /* ── Actions ── */
-  const selectTab = useCallback((key) => {
-    setActive(key);
-    setRecent((prev) => {
-      const next = [key, ...prev.filter((k) => k !== key)].slice(0, 6);
-      writeLS(LS_RECENT, next);
-      return next;
-    });
-  }, []);
+  const selectTab = useCallback((key) => { setActive(key); }, []);
 
   const togglePin = useCallback((key, e) => {
     e.stopPropagation();
@@ -352,7 +327,7 @@ function POS19LayoutInner({ TABS }) {
           {!sidebarCollapsed && (
             <div className="k19-brand-text">
               <div className="k19-brand-title">Al Warqa Kitchen</div>
-              <div className="k19-brand-sub">POS 19 · Inputs</div>
+              <div className="k19-brand-sub">Input Reports</div>
             </div>
           )}
         </div>
@@ -536,8 +511,6 @@ function POS19LayoutInner({ TABS }) {
 
         {/* Breadcrumb */}
         <div className="k19-breadcrumb">
-          <span>POS 19</span>
-          <span className="k19-sep">›</span>
           <span>Al Warqa Kitchen</span>
           <span className="k19-sep">›</span>
           <span className="k19-current" style={{ color: activeTab.accent }}>{activeTab.title}</span>

@@ -458,7 +458,7 @@ export default function CleaningProgrammeScheduleView() {
 
       // حفظ الملف
       const buf = await wb.xlsx.writeBuffer();
-      const filename = `POS19_CleaningProgramme_${mon || "month"}.xlsx`;
+      const filename = `AlWarqaKitchen_CleaningProgramme_${mon || "month"}.xlsx`;
       const blob = new Blob([buf], {
         type:
           "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

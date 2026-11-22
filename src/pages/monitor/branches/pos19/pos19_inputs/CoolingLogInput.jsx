@@ -4,7 +4,7 @@ import { newOutboxId, queuedMessage, saveReport } from "../../../../../utils/rep
 import ReportHeader from "../_shared/AlMawashiHeader";
 import { getReportByDate, reportId, invalidateReportDates } from "../_shared/reportsApi";
 import useReportDateStatus from "../_shared/useReportDateStatus";
-import { usePos19CheckedBy, CheckedByField, FoodItemInput } from "../_shared/pos19EntryKit";
+import { usePos19CheckedBy, SignOffFooter, ProductCodeInput, LockedName, Time12Input } from "../_shared/pos19EntryKit";
 
 /* This page's id for new records (see the save below). */
 const SHEET_ID = newOutboxId();
@@ -92,11 +92,13 @@ export default function CoolingLogInput() {
 
   async function save() {
     const cleanEntries = entries.filter(rowHasData);
+    const unknownCode = cleanEntries.findIndex((r) => String(r.foodItemCode || "").trim() && !String(r.foodItem || "").trim());
+    if (unknownCode >= 0) { alert(`Row ${unknownCode + 1}: item code "${cleanEntries[unknownCode].foodItemCode}" is not in the product catalog.`); return; }
     if (!cleanEntries.length) { alert("Please fill at least one row before saving."); return; }
     if (sig.errors.length) { alert("⚠️ " + sig.errors.join("\n")); return; }
     setSaving(true);
     try {
-      const payload = { branch: BRANCH, formRef: FORM_REF, reportDate, section, entries: cleanEntries, ...sig.fields(), verifiedBy, savedAt: Date.now() };
+      const payload = { branch: BRANCH, formRef: FORM_REF, reportDate, section: "Kitchen", entries: cleanEntries, ...sig.fields(), verifiedBy, savedAt: Date.now() };
       // PUT on the existing id (never DELETE+POST: a failed POST would lose the report)
       // Without a connection the report waits on this device and is sent
       // later (utils/reportOutbox.js).
@@ -106,7 +108,7 @@ export default function CoolingLogInput() {
         const r = await saveReport({
           body: { reporter: "pos19", type: TYPE, payload },
           id: existingReport?.id || null,
-          label: `POS 19 Cooling Log ${payload.reportDate || ""}`,
+          label: `Al Warqa Kitchen Cooling Log ${payload.reportDate || ""}`,
         });
         if (r.queued) { setLoadMsg(queuedMessage("ar")); setTimeout(() => setLoadMsg(""), 6000); return; }
         saved = r.report;
@@ -135,12 +137,12 @@ export default function CoolingLogInput() {
       <ReportHeader
         title="Cooling Temperature Log"
         titleAr="سجل تبريد الطعام المطهي"
-        subtitle="POS 19 — Cloud Kitchen"
+        subtitle="Al Warqa Kitchen"
         fields={[
           { label: "Form Ref",   value: FORM_REF },
           { label: "Branch",     value: BRANCH },
           { label: "Report Date", type: "date", value: reportDate, onChange: setReportDate, note: dateStatus.note },
-          { label: "Section",    value: section, onChange: setSection, placeholder: "e.g. Hot kitchen" },
+          { label: "Section",    value: "Kitchen" },
         ]}
       />
 
@@ -170,7 +172,7 @@ export default function CoolingLogInput() {
         <table style={S.table}>
           <colgroup>
             <col style={{width:48}}/>
-            <col style={{width:170}}/><col style={{width:110}}/>
+            <col style={{width:100}}/><col style={{width:170}}/><col style={{width:110}}/>
             <col style={{width:100}}/><col style={{width:100}}/>
             <col style={{width:100}}/><col style={{width:100}}/>
             <col style={{width:100}}/><col style={{width:100}}/>
@@ -202,13 +204,14 @@ export default function CoolingLogInput() {
             {entries.map((r, i) => (
               <tr key={i}>
                 <td style={S.tdIdx}>{i+1}</td>
-                <td style={S.td}><FoodItemInput value={r.foodItem} code={r.foodItemCode || ""} onChange={(name, code) => setEntries(p => p.map((row, idx) => idx === i ? { ...row, foodItem: name, foodItemCode: code } : row))} style={S.input} title={HELP.foodItem} placeholder="e.g., Chicken Curry"/></td>
+                <td style={S.td}><ProductCodeInput code={r.foodItemCode || ""} name={r.foodItem} onChange={({ code, name }) => setEntries(p => p.map((row, idx) => idx === i ? { ...row, foodItem: name, foodItemCode: code } : row))} style={S.input} /></td>
+                <td style={S.td}><LockedName name={r.foodItem} /></td>
                 <td style={S.td}><input value={r.batchNo}  onChange={e=>chRow(i,"batchNo",e.target.value)}  style={S.input} title={HELP.batchNo}/></td>
-                <td style={S.td}><input type="time" value={r.cookedTime} onChange={e=>chRow(i,"cookedTime",e.target.value)} style={S.input} title={HELP.cookedTime}/></td>
+                <td style={S.td}><div style={{ minWidth: 160 }}><Time12Input value={r.cookedTime} onChange={v=>chRow(i,"cookedTime",v)} /></div></td>
                 <td style={S.td}><input type="number" step="0.1" value={r.cookedTemp} onChange={e=>chRow(i,"cookedTemp",e.target.value)} style={{...S.input, ...(isCookedLow(r.cookedTemp)?S.warn:{})}} title={HELP.cookedTemp} placeholder="°C"/></td>
-                <td style={S.td}><input type="time" value={r.check2hTime} onChange={e=>chRow(i,"check2hTime",e.target.value)} style={S.input} title={HELP.check2hTime}/></td>
+                <td style={S.td}><div style={{ minWidth: 160 }}><Time12Input value={r.check2hTime} onChange={v=>chRow(i,"check2hTime",v)} /></div></td>
                 <td style={S.td}><input type="number" step="0.1" value={r.check2hTemp} onChange={e=>chRow(i,"check2hTemp",e.target.value)} style={{...S.input, ...(is2hHigh(r.check2hTemp)?S.warn:{})}} title={HELP.check2hTemp} placeholder="°C"/></td>
-                <td style={S.td}><input type="time" value={r.check6hTime} onChange={e=>chRow(i,"check6hTime",e.target.value)} style={S.input} title={HELP.check6hTime}/></td>
+                <td style={S.td}><div style={{ minWidth: 160 }}><Time12Input value={r.check6hTime} onChange={v=>chRow(i,"check6hTime",v)} /></div></td>
                 <td style={S.td}><input type="number" step="0.1" value={r.check6hTemp} onChange={e=>chRow(i,"check6hTemp",e.target.value)} style={{...S.input, ...(is6hHigh(r.check6hTemp)?S.warn:{})}} title={HELP.check6hTemp} placeholder="°C"/></td>
                 <td style={S.td}><input value={r.destination} onChange={e=>chRow(i,"destination",e.target.value)} style={S.input} title={HELP.destination} placeholder="Chiller / Freezer"/></td>
                 <td style={S.td}><input value={r.correctiveAction} onChange={e=>chRow(i,"correctiveAction",e.target.value)} style={S.input} title={HELP.correctiveAction} placeholder="If any"/></td>
@@ -219,10 +222,7 @@ export default function CoolingLogInput() {
         </table>
       </div>
 
-      <div style={S.sig}>
-        <div><CheckedByField sig={sig} /></div>
-        <div style={S.sigBox}><label style={S.sigLabel}>Verified by</label><input value={verifiedBy} onChange={e=>setVerifiedBy(e.target.value)} style={S.sigInput} placeholder="Name / Signature"/></div>
-      </div>
+      <SignOffFooter sig={sig} verifiedBy={verifiedBy} setVerifiedBy={setVerifiedBy} />
     </div>
   );
 }

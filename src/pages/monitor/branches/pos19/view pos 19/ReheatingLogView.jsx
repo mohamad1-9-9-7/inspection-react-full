@@ -69,7 +69,7 @@ export default function ReheatingLogView() {
     try { setLoading(true); const res = await fetch(`${API_BASE}/api/reports/${encodeURIComponent(rid)}`,{method:"DELETE"}); if (!res.ok) throw new Error(); alert("✅ Deleted"); invalidateReportDates(TYPE); await fetchAllDates(); setDate(allDates.find(d=>d!==record?.payload?.reportDate)||todayDubai); } catch(e) { alert("❌ Delete failed."); } finally { setLoading(false); }
   }
 
-  function exportJSON() { if (!record) return; const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([JSON.stringify({type:TYPE,payload:record.payload},null,2)],{type:"application/json"})); a.download=`POS19_Reheating_${record?.payload?.reportDate||date}.json`; a.click(); URL.revokeObjectURL(a.href); }
+  function exportJSON() { if (!record) return; const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([JSON.stringify({type:TYPE,payload:record.payload},null,2)],{type:"application/json"})); a.download=`AlWarqaKitchen_Reheating_${record?.payload?.reportDate||date}.json`; a.click(); URL.revokeObjectURL(a.href); }
   async function importJSON(file) { if (!file) return; try { const txt=await file.text(); const parsed=JSON.parse(txt); const payload=parsed?.payload||parsed; if (!payload?.reportDate) throw new Error(); setLoading(true); const res=await fetch(`${API_BASE}/api/reports`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({reporter:"pos19",type:TYPE,payload})}); if (!res.ok) throw new Error(); alert("✅ Imported"); setDate(payload.reportDate); invalidateReportDates(TYPE); await fetchAllDates(); await fetchRecord(payload.reportDate); } catch(e) { alert("❌ Invalid JSON or save failed"); } finally { if (fileInputRef.current) fileInputRef.current.value=""; setLoading(false); } }
 
   async function exportXLSX() {
@@ -80,12 +80,12 @@ export default function ReheatingLogView() {
       const border = {top:{style:"thin",color:{argb:"1F3B70"}},left:{style:"thin",color:{argb:"1F3B70"}},bottom:{style:"thin",color:{argb:"1F3B70"}},right:{style:"thin",color:{argb:"1F3B70"}}};
       const COL_HEADERS = ["Food Item","Batch No","Method","Start Time","Initial °C","End Time","Final °C (≥75)","Destination","Corrective Action"];
       ws.columns = [{width:20},{width:12},{width:14},{width:12},{width:12},{width:12},{width:14},{width:16},{width:22}];
-      ws.mergeCells(1,1,1,COL_HEADERS.length); const r1=ws.getCell(1,1); r1.value=`POS 19 | Reheating Log — ${FORM_REF}`; r1.alignment={horizontal:"center",vertical:"middle"}; r1.font={size:13,bold:true}; r1.fill={type:"pattern",pattern:"solid",fgColor:{argb:"E9F0FF"}}; ws.getRow(1).height=22;
+      ws.mergeCells(1,1,1,COL_HEADERS.length); const r1=ws.getCell(1,1); r1.value=`Al Warqa Kitchen | Reheating Log — ${FORM_REF}`; r1.alignment={horizontal:"center",vertical:"middle"}; r1.font={size:13,bold:true}; r1.fill={type:"pattern",pattern:"solid",fgColor:{argb:"E9F0FF"}}; ws.getRow(1).height=22;
       ws.mergeCells(2,1,2,COL_HEADERS.length); ws.getCell(2,1).value=`Branch: ${BRANCH} | Date: ${safe(p.reportDate)}`; ws.getCell(2,1).alignment={horizontal:"center"}; ws.getRow(2).height=18;
       const hr = ws.getRow(4); hr.values=COL_HEADERS; hr.eachCell(c=>{c.font={bold:true};c.alignment={horizontal:"center",vertical:"middle",wrapText:true};c.fill={type:"pattern",pattern:"solid",fgColor:{argb:"DCE6F1"}};c.border=border;}); hr.height=28;
       let i = 5; rows.forEach(e => { ws.getRow(i).values=[safe(e.foodItem),safe(e.batchNo),safe(e.method),safe(e.startTime),safe(e.initialTemp),safe(e.endTime),safe(e.finalTemp),safe(e.destination),safe(e.correctiveAction)]; ws.getRow(i).eachCell(c=>{c.alignment={horizontal:"center",vertical:"middle",wrapText:true};c.border=border;}); ws.getRow(i).height=20; i++; });
       const buf = await wb.xlsx.writeBuffer({useStyles:true,useSharedStrings:true});
-      const a = document.createElement("a"); a.href=URL.createObjectURL(new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"})); a.download=`POS19_Reheating_${p.reportDate||date}.xlsx`; a.click(); URL.revokeObjectURL(a.href);
+      const a = document.createElement("a"); a.href=URL.createObjectURL(new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"})); a.download=`AlWarqaKitchen_Reheating_${p.reportDate||date}.xlsx`; a.click(); URL.revokeObjectURL(a.href);
     } catch(e) { console.error(e); alert("⚠️ XLSX export failed."); }
   }
 
@@ -93,10 +93,10 @@ export default function ReheatingLogView() {
     if (!reportRef.current) return;
     const node = reportRef.current; const canvas = await html2canvas(node,{scale:2,windowWidth:node.scrollWidth,windowHeight:node.scrollHeight});
     const pdf = new jsPDF("l","pt","a4"); const pageW=pdf.internal.pageSize.getWidth(),pageH=pdf.internal.pageSize.getHeight(),margin=20,headerH=50;
-    const drawH = () => { pdf.setFillColor(233,240,255); pdf.rect(0,0,pageW,headerH,"F"); pdf.setFont("helvetica","bold"); pdf.setFontSize(13); pdf.text(`POS 19 | Reheating Log — ${record?.payload?.reportDate||date}`, pageW/2, 28, {align:"center"}); };
+    const drawH = () => { pdf.setFillColor(233,240,255); pdf.rect(0,0,pageW,headerH,"F"); pdf.setFont("helvetica","bold"); pdf.setFontSize(13); pdf.text(`Al Warqa Kitchen | Reheating Log — ${record?.payload?.reportDate||date}`, pageW/2, 28, {align:"center"}); };
     drawH(); const usableW=pageW-margin*2,ratio=usableW/canvas.width,availH=pageH-(headerH+10)-margin; let y=0;
     while (y<canvas.height) { const sliceH=Math.min(canvas.height-y,availH/ratio); const pc=document.createElement("canvas"); pc.width=canvas.width; pc.height=sliceH; pc.getContext("2d").drawImage(canvas,0,y,canvas.width,sliceH,0,0,canvas.width,sliceH); pdf.addImage(pc.toDataURL("image/png"),"PNG",margin,headerH+10,usableW,sliceH*ratio); y+=sliceH; if(y<canvas.height){pdf.addPage("a4","l");drawH();} }
-    pdf.save(`POS19_Reheating_${record?.payload?.reportDate||date}.pdf`);
+    pdf.save(`AlWarqaKitchen_Reheating_${record?.payload?.reportDate||date}.pdf`);
   }
 
   const grouped = useMemo(()=>{ const out={}; for (const d of allDates) { const [y,m]=d.split("-"); (out[y]||={}); (out[y][m]||=[]).push(d); } for (const y of Object.keys(out)) out[y]=Object.fromEntries(Object.entries(out[y]).sort(([a],[b])=>Number(b)-Number(a)).map(([m,arr])=>[m,arr.sort((a,b)=>b.localeCompare(a))])); return Object.fromEntries(Object.entries(out).sort(([a],[b])=>Number(b)-Number(a))); }, [allDates]);
@@ -107,7 +107,7 @@ export default function ReheatingLogView() {
   return (
     <div style={{ background:"#fff", border:"1px solid #dbe3f4", borderRadius:12, padding:16, color:"#0b1f4d", direction:"ltr" }}>
       <div style={{ display:"flex", alignItems:"center", gap:12, marginBottom:12 }}>
-        <div style={{ fontWeight:800, fontSize:18 }}>Reheating Log — View (POS 19)</div>
+        <div style={{ fontWeight:800, fontSize:18 }}>Reheating Log — View (Al Warqa Kitchen)</div>
         <div style={{ marginInlineStart:"auto", display:"flex", gap:8, flexWrap:"wrap" }}>
           {canEdit("daily") && (
             <button onClick={toggleEdit} style={btn(editing?"#6b7280":"#7c3aed")}>{editing?"Cancel Edit":"Edit"}</button>
@@ -150,7 +150,7 @@ export default function ReheatingLogView() {
                   <div><strong>Branch:</strong> {safe(record.payload?.branch)}</div>
                   <div><strong>Report Date:</strong> {safe(record.payload?.reportDate)}</div>
                   <div><strong>Form Ref:</strong> {FORM_REF}</div>
-                  <div><strong>Section:</strong> {safe(record.payload?.section)}</div>
+                  <div><strong>Section:</strong> Kitchen</div>
                 </div>
 
                 <table style={gridStyle}>

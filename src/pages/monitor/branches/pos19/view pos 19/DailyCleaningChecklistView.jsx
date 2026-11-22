@@ -178,7 +178,7 @@ export default function DailyCleaningChecklistView() {
     if (!record) return;
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([JSON.stringify({type:TYPE,payload:record.payload},null,2)],{type:"application/json"}));
-    a.download = `POS19_DailyCleaning_${record?.payload?.reportDate||date}.json`;
+    a.download = `AlWarqaKitchen_DailyCleaning_${record?.payload?.reportDate||date}.json`;
     a.click(); URL.revokeObjectURL(a.href);
   }
 
@@ -200,7 +200,7 @@ export default function DailyCleaningChecklistView() {
 
       // Title
       ws.mergeCells(1,1,1,lastCol);
-      Object.assign(ws.getCell(1,1), { value:"POS 19 — Daily Cleaning Checklist (Butchery)", alignment:{horizontal:"center",vertical:"middle"}, font:{bold:true,size:14,color:{argb:NAVY}}, fill:{type:"pattern",pattern:"solid",fgColor:{argb:SKY}} });
+      Object.assign(ws.getCell(1,1), { value:"Al Warqa Kitchen — Daily Cleaning Checklist (Butchery)", alignment:{horizontal:"center",vertical:"middle"}, font:{bold:true,size:14,color:{argb:NAVY}}, fill:{type:"pattern",pattern:"solid",fgColor:{argb:SKY}} });
       ws.getRow(1).height = 26;
 
       // Meta
@@ -252,7 +252,7 @@ export default function DailyCleaningChecklistView() {
       ws.getRow(footIdx).height = 20;
 
       const buf = await wb.xlsx.writeBuffer();
-      FileSaver.saveAs(new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}), `POS19_DailyCleaning_${p.reportDate||date}.xlsx`);
+      FileSaver.saveAs(new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}), `AlWarqaKitchen_DailyCleaning_${p.reportDate||date}.xlsx`);
     } catch(e) { console.error(e); alert("⚠️ فشل تصدير XLSX."); }
   }
 
@@ -280,7 +280,7 @@ export default function DailyCleaningChecklistView() {
     const addHeader = () => {
       pdf.setFillColor(30,58,95); pdf.rect(0,0,pageW,headerH,"F");
       pdf.setFont("helvetica","bold"); pdf.setFontSize(15); pdf.setTextColor(255,255,255);
-      pdf.text(`POS 19 | Daily Cleaning Checklist (Butchery) — ${record?.payload?.reportDate||date}`, pageW/2, 30, {align:"center"});
+      pdf.text(`Al Warqa Kitchen | Daily Cleaning Checklist (Butchery) — ${record?.payload?.reportDate||date}`, pageW/2, 30, {align:"center"});
       pdf.setTextColor(0,0,0);
     };
     addHeader();
@@ -294,7 +294,7 @@ export default function DailyCleaningChecklistView() {
       ypx+=sliceH;
       if(ypx<canvas.height){pdf.addPage("a4","l"); addHeader();}
     }
-    pdf.save(`POS19_DailyCleaning_${record?.payload?.reportDate||date}.pdf`);
+    pdf.save(`AlWarqaKitchen_DailyCleaning_${record?.payload?.reportDate||date}.pdf`);
   }
 
   /* ── Grouping ── */
@@ -318,7 +318,7 @@ export default function DailyCleaningChecklistView() {
       <div style={{ background:"linear-gradient(135deg,#f0f9ff 0%,#ecfdf5 100%)", border:"1px solid #bae6fd", padding:"14px 20px", display:"flex", alignItems:"center", gap:12, borderRadius:"12px 12px 0 0", flexWrap:"wrap" }}>
         <div>
           <div style={{ color:C.navy, fontWeight:900, fontSize:17, letterSpacing:.3 }}>Daily Cleaning Checklist (Butchery)</div>
-          <div style={{ color:"#0369a1", fontSize:12, marginTop:2, fontWeight:700 }}>POS 19 — View Mode</div>
+          <div style={{ color:"#0369a1", fontSize:12, marginTop:2, fontWeight:700 }}>Al Warqa Kitchen — View Mode</div>
         </div>
         <div style={{ marginLeft:"auto", display:"flex", gap:7, flexWrap:"wrap", alignItems:"center" }}>
           {canEdit("daily") && (

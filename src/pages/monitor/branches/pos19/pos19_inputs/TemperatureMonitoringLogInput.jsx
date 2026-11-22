@@ -1,19 +1,50 @@
 // src/pages/monitor/branches/pos19/pos19_inputs/TemperatureMonitoringLogInput.jsx
+//
+// Al Warqa Kitchen — coolers & freezer temperature (CCP), in the same design
+// as the butcher shops (POS 10 / 11 / 15): one card per unit with its
+// time-grid, remarks and the integrated product matching.
+//
+//   Units:  Cooler 1 · Cooler 2 · Cooler 3 · Freezer 1
+//   Times:  every 3 hours from 8 AM (8 · 11 · 2 · 5) + closing check 7 PM
+//
+// The product matching (temperature of products inside each unit) replaces
+// the chilled part of the retired "Food Temperature Verification Log".
+//
+// Record shape is now the butchers' "grid" ({ coolers, productVerifications,
+// times }). Days saved before the change ({ entries }) still open in the
+// viewer. Phone readings (QR on each unit) land on the same day record
+// (_shared/branchTempDay + server branch-temp/reading).
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { queuedMessage } from "../../../../../utils/reportOutbox";
 import { getReportRowByDate, payloadOf } from "../../_shared/reportApi";
-import { loadDay, quickIdsOf, saveBranchDay, stripSavedRows, stripSavedValue, isSheetFiled } from "../../_shared/branchTempDay";
+import { loadDay, quickIdsOf, saveBranchDay, stripSavedRows, stripSavedValue, stripSavedList, isSheetFiled } from "../../_shared/branchTempDay";
+import TemperatureMatchingReport, { makePV, countValidMatches, MIN_MATCHES } from "../../_shared/TemperatureMatchingReport";
 import ReportHeader from "../_shared/AlMawashiHeader";
 import useReportDateStatus from "../_shared/useReportDateStatus";
-import { todayDubai, usePos19CheckedBy, CheckedByField } from "../_shared/pos19EntryKit";
+import { todayDubai, usePos19CheckedBy, SignOffFooter } from "../_shared/pos19EntryKit";
 import CalibrationExpiryBadge, { useCalibrations } from "../../../../haccp and iso/Calibration/CalibrationExpiryBadge";
 import { CALIB_LOGS } from "../../../../haccp and iso/Calibration/calibrationLink";
 
+// Calibration records name this site "Motor City" (calibrationLink.js).
 const CALIB_BRANCH = "Motor City";
 
-/* ===== Draft (localStorage) ===== */
-const DRAFT_KEY = "pos19_temperature_monitoring_draft_v2";
+const TYPE     = "pos19_temperature_monitoring";
+const BRANCH   = "POS 19";
+const FORM_REF = "FS-QM/REC/TMP";
+
+/* Every 3 hours from 8 AM, then the closing check — keep in step with
+   qcs/BranchTempQuick.jsx (pos19) and the server's BRANCH_TEMP slots. */
+export const POS19_TIMES = ["8:00 AM", "11:00 AM", "2:00 PM", "5:00 PM", "7:00 PM"];
+const TIMES = [...POS19_TIMES, "Corrective Action"];
+export const POS19_UNITS = ["Cooler 1", "Cooler 2", "Cooler 3", "Freezer 1"];
+const DEFAULT_MATCH_TIME = POS19_TIMES[1];
+
+const isFreezer = (name = "") => /freez/i.test(String(name));
+const blankUnits = () => POS19_UNITS.map((name) => ({ name, temps: {}, remarks: "" }));
+
+/* ===== Draft (localStorage — a cache of unsaved typing only) ===== */
+const DRAFT_KEY = "pos19_temperature_grid_draft_v1";
 const loadDraft = () => {
   try {
     const raw = localStorage.getItem(DRAFT_KEY);
@@ -23,105 +54,70 @@ const loadDraft = () => {
   }
 };
 
-
-const TYPE     = "pos19_temperature_monitoring";
-const BRANCH   = "POS 19";
-const FORM_REF = "FS-HACCP/POS19/TMP/09";
-
-// قراءات يومية — صباح / ظهر / مساء
-const READINGS = [
-  { key: "am", label: "Morning" },
-  { key: "pm", label: "Midday" },
-  { key: "ev", label: "Evening" },
-];
-
-const UNIT_TYPES = [
-  { value: "chiller",  label: "Chiller",  limit: "≤ 5°C" },
-  { value: "freezer",  label: "Freezer",  limit: "≤ -18°C" },
-  { value: "ambient",  label: "Ambient",  limit: "≤ 25°C" },
-];
-
-function emptyRow() {
-  const base = {
-    equipment: "",
-    unitType: "chiller",
-    targetTemp: "≤ 5°C",
-    correctiveAction: "",
-    checkedBy: "",
-  };
-  READINGS.forEach(r => {
-    base[`${r.key}_time`] = "";
-    base[`${r.key}_temp`] = "";
-  });
-  return base;
-}
-
-function btnStyle(bg) {
-  return {
-    background: bg, color: "#fff", border: "none",
-    borderRadius: 10, padding: "10px 14px", fontWeight: 700,
-    cursor: "pointer", boxShadow: "0 4px 12px rgba(0,0,0,.15)",
-  };
-}
-
-function isBreach(unitType, temp) {
-  if (temp === "" || temp === undefined || temp === null) return false;
-  const v = parseFloat(temp);
-  if (isNaN(v)) return false;
-  if (unitType === "chiller")  return v > 5;
-  if (unitType === "freezer")  return v > -18;
-  if (unitType === "ambient")  return v > 25;
-  return false;
+// KPI (coolers only, 0–5°C)
+function calculateKPI(coolers) {
+  const all = [];
+  let out = 0;
+  for (const c of coolers) {
+    if (isFreezer(c.name)) continue;
+    for (const [key, v] of Object.entries(c.temps || {})) {
+      if (key === "Corrective Action") continue;
+      const n = Number(v);
+      if (v !== "" && v != null && !isNaN(n)) {
+        all.push(n);
+        if (n < 0 || n > 5) out += 1;
+      }
+    }
+  }
+  const avg = all.length ? (all.reduce((a, b) => a + b, 0) / all.length).toFixed(2) : "—";
+  const min = all.length ? Math.min(...all) : "—";
+  const max = all.length ? Math.max(...all) : "—";
+  return { avg, min, max, out, count: all.length };
 }
 
 export default function TemperatureMonitoringLogInput() {
   const calibrations = useCalibrations();
-  const [reportDate, setReportDate] = useState(() => {
-    const dft = loadDraft();
-    if (dft.reportDate) return dft.reportDate;
-    return todayDubai();
-  });
-  const [section, setSection]       = useState(() => loadDraft().section || "");
-  const [rows, setRows]             = useState(() => {
+  const [reportDate, setReportDate] = useState(() => loadDraft().reportDate || todayDubai());
+  const [coolers, setCoolers] = useState(() => {
     const d = loadDraft();
-    return Array.isArray(d.rows) && d.rows.length ? d.rows : Array.from({ length: 5 }, () => emptyRow());
+    return Array.isArray(d.coolers) && d.coolers.length ? d.coolers : blankUnits();
+  });
+  const [productVerifications, setProductVerifications] = useState(() => {
+    const d = loadDraft();
+    return Array.isArray(d.productVerifications) ? d.productVerifications : [];
   });
   const [verifiedBy, setVerifiedBy] = useState(() => loadDraft().verifiedBy || "");
-  // Checked by = employee number → name from the Staff Directory (FTR 1 pattern)
+  const [saving, setSaving] = useState(false);
+  const [opMsg, setOpMsg] = useState("");
+
   const sig = usePos19CheckedBy();
   const sigRef = useRef(sig);
   sigRef.current = sig;
-  const [revDate, setRevDate]       = useState(() => loadDraft().revDate || "");
-  const [revNo, setRevNo]           = useState(() => loadDraft().revNo || "");
-  const [saving, setSaving]         = useState(false);
 
-  /* 📱 Phone readings (QR on each unit) land on the day's record, so a date
-     that already has one is OPENED here and saved as an update instead of
-     being refused (_shared/branchTempDay). */
+  /* 📱 Phone readings land on the day's record, so a date that already has
+     one is OPENED here and saved as an update (_shared/branchTempDay). */
   const [editingDay, setEditingDay] = useState(false);
-  const seenRef = useRef(new Set());
-  // The saved record of the date on screen — its values are the server's, not
-  // typed work, so they stay out of the draft and out of the next date.
-  const savedRef = useRef(null);
-  // The day's record holds phone readings only — not filed until the sheet is saved.
   const [phoneOnly, setPhoneOnly] = useState(false);
+  const seenRef = useRef(new Set());
+  const savedRef = useRef(null);
   const dateStatus = useReportDateStatus(TYPE, reportDate, { editing: editingDay });
   const dateNote = phoneOnly
     ? { text: "📱 Phone readings only — this day is NOT filed until you save the sheet", tone: "warn" }
     : dateStatus.note;
+
+  const kpi = useMemo(() => calculateKPI(coolers), [coolers]);
 
   useEffect(() => {
     let stop = false;
     setEditingDay(false);
     setPhoneOnly(false);
     seenRef.current = new Set();
-    // A new date starts from what the user typed, never from the previous
-    // day's saved readings (they used to make an empty day look filled in).
+    // A new date starts from what the user typed, never from the previous day's saved readings.
     const prevDay = savedRef.current;
     savedRef.current = null;
     if (prevDay) {
-      setRows((prev) => stripSavedRows("pos19", prev, prevDay));
-      setSection((prev) => stripSavedValue(prev, prevDay.section));
+      setCoolers((prev) => stripSavedRows("grid", prev, prevDay));
+      setProductVerifications((prev) => stripSavedList(prev, prevDay.productVerifications));
       sigRef.current.reset();
       setVerifiedBy((prev) => stripSavedValue(prev, prevDay.verifiedBy));
     }
@@ -132,11 +128,14 @@ export default function TemperatureMonitoringLogInput() {
         const p = payloadOf(row) || {};
         seenRef.current = quickIdsOf(p);
         savedRef.current = p;
-        setRows((prev) => {
-          const { rows: next } = loadDay("pos19", prev.filter((r) => String(r.equipment || "").trim()), p);
-          return next.length ? next.map((r) => ({ ...emptyRow(), ...r })) : prev;
-        });
-        setSection((prev) => prev || p.section || "");
+        // A day saved in the old layout (entries) has no grid to open.
+        if (Array.isArray(p.coolers) && p.coolers.length) {
+          setCoolers((prev) => {
+            const { rows } = loadDay("grid", prev, p);
+            return rows.length ? rows : prev;
+          });
+        }
+        setProductVerifications((prev) => (prev.length ? prev : Array.isArray(p.productVerifications) ? p.productVerifications : []));
         if (!String(sigRef.current.empNo || "").trim()) sigRef.current.load(p);
         setVerifiedBy((prev) => prev || p.verifiedBy || "");
         setEditingDay(true);
@@ -146,237 +145,172 @@ export default function TemperatureMonitoringLogInput() {
     return () => { stop = true; };
   }, [reportDate]);
 
-  /* ✅ Auto-save draft */
+  /* Draft: only what the user typed (saved values are the server's). */
   useEffect(() => {
     try {
       localStorage.setItem(
         DRAFT_KEY,
         JSON.stringify({
           reportDate,
-          section: stripSavedValue(section, savedRef.current?.section),
-          rows: stripSavedRows("pos19", rows, savedRef.current),
+          coolers: stripSavedRows("grid", coolers, savedRef.current),
+          productVerifications: stripSavedList(productVerifications, savedRef.current?.productVerifications),
           verifiedBy: stripSavedValue(verifiedBy, savedRef.current?.verifiedBy),
-          revDate,
-          revNo,
           ts: Date.now(),
         })
       );
     } catch {}
-  }, [reportDate, section, rows, verifiedBy, revDate, revNo]);
+  }, [reportDate, coolers, productVerifications, verifiedBy]);
 
-  const thCell = {
-    border: "1px solid #1f3b70", padding: "6px 4px",
-    textAlign: "center", whiteSpace: "pre-line",
-    fontWeight: 700, background: "#f5f8ff", color: "#0b1f4d",
-  };
-  const tdCell = {
-    border: "1px solid #1f3b70", padding: "6px 4px",
-    textAlign: "center", verticalAlign: "middle",
-  };
-  const inputStyle = {
-    width: "100%", boxSizing: "border-box",
-    border: "1px solid #c7d2fe", borderRadius: 6,
-    padding: "4px 6px", display: "block", minWidth: 0,
-  };
-
-  function updateRow(idx, key, val) {
-    setRows(prev => {
+  const setTemp = (rowIdx, time, value) => {
+    setCoolers((prev) => {
       const next = [...prev];
-      // إذا تغيّر unitType، حدّث targetTemp تلقائيًا
-      if (key === "unitType") {
-        const found = UNIT_TYPES.find(u => u.value === val);
-        next[idx] = { ...next[idx], [key]: val, targetTemp: found ? found.limit : "" };
-      } else {
-        next[idx] = { ...next[idx], [key]: val };
-      }
+      next[rowIdx] = { ...next[rowIdx], temps: { ...next[rowIdx].temps, [time]: value } };
       return next;
     });
-  }
-  function addRow()    { setRows(prev => [...prev, emptyRow()]); }
-  function removeRow(i){ setRows(prev => prev.filter((_, idx) => idx !== i)); }
-
-  const colDefs = useMemo(() => {
-    const arr = [
-      <col key="equip"  style={{ width: 180 }} />,
-      <col key="type"   style={{ width: 110 }} />,
-      <col key="target" style={{ width: 100 }} />,
-    ];
-    READINGS.forEach((_, i) => {
-      arr.push(<col key={`r${i}time`} style={{ width: 90 }} />);
-      arr.push(<col key={`r${i}temp`} style={{ width: 90 }} />);
+  };
+  const setRemarks = (rowIdx, value) => {
+    setCoolers((prev) => {
+      const next = [...prev];
+      next[rowIdx] = { ...next[rowIdx], remarks: value, temps: { ...next[rowIdx].temps, "Corrective Action": value } };
+      return next;
     });
-    arr.push(<col key="ca"  style={{ width: 200 }} />);
-    arr.push(<col key="del" style={{ width: 70 }} />);
-    return arr;
-  }, []);
+  };
+
+  const addPV = (storageKey) => setProductVerifications((prev) => [...prev, makePV(storageKey, DEFAULT_MATCH_TIME)]);
+  const updatePV = (idx, key, value) =>
+    setProductVerifications((prev) =>
+      prev.map((r, i) => {
+        if (i !== idx) return r;
+        if (key === "__product") return { ...r, productName: value.description, itemCode: value.item_code };
+        return { ...r, [key]: value };
+      })
+    );
+  const removePV = (idx) => setProductVerifications((prev) => prev.filter((_, i) => i !== idx));
 
   async function handleSave() {
-    if (!reportDate) { alert("الرجاء تحديد التاريخ"); return; }
-    const entries = rows.filter(r => r.equipment.trim() !== "");
-    if (!entries.length) { alert("أضف على الأقل صفًا واحدًا"); return; }
-
-    for (const r of entries) {
-      const hasBreach = READINGS.some(rd => isBreach(r.unitType, r[`${rd.key}_temp`]));
-      if (hasBreach && !r.correctiveAction.trim()) {
-        alert("يوجد صف تجاوز درجة الحرارة المحددة بدون Corrective Action.");
+    if (!reportDate) { alert("⚠️ Please choose the report date first."); return; }
+    // An out-of-range reading needs the corrective action in that unit's remarks.
+    for (const c of coolers) {
+      const fz = isFreezer(c.name);
+      const bad = POS19_TIMES.some((t) => {
+        const v = c.temps?.[t];
+        if (v === "" || v == null) return false;
+        const n = Number(v);
+        return Number.isFinite(n) && (fz ? n < -25 || n > -12 : n < 0 || n > 5);
+      });
+      if (bad && !String(c.remarks || "").trim()) {
+        alert(`⚠️ ${c.name}: a reading is out of range — write the corrective action in its remarks.`);
         return;
       }
     }
-
+    const matchCount = countValidMatches(productVerifications);
+    if (matchCount < MIN_MATCHES) {
+      alert(`⚠️ At least ${MIN_MATCHES} product matches (product + temperature) are required before saving. You currently have ${matchCount}.`);
+      return;
+    }
     if (sig.errors.length) { alert("⚠️ " + sig.errors.join("\n")); return; }
-    const signed = sig.fields();
-
     setSaving(true);
-    const payload = {
-      branch: BRANCH, formRef: FORM_REF, classification: "Official",
-      section, reportDate,
-      // rows a phone reading signed keep their own name; the rest follow the sheet's checker
-      entries: entries.map((r) => {
-        const own = String(r.checkedBy || "").trim();
-        const prevSheet = String(savedRef.current?.checkedBy || "").trim();
-        return { ...r, checkedBy: own && own !== prevSheet ? own : signed.checkedBy };
-      }),
-      ...signed, verifiedBy, revDate, revNo,
-      savedAt: Date.now(),
-    };
     try {
-      // Without a connection the report waits on this device and is sent
-      // later (utils/reportOutbox.js).
-      // The day's record is updated when it exists (phone readings merged in).
+      setOpMsg("⏳ Saving...");
+      const payload = {
+        branch: BRANCH,
+        formRef: FORM_REF,
+        layout: "grid",
+        coolers,
+        productVerifications,
+        times: TIMES,
+        reportDate,
+        date: reportDate,
+        ...sig.fields(),
+        verifiedBy,
+        savedAt: Date.now(),
+        unique_key: `${TYPE}_${reportDate}`,
+      };
       const r = await saveBranchDay({
-        shape: "pos19", type: TYPE, reporter: "pos19", reportDate, payload,
-        seenIds: seenRef.current, label: `POS 19 Temperature Monitoring ${reportDate}`,
+        shape: "grid", type: TYPE, reporter: "pos19", reportDate, payload,
+        seenIds: seenRef.current, label: `Al Warqa Kitchen Temperature ${reportDate}`,
       });
       seenRef.current = r.seenIds;
-      savedRef.current = { ...payload, entries: Array.isArray(r.rows) ? r.rows : payload.entries };
-      if (Array.isArray(r.rows)) setRows(r.rows.map((x) => ({ ...emptyRow(), ...x })));
+      savedRef.current = { ...payload, coolers: Array.isArray(r.rows) ? r.rows : payload.coolers };
+      if (Array.isArray(r.rows)) setCoolers(r.rows);
       setEditingDay(true);
       setPhoneOnly(false);
       try { localStorage.removeItem(DRAFT_KEY); } catch {}
-      alert(r.queued ? queuedMessage("ar") : r.updated ? "✅ تم الحفظ — تم تحديث تقرير هذا اليوم." : "✅ تم الحفظ بنجاح!");
+      setOpMsg(r.queued ? queuedMessage("en") : r.updated ? "✅ Saved — the day's report was updated." : "✅ Saved successfully!");
       dateStatus.refresh();
     } catch (e) {
       console.error(e);
-      alert("❌ فشل الحفظ. تحقق من السيرفر أو الشبكة.");
-    } finally { setSaving(false); }
+      setOpMsg(`❌ Failed to save. ${e?.message || ""}`);
+    } finally {
+      setSaving(false);
+      setTimeout(() => setOpMsg(""), 4000);
+    }
   }
 
   return (
-    <div style={{ background:"#fff", border:"1px solid #dbe3f4", borderRadius:12, padding:16, color:"#0b1f4d" }}>
+    <div style={{ background: "linear-gradient(120deg, #f6f8fa 65%, #e0f2fe 100%)", padding: "1.25rem", borderRadius: 14, boxShadow: "0 4px 18px #bae6fd55", color: "#0b1f4d" }}>
       <ReportHeader
-        title="Temperature Monitoring Log"
+        title="Temperature Control Record"
         fields={[
-          { label: "Form Ref", value: FORM_REF },
+          { label: "Document No", value: FORM_REF },
           { label: "Branch", value: BRANCH },
-          { label: "Classification", value: "Official" },
+          { label: "Section", value: "Kitchen" },
           { label: "Report Date", type: "date", value: reportDate, onChange: setReportDate, note: dateNote },
-          { label: "Section", value: section, onChange: setSection, placeholder: "e.g. Butchery" },
         ]}
       />
 
-      {/* Critical info banner */}
-      <div style={{ display:"flex", gap:10, alignItems:"flex-start", padding:"12px 14px", background:"#fffbeb", border:"1px solid #fde68a", borderLeft:"4px solid #f59e0b", borderRadius:8, color:"#78350f", fontSize:13, lineHeight:1.5, marginBottom:12 }}>
-        <div style={{ fontSize:18, lineHeight:1 }}>⚠️</div>
-        <div><strong>Critical Limit (CCP):</strong> Chiller <b>≤ 5°C</b> &nbsp;|&nbsp; Freezer <b>≤ -18°C</b> &nbsp;|&nbsp; Ambient store <b>≤ 25°C</b>. Check temperatures <b>at least twice per day</b> (morning &amp; evening). Out-of-limit readings require immediate corrective action — evaluate food safety, relocate stock, and call maintenance.</div>
+      <div style={band2}>TEMPERATURE CONTROL CHECKLIST (CCP) — COOLERS & FREEZER</div>
+
+      <div style={{ margin: "8px 0 10px", display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+        <Link to="/monitor/branch-temp/pos19" style={{ background: "#2563eb", color: "#fff", borderRadius: 8, padding: "6px 12px", fontWeight: 800, textDecoration: "none" }}>📱 Phone entry & QR</Link>
+        <span style={{ fontSize: 12, fontWeight: 700, color: "#475569" }}>
+          Readings: {POS19_TIMES.join(" · ")}
+        </span>
       </div>
 
-      {/* Limits strip */}
-      <div style={{ border:"1px solid #1f3b70", borderBottom:"none" }}>
-        <div style={{ ...thCell, background:"#e9f0ff" }}>
-          Critical Limits: Chiller ≤ 5°C &nbsp;|&nbsp; Freezer ≤ -18°C &nbsp;|&nbsp; Ambient ≤ 25°C
-        </div>
+      <div style={rulesBox}>
+        <div>1. Coolers: <b>0°C to 5°C</b> — a reading above +5°C needs corrective action.</div>
+        <div>2. Freezer: <b>-25°C to -12°C</b>.</div>
+        <div>3. Check every 3 hours from 8:00 AM, and once more at closing (7:00 PM).</div>
+        <div style={{ marginTop: 6 }}><b>Product matching:</b> probe at least {MIN_MATCHES} products stored in the units (chilled 0–5°C, frozen ≤ -18°C).</div>
+        <div style={{ marginTop: 6 }}><b>Corrective action:</b> move the food to another unit, call maintenance, and assess the food's safety before use.</div>
       </div>
 
-      {/* Table */}
-      <div style={{ overflowX:"auto" }}>
-        <table style={{ width:"100%", borderCollapse:"collapse", tableLayout:"fixed", fontSize:12 }}>
-          <colgroup>{colDefs}</colgroup>
-          <thead>
-            <tr>
-              <th style={thCell} rowSpan={2}>Equipment /{ "\n"}Location</th>
-              <th style={thCell} rowSpan={2}>Unit{"\n"}Type</th>
-              <th style={thCell} rowSpan={2}>Target{"\n"}Temp</th>
-              {READINGS.map(r => <th key={r.key} style={thCell} colSpan={2}>{r.label}</th>)}
-              <th style={thCell} rowSpan={2}>Corrective{"\n"}Action</th>
-              <th style={thCell} rowSpan={2}>—</th>
-            </tr>
-            <tr>
-              {READINGS.map(r => (
-                <React.Fragment key={r.key}>
-                  <th style={thCell}>Time</th>
-                  <th style={thCell}>Temp (°C)</th>
-                </React.Fragment>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r, i) => (
-              <tr key={i}>
-                <td style={tdCell}>
-                  <input type="text" value={r.equipment} onChange={e=>updateRow(i,"equipment",e.target.value)} style={inputStyle} placeholder="e.g., Chiller 1" />
-                  {String(r.equipment || "").trim() && (
-                    <div style={{ marginTop: 4 }}>
-                      <CalibrationExpiryBadge
-                        records={calibrations}
-                        branch={CALIB_BRANCH}
-                        log={CALIB_LOGS[CALIB_BRANCH].log}
-                        unitKey={r.equipment.trim()}
-                        label={r.equipment.trim()}
-                        style={{ whiteSpace: "normal" }}
-                      />
-                    </div>
-                  )}
-                </td>
-                <td style={tdCell}>
-                  <select value={r.unitType} onChange={e=>updateRow(i,"unitType",e.target.value)} style={inputStyle}>
-                    {UNIT_TYPES.map(u => <option key={u.value} value={u.value}>{u.label}</option>)}
-                  </select>
-                </td>
-                <td style={tdCell}><input type="text" value={r.targetTemp} onChange={e=>updateRow(i,"targetTemp",e.target.value)} style={inputStyle} /></td>
-                {READINGS.map(rd => {
-                  const breach = isBreach(r.unitType, r[`${rd.key}_temp`]);
-                  return (
-                    <React.Fragment key={rd.key}>
-                      <td style={tdCell}><input type="time" value={r[`${rd.key}_time`]} onChange={e=>updateRow(i,`${rd.key}_time`,e.target.value)} style={inputStyle} /></td>
-                      <td style={{ ...tdCell, background: breach ? "#fde8e8" : "" }}>
-                        <input type="number" step="0.1" value={r[`${rd.key}_temp`]} onChange={e=>updateRow(i,`${rd.key}_temp`,e.target.value)} style={{ ...inputStyle, background: breach ? "#fde8e8" : "#fff" }} placeholder="°C" />
-                      </td>
-                    </React.Fragment>
-                  );
-                })}
-                <td style={tdCell}><input type="text" value={r.correctiveAction} onChange={e=>updateRow(i,"correctiveAction",e.target.value)} style={inputStyle} placeholder="Action (if any)" /></td>
-                <td style={tdCell}><button onClick={()=>removeRow(i)} style={btnStyle("#dc2626")}>Del</button></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div style={{ marginTop: 6 }}>
+        <h4 style={{ color: "#0369a1", margin: "0 0 4px", fontWeight: 900, textAlign: "center" }}>Temperatures & Product Matching</h4>
+        <TemperatureMatchingReport
+          units={coolers}
+          unitBadge={(unit) => (
+            <CalibrationExpiryBadge records={calibrations} branch={CALIB_BRANCH} log={CALIB_LOGS[CALIB_BRANCH].log} unitKey={unit?.name} label={unit?.name} />
+          )}
+          times={POS19_TIMES}
+          productVerifications={productVerifications}
+          onTemp={setTemp}
+          onRemarks={setRemarks}
+          onAddPV={addPV}
+          onUpdatePV={updatePV}
+          onRemovePV={removePV}
+        />
       </div>
 
-      {/* Controls */}
-      <div style={{ display:"flex", gap:8, marginTop:12, flexWrap:"wrap" }}>
-        <Link to="/monitor/branch-temp/pos19" style={{ ...btnStyle("#1d4ed8"), textDecoration: "none" }}>📱 Phone entry & QR</Link>
-        <button onClick={addRow}      style={btnStyle("#0ea5e9")}>+ Add Row</button>
-        <button onClick={handleSave} disabled={saving || dateStatus.blocked} style={btnStyle("#2563eb")}>
-          {saving ? "Saving…" : dateStatus.blocked ? "🔒 محفوظ مسبقاً" : "Save Temperature Log"}
+      <div style={{ marginTop: 12, fontWeight: 700 }}>
+        KPI — Avg: {kpi.avg}°C | Min: {kpi.min}°C | Max: {kpi.max}°C | Out-of-range: {kpi.out}
+        <span style={{ marginInlineStart: 10, fontWeight: 600, color: "#374151" }}>(Coolers only)</span>
+      </div>
+
+      <SignOffFooter sig={sig} verifiedBy={verifiedBy} setVerifiedBy={setVerifiedBy} />
+
+      <div style={{ display: "flex", gap: 10, marginTop: 14, alignItems: "center", flexWrap: "wrap" }}>
+        <button onClick={handleSave} disabled={saving || dateStatus.blocked} style={saveBtn}>
+          {saving ? "Saving…" : editingDay ? "💾 Update the day's sheet" : "💾 Save to Server"}
         </button>
-      </div>
-
-      {/* Footer */}
-      <div style={{ marginTop:16 }}><CheckedByField sig={sig} /></div>
-      <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:12, marginTop:12, alignItems:"center", fontSize:12 }}>
-        <div style={{ display:"flex", alignItems:"center", gap:8 }}>
-          <span>Verified by:</span>
-          <input value={verifiedBy} onChange={e=>setVerifiedBy(e.target.value)} style={inputStyle} />
-        </div>
-        <div style={{ display:"flex", alignItems:"center", gap:8 }}>
-          <span>Rev. Date:</span>
-          <input value={revDate} onChange={e=>setRevDate(e.target.value)} style={inputStyle} placeholder="YYYY-MM-DD" />
-        </div>
-        <div style={{ display:"flex", alignItems:"center", gap:8 }}>
-          <span>Rev. No:</span>
-          <input value={revNo} onChange={e=>setRevNo(e.target.value)} style={inputStyle} />
-        </div>
+        {opMsg && <span style={{ fontWeight: 700, color: opMsg.startsWith("❌") ? "#b91c1c" : "#065f46" }}>{opMsg}</span>}
       </div>
     </div>
   );
 }
+
+/* ==== Styles ==== */
+const band2 = { width: "100%", textAlign: "center", background: "#dde3e9", color: "#2c3e50", fontWeight: 700, padding: "6px 4px", border: "1px solid #9aa4ae", marginBottom: 8, boxSizing: "border-box" };
+const rulesBox = { border: "1px solid #9aa4ae", background: "#f1f5f9", padding: "8px 10px", fontSize: "0.92rem", marginBottom: 10 };
+const saveBtn = { background: "linear-gradient(180deg,#10b981,#059669)", color: "#fff", border: "none", padding: "10px 18px", borderRadius: 10, cursor: "pointer", fontWeight: 800, fontSize: "0.95rem", boxShadow: "0 6px 14px rgba(16,185,129,.3)" };

@@ -1,245 +1,220 @@
-// src/pages/monitor/branches/pos19/pos19_views/TemperatureMonitoringLogView.jsx
+// src/pages/monitor/branches/pos19/view pos 19/TemperatureMonitoringLogView.jsx
+// Al Warqa Kitchen — coolers & freezer temperature, viewer.
+// Same design as the butcher shops' viewer (POS 15): date tree + unit cards
+// with product matching. Days saved before Nov 2026 (payload.entries, morning
+// / midday / evening) are shown in their original table.
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import html2canvas from "html2canvas";
-import jsPDF from "jspdf";
-import ReportHeader from "../_shared/ReportHeader";
-import API_BASE from "../../../../../config/api";
-import { listReportDates, getReportByDate, invalidateReportDates } from "../_shared/reportsApi";
 import SignatureName from "../../../../shared/SignatureName";
-import { canEdit, canDelete } from "../../../../../utils/perms";
-import { colorBtn, useRevealDate } from "../_shared/viewUi";
+import API_BASE from "../../../../../config/api";
+import { canDelete } from "../../../../../utils/perms";
+import TemperatureMatchingReport from "../../_shared/TemperatureMatchingReport";
+import { formatDMY, IsoShell, ISO_UI, DateTreeSidebar, SidebarLayout, EmptyState } from "../../_shared/branchViewKit";
+import { listReportDates, getReportById, getReportRowByDate, reportId, reportDateOf, payloadOf } from "../../_shared/reportApi";
+import { escapeHtml } from "../../../../../utils/escapeHtml";
 
+const TYPE = "pos19_temperature_monitoring";
+const DEFAULT_TIMES = ["8:00 AM", "11:00 AM", "2:00 PM", "5:00 PM", "7:00 PM"];
+const LEGACY_READINGS = [{ key: "am", label: "Morning" }, { key: "pm", label: "Midday" }, { key: "ev", label: "Evening" }];
+const isFreezer = (name = "") => /freez/i.test(String(name));
 
-const TYPE     = "pos19_temperature_monitoring";
-const BRANCH   = "POS 19";
-const FORM_REF = "FS-HACCP/POS19/TMP/09";
-
-const READINGS   = [{ key:"am", label:"Morning" },{ key:"pm", label:"Midday" },{ key:"ev", label:"Evening" }];
-const UNIT_TYPES = [{ value:"chiller", label:"Chiller", limit:"≤ 5°C" },{ value:"freezer", label:"Freezer", limit:"≤ -18°C" },{ value:"ambient", label:"Ambient", limit:"≤ 25°C" }];
-
-const safe = (v) => v ?? "";
-const getId = (r) => r?.id || r?._id || r?.payload?.id || r?.payload?._id;
-const btn = (bg) => colorBtn(bg);
-const formatDMY = (iso) => { if(!iso)return iso; const[y,m,d]=iso.split("-"); return `${d}/${m}/${y}`; };
-const isFilledRow = (r={}) => Object.values(r).some(v=>String(v??"").trim()!=="");
-
-function isBreach(unitType,temp){
-  if(temp===""||temp===undefined||temp===null)return false;
-  const v=parseFloat(temp);if(isNaN(v))return false;
-  if(unitType==="chiller")return v>5;if(unitType==="freezer")return v>-18;if(unitType==="ambient")return v>25;return false;
+function calculateKPI(coolers = []) {
+  const all = [];
+  let out = 0;
+  for (const c of coolers) {
+    if (isFreezer(c.name)) continue;
+    for (const [key, v] of Object.entries(c.temps || {})) {
+      if (key === "Corrective Action") continue;
+      const n = Number(v);
+      if (v !== "" && v != null && !isNaN(n)) { all.push(n); if (n < 0 || n > 5) out++; }
+    }
+  }
+  return {
+    avg: all.length ? (all.reduce((a, b) => a + b, 0) / all.length).toFixed(2) : "—",
+    min: all.length ? Math.min(...all) : "—",
+    max: all.length ? Math.max(...all) : "—",
+    out,
+  };
 }
 
-function emptyRow(){
-  const base={equipment:"",unitType:"chiller",targetTemp:"≤ 5°C",correctiveAction:"",checkedBy:""};
-  READINGS.forEach(r=>{base[`${r.key}_time`]="";base[`${r.key}_temp`]="";});
-  return base;
+function normISO(dateStr) {
+  const m = String(dateStr || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return m ? `${m[1]}-${m[2]}-${m[3]}` : null;
 }
 
 export default function TemperatureMonitoringLogView() {
-  const reportRef    = useRef(null);
-  const fileInputRef = useRef(null);
-  const todayDubai   = useMemo(()=>{ try{return new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Dubai"});}catch{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;} },[]);
+  const [index, setIndex] = useState([]);
+  const [selected, setSelected] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [loadingReport, setLoadingReport] = useState(false);
+  const sheetRef = useRef(null);
 
-  const [date,setDate]                     = useState(todayDubai);
-  const [loading,setLoading]               = useState(false);
-  const [err,setErr]                       = useState("");
-  const [record,setRecord]                 = useState(null);
-  const [editRows,setEditRows]             = useState([]);
-  const [editing,setEditing]               = useState(false);
-  const [allDates,setAllDates]             = useState([]);
-  const [expandedYears,setExpandedYears]   = useState({});
-  const [expandedMonths,setExpandedMonths] = useState({});
-  useRevealDate(date, setExpandedYears, setExpandedMonths);
+  async function load() {
+    setLoading(true);
+    try {
+      const rows = await listReportDates(TYPE);
+      setIndex(rows);
+      setSelected(null);
+    } finally {
+      setLoading(false);
+    }
+  }
+  useEffect(() => { load(); }, []);
 
-  const thCell = {border:"1px solid #1f3b70",padding:"6px 4px",textAlign:"center",whiteSpace:"pre-line",fontWeight:700,background:"#f5f8ff",color:"#0b1f4d"};
-  const tdCell = {border:"1px solid #1f3b70",padding:"6px 4px",textAlign:"center",verticalAlign:"middle"};
-  const inputStyle = {width:"100%",border:"1px solid #c7d2fe",borderRadius:6,padding:"4px 6px"};
-
-  async function fetchAllDates(){
-    try{const uniq = await listReportDates(TYPE);
-    setAllDates(uniq);
-    // Tree stays collapsed by default.
-    if(!uniq.includes(date)&&uniq.length)setDate(uniq[0]);}catch(e){console.warn(e);}
+  async function openRow(row) {
+    setLoadingReport(true);
+    try {
+      const id = reportId(row);
+      let full = id ? await getReportById(id) : null;
+      if (!full) full = await getReportRowByDate(TYPE, reportDateOf(row));
+      setSelected(full);
+    } finally {
+      setLoadingReport(false);
+    }
   }
 
-  async function fetchRecord(d=date){
-    setLoading(true);setErr("");setRecord(null);setEditRows([]);
-    try{const match = await getReportByDate(TYPE, d);setRecord(match);
-    const rows=match?.payload?.entries??[];setEditRows(rows.length?JSON.parse(JSON.stringify(rows)):[emptyRow()]);setEditing(false);}
-    catch(e){console.error(e);setErr("Failed to fetch data.");}finally{setLoading(false);}
+  const treeItems = useMemo(() => {
+    const byDate = new Map();
+    for (const r of index) {
+      const iso = normISO(reportDateOf(r));
+      if (!iso) continue;
+      const prev = byDate.get(iso);
+      if (!prev || Number(reportId(r)) > Number(reportId(prev))) byDate.set(iso, r);
+    }
+    return Array.from(byDate.entries())
+      .map(([iso, r]) => ({ key: reportId(r) || iso, dateISO: iso, label: formatDMY(iso), data: r }))
+      .sort((a, b) => String(b.dateISO).localeCompare(String(a.dateISO)));
+  }, [index]);
+
+  const selectedKey = selected ? reportId(selected) || normISO(reportDateOf(selected)) || "" : "";
+
+  function exportPDF() {
+    if (!sheetRef.current || !selected) return;
+    const d = payloadOf(selected)?.reportDate || "";
+    const CSS = `@page { size: A4 landscape; margin: 10mm; }
+      * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+      body { margin:0; font-family: Inter, Arial, sans-serif; color:#0f172a; }
+      table { border-collapse: collapse; width:100%; } th, td { border:1.5px solid #94a3b8; padding:6px; font-size:12px; }`;
+    const w = window.open("", "_blank");
+    if (!w) return;
+    w.document.open();
+    w.document.write(`<html><head><meta charset="utf-8"/><title>Al Warqa Kitchen Temperature - ${escapeHtml(d)}</title><style>${CSS}</style></head><body>${sheetRef.current.outerHTML}</body></html>`);
+    w.document.close();
+    setTimeout(() => { w.focus(); w.print(); }, 100);
   }
 
-  useEffect(()=>{fetchAllDates();},[]);useEffect(()=>{if(date)fetchRecord(date);},[date]);
-
-
-  function toggleEdit(){
-    if(editing){const rows=record?.payload?.entries??[];setEditRows(rows.length?JSON.parse(JSON.stringify(rows)):[emptyRow()]);setEditing(false);return;}
-    setEditing(true);
+  async function handleDelete() {
+    if (!selected) return;
+    const rid = reportId(selected);
+    if (!rid) return alert("⚠️ Missing report ID.");
+    if (!window.confirm("Delete this report permanently?")) return;
+    try {
+      const res = await fetch(`${API_BASE}/api/reports/${encodeURIComponent(rid)}`, { method: "DELETE" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      setIndex((prev) => prev.filter((r) => String(reportId(r)) !== String(rid)));
+      setSelected(null);
+    } catch (e) {
+      alert("Failed to delete: " + (e?.message || String(e)));
+    }
   }
-
-  function upd(i,key,val){setEditRows(p=>{const n=[...p];if(key==="unitType"){const found=UNIT_TYPES.find(u=>u.value===val);n[i]={...n[i],[key]:val,targetTemp:found?found.limit:""};}else{n[i]={...n[i],[key]:val};}return n;});}
-  function addRow(){setEditRows(p=>[...p,emptyRow()]);}
-  function delRow(i){setEditRows(p=>p.length===1?p:p.filter((_,idx)=>idx!==i));}
-
-  async function saveEdit(){
-    if(!record)return;
-    const rid=getId(record);const cleaned=editRows.filter(isFilledRow);
-    for(const r of cleaned){const hasBreach=READINGS.some(rd=>isBreach(r.unitType,r[`${rd.key}_temp`]));if(hasBreach&&!String(r.correctiveAction||"").trim()){alert("يوجد صف تجاوز درجة الحرارة بدون Corrective Action.");return;}}
-    const payload={...(record?.payload||{}),branch:BRANCH,reportDate:record?.payload?.reportDate,entries:cleaned,savedAt:Date.now()};
-    try{setLoading(true);const r = await fetch(rid ? `${API_BASE}/api/reports/${encodeURIComponent(rid)}` : `${API_BASE}/api/reports`, { method: rid ? "PUT" : "POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({reporter:"pos19",type:TYPE,payload})});if(!r.ok)throw new Error();alert("✅ Changes saved");setEditing(false);await fetchRecord(payload.reportDate);invalidateReportDates(TYPE); await fetchAllDates();}
-    catch(e){console.error(e);alert("❌ Saving failed.");}finally{setLoading(false);}
-  }
-
-  async function handleDelete(){
-    if(!record)return;if(!window.confirm("Are you sure?"))return;
-    const rid=getId(record);if(!rid)return alert("⚠️ Missing id.");
-    try{setLoading(true);const res=await fetch(`${API_BASE}/api/reports/${encodeURIComponent(rid)}`,{method:"DELETE"});if(!res.ok)throw new Error();alert("✅ Deleted");invalidateReportDates(TYPE); await fetchAllDates();setDate(allDates.find(d=>d!==record?.payload?.reportDate)||todayDubai);}
-    catch(e){alert("❌ Delete failed.");}finally{setLoading(false);}
-  }
-
-  function exportJSON(){if(!record)return;const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify({type:TYPE,payload:record.payload},null,2)],{type:"application/json"}));a.download=`POS19_TempMonitoring_${record?.payload?.reportDate||date}.json`;a.click();URL.revokeObjectURL(a.href);}
-
-  async function exportXLSX(){
-    try{
-      const ExcelJS=(await import("exceljs")).default||(await import("exceljs"));
-      const p=record?.payload||{};const rows=(p.entries||[]).filter(isFilledRow);
-      const wb=new ExcelJS.Workbook();const ws=wb.addWorksheet("TempMonitoring");
-      const border={top:{style:"thin",color:{argb:"1F3B70"}},left:{style:"thin",color:{argb:"1F3B70"}},bottom:{style:"thin",color:{argb:"1F3B70"}},right:{style:"thin",color:{argb:"1F3B70"}}};
-      const COL_HEADERS=["Equipment / Location","Unit Type","Target Temp",...READINGS.flatMap(r=>[`${r.label} Time`,`${r.label} °C`]),"Corrective Action","Checked by"];
-      ws.columns=[{width:22},{width:12},{width:12},...READINGS.flatMap(()=>[{width:10},{width:12}]),{width:28},{width:16}];
-      ws.mergeCells(1,1,1,COL_HEADERS.length);const r1=ws.getCell(1,1);r1.value=`POS 19 | Temperature Monitoring Log — ${FORM_REF}`;r1.alignment={horizontal:"center",vertical:"middle"};r1.font={size:13,bold:true};r1.fill={type:"pattern",pattern:"solid",fgColor:{argb:"E9F0FF"}};ws.getRow(1).height=22;
-      ws.mergeCells(2,1,2,COL_HEADERS.length);ws.getCell(2,1).value=`Branch: ${BRANCH} | Date: ${safe(p.reportDate)} | Critical Limits: Chiller ≤5°C | Freezer ≤-18°C | Ambient ≤25°C`;ws.getCell(2,1).alignment={horizontal:"center"};ws.getRow(2).height=18;
-      const hr=ws.getRow(4);hr.values=COL_HEADERS;hr.eachCell(cell=>{cell.font={bold:true};cell.alignment={horizontal:"center",vertical:"middle",wrapText:true};cell.fill={type:"pattern",pattern:"solid",fgColor:{argb:"DCE6F1"}};cell.border=border;});hr.height=28;
-      let rIdx=5;rows.forEach(e=>{
-        ws.getRow(rIdx).values=[safe(e.equipment),safe(e.unitType),safe(e.targetTemp),...READINGS.flatMap(rd=>[safe(e[`${rd.key}_time`]),safe(e[`${rd.key}_temp`])]),safe(e.correctiveAction),safe(e.checkedBy)];
-        ws.getRow(rIdx).eachCell(cell=>{cell.alignment={horizontal:"center",vertical:"middle",wrapText:true};cell.border=border;});ws.getRow(rIdx).height=20;rIdx++;
-      });
-      rIdx+=1;[["Checked by:",p.checkedBy||""],["Verified by:",p.verifiedBy||""],["Rev.Date:",p.revDate||""],["Rev.No:",p.revNo||""]].forEach(([label,val],i)=>{const c=i*2+1;const lc=ws.getCell(rIdx,c);const vc=ws.getCell(rIdx,c+1);lc.value=label;lc.font={bold:true};vc.value=val;lc.border=vc.border=border;});
-      const buf=await wb.xlsx.writeBuffer({useStyles:true,useSharedStrings:true});const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));a.download=`POS19_TempMonitoring_${p.reportDate||date}.xlsx`;a.click();URL.revokeObjectURL(a.href);
-    }catch(e){console.error(e);alert("⚠️ XLSX export failed.");}
-  }
-
-  async function exportPDF(){
-    if(!reportRef.current)return;const node=reportRef.current;const canvas=await html2canvas(node,{scale:2,windowWidth:node.scrollWidth,windowHeight:node.scrollHeight});
-    const pdf=new jsPDF("l","pt","a4");const pageW=pdf.internal.pageSize.getWidth(),pageH=pdf.internal.pageSize.getHeight(),margin=20,headerH=50;
-    const drawH=()=>{pdf.setFillColor(233,240,255);pdf.rect(0,0,pageW,headerH,"F");pdf.setFont("helvetica","bold");pdf.setFontSize(13);pdf.text(`POS 19 | Temperature Monitoring Log — ${record?.payload?.reportDate||date}`,pageW/2,28,{align:"center"});};
-    drawH();const usableW=pageW-margin*2,ratio=usableW/canvas.width,availH=pageH-(headerH+10)-margin;let ypx=0;
-    while(ypx<canvas.height){const sliceH=Math.min(canvas.height-ypx,availH/ratio);const pc=document.createElement("canvas");pc.width=canvas.width;pc.height=sliceH;pc.getContext("2d").drawImage(canvas,0,ypx,canvas.width,sliceH,0,0,canvas.width,sliceH);pdf.addImage(pc.toDataURL("image/png"),"PNG",margin,headerH+10,usableW,sliceH*ratio);ypx+=sliceH;if(ypx<canvas.height){pdf.addPage("a4","l");drawH();}}
-    pdf.save(`POS19_TempMonitoring_${record?.payload?.reportDate||date}.pdf`);
-  }
-
-  async function importJSON(file){if(!file)return;try{const payload=JSON.parse(await file.text())?.payload||JSON.parse(await file.text());if(!payload?.reportDate)throw new Error();setLoading(true);const res=await fetch(`${API_BASE}/api/reports`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({reporter:"pos19",type:TYPE,payload})});if(!res.ok)throw new Error();alert("✅ Imported");setDate(payload.reportDate);invalidateReportDates(TYPE); await fetchAllDates();await fetchRecord(payload.reportDate);}catch(e){console.error(e);alert("❌ Invalid JSON or save failed");}finally{if(fileInputRef.current)fileInputRef.current.value="";setLoading(false);}}
-
-  const grouped=useMemo(()=>{const out={};for(const d of allDates){const[y,m]=d.split("-");(out[y]||={}); (out[y][m]||=[]).push(d);}for(const y of Object.keys(out))out[y]=Object.fromEntries(Object.entries(out[y]).sort(([a],[b])=>Number(b)-Number(a)).map(([m,arr])=>[m,arr.sort((a,b)=>b.localeCompare(a))]));return Object.fromEntries(Object.entries(out).sort(([a],[b])=>Number(b)-Number(a)));}, [allDates]);
-  const toggleYear=(y)=>setExpandedYears(p=>({...p,[y]:!p[y]}));const toggleMonth=(y,m)=>setExpandedMonths(p=>({...p,[`${y}-${m}`]:!p[`${y}-${m}`]}));
-  const rows=record?.payload?.entries||[];
 
   return (
-    <div style={{background:"#fff",border:"1px solid #dbe3f4",borderRadius:12,padding:16,color:"#0b1f4d",direction:"ltr"}}>
-      <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:12}}>
-        <div style={{fontWeight:800,fontSize:18}}>Temperature Monitoring Log — View (POS 19)</div>
-        <div style={{marginInlineStart:"auto",display:"flex",gap:8,flexWrap:"wrap"}}>
-          {canEdit("daily") && (
-            <button onClick={toggleEdit} style={btn(editing?"#6b7280":"#7c3aed")}>{editing?"Cancel Edit":"Edit"}</button>
-          )}
-          {editing&&<><button onClick={addRow} style={btn("#0ea5e9")}>+ Row</button><button onClick={saveEdit} style={btn("#10b981")}>Save Changes</button></>}
-          {canDelete("daily") && (
-            <button onClick={handleDelete} style={btn("#dc2626")} data-delete-action="true">Delete</button>
-          )}
-          <button onClick={exportXLSX} disabled={!rows.filter(isFilledRow).length} style={btn("#0ea5e9")}>Export XLSX</button>
-          <button onClick={exportJSON} disabled={!record} style={btn("#0284c7")}>Export JSON</button>
-          <button onClick={exportPDF} style={btn("#374151")}>Export PDF</button>
-          <label style={{...btn("#059669"),display:"inline-block"}}>Import JSON<input ref={fileInputRef} type="file" accept="application/json" onChange={e=>importJSON(e.target.files?.[0])} style={{display:"none"}}/></label>
-        </div>
-      </div>
-      <div style={{display:"grid",gridTemplateColumns:"280px minmax(0, 1fr)",gap:12}}>
-        <div style={{border:"1px solid #e5e7eb",borderRadius:10,padding:10,background:"#fafafa"}}>
-          <div style={{fontWeight:800,marginBottom:8}}>📅 Date Tree</div>
-          <div style={{maxHeight:380,overflowY:"auto"}}>
-            {Object.keys(grouped).length?Object.entries(grouped).sort(([a], [b]) => String(b).localeCompare(String(a))).map(([year,months])=>{const yOpen=!!expandedYears[year];return(<div key={year} style={{marginBottom:8}}>
-              <button onClick={()=>toggleYear(year)} style={{display:"flex",alignItems:"center",justifyContent:"space-between",width:"100%",padding:"6px 10px",borderRadius:8,border:"1px solid #d1d5db",background:"#fff",cursor:"pointer",fontWeight:800}}><span>Year {year}</span><span>{yOpen?"▾":"▸"}</span></button>
-              {yOpen&&Object.entries(months).sort(([a], [b]) => String(b).localeCompare(String(a))).map(([month,days])=>{const key=`${year}-${month}`;const mOpen=!!expandedMonths[key];return(<div key={key} style={{marginTop:6,marginLeft:8}}>
-                <button onClick={()=>toggleMonth(year,month)} style={{display:"flex",alignItems:"center",justifyContent:"space-between",width:"100%",padding:"6px 10px",borderRadius:8,border:"1px solid #e5e7eb",background:"#fff",cursor:"pointer",fontWeight:700}}><span>Month {month}</span><span>{mOpen?"▾":"▸"}</span></button>
-                {mOpen&&<ul style={{listStyle:"none",padding:"6px 2px 0 2px",margin:0}}>{days.map(d=>(<li key={d} style={{marginBottom:6}}><button onClick={()=>setDate(d)} style={{width:"100%",textAlign:"left",padding:"8px 10px",borderRadius:8,border:"1px solid #d1d5db",background:d===date?"#2563eb":"#fff",color:d===date?"#fff":"#111827",fontWeight:700,cursor:"pointer"}}>{formatDMY(d)}</button></li>))}</ul>}
-              </div>);})}
-            </div>);}):<div style={{color:"#6b7280"}}>No available dates.</div>}
+    <IsoShell
+      icon="🌡️"
+      title="Temperature Control Record — Al Warqa Kitchen"
+      subtitle="Coolers & freezer — readings and product matching"
+      actions={
+        <>
+          <button onClick={load} style={ISO_UI.btn("violet")}>Refresh</button>
+          <button onClick={exportPDF} style={ISO_UI.btn("secondary", !selected)} disabled={!selected}>Export PDF</button>
+          {canDelete("daily") && <button onClick={handleDelete} style={ISO_UI.btn("danger", !selected)} disabled={!selected} data-delete-action="true">Delete</button>}
+        </>
+      }
+    >
+      <SidebarLayout
+        sidebarWidth={300}
+        sidebar={<DateTreeSidebar items={treeItems} activeKey={selectedKey} onPick={(it) => openRow(it.data)} loading={loading && !index.length} />}
+      >
+        {(loading || loadingReport) && <p>Loading…</p>}
+        {!loading && !loadingReport && !selected && <EmptyState text="No report selected" />}
+        {!loadingReport && selected && (
+          <div style={{ overflowX: "auto" }}>
+            <ReportSheet ref={sheetRef} data={payloadOf(selected) || {}} />
           </div>
-        </div>
-        <div>
-          {loading&&<p>Loading…</p>}{err&&<p style={{color:"#b91c1c"}}>{err}</p>}
-          {!loading&&!err&&!record&&<div style={{padding:12,border:"1px dashed #9ca3af",borderRadius:8,textAlign:"center"}}>No report for this date.</div>}
-          {record&&(<div ref={reportRef}>
-            <ReportHeader
-              title="Temperature Monitoring Log"
-              fields={[
-                { label: "Report Date", value: safe(record.payload?.reportDate) },
-                { label: "Branch",      value: safe(record.payload?.branch) },
-                { label: "Form Ref",    value: FORM_REF },
-                { label: "Section",     value: safe(record.payload?.section) },
-              ]}
-            />
-            <div style={{border:"1px solid #1f3b70",borderBottom:"none"}}><div style={{...thCell,background:"#e9f0ff"}}>Critical Limits: Chiller ≤ 5°C | Freezer ≤ -18°C | Ambient ≤ 25°C</div></div>
-            <div style={{overflowX:"auto"}}>
-              <table style={{width:"100%",borderCollapse:"collapse",tableLayout:"fixed",fontSize:12}}>
-                <colgroup>
-                  <col style={{width:180}}/><col style={{width:110}}/><col style={{width:100}}/>
-                  {READINGS.flatMap((_,i)=>[<col key={`r${i}a`} style={{width:90}}/>,<col key={`r${i}b`} style={{width:90}}/>])}
-                  <col style={{width:200}}/><col style={{width:120}}/>
-                  {editing&&<col style={{width:70}}/>}
-                </colgroup>
-                <thead>
-                  <tr>
-                    <th style={thCell} rowSpan={2}>Equipment /{ "\n"}Location</th>
-                    <th style={thCell} rowSpan={2}>Unit{"\n"}Type</th>
-                    <th style={thCell} rowSpan={2}>Target{"\n"}Temp</th>
-                    {READINGS.map(r=><th key={r.key} style={thCell} colSpan={2}>{r.label}</th>)}
-                    <th style={thCell} rowSpan={2}>Corrective{"\n"}Action</th>
-                    <th style={thCell} rowSpan={2}>Checked{"\n"}by</th>
-                    {editing&&<th style={thCell} rowSpan={2}>—</th>}
-                  </tr>
-                  <tr>
-                    {READINGS.flatMap(r=>[<th key={`${r.key}t`} style={thCell}>Time</th>,<th key={`${r.key}d`} style={thCell}>°C</th>])}
-                  </tr>
-                </thead>
-                <tbody>
-                  {!editing?(rows.filter(isFilledRow).map((r,idx)=>(<tr key={idx}>
-                    <td style={tdCell}>{safe(r.equipment)}</td>
-                    <td style={tdCell}>{safe(r.unitType)}</td>
-                    <td style={tdCell}>{safe(r.targetTemp)}</td>
-                    {READINGS.flatMap(rd=>[
-                      <td key={`${rd.key}t`} style={tdCell}>{safe(r[`${rd.key}_time`])}</td>,
-                      <td key={`${rd.key}d`} style={{...tdCell,background:isBreach(r.unitType,r[`${rd.key}_temp`])?"#fde8e8":""}}>{safe(r[`${rd.key}_temp`])}</td>
-                    ])}
-                    <td style={tdCell}>{safe(r.correctiveAction)}</td>
-                    <td style={tdCell}>{safe(r.checkedBy)}</td>
-                  </tr>))):(
-                    editRows.map((r,i)=>(<tr key={i}>
-                      <td style={tdCell}><input value={r.equipment||""} onChange={e=>upd(i,"equipment",e.target.value)} style={inputStyle} placeholder="e.g. Chiller 1"/></td>
-                      <td style={tdCell}><select value={r.unitType||""} onChange={e=>upd(i,"unitType",e.target.value)} style={inputStyle}>{UNIT_TYPES.map(u=><option key={u.value} value={u.value}>{u.label}</option>)}</select></td>
-                      <td style={tdCell}><input value={r.targetTemp||""} onChange={e=>upd(i,"targetTemp",e.target.value)} style={inputStyle}/></td>
-                      {READINGS.flatMap(rd=>[
-                        <td key={`${rd.key}t`} style={tdCell}><input type="time" value={r[`${rd.key}_time`]||""} onChange={e=>upd(i,`${rd.key}_time`,e.target.value)} style={inputStyle}/></td>,
-                        <td key={`${rd.key}d`} style={{...tdCell,background:isBreach(r.unitType,r[`${rd.key}_temp`])?"#fde8e8":""}}>
-                          <input type="number" step="0.1" value={r[`${rd.key}_temp`]||""} onChange={e=>upd(i,`${rd.key}_temp`,e.target.value)} style={{...inputStyle,background:isBreach(r.unitType,r[`${rd.key}_temp`])?"#fde8e8":"#fff"}} placeholder="°C"/>
-                        </td>
-                      ])}
-                      <td style={tdCell}><input value={r.correctiveAction||""} onChange={e=>upd(i,"correctiveAction",e.target.value)} style={inputStyle}/></td>
-                      <td style={tdCell}><input value={r.checkedBy||""} onChange={e=>upd(i,"checkedBy",e.target.value)} style={inputStyle}/></td>
-                      <td style={tdCell}><button onClick={()=>delRow(i)} style={btn("#dc2626")}>Del</button></td>
-                    </tr>))
-                  )}
-                </tbody>
-              </table>
-            </div>
-            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr 1fr",gap:12,marginTop:12,fontSize:12}}>
-              <div><strong>Checked by:</strong> <SignatureName name={safe(record.payload?.checkedBy)} underline={false} /></div>
-              <div><strong>Verified by:</strong> <SignatureName name={safe(record.payload?.verifiedBy)} underline={false} /></div>
-              <div><strong>Rev.Date:</strong> {safe(record.payload?.revDate)}</div>
-              <div><strong>Rev.No:</strong> {safe(record.payload?.revNo)}</div>
-            </div>
-          </div>)}
-        </div>
+        )}
+      </SidebarLayout>
+    </IsoShell>
+  );
+}
+
+const ReportSheet = React.forwardRef(function ReportSheet({ data }, ref) {
+  const grid = Array.isArray(data.coolers) && data.coolers.length > 0;
+  const times = (Array.isArray(data.times) ? data.times : DEFAULT_TIMES).filter((t) => t !== "Corrective Action");
+  const kpi = grid ? calculateKPI(data.coolers) : null;
+  const metaBadge = ISO_UI.metaBadge;
+  return (
+    <div ref={ref} style={{ padding: 6 }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 10 }}>
+        <span style={metaBadge}><strong>Document Title:</strong> Temperature Control Record</span>
+        <span style={metaBadge}><strong>Document No:</strong> FS-QM/REC/TMP</span>
+        <span style={metaBadge}><strong>Branch:</strong> Al Warqa Kitchen</span>
+        <span style={metaBadge}><strong>Section:</strong> Kitchen</span>
+      </div>
+      <div style={ISO_UI.band}>🌡️ TEMPERATURE CONTROL CHECKLIST (CCP) — COOLERS & FREEZER</div>
+      <div style={{ marginBottom: 8, fontWeight: 900 }}>Date: {data.reportDate || data.date || "—"}</div>
+
+      {grid ? (
+        <>
+          <TemperatureMatchingReport units={data.coolers} times={times} productVerifications={data.productVerifications || []} readOnly />
+          <div style={{ marginTop: 10, padding: "8px 12px", background: "#e0f2fe", border: "1px solid rgba(15,23,42,0.14)", borderRadius: 10, fontWeight: 700, fontSize: 13, color: "#0c4a6e" }}>
+            KPI (Coolers only) — Avg: {kpi.avg}°C | Min: {kpi.min}°C | Max: {kpi.max}°C | Out-of-range: {kpi.out}
+          </div>
+        </>
+      ) : (
+        <LegacyTable entries={Array.isArray(data.entries) ? data.entries : []} />
+      )}
+
+      <div style={{ marginTop: 14, fontWeight: 900, display: "flex", justifyContent: "space-between", gap: 16 }}>
+        <div style={{ flex: 1 }}><SignatureName label="Checked By" name={data.checkedBy || "—"} align="start" /></div>
+        <div style={{ flex: 1, display: "flex", justifyContent: "flex-end" }}><SignatureName label="Verified By" name={data.verifiedBy || "—"} align="end" /></div>
       </div>
     </div>
+  );
+});
+
+/* Days saved before the grid: equipment rows with morning / midday / evening. */
+function LegacyTable({ entries }) {
+  const th = { border: "1px solid #1f3b70", padding: "6px 4px", background: "#f5f8ff", fontWeight: 700, textAlign: "center" };
+  const td = { border: "1px solid #1f3b70", padding: "6px 4px", textAlign: "center" };
+  return (
+    <>
+      <div style={{ marginBottom: 6, fontSize: 12, color: "#64748b", fontWeight: 700 }}>Saved in the previous layout (morning / midday / evening).</div>
+      <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
+        <thead>
+          <tr>
+            <th style={th} rowSpan={2}>Equipment</th>
+            <th style={th} rowSpan={2}>Type</th>
+            {LEGACY_READINGS.map((r) => <th key={r.key} style={th} colSpan={2}>{r.label}</th>)}
+            <th style={th} rowSpan={2}>Corrective Action</th>
+          </tr>
+          <tr>{LEGACY_READINGS.map((r) => <React.Fragment key={r.key}><th style={th}>Time</th><th style={th}>°C</th></React.Fragment>)}</tr>
+        </thead>
+        <tbody>
+          {entries.length === 0 && <tr><td style={td} colSpan={9}>No readings.</td></tr>}
+          {entries.map((e, i) => (
+            <tr key={i}>
+              <td style={{ ...td, fontWeight: 700 }}>{e.equipment || "—"}</td>
+              <td style={td}>{e.unitType || ""}</td>
+              {LEGACY_READINGS.map((r) => (
+                <React.Fragment key={r.key}>
+                  <td style={td}>{e[`${r.key}_time`] || ""}</td>
+                  <td style={td}>{e[`${r.key}_temp`] || ""}</td>
+                </React.Fragment>
+              ))}
+              <td style={td}>{e.correctiveAction || ""}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </>
   );
 }

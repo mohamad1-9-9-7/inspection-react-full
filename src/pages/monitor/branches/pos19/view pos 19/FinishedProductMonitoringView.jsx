@@ -148,7 +148,7 @@ export default function FinishedProductMonitoringView() {
     if (!record) return;
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([JSON.stringify({ type: TYPE, payload: record.payload }, null, 2)], { type: "application/json" }));
-    a.download = `POS19_FinishedProductMonitoring_${record?.payload?.reportDate || date}.json`;
+    a.download = `AlWarqaKitchen_FinishedProductMonitoring_${record?.payload?.reportDate || date}.json`;
     a.click(); URL.revokeObjectURL(a.href);
   }
 
@@ -160,7 +160,7 @@ export default function FinishedProductMonitoringView() {
       const wb = new ExcelJS.Workbook();
       const ws = wb.addWorksheet("FinishedProduct");
       const border = { top: { style: "thin", color: { argb: "1F3B70" } }, left: { style: "thin", color: { argb: "1F3B70" } }, bottom: { style: "thin", color: { argb: "1F3B70" } }, right: { style: "thin", color: { argb: "1F3B70" } } };
-      const COL_HEADERS = ["SL No", "Product Name", "Customer Name", "Time", "Production Date", "Exp Date", "Temp (°C)", "Quantity", "Overall Condition", "Remarks"];
+      const COL_HEADERS = ["SL No", "Item Code", "Product Name", "Customer", "Production Date", "Exp Date", "Temp (°C)", "Quantity", "Overall Condition", "Remarks"];
       ws.columns = [{ width: 6 }, { width: 24 }, { width: 22 }, { width: 10 }, { width: 14 }, { width: 14 }, { width: 10 }, { width: 12 }, { width: 18 }, { width: 22 }];
       ws.mergeCells(1, 1, 1, COL_HEADERS.length);
       const r1 = ws.getCell(1, 1);
@@ -185,7 +185,7 @@ export default function FinishedProductMonitoringView() {
       let rIdx = 5;
       rows.forEach((e, i) => {
         ws.getRow(rIdx).values = [
-          i + 1, safe(e.productName), safe(e.customerName), safe(e.time),
+          i + 1, safe(e.productCode || e.productNameCode || e.time), safe(e.productName), safe(e.customerName),
           safe(e.productionDate), safe(e.expDate), safe(e.temp), safe(e.quantity),
           safe(e.overallCondition), safe(e.remarks),
         ];
@@ -212,7 +212,7 @@ export default function FinishedProductMonitoringView() {
       const buf = await wb.xlsx.writeBuffer({ useStyles: true, useSharedStrings: true });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
-      a.download = `POS19_FinishedProductMonitoring_${p.reportDate || date}.xlsx`;
+      a.download = `AlWarqaKitchen_FinishedProductMonitoring_${p.reportDate || date}.xlsx`;
       a.click(); URL.revokeObjectURL(a.href);
     } catch (e) { console.error(e); alert("⚠️ XLSX export failed."); }
   }
@@ -230,7 +230,7 @@ export default function FinishedProductMonitoringView() {
       pdf.rect(0, 0, pageW, headerH, "F");
       pdf.setFont("helvetica", "bold");
       pdf.setFontSize(13);
-      pdf.text(`POS 19 | Finished Product Monitoring Checklist — ${record?.payload?.reportDate || date}`, pageW / 2, 28, { align: "center" });
+      pdf.text(`Al Warqa Kitchen | Finished Product Monitoring Checklist — ${record?.payload?.reportDate || date}`, pageW / 2, 28, { align: "center" });
     };
     drawH();
     const usableW = pageW - margin * 2;
@@ -246,7 +246,7 @@ export default function FinishedProductMonitoringView() {
       ypx += sliceH;
       if (ypx < canvas.height) { pdf.addPage("a4", "l"); drawH(); }
     }
-    pdf.save(`POS19_FinishedProductMonitoring_${record?.payload?.reportDate || date}.pdf`);
+    pdf.save(`AlWarqaKitchen_FinishedProductMonitoring_${record?.payload?.reportDate || date}.pdf`);
   }
 
   async function importJSON(file) {
@@ -294,7 +294,7 @@ export default function FinishedProductMonitoringView() {
   return (
     <div style={{ background: "#fff", border: "1px solid #dbe3f4", borderRadius: 12, padding: 16, color: "#0b1f4d", direction: "ltr" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 12 }}>
-        <div style={{ fontWeight: 800, fontSize: 18 }}>Finished Product Monitoring Checklist — View (POS 19)</div>
+        <div style={{ fontWeight: 800, fontSize: 18 }}>Finished Product Monitoring Checklist — View (Al Warqa Kitchen)</div>
         <div style={{ marginInlineStart: "auto", display: "flex", gap: 8, flexWrap: "wrap" }}>
           {canEdit("daily") && (
             <button onClick={toggleEdit} style={btn(editing ? "#6b7280" : "#7c3aed")}>{editing ? "Cancel Edit" : "Edit"}</button>
@@ -406,9 +406,9 @@ export default function FinishedProductMonitoringView() {
                   <thead>
                     <tr>
                       <th style={thCell}>SL NO</th>
+                      <th style={thCell}>Item Code</th>
                       <th style={thCell}>Product Name</th>
-                      <th style={thCell}>Customer Name</th>
-                      <th style={thCell}>Time</th>
+                      <th style={thCell}>Customer</th>
                       <th style={thCell}>Production Date</th>
                       <th style={thCell}>Exp Date</th>
                       <th style={thCell}>Temp (°C)</th>
@@ -423,9 +423,9 @@ export default function FinishedProductMonitoringView() {
                       rows.filter(isFilledRow).map((r, idx) => (
                         <tr key={idx}>
                           <td style={{ ...tdCell, fontWeight: 700, background: "#f8fafc" }}>{idx + 1}</td>
+                          <td style={{ ...tdCell, fontWeight: 800 }}>{safe(r.productCode || r.productNameCode || r.time)}</td>
                           <td style={tdCell}>{safe(r.productName)}</td>
                           <td style={tdCell}>{safe(r.customerName)}</td>
-                          <td style={tdCell}>{safe(r.time)}</td>
                           <td style={tdCell}>{safe(r.productionDate)}</td>
                           <td style={tdCell}>{safe(r.expDate)}</td>
                           <td style={tdCell}>{safe(r.temp)}</td>
@@ -438,9 +438,16 @@ export default function FinishedProductMonitoringView() {
                       editRows.map((r, i) => (
                         <tr key={i}>
                           <td style={{ ...tdCell, fontWeight: 700, background: "#f8fafc" }}>{i + 1}</td>
+                          <td style={tdCell}><input value={r.productCode || r.productNameCode || ""} onChange={(e) => upd(i, "productCode", e.target.value)} style={inputStyle} /></td>
                           <td style={tdCell}><input value={r.productName || ""} onChange={(e) => upd(i, "productName", e.target.value)} style={inputStyle} /></td>
-                          <td style={tdCell}><input value={r.customerName || ""} onChange={(e) => upd(i, "customerName", e.target.value)} style={inputStyle} /></td>
-                          <td style={tdCell}><input type="time" value={r.time || ""} onChange={(e) => upd(i, "time", e.target.value)} style={inputStyle} /></td>
+                          <td style={tdCell}>
+                            <select value={r.customerName || ""} onChange={(e) => upd(i, "customerName", e.target.value)} style={inputStyle}>
+                              <option value=""></option>
+                              <option value="Internal">Internal</option>
+                              <option value="External Delivery">External Delivery</option>
+                              {r.customerName && !["Internal", "External Delivery"].includes(r.customerName) ? <option value={r.customerName}>{r.customerName}</option> : null}
+                            </select>
+                          </td>
                           <td style={tdCell}><input type="date" value={r.productionDate || ""} onChange={(e) => upd(i, "productionDate", e.target.value)} style={inputStyle} /></td>
                           <td style={tdCell}><input type="date" value={r.expDate || ""} onChange={(e) => upd(i, "expDate", e.target.value)} style={inputStyle} /></td>
                           <td style={tdCell}><input type="number" step="0.1" value={r.temp || ""} onChange={(e) => upd(i, "temp", e.target.value)} style={inputStyle} placeholder="°C" /></td>

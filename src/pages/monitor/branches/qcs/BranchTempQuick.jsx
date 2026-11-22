@@ -13,7 +13,7 @@
 // Units are the rows of today's record, or of the newest record, or the
 // sheet's default rows. Limits are the ones printed on the sheets:
 //   POS 10/11/15 — chiller ≤ 5°C · freezer -25…-12°C · preparation ≤ 10°C · loading ≤ 16°C
-//   POS 19       — chiller ≤ 5°C · freezer ≤ -18°C · ambient ≤ 25°C
+//   POS 19       — same grid limits as POS 10/11/15 (Al Warqa Kitchen: 3 coolers + 1 freezer)
 //   FTR 1        — by the row's type (its unit editor): chiller 0…5°C · freezer -20…-16°C
 
 import React, { useMemo } from "react";
@@ -79,15 +79,13 @@ export const BRANCH_TEMP = {
     slots: gridSlots(["8:00 AM", "11:00 AM", "2:00 PM", "5:00 PM", "8:00 PM", "10:00 PM"]),
     defaults: ["Cooler 1", "Cooler 2", "Cooler 3", "Cooler 4", "Cooler 5", "Cooler 6", "Cooler 7", "Freezer 1", "Freezer 2"],
   },
+  // Al Warqa Kitchen — the butchers' grid since Nov 2026 (every 3 h from 8 AM + closing 7 PM).
+  // Days saved before that (payload.entries, morning/midday/evening) only open in the viewer.
   pos19: {
-    branch: "POS 19", type: "pos19_temperature_monitoring", reportId: "temperatureMonitoring", shape: "pos19",
+    branch: "POS 19", type: "pos19_temperature_monitoring", reportId: "temperatureMonitoring", shape: "grid",
     sheet: "/monitor/pos19?tab=temperatureMonitoring",
-    slots: [
-      { key: "am", label: "Morning", short: "am", hour: 8 },
-      { key: "pm", label: "Midday", short: "mid", hour: 13 },
-      { key: "ev", label: "Evening", short: "eve", hour: 19 },
-    ],
-    defaults: [],
+    slots: gridSlots(["8:00 AM", "11:00 AM", "2:00 PM", "5:00 PM", "7:00 PM"]),
+    defaults: ["Cooler 1", "Cooler 2", "Cooler 3", "Freezer 1"],
   },
   ftr1: {
     branch: "FTR 1", type: "ftr1_temperature", reportId: "temperature", shape: "grid", typed: true,

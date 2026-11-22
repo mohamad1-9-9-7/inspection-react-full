@@ -228,7 +228,7 @@ export default function CookingTemperatureMonitoringView() {
     catch(e){alert("❌ Delete failed.");}finally{setLoading(false);}
   }
 
-  function exportJSON(){if(!record)return;const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify({type:TYPE,payload:record.payload},null,2)],{type:"application/json"}));a.download=`POS19_CookingRecord_${record?.payload?.reportDate||date}.json`;a.click();URL.revokeObjectURL(a.href);}
+  function exportJSON(){if(!record)return;const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify({type:TYPE,payload:record.payload},null,2)],{type:"application/json"}));a.download=`AlWarqaKitchen_CookingRecord_${record?.payload?.reportDate||date}.json`;a.click();URL.revokeObjectURL(a.href);}
 
   async function exportXLSX(){
     try{
@@ -238,7 +238,7 @@ export default function CookingTemperatureMonitoringView() {
       const border={top:{style:"thin",color:{argb:"1F3B70"}},left:{style:"thin",color:{argb:"1F3B70"}},bottom:{style:"thin",color:{argb:"1F3B70"}},right:{style:"thin",color:{argb:"1F3B70"}}};
       const COL_HEADERS=[...PRODUCT_SLOTS.flatMap(s=>[`${s.label} Name`,`${s.label} Time`,`${s.label} Temp (°C)`]),"Comment","Monitored By"];
       ws.columns=[...PRODUCT_SLOTS.flatMap(()=>[{width:22},{width:10},{width:12}]),{width:22},{width:18}];
-      ws.mergeCells(1,1,1,COL_HEADERS.length);const r1=ws.getCell(1,1);r1.value=`POS 19 | Cooking Temperature Monitoring Record — ${FORM_REF}`;r1.alignment={horizontal:"center",vertical:"middle"};r1.font={size:13,bold:true};r1.fill={type:"pattern",pattern:"solid",fgColor:{argb:"E9F0FF"}};ws.getRow(1).height=22;
+      ws.mergeCells(1,1,1,COL_HEADERS.length);const r1=ws.getCell(1,1);r1.value=`Al Warqa Kitchen | Cooking Temperature Monitoring Record — ${FORM_REF}`;r1.alignment={horizontal:"center",vertical:"middle"};r1.font={size:13,bold:true};r1.fill={type:"pattern",pattern:"solid",fgColor:{argb:"E9F0FF"}};ws.getRow(1).height=22;
       ws.mergeCells(2,1,2,COL_HEADERS.length);ws.getCell(2,1).value=`Branch: ${BRANCH} | Area: ${safe(p.area)} | Date: ${safe(p.reportDate)} | Restaurant: Al Mawashi – Braai Restaurant LLC`;ws.getCell(2,1).alignment={horizontal:"center"};ws.getRow(2).height=18;
       const hr=ws.getRow(4);hr.values=COL_HEADERS;hr.eachCell(cell=>{cell.font={bold:true};cell.alignment={horizontal:"center",vertical:"middle",wrapText:true};cell.fill={type:"pattern",pattern:"solid",fgColor:{argb:"DCE6F1"}};cell.border=border;});hr.height=28;
       let rIdx=5;rows.forEach(e=>{
@@ -247,17 +247,17 @@ export default function CookingTemperatureMonitoringView() {
           const tempCols=PRODUCT_SLOTS.map((_,i)=>3+i*3);if(tempCols.includes(col)){const v=parseFloat(ws.getRow(rIdx).getCell(col).value);if(!isNaN(v)&&v<CRITICAL_TEMP)cell.fill={type:"pattern",pattern:"solid",fgColor:{argb:"FDE8E8"}};}
         });ws.getRow(rIdx).height=20;rIdx++;
       });
-      const buf=await wb.xlsx.writeBuffer({useStyles:true,useSharedStrings:true});const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));a.download=`POS19_CookingRecord_${p.reportDate||date}.xlsx`;a.click();URL.revokeObjectURL(a.href);
+      const buf=await wb.xlsx.writeBuffer({useStyles:true,useSharedStrings:true});const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));a.download=`AlWarqaKitchen_CookingRecord_${p.reportDate||date}.xlsx`;a.click();URL.revokeObjectURL(a.href);
     }catch(e){console.error(e);alert("⚠️ XLSX export failed.");}
   }
 
   async function exportPDF(){
     if(!reportRef.current)return;const node=reportRef.current;const canvas=await html2canvas(node,{scale:2,windowWidth:node.scrollWidth,windowHeight:node.scrollHeight});
     const pdf=new jsPDF("l","pt","a4");const pageW=pdf.internal.pageSize.getWidth(),pageH=pdf.internal.pageSize.getHeight(),margin=20,headerH=50;
-    const drawH=()=>{pdf.setFillColor(233,240,255);pdf.rect(0,0,pageW,headerH,"F");pdf.setFont("helvetica","bold");pdf.setFontSize(13);pdf.text(`POS 19 | Cooking Temperature Record — ${record?.payload?.reportDate||date}`,pageW/2,28,{align:"center"});};
+    const drawH=()=>{pdf.setFillColor(233,240,255);pdf.rect(0,0,pageW,headerH,"F");pdf.setFont("helvetica","bold");pdf.setFontSize(13);pdf.text(`Al Warqa Kitchen | Cooking Temperature Record — ${record?.payload?.reportDate||date}`,pageW/2,28,{align:"center"});};
     drawH();const usableW=pageW-margin*2,ratio=usableW/canvas.width,availH=pageH-(headerH+10)-margin;let ypx=0;
     while(ypx<canvas.height){const sliceH=Math.min(canvas.height-ypx,availH/ratio);const pc=document.createElement("canvas");pc.width=canvas.width;pc.height=sliceH;pc.getContext("2d").drawImage(canvas,0,ypx,canvas.width,sliceH,0,0,canvas.width,sliceH);pdf.addImage(pc.toDataURL("image/png"),"PNG",margin,headerH+10,usableW,sliceH*ratio);ypx+=sliceH;if(ypx<canvas.height){pdf.addPage("a4","l");drawH();}}
-    pdf.save(`POS19_CookingRecord_${record?.payload?.reportDate||date}.pdf`);
+    pdf.save(`AlWarqaKitchen_CookingRecord_${record?.payload?.reportDate||date}.pdf`);
   }
 
   async function importJSON(file){if(!file)return;try{const payload=JSON.parse(await file.text())?.payload||JSON.parse(await file.text());if(!payload?.reportDate)throw new Error();setLoading(true);const res=await fetch(`${API_BASE}/api/reports`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({reporter:"pos19",type:TYPE,payload})});if(!res.ok)throw new Error();alert("✅ Imported");setDate(payload.reportDate);invalidateReportDates(TYPE); await fetchAllDates();await fetchRecord(payload.reportDate);}catch(e){console.error(e);alert("❌ Invalid JSON or save failed");}finally{if(fileInputRef.current)fileInputRef.current.value="";setLoading(false);}}

@@ -246,7 +246,7 @@ export default function OilQualityMonitoringView() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `POS19_OilQuality_${record?.payload?.reportDate || date}.json`;
+    a.download = `AlWarqaKitchen_OilQuality_${record?.payload?.reportDate || date}.json`;
     a.click();
     URL.revokeObjectURL(url);
   }
@@ -360,7 +360,7 @@ export default function OilQualityMonitoringView() {
       const buf = await wb.xlsx.writeBuffer({ useStyles: true, useSharedStrings: true });
       saveAs(
         new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }),
-        `POS19_OilQuality_${p.reportDate || date}.xlsx`
+        `AlWarqaKitchen_OilQuality_${p.reportDate || date}.xlsx`
       );
     } catch (err) {
       console.error("[XLSX export error]", err);
@@ -449,7 +449,7 @@ export default function OilQualityMonitoringView() {
       }
     }
 
-    pdf.save(`POS19_OilQuality_${record?.payload?.reportDate || date}.pdf`);
+    pdf.save(`AlWarqaKitchen_OilQuality_${record?.payload?.reportDate || date}.pdf`);
   }
 
   /* ===== Group dates (Year -> Month -> Dates) ===== */
@@ -505,7 +505,7 @@ export default function OilQualityMonitoringView() {
         <div style={{ minWidth:0 }}>
           <div style={{ fontWeight:900, fontSize:19, letterSpacing:".01em" }}>Oil Quality Monitoring</div>
           <div style={{ fontSize:12.5, color:"#cbd8ea", marginTop:3, display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
-            <span>🍳 Al Warqa Kitchen · POS 19</span>
+            <span>🍳 Al Warqa Kitchen</span>
             <span style={{ opacity:0.5 }}>|</span>
             <span style={{ background:"rgba(255,255,255,0.14)", borderRadius:20, padding:"2px 9px", fontWeight:700 }}>Form Ref: {safe(record?.payload?.formRef || "UC/HACCP/BR/F15")}</span>
           </div>
@@ -745,31 +745,10 @@ export default function OilQualityMonitoringView() {
                   <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:12, marginTop:12, fontSize:12 }}>
                     <div>
                       <strong>Section:</strong>{" "}
-                      {!editing ? safe(record.payload?.section) : (
+                      {!editing ? "Kitchen" : (
                         <input
                           value={editSection}
                           onChange={(e)=>setEditSection(e.target.value)}
-                          style={{ border:"1px solid #c7d2fe", borderRadius:6, padding:"4px 6px" }}
-                        />
-                      )}
-                    </div>
-                    <div>
-                      <strong>Rev. Date:</strong>{" "}
-                      {!editing ? safe(record.payload?.revDate) : (
-                        <input
-                          type="date"
-                          value={editRevDate}
-                          onChange={(e)=>setEditRevDate(e.target.value)}
-                          style={{ border:"1px solid #c7d2fe", borderRadius:6, padding:"4px 6px" }}
-                        />
-                      )}
-                    </div>
-                    <div>
-                      <strong>Rev. No:</strong>{" "}
-                      {!editing ? safe(record.payload?.revNo) : (
-                        <input
-                          value={editRevNo}
-                          onChange={(e)=>setEditRevNo(e.target.value)}
                           style={{ border:"1px solid #c7d2fe", borderRadius:6, padding:"4px 6px" }}
                         />
                       )}

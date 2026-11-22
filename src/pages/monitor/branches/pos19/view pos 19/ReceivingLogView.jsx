@@ -284,7 +284,7 @@ export default function ReceivingLogView() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `POS19_ReceivingLog_${record?.payload?.reportDate || date}.json`;
+    a.download = `AlWarqaKitchen_ReceivingLog_${record?.payload?.reportDate || date}.json`;
     a.click();
     URL.revokeObjectURL(url);
   }
@@ -332,7 +332,7 @@ export default function ReceivingLogView() {
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `POS19_ReceivingLog_${p.reportDate || date}.csv`;
+    a.download = `AlWarqaKitchen_ReceivingLog_${p.reportDate || date}.csv`;
     a.click();
     URL.revokeObjectURL(a.href);
   }
@@ -473,7 +473,7 @@ export default function ReceivingLogView() {
       const buf = await wb.xlsx.writeBuffer({ useStyles: true, useSharedStrings: true });
       saveAs(
         new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }),
-        `POS19_ReceivingLog_${p.reportDate || date}.xlsx`
+        `AlWarqaKitchen_ReceivingLog_${p.reportDate || date}.xlsx`
       );
     } catch (err) {
       console.error("[XLSX export error]", err);
@@ -582,7 +582,7 @@ export default function ReceivingLogView() {
         );
       }
     }
-    pdf.save(`POS19_ReceivingLog_${record?.payload?.reportDate || date}.pdf`);
+    pdf.save(`AlWarqaKitchen_ReceivingLog_${record?.payload?.reportDate || date}.pdf`);
   }
 
   /* ====== Group dates ====== */
@@ -910,22 +910,6 @@ export default function ReceivingLogView() {
                     )}
                   </div>
                   <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12, marginTop:12, fontSize:12 }}>
-                    <div>
-                      <strong>Rev. Date:</strong>{" "}
-                      {!editing ? safe(record.payload?.revDate) : (
-                        <input type="date" value={editRevDate} onChange={(e)=>setEditRevDate(e.target.value)}
-                          style={{ border:"1px solid #c7d2fe", borderRadius:6, padding:"4px 6px" }}
-                        />
-                      )}
-                    </div>
-                    <div>
-                      <strong>Rev. No:</strong>{" "}
-                      {!editing ? safe(record.payload?.revNo) : (
-                        <input value={editRevNo} onChange={(e)=>setEditRevNo(e.target.value)}
-                          style={{ border:"1px solid #c7d2fe", borderRadius:6, padding:"4px 6px" }}
-                        />
-                      )}
-                    </div>
                   </div>
                 </div>
               </div>

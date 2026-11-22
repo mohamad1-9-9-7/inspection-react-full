@@ -1,4 +1,8 @@
 import { buildPos19Sheet } from "./_pos19_base";
+import { makeFtrTempBuilder } from "./_ftr_temp";
+
+// Since Nov 2026 the sheet is the butchers' coolers grid; older days keep their table.
+const buildGrid = makeFtrTempBuilder("Al Warqa Kitchen");
 
 const READINGS = [
   { key: "am", label: "Morning" },
@@ -19,6 +23,8 @@ const columns = [
 ];
 
 export default async function build(wb, record, ctx) {
+  const p = record?.payload || {};
+  if (Array.isArray(p.coolers) && p.coolers.length) return buildGrid(wb, record, ctx);
   return buildPos19Sheet(wb, record, ctx, {
     title: "Temperature Monitoring Log",
     formRef: "FS-HACCP/POS19/TMP/09",

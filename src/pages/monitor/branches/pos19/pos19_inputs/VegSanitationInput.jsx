@@ -3,7 +3,47 @@ import React, { useMemo, useState } from "react";
 import { queuedMessage, saveReport } from "../../../../../utils/reportOutbox";
 import ReportHeader from "../_shared/AlMawashiHeader";
 import useReportDateStatus from "../_shared/useReportDateStatus";
-import { usePos19Day, savePos19Report, DayStatus, todayDubai, FoodItemInput } from "../_shared/pos19EntryKit";
+import {
+  usePos19Day, savePos19Report, DayStatus, todayDubai, FoodItemInput,
+  usePos19CheckedBy, SignOffFooter, Time12Input, nowTime12,
+} from "../_shared/pos19EntryKit";
+
+/* PAA test strip (Micro Essential PAA-160): dip 1–2 s, shake, match at 10 s
+   (not later than 15 s). Colours read off the vial; the CCP limit is 60–80 ppm. */
+export const PAA_STRIPS = [
+  { value: "0",   color: "#efeab0", ink: "#57534e" },
+  { value: "10",  color: "#c5d3c7", ink: "#334155" },
+  { value: "30",  color: "#7d9bb5", ink: "#fff" },
+  { value: "60",  color: "#4f5d92", ink: "#fff" },
+  { value: "80",  color: "#363a6b", ink: "#fff" },
+  { value: "160", color: "#1f2a27", ink: "#fff" },
+];
+export function paaStatus(v) {
+  const n = Number(v);
+  if (String(v ?? "").trim() === "" || !Number.isFinite(n)) return null;
+  if (n < 60) return { key: "low", label: "LOW — re-sanitize", fg: "#991b1b", bg: "#fee2e2" };
+  if (n > 80) return { key: "high", label: "HIGH — dilute & re-test", fg: "#92400e", bg: "#fef3c7" };
+  return { key: "ok", label: "PASS (60–80 ppm)", fg: "#166534", bg: "#dcfce7" };
+}
+function PaaStripPicker({ value, onChange }) {
+  return (
+    <div style={{ display: "flex", gap: 3, flexWrap: "wrap", justifyContent: "center" }}>
+      {PAA_STRIPS.map((s) => {
+        const on = String(value) === s.value;
+        return (
+          <button key={s.value} type="button" onClick={() => onChange(on ? "" : s.value)} title={`${s.value} ppm`}
+            style={{
+              width: 40, height: 34, borderRadius: 7, cursor: "pointer", background: s.color, color: s.ink,
+              fontWeight: 900, fontSize: 11.5, border: on ? "3px solid #0b1f4d" : "1px solid #cbd5e1",
+              boxShadow: on ? "0 0 0 3px #fde68a" : "none", transform: on ? "scale(1.08)" : "none",
+            }}>
+            {s.value}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
 const DEFAULT_TYPE     = "pos19_veg_sanitation_ccp";
 const DEFAULT_BRANCH   = "POS 19";
@@ -60,12 +100,23 @@ export default function VegSanitationInput({
 
   const [rows, setRows] = useState(() => Array.from({ length: initialRowCount }, () => emptyRow()));
   const [saving, setSaving] = useState(false);
+  // Al Warqa Kitchen: one Checked by + one Verified by at the end of the sheet
+  const [verifiedBy, setVerifiedBy] = useState("");
+  const sig = usePos19CheckedBy();
+  const showTime = showEntryDateTime || isPos19;
+  const rowVerified = !isPos19;
   const day = usePos19Day(isPos19 ? TYPE : null, reportDate, {
     onLoad: (p) => {
       const list = Array.isArray(p.entries) ? p.entries.map((e) => ({ ...emptyRow(), ...e })) : [];
       setRows(list.length ? list : Array.from({ length: initialRowCount }, () => emptyRow()));
+      setVerifiedBy(p.verifiedBy || list.find((r) => r.verifiedBy)?.verifiedBy || "");
+      sig.load(p);
     },
-    onBlank: () => setRows(Array.from({ length: initialRowCount }, () => emptyRow())),
+    onBlank: () => {
+      setRows(Array.from({ length: initialRowCount }, () => emptyRow()));
+      setVerifiedBy("");
+      sig.reset();
+    },
   });
   const dateStatus = useReportDateStatus(TYPE, reportDate, { editing: day.editing });
 
@@ -101,17 +152,17 @@ export default function VegSanitationInput({
 
   const colDefs = useMemo(() => ([
     <col key="sl"    style={{ width: 50 }} />,
-    ...(showEntryDateTime ? [
-      <col key="time" style={{ width: 100 }} />,
+    ...(showTime ? [
+      <col key="time" style={{ width: isPos19 ? 170 : 100 }} />,
     ] : []),
     <col key="prod"  style={{ width: 220 }} />,
     <col key="qty"   style={{ width: 130 }} />,
     <col key="ct"    style={{ width: 110 }} />,
-    <col key="conc"  style={{ width: 130 }} />,
+    <col key="conc"  style={{ width: isPos19 ? 280 : 130 }} />,
     <col key="rem"   style={{ width: 180 }} />,
-    <col key="ver"   style={{ width: 150 }} />,
+    ...(rowVerified ? [<col key="ver" style={{ width: 150 }} />] : []),
     ...(allowRowDelete ? [<col key="del" style={{ width: 70 }} />] : []),
-  ]), [showEntryDateTime, allowRowDelete]);
+  ]), [showTime, isPos19, rowVerified, allowRowDelete]);
 
   function updateRow(idx, key, val) {
     setRows((prev) => {
@@ -137,6 +188,13 @@ export default function VegSanitationInput({
       alert("لا يوجد بيانات للحفظ.");
       return;
     }
+    if (isPos19) {
+      const noConc = entries.findIndex((r) => String(r.peratekConc ?? "").trim() === "");
+      if (noConc >= 0) { alert(`Row ${noConc + 1}: pick the strip colour (ppm).`); return; }
+      const off = entries.findIndex((r) => paaStatus(r.peratekConc)?.key !== "ok" && !String(r.remarks || "").trim());
+      if (off >= 0) { alert(`Row ${off + 1}: the reading is outside 60–80 ppm — write the corrective action in Remarks / CA.`); return; }
+      if (sig.errors.length) { alert("⚠️ " + sig.errors.join("\n")); return; }
+    }
     const payload = {
       branch: BRANCH,
       formRef: FORM_REF,
@@ -145,12 +203,13 @@ export default function VegSanitationInput({
       reportDate,
       month: monthText,
       entries,
+      ...(isPos19 ? { method: "PAA test strips (ppm)", ...sig.fields(), verifiedBy } : {}),
       savedAt: Date.now(),
     };
     if (isPos19) {
       setSaving(true);
       try {
-        await savePos19Report({ type: TYPE, day, dateStatus, label: `POS 19 Veg Sanitation ${reportDate}`, payload });
+        await savePos19Report({ type: TYPE, day, dateStatus, label: `Al Warqa Kitchen Veg Sanitation ${reportDate}`, payload });
       } finally { setSaving(false); }
       return;
     }
@@ -212,6 +271,7 @@ export default function VegSanitationInput({
         <div style={{ fontSize: 18, lineHeight: 1 }}>⚠️</div>
         <div>
           <strong>CCP — Critical Limit:</strong> Peratek concentration must be between <b>60–80 ppm</b>.
+          {isPos19 && <> Test with the <b>PAA strip</b>: dip 1–2 s, shake off, match the colour at <b>10 s</b> (not later than 15 s).</>}
           <span dir="rtl"> يجب أن تكون القراءة بين <b>60–80 ppm</b>.</span>
           Contact times: <b>hard-skin 90 sec</b>, <b>soft-skin 60 sec</b>, <b>leafy 3 min</b>.
           Any deviation requires re-sanitizing and a Corrective Action.
@@ -225,13 +285,13 @@ export default function VegSanitationInput({
           <thead>
             <tr>
               <th style={thCell}>SL NO</th>
-              {showEntryDateTime && <th style={thCell}>Time</th>}
+              {showTime && <th style={thCell}>Time</th>}
               <th style={thCell}>RM / Product Details</th>
               <th style={thCell}>Quantity Sanitized</th>
               <th style={thCell}>Contact Time</th>
-              <th style={thCell}>Conc. of Peratek (ppm)</th>
+              <th style={thCell}>{isPos19 ? "Peratek Conc. — PAA strip (ppm)" : "Conc. of Peratek (ppm)"}</th>
               <th style={thCell}>Remarks / CA</th>
-              <th style={thCell}>Verified By / Signature</th>
+              {rowVerified && <th style={thCell}>Verified By / Signature</th>}
               {allowRowDelete && <th style={thCell}>Action</th>}
             </tr>
           </thead>
@@ -239,7 +299,13 @@ export default function VegSanitationInput({
             {rows.map((r, idx) => (
               <tr key={idx}>
                 <td style={{ ...tdCell, fontWeight: 700, background: "#f8fafc" }}>{idx + 1}</td>
-                {showEntryDateTime && <td style={tdCell}><input type="time" value={r.time} onChange={(e) => updateRow(idx, "time", e.target.value)} style={inputStyle} /></td>}
+                {showTime && (
+                  <td style={tdCell}>
+                    {isPos19
+                      ? <Time12Input value={r.time} onChange={(v) => updateRow(idx, "time", v)} />
+                      : <input type="time" value={r.time} onChange={(e) => updateRow(idx, "time", e.target.value)} style={inputStyle} />}
+                  </td>
+                )}
                 <td style={tdCell}>
                   {isPos19
                     ? <FoodItemInput value={r.productDetails} code={r.productDetailsCode || ""} onChange={(name, code) => setRows((prev) => prev.map((row, i) => i === idx ? { ...row, productDetails: name, productDetailsCode: code } : row))} style={inputStyle} placeholder="e.g., Lettuce, Tomato" />
@@ -254,9 +320,25 @@ export default function VegSanitationInput({
                     <option value="3 min (leafy)">3 min (leafy)</option>
                   </select>
                 </td>
-                <td style={tdCell}><input type="number" step="1" value={r.peratekConc} onChange={(e) => updateRow(idx, "peratekConc", e.target.value)} style={inputStyle} placeholder="ppm" /></td>
+                <td style={{ ...tdCell, background: isPos19 && paaStatus(r.peratekConc) ? paaStatus(r.peratekConc).bg : "" }}>
+                  {isPos19 ? (
+                    <>
+                      <PaaStripPicker
+                        value={r.peratekConc}
+                        onChange={(v) => setRows((prev) => prev.map((row, i) => i === idx ? { ...row, peratekConc: v, ...(v && !row.time ? { time: nowTime12() } : null) } : row))}
+                      />
+                      {paaStatus(r.peratekConc) && (
+                        <div style={{ marginTop: 4, fontWeight: 800, fontSize: 11.5, color: paaStatus(r.peratekConc).fg }}>
+                          {r.peratekConc} ppm — {paaStatus(r.peratekConc).label}
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <input type="number" step="1" value={r.peratekConc} onChange={(e) => updateRow(idx, "peratekConc", e.target.value)} style={inputStyle} placeholder="ppm" />
+                  )}
+                </td>
                 <td style={tdCell}><input type="text" value={r.remarks} onChange={(e) => updateRow(idx, "remarks", e.target.value)} style={inputStyle} /></td>
-                <td style={tdCell}><input type="text" value={r.verifiedBy} onChange={(e) => updateRow(idx, "verifiedBy", e.target.value)} style={inputStyle} /></td>
+                {rowVerified && <td style={tdCell}><input type="text" value={r.verifiedBy} onChange={(e) => updateRow(idx, "verifiedBy", e.target.value)} style={inputStyle} /></td>}
                 {allowRowDelete && <td style={tdCell}><button type="button" onClick={() => removeRow(idx)} disabled={rows.length === 1} style={{ ...btn("#dc2626"), padding: "6px 9px", opacity: rows.length === 1 ? 0.5 : 1, cursor: rows.length === 1 ? "not-allowed" : "pointer" }}>Delete</button></td>}
               </tr>
             ))}
@@ -273,6 +355,8 @@ export default function VegSanitationInput({
       <div style={{ marginTop: 14, padding: "10px 12px", background: "#f0f9ff", border: "1px solid #bae6fd", borderRadius: 8, fontSize: 12, color: "#0c4a6e" }}>
         <strong>Sanitizing Methodology:</strong> {METHODOLOGY_NOTE}
       </div>
+
+      {isPos19 && <SignOffFooter sig={sig} verifiedBy={verifiedBy} setVerifiedBy={setVerifiedBy} />}
 
       {/* Save */}
       <div style={{ display: "flex", gap: 8, marginTop: 16, flexWrap: "wrap" }}>

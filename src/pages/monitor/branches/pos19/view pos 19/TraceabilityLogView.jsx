@@ -273,7 +273,7 @@ export default function TraceabilityLogView() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `POS19_TraceabilityLog_${record?.payload?.reportDate || date}.json`;
+    a.download = `AlWarqaKitchen_TraceabilityLog_${record?.payload?.reportDate || date}.json`;
     a.click();
     URL.revokeObjectURL(url);
   }
@@ -308,7 +308,7 @@ export default function TraceabilityLogView() {
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `POS19_TraceabilityLog_${p.reportDate || date}.csv`;
+    a.download = `AlWarqaKitchen_TraceabilityLog_${p.reportDate || date}.csv`;
     a.click();
     URL.revokeObjectURL(a.href);
   }
@@ -343,7 +343,7 @@ export default function TraceabilityLogView() {
       // Title (11 عمود)
       ws.mergeCells(1,1,1,11);
       const r1 = ws.getCell(1,1);
-      r1.value = "POS 19 | Traceability Log";
+      r1.value = "Al Warqa Kitchen | Traceability Log";
       r1.alignment = { horizontal: "center", vertical: "middle" };
       r1.font = { size: 14, bold: true };
       r1.fill = { type: "pattern", pattern: "solid", fgColor: { argb: lightBlue } };
@@ -414,7 +414,7 @@ export default function TraceabilityLogView() {
       const buf = await wb.xlsx.writeBuffer({ useStyles: true, useSharedStrings: true });
       saveAs(
         new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }),
-        `POS19_TraceabilityLog_${p.reportDate || date}.xlsx`
+        `AlWarqaKitchen_TraceabilityLog_${p.reportDate || date}.xlsx`
       );
     } catch (err) {
       console.error("[XLSX export error]", err);
@@ -480,7 +480,7 @@ export default function TraceabilityLogView() {
     pdf.rect(0, 0, pageW, headerH, "F");
     pdf.setFont("helvetica", "bold");
     pdf.setFontSize(16);
-    pdf.text(`POS 19 | Traceability Log (${p.reportDate || date})`, pageW / 2, 28, { align: "center" });
+    pdf.text(`Al Warqa Kitchen | Traceability Log (${p.reportDate || date})`, pageW / 2, 28, { align: "center" });
 
     const usableW = pageW - margin * 2;
     const availableH = pageH - (headerH + 10) - margin;
@@ -509,11 +509,11 @@ export default function TraceabilityLogView() {
         pdf.rect(0, 0, pageW, headerH, "F");
         pdf.setFont("helvetica", "bold");
         pdf.setFontSize(16);
-        pdf.text(`POS 19 | Traceability Log (${p.reportDate || date})`, pageW / 2, 28, { align: "center" });
+        pdf.text(`Al Warqa Kitchen | Traceability Log (${p.reportDate || date})`, pageW / 2, 28, { align: "center" });
       }
     }
 
-    pdf.save(`POS19_TraceabilityLog_${p.reportDate || date}.pdf`);
+    pdf.save(`AlWarqaKitchen_TraceabilityLog_${p.reportDate || date}.pdf`);
   }
 
   /* ===== Grouping by batchId ===== */
@@ -553,7 +553,7 @@ export default function TraceabilityLogView() {
       {/* Header */}
       <div style={{ display:"flex", alignItems:"center", gap:12, marginBottom:12 }}>
         <div style={{ fontWeight:800, fontSize:18 }}>
-          Traceability Log — View (POS 19)
+          Traceability Log — View (Al Warqa Kitchen)
         </div>
 
         {/* Actions */}

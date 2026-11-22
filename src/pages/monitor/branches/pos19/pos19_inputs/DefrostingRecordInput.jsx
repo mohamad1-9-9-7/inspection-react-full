@@ -4,7 +4,7 @@ import { newOutboxId, queuedMessage, saveReport } from "../../../../../utils/rep
 import ReportHeader from "../_shared/AlMawashiHeader";
 import { getReportByDate, reportId, invalidateReportDates } from "../_shared/reportsApi";
 import useReportDateStatus from "../_shared/useReportDateStatus";
-import { usePos19CheckedBy, CheckedByField, FoodItemInput } from "../_shared/pos19EntryKit";
+import { usePos19CheckedBy, SignOffFooter, ProductCodeInput, LockedName, Time12Input } from "../_shared/pos19EntryKit";
 
 /* This page's id for new records (see the save below). */
 const SHEET_ID = newOutboxId();
@@ -98,12 +98,14 @@ export default function DefrostingRecordInput() {
 
   async function save() {
     const cleanEntries = entries.filter(rowHasData);
+    const unknownCode = cleanEntries.findIndex((r) => String(r.rawMaterialCode || "").trim() && !String(r.rawMaterial || "").trim());
+    if (unknownCode >= 0) { alert(`Row ${unknownCode + 1}: item code "${cleanEntries[unknownCode].rawMaterialCode}" is not in the product catalog.`); return; }
     if (!cleanEntries.length) { alert("Please fill at least one row before saving."); return; }
     if (sig.errors.length) { alert("⚠️ " + sig.errors.join("\n")); return; }
     setSaving(true);
     try {
       const payload = {
-        branch: BRANCH, formRef: FORM_REF, reportDate, section,
+        branch: BRANCH, formRef: FORM_REF, reportDate, section: "Kitchen",
         entries: cleanEntries, ...sig.fields(), verifiedBy,
         savedAt: Date.now(),
       };
@@ -116,7 +118,7 @@ export default function DefrostingRecordInput() {
         const r = await saveReport({
           body: { reporter: "pos19", type: TYPE, payload },
           id: existingReport?.id || null,
-          label: `POS 19 Defrosting Record ${payload.reportDate || ""}`,
+          label: `Al Warqa Kitchen Defrosting Record ${payload.reportDate || ""}`,
         });
         if (r.queued) { setLoadMsg(queuedMessage("ar")); setTimeout(() => setLoadMsg(""), 6000); return; }
         saved = r.report;
@@ -142,12 +144,12 @@ export default function DefrostingRecordInput() {
       <ReportHeader
         title="Defrosting Record"
         titleAr="سجل إذابة التجميد"
-        subtitle="POS 19 — Cloud Kitchen"
+        subtitle="Al Warqa Kitchen"
         fields={[
           { label: "Form Ref",   value: FORM_REF },
           { label: "Branch",     value: BRANCH },
           { label: "Report Date", type: "date", value: reportDate, onChange: setReportDate, note: dateStatus.note },
-          { label: "Section",    value: section, onChange: setSection, placeholder: "e.g. Cold kitchen" },
+          { label: "Section",    value: "Kitchen" },
         ]}
       />
 
@@ -176,7 +178,7 @@ export default function DefrostingRecordInput() {
         <table style={S.table}>
           <colgroup>
             <col style={{width:48}}/>
-            <col style={{width:160}}/><col style={{width:90}}/><col style={{width:120}}/><col style={{width:120}}/><col style={{width:120}}/>
+            <col style={{width:100}}/><col style={{width:160}}/><col style={{width:90}}/><col style={{width:120}}/><col style={{width:120}}/><col style={{width:120}}/>
             <col style={{width:120}}/><col style={{width:100}}/><col style={{width:90}}/>
             <col style={{width:120}}/><col style={{width:100}}/><col style={{width:90}}/>
             <col style={{width:110}}/><col style={{width:160}}/><col style={{width:50}}/>
@@ -191,6 +193,7 @@ export default function DefrostingRecordInput() {
               <th rowSpan={2} style={S.th}>—</th>
             </tr>
             <tr>
+              <th style={S.th}>Item Code</th>
               <th style={S.th} title={HELP.rawMaterial}>Item ⓘ</th>
               <th style={S.th} title={HELP.quantity}>Qty ⓘ</th>
               <th style={S.th} title={HELP.brand}>Brand ⓘ</th>
@@ -210,16 +213,17 @@ export default function DefrostingRecordInput() {
             {entries.map((r, i) => (
               <tr key={i}>
                 <td style={S.tdIdx}>{i+1}</td>
-                <td style={S.td}><FoodItemInput value={r.rawMaterial} code={r.rawMaterialCode || ""} onChange={(name, code) => setEntries(p => p.map((row, idx) => idx === i ? { ...row, rawMaterial: name, rawMaterialCode: code } : row))} style={S.input} title={HELP.rawMaterial} placeholder="e.g., Chicken"/></td>
+                <td style={S.td}><ProductCodeInput code={r.rawMaterialCode || ""} name={r.rawMaterial} onChange={({ code, name }) => setEntries(p => p.map((row, idx) => idx === i ? { ...row, rawMaterial: name, rawMaterialCode: code } : row))} style={S.input} /></td>
+                <td style={S.td}><LockedName name={r.rawMaterial} /></td>
                 <td style={S.td}><input value={r.quantity}    onChange={e=>chRow(i,"quantity",e.target.value)}    style={S.input} title={HELP.quantity}    placeholder="kg"/></td>
                 <td style={S.td}><input value={r.brand}       onChange={e=>chRow(i,"brand",e.target.value)}       style={S.input} title={HELP.brand}/></td>
                 <td style={S.td}><input type="date" value={r.rmProdDate} onChange={e=>chRow(i,"rmProdDate",e.target.value)} style={S.input} title={HELP.rmProdDate}/></td>
                 <td style={S.td}><input type="date" value={r.rmExpDate}  onChange={e=>chRow(i,"rmExpDate",e.target.value)}  style={S.input} title={HELP.rmExpDate}/></td>
                 <td style={S.td}><input type="date" value={r.defStartDate} onChange={e=>chRow(i,"defStartDate",e.target.value)} style={S.input} title={HELP.defStartDate}/></td>
-                <td style={S.td}><input type="time" value={r.defStartTime} onChange={e=>chRow(i,"defStartTime",e.target.value)} style={S.input} title={HELP.defStartTime}/></td>
+                <td style={S.td}><div style={{ minWidth: 160 }}><Time12Input value={r.defStartTime} onChange={v=>chRow(i,"defStartTime",v)} /></div></td>
                 <td style={S.td}><input type="number" step="0.1" value={r.startTemp} onChange={e=>chRow(i,"startTemp",e.target.value)} style={{...S.input, ...(isHigh(r.startTemp)?S.warn:{})}} title={HELP.startTemp} placeholder="°C"/></td>
                 <td style={S.td}><input type="date" value={r.defEndDate} onChange={e=>chRow(i,"defEndDate",e.target.value)} style={S.input} title={HELP.defEndDate}/></td>
-                <td style={S.td}><input type="time" value={r.defEndTime} onChange={e=>chRow(i,"defEndTime",e.target.value)} style={S.input} title={HELP.defEndTime}/></td>
+                <td style={S.td}><div style={{ minWidth: 160 }}><Time12Input value={r.defEndTime} onChange={v=>chRow(i,"defEndTime",v)} /></div></td>
                 <td style={S.td}><input type="number" step="0.1" value={r.endTemp} onChange={e=>chRow(i,"endTemp",e.target.value)} style={{...S.input, ...(isHigh(r.endTemp)?S.warn:{})}} title={HELP.endTemp} placeholder="°C"/></td>
                 <td style={S.td}><input type="number" step="0.1" value={r.defrostTemp} onChange={e=>chRow(i,"defrostTemp",e.target.value)} style={{...S.input, ...(isHigh(r.defrostTemp)?S.warn:{})}} title={HELP.defrostTemp} placeholder="°C"/></td>
                 <td style={S.td}><input value={r.remarks} onChange={e=>chRow(i,"remarks",e.target.value)} style={S.input} title={HELP.remarks}/></td>
@@ -230,13 +234,7 @@ export default function DefrostingRecordInput() {
         </table>
       </div>
 
-      <div style={S.sig}>
-        <div><CheckedByField sig={sig} /></div>
-        <div style={S.sigBox}>
-          <label style={S.sigLabel}>Verified by</label>
-          <input value={verifiedBy} onChange={e=>setVerifiedBy(e.target.value)} style={S.sigInput} placeholder="Name / Signature"/>
-        </div>
-      </div>
+      <SignOffFooter sig={sig} verifiedBy={verifiedBy} setVerifiedBy={setVerifiedBy} />
     </div>
   );
 }

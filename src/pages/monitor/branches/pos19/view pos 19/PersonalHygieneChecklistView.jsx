@@ -250,7 +250,7 @@ export default function PersonalHygieneChecklistView() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `POS19_PersonalHygiene_${record?.payload?.reportDate || date}.json`;
+    a.download = `AlWarqaKitchen_PersonalHygiene_${record?.payload?.reportDate || date}.json`;
     a.click();
     URL.revokeObjectURL(url);
   }
@@ -445,7 +445,7 @@ async function exportXLSX() {
     });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `POS19_PersonalHygiene_${reportDate}.xlsx`;
+    a.download = `AlWarqaKitchen_PersonalHygiene_${reportDate}.xlsx`;
     a.click();
     URL.revokeObjectURL(a.href);
   } catch (e) {
@@ -511,7 +511,7 @@ async function exportXLSX() {
     pdf.setFont("helvetica", "bold");
     pdf.setFontSize(16);
     pdf.text(
-      `Union Coop — POS 19 | Personal Hygiene Checklist (${record?.payload?.reportDate || date})`,
+      `Union Coop — Al Warqa Kitchen | Personal Hygiene Checklist (${record?.payload?.reportDate || date})`,
       pageW / 2,
       28,
       { align: "center" }
@@ -552,7 +552,7 @@ async function exportXLSX() {
         pdf.setFont("helvetica", "bold");
         pdf.setFontSize(16);
         pdf.text(
-          `Union Coop — POS 19 | Personal Hygiene Checklist (${record?.payload?.reportDate || date})`,
+          `Union Coop — Al Warqa Kitchen | Personal Hygiene Checklist (${record?.payload?.reportDate || date})`,
           pageW / 2,
           28,
           { align: "center" }
@@ -560,7 +560,7 @@ async function exportXLSX() {
       }
     }
 
-    pdf.save(`POS19_PersonalHygiene_${record?.payload?.reportDate || date}.pdf`);
+    pdf.save(`AlWarqaKitchen_PersonalHygiene_${record?.payload?.reportDate || date}.pdf`);
   }
 
   // group dates: Year -> Month -> [iso dates]
@@ -601,7 +601,7 @@ async function exportXLSX() {
       <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 12 }}>
         <img src={unionLogo} alt="Union Coop" style={{ width: 56, height: 56, objectFit: "contain" }} />
         <div style={{ fontWeight: 800, fontSize: 18 }}>
-          Personal Hygiene Checklist — View (POS 19)
+          Personal Hygiene Checklist — View (Al Warqa Kitchen)
         </div>
 
         <div
@@ -874,8 +874,6 @@ async function exportXLSX() {
               >
                 <div><strong>Checked by:</strong> <SignatureName name={safe(record.payload?.checkedBy)} underline={false} /></div>
                 <div><strong>Verified by:</strong> <SignatureName name={safe(record.payload?.verifiedBy)} underline={false} /></div>
-                <div><strong>Rev.Date:</strong> {safe(record.payload?.revDate)}</div>
-                <div><strong>Rev.No:</strong> {safe(record.payload?.revNo)}</div>
               </div>
             </div>
           )}

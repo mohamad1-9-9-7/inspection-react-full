@@ -155,7 +155,7 @@ export default function CalibrationLogInput() {
       <ReportHeader
         title="Thermometer Calibration Log"
         titleAr="سجل معايرة موازين الحرارة"
-        subtitle="POS 19 — Cloud Kitchen"
+        subtitle="Al Warqa Kitchen"
         fields={[
           { label: "Form Ref",   value: FORM_REF },
           { label: "Branch",     value: BRANCH },

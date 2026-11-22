@@ -265,6 +265,7 @@ export default function SanitizerConcentrationVerificationInput({
           <span>Verified by:</span>
           <input value={verifiedBy} onChange={e=>setVerifiedBy(e.target.value)} style={inputStyle} />
         </div>
+        {!isPos19 && (<>
         <div style={{ display:"flex", alignItems:"center", gap:8 }}>
           <span>Rev. Date:</span>
           <input value={revDate} onChange={e=>setRevDate(e.target.value)} style={inputStyle} placeholder="YYYY-MM-DD" />
@@ -273,6 +274,7 @@ export default function SanitizerConcentrationVerificationInput({
           <span>Rev. No:</span>
           <input value={revNo} onChange={e=>setRevNo(e.target.value)} style={inputStyle} />
         </div>
+        </>)}
       </div>
     </div>
   );

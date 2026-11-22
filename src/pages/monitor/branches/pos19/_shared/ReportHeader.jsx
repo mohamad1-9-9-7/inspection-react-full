@@ -402,12 +402,31 @@ function BilingualGuidance({ title }) {
   );
 }
 
+/* Al Warqa Kitchen sheets: fixed branch / section, no revision fields, no
+   "POS 19" text. Sanitizer and veg-sanitation views are shared with other
+   branches, which pass their own branch — those are left as they are. */
+const labelKey = (f) => String(f?.label || "").trim().toLowerCase().replace(/[.:]/g, "");
+const KITCHEN_RE = new RegExp("POS[ _-]?19|warqa", "i");
+function kitchenFields(fields) {
+  const b = fields.find((f) => labelKey(f) === "branch");
+  if (b && !KITCHEN_RE.test(String(b.value || ""))) return fields;
+  return fields
+    .filter((f) => !/^rev(ision)? ?(date|no)$/.test(labelKey(f)) || labelKey(f) === "revision no")
+    .map((f) => {
+      const k = labelKey(f);
+      if (k === "branch") return { ...f, value: "Al Warqa Kitchen", onChange: undefined };
+      if (k === "section") return { ...f, value: "Kitchen", onChange: undefined };
+      return typeof f.value === "string" ? { ...f, value: f.value.replace(new RegExp("POS[ _-]?19", "gi"), "AWK") } : f;
+    });
+}
+
 export default function ReportHeader({
   title,
   subtitle,
   titleAr,
-  fields = [],
+  fields: rawFields = [],
 }) {
+  const fields = kitchenFields(rawFields);
   const rootRef = useRef(null);
   const resolvedTitleAr = titleAr || TITLE_AR[title] || "";
 

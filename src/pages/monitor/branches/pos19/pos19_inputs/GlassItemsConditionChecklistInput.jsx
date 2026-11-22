@@ -147,7 +147,7 @@ export default function GlassItemsConditionChecklistInput() {
           classification,
           reportDate,
           month: monthText,
-          section: headerSection,
+          section: "Kitchen",
           // the viewer reads the checker per row
           entries: entries.map((r) => ({ ...r, checkedBy: signed.checkedBy })),
           ...signed,
@@ -243,16 +243,6 @@ export default function GlassItemsConditionChecklistInput() {
         </div>
         <div style={{ marginTop:8, fontSize:11, color:"#0b1f4d" }}>
           <strong>NOTE:</strong> Any glass items found defective or not within the standards should be removed from the section.
-        </div>
-        <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12, marginTop:12, alignItems:"center", fontSize:12 }}>
-          <div style={{ display:"flex", alignItems:"center", gap:8 }}>
-            <span>Rev. Date:</span>
-            <input value={revDate} onChange={(e)=>setRevDate(e.target.value)} style={inputStyle} placeholder="YYYY-MM-DD" />
-          </div>
-          <div style={{ display:"flex", alignItems:"center", gap:8 }}>
-            <span>Rev. No:</span>
-            <input value={revNo} onChange={(e)=>setRevNo(e.target.value)} style={inputStyle} />
-          </div>
         </div>
       </div>
 

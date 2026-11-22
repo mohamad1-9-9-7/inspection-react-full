@@ -262,7 +262,7 @@ export default function GlassItemsConditionChecklistView() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `POS19_GlassItems_${record?.payload?.reportDate || date}.json`;
+    a.download = `AlWarqaKitchen_GlassItems_${record?.payload?.reportDate || date}.json`;
     a.click();
     URL.revokeObjectURL(url);
   }
@@ -312,7 +312,7 @@ export default function GlassItemsConditionChecklistView() {
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `POS19_GlassItems_${p.reportDate || date}.csv`;
+    a.download = `AlWarqaKitchen_GlassItems_${p.reportDate || date}.csv`;
     a.click();
     URL.revokeObjectURL(a.href);
   }
@@ -349,7 +349,7 @@ export default function GlassItemsConditionChecklistView() {
       // الصف 1: عنوان
       ws.mergeCells(1,1,1,COL_HEADERS.length);
       const r1 = ws.getCell(1,1);
-      r1.value = "Union Coop — POS 19 | Glass Items Condition Monitoring Checklist (Weekly)";
+      r1.value = "Union Coop — Al Warqa Kitchen | Glass Items Condition Monitoring Checklist (Weekly)";
       r1.alignment = { horizontal: "center", vertical: "middle" };
       r1.font = { size: 14, bold: true };
       r1.fill = { type: "pattern", pattern: "solid", fgColor: { argb: lightBlue } };
@@ -450,7 +450,7 @@ export default function GlassItemsConditionChecklistView() {
       const buf = await wb.xlsx.writeBuffer({ useStyles: true, useSharedStrings: true });
       saveAs(
         new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }),
-        `POS19_GlassItems_${p.reportDate || date}.xlsx`
+        `AlWarqaKitchen_GlassItems_${p.reportDate || date}.xlsx`
       );
     } catch (err) {
       console.error("[XLSX export error]", err);
@@ -524,7 +524,7 @@ export default function GlassItemsConditionChecklistView() {
     pdf.setFont("helvetica", "bold");
     pdf.setFontSize(16);
     pdf.text(
-      `Union Coop — POS 19 | Glass Items Condition Monitoring Checklist (Weekly) (${record?.payload?.reportDate || date})`,
+      `Union Coop — Al Warqa Kitchen | Glass Items Condition Monitoring Checklist (Weekly) (${record?.payload?.reportDate || date})`,
       pageW / 2,
       28,
       { align: "center" }
@@ -563,7 +563,7 @@ export default function GlassItemsConditionChecklistView() {
         pdf.setFont("helvetica", "bold");
         pdf.setFontSize(16);
         pdf.text(
-          `Union Coop — POS 19 | Glass Items Condition Monitoring Checklist (Weekly) (${record?.payload?.reportDate || date})`,
+          `Union Coop — Al Warqa Kitchen | Glass Items Condition Monitoring Checklist (Weekly) (${record?.payload?.reportDate || date})`,
           pageW / 2,
           28,
           { align: "center" }
@@ -571,7 +571,7 @@ export default function GlassItemsConditionChecklistView() {
       }
     }
 
-    pdf.save(`POS19_GlassItems_${record?.payload?.reportDate || date}.pdf`);
+    pdf.save(`AlWarqaKitchen_GlassItems_${record?.payload?.reportDate || date}.pdf`);
   }
 
   /* ====== Group dates (Year -> Month -> Dates) ====== */
@@ -601,7 +601,7 @@ export default function GlassItemsConditionChecklistView() {
       <div style={{ display:"flex", alignItems:"center", gap:12, marginBottom:12 }}>
         <img src={unionLogo} alt="Union Coop" style={{ width:56, height:56, objectFit:"contain" }} />
         <div style={{ fontWeight:800, fontSize:18 }}>
-          Glass Items Condition Monitoring Checklist (Weekly) — View (POS 19)
+          Glass Items Condition Monitoring Checklist (Weekly) — View (Al Warqa Kitchen)
         </div>
 
         {/* Actions — داخل التقرير */}
@@ -883,44 +883,6 @@ export default function GlassItemsConditionChecklistView() {
 
                 {/* Rev.Date / Rev.No */}
                 <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12, marginTop:12, fontSize:12 }}>
-                  <div>
-                    <strong>Rev. Date:</strong>{" "}
-                    {!editing ? (
-                      <>{safe(record.payload?.revDate)}</>
-                    ) : (
-                      <input
-                        type="date"
-                        value={footer.revDate}
-                        onChange={(e)=>setFooter((p)=>({ ...p, revDate: e.target.value }))}
-                        style={{
-                          width: "100%",
-                          boxSizing: "border-box",
-                          border: "1px solid #c7d2fe",
-                          borderRadius: 6,
-                          padding: "4px 6px",
-                        }}
-                      />
-                    )}
-                  </div>
-                  <div>
-                    <strong>Rev. No:</strong>{" "}
-                    {!editing ? (
-                      <>{safe(record.payload?.revNo)}</>
-                    ) : (
-                      <input
-                        type="text"
-                        value={footer.revNo}
-                        onChange={(e)=>setFooter((p)=>({ ...p, revNo: e.target.value }))}
-                        style={{
-                          width: "100%",
-                          boxSizing: "border-box",
-                          border: "1px solid #c7d2fe",
-                          borderRadius: 6,
-                          padding: "4px 6px",
-                        }}
-                      />
-                    )}
-                  </div>
                 </div>
               </div>
             </div>

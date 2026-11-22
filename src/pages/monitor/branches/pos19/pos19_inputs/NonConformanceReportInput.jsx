@@ -12,7 +12,7 @@ export default function POS19NonConformanceReportInput(props) {
       {...props}
       type="pos19_non_conformance"
       reporter="pos19"
-      headerLine="TRANS EMIRATES LIVESTOCK MEAT TRADING LLC - POS 19 (AL WARQA KITCHEN)"
+      headerLine="TRANS EMIRATES LIVESTOCK MEAT TRADING LLC - AL WARQA KITCHEN"
       defaultBranch="POS 19"
       bilingual
     />

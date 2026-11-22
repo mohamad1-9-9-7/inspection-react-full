@@ -89,6 +89,24 @@ function HeaderCell({ cell }) {
   );
 }
 
+const BRANCH_LABEL = "Al Warqa Kitchen";
+const SECTION_LABEL = "Kitchen";
+const noPos19 = (v) => (typeof v === "string" ? v.replace(/POS[\s_-]?19/gi, "AWK") : v);
+const labelOf = (cell) => String(cell?.label || "").trim().toLowerCase();
+/* Sanitizer / Veg-sanitation inputs are shared with POS 10/11/15 and Production,
+   which pass their own branch — only the kitchen's sheets get the fixed values. */
+function isKitchenSheet(fields) {
+  const b = fields.find((c) => labelOf(c) === "branch");
+  return !b || /POS[\s_-]?19|warqa/i.test(String(b.value || ""));
+}
+function fixedCell(cell, kitchen) {
+  if (!cell || !kitchen) return cell;
+  const label = labelOf(cell);
+  if (label === "branch") return { label: cell.label, value: BRANCH_LABEL };
+  if (label === "section") return { label: cell.label, value: SECTION_LABEL };
+  return { ...cell, value: noPos19(cell.value) };
+}
+
 export default function AlMawashiHeader({ title, subtitle, fields = [] }) {
   const rootRef = useRef(null);
 
@@ -106,7 +124,11 @@ export default function AlMawashiHeader({ title, subtitle, fields = [] }) {
   });
 
   // First cell is always "Document Title", the passed fields follow.
-  const cells = [{ label: "Document Title", value: title }, ...fields];
+  // Every sheet belongs to Al Warqa Kitchen: the branch and section are fixed
+  // (the record still stores branch "POS 19" — that is its identity, not text
+  // for the reader), and no "POS 19" is shown anywhere in the header.
+  const kitchen = isKitchenSheet(fields);
+  const cells = [{ label: "Document Title", value: title }, ...fields.map((c) => fixedCell(c, kitchen))];
   const rows = [];
   for (let i = 0; i < cells.length; i += 2) {
     rows.push([cells[i], cells[i + 1] || null]);

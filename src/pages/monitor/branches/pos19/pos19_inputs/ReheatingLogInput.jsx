@@ -4,7 +4,7 @@ import { newOutboxId, queuedMessage, saveReport } from "../../../../../utils/rep
 import ReportHeader from "../_shared/AlMawashiHeader";
 import { getReportByDate, reportId, invalidateReportDates } from "../_shared/reportsApi";
 import useReportDateStatus from "../_shared/useReportDateStatus";
-import { usePos19CheckedBy, CheckedByField, FoodItemInput } from "../_shared/pos19EntryKit";
+import { usePos19CheckedBy, SignOffFooter, ProductCodeInput, LockedName, Time12Input } from "../_shared/pos19EntryKit";
 
 /* This page's id for new records (see the save below). */
 const SHEET_ID = newOutboxId();
@@ -92,11 +92,13 @@ export default function ReheatingLogInput() {
 
   async function save() {
     const cleanEntries = entries.filter(rowHasData);
+    const unknownCode = cleanEntries.findIndex((r) => String(r.foodItemCode || "").trim() && !String(r.foodItem || "").trim());
+    if (unknownCode >= 0) { alert(`Row ${unknownCode + 1}: item code "${cleanEntries[unknownCode].foodItemCode}" is not in the product catalog.`); return; }
     if (!cleanEntries.length) { alert("Please fill at least one row before saving."); return; }
     if (sig.errors.length) { alert("⚠️ " + sig.errors.join("\n")); return; }
     setSaving(true);
     try {
-      const payload = { branch: BRANCH, formRef: FORM_REF, reportDate, section, entries: cleanEntries, ...sig.fields(), verifiedBy, savedAt: Date.now() };
+      const payload = { branch: BRANCH, formRef: FORM_REF, reportDate, section: "Kitchen", entries: cleanEntries, ...sig.fields(), verifiedBy, savedAt: Date.now() };
       // PUT on the existing id (never DELETE+POST: a failed POST would lose the report)
       // Without a connection the report waits on this device and is sent
       // later (utils/reportOutbox.js).
@@ -106,7 +108,7 @@ export default function ReheatingLogInput() {
         const r = await saveReport({
           body: { reporter: "pos19", type: TYPE, payload },
           id: existingReport?.id || null,
-          label: `POS 19 Reheating Log ${payload.reportDate || ""}`,
+          label: `Al Warqa Kitchen Reheating Log ${payload.reportDate || ""}`,
         });
         if (r.queued) { setLoadMsg(queuedMessage("ar")); setTimeout(() => setLoadMsg(""), 6000); return; }
         saved = r.report;
@@ -132,12 +134,12 @@ export default function ReheatingLogInput() {
       <ReportHeader
         title="Reheating Temperature Log"
         titleAr="سجل إعادة تسخين الطعام"
-        subtitle="POS 19 — Cloud Kitchen"
+        subtitle="Al Warqa Kitchen"
         fields={[
           { label: "Form Ref",   value: FORM_REF },
           { label: "Branch",     value: BRANCH },
           { label: "Report Date", type: "date", value: reportDate, onChange: setReportDate, note: dateStatus.note },
-          { label: "Section",    value: section, onChange: setSection, placeholder: "e.g. Hot kitchen" },
+          { label: "Section",    value: "Kitchen" },
         ]}
       />
 
@@ -167,7 +169,7 @@ export default function ReheatingLogInput() {
         <table style={S.table}>
           <colgroup>
             <col style={{width:48}}/>
-            <col style={{width:170}}/><col style={{width:110}}/><col style={{width:120}}/>
+            <col style={{width:100}}/><col style={{width:170}}/><col style={{width:110}}/><col style={{width:120}}/>
             <col style={{width:100}}/><col style={{width:100}}/>
             <col style={{width:100}}/><col style={{width:100}}/>
             <col style={{width:140}}/><col style={{width:170}}/>
@@ -176,6 +178,7 @@ export default function ReheatingLogInput() {
           <thead>
             <tr>
               <th style={S.th}>#</th>
+              <th style={S.th}>Item Code</th>
               <th style={S.th} title={HELP.foodItem}>Food Item ⓘ</th>
               <th style={S.th} title={HELP.batchNo}>Batch No ⓘ</th>
               <th style={S.th} title={HELP.method}>Method ⓘ</th>
@@ -192,7 +195,8 @@ export default function ReheatingLogInput() {
             {entries.map((r, i) => (
               <tr key={i}>
                 <td style={S.tdIdx}>{i+1}</td>
-                <td style={S.td}><FoodItemInput value={r.foodItem} code={r.foodItemCode || ""} onChange={(name, code) => setEntries(p => p.map((row, idx) => idx === i ? { ...row, foodItem: name, foodItemCode: code } : row))} style={S.input} title={HELP.foodItem} placeholder="e.g., Beef Stew"/></td>
+                <td style={S.td}><ProductCodeInput code={r.foodItemCode || ""} name={r.foodItem} onChange={({ code, name }) => setEntries(p => p.map((row, idx) => idx === i ? { ...row, foodItem: name, foodItemCode: code } : row))} style={S.input} /></td>
+                <td style={S.td}><LockedName name={r.foodItem} /></td>
                 <td style={S.td}><input value={r.batchNo}  onChange={e=>chRow(i,"batchNo",e.target.value)}  style={S.input} title={HELP.batchNo}/></td>
                 <td style={S.td}>
                   <select value={r.method} onChange={e=>chRow(i,"method",e.target.value)} style={S.input} title={HELP.method}>
@@ -200,9 +204,9 @@ export default function ReheatingLogInput() {
                     {METHODS.map(m => <option key={m} value={m}>{m}</option>)}
                   </select>
                 </td>
-                <td style={S.td}><input type="time" value={r.startTime} onChange={e=>chRow(i,"startTime",e.target.value)} style={S.input} title={HELP.startTime}/></td>
+                <td style={S.td}><div style={{ minWidth: 160 }}><Time12Input value={r.startTime} onChange={v=>chRow(i,"startTime",v)} /></div></td>
                 <td style={S.td}><input type="number" step="0.1" value={r.initialTemp} onChange={e=>chRow(i,"initialTemp",e.target.value)} style={S.input} title={HELP.initialTemp} placeholder="°C"/></td>
-                <td style={S.td}><input type="time" value={r.endTime} onChange={e=>chRow(i,"endTime",e.target.value)} style={S.input} title={HELP.endTime}/></td>
+                <td style={S.td}><div style={{ minWidth: 160 }}><Time12Input value={r.endTime} onChange={v=>chRow(i,"endTime",v)} /></div></td>
                 <td style={S.td}><input type="number" step="0.1" value={r.finalTemp} onChange={e=>chRow(i,"finalTemp",e.target.value)} style={{...S.input, ...(isFinalLow(r.finalTemp)?S.warn:{})}} title={HELP.finalTemp} placeholder="≥75°C"/></td>
                 <td style={S.td}><input value={r.destination} onChange={e=>chRow(i,"destination",e.target.value)} style={S.input} title={HELP.destination} placeholder="Served / Hot hold"/></td>
                 <td style={S.td}><input value={r.correctiveAction} onChange={e=>chRow(i,"correctiveAction",e.target.value)} style={S.input} title={HELP.correctiveAction} placeholder="If any"/></td>
@@ -213,10 +217,7 @@ export default function ReheatingLogInput() {
         </table>
       </div>
 
-      <div style={S.sig}>
-        <div><CheckedByField sig={sig} /></div>
-        <div style={S.sigBox}><label style={S.sigLabel}>Verified by</label><input value={verifiedBy} onChange={e=>setVerifiedBy(e.target.value)} style={S.sigInput} placeholder="Name / Signature"/></div>
-      </div>
+      <SignOffFooter sig={sig} verifiedBy={verifiedBy} setVerifiedBy={setVerifiedBy} />
     </div>
   );
 }

@@ -191,7 +191,7 @@ export default function PersonalHygieneChecklistInput() {
           verifiedBy,
           revDate,
           revNo,
-          section,
+          section: "Kitchen",
         },
       });
     } finally {
@@ -302,14 +302,6 @@ export default function PersonalHygieneChecklistInput() {
         <div style={{ display:"flex", alignItems:"center", gap:8, minWidth:220 }}>
           <span>Verified by:</span>
           <input value={verifiedBy} onChange={(e)=>setVerifiedBy(e.target.value)} style={inputStyle} />
-        </div>
-        <div style={{ display:"flex", alignItems:"center", gap:8 }}>
-          <span>Rev.Date:</span>
-          <input value={revDate} onChange={(e)=>setRevDate(e.target.value)} style={{ ...inputStyle, width:120 }} placeholder="YYYY-MM-DD" />
-        </div>
-        <div style={{ display:"flex", alignItems:"center", gap:8 }}>
-          <span>Rev.No:</span>
-          <input value={revNo} onChange={(e)=>setRevNo(e.target.value)} style={{ ...inputStyle, width:70 }} />
         </div>
       </div>
 

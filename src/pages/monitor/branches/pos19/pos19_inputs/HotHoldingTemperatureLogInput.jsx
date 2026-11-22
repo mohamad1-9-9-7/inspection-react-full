@@ -4,7 +4,7 @@ import ReportHeader from "../_shared/AlMawashiHeader";
 import useReportDateStatus from "../_shared/useReportDateStatus";
 import {
   usePos19Day, savePos19Report, DayStatus, todayDubai,
-  usePos19CheckedBy, CheckedByField, FoodItemInput,
+  usePos19CheckedBy, SignOffFooter, ProductCodeInput, LockedName, Time12Input,
 } from "../_shared/pos19EntryKit";
 
 /* ===== Draft (localStorage) ===== */
@@ -33,6 +33,7 @@ const TIME_SLOTS = [
 
 function emptyRow() {
   const base = {
+    foodItemCode: "",
     foodItem: "",
     targetTemp: "≥ 60°C",
     correctiveAction: "",
@@ -56,14 +57,11 @@ export default function HotHoldingTemperatureLogInput() {
     if (dft.reportDate) return dft.reportDate;
     return todayDubai();
   });
-  const [section, setSection]       = useState(() => loadDraft().section || "");
   const [rows, setRows]             = useState(() => {
     const d = loadDraft();
     return Array.isArray(d.rows) && d.rows.length ? d.rows : Array.from({ length: 5 }, () => emptyRow());
   });
   const [verifiedBy, setVerifiedBy] = useState(() => loadDraft().verifiedBy || "");
-  const [revDate, setRevDate]       = useState(() => loadDraft().revDate || "");
-  const [revNo, setRevNo]           = useState(() => loadDraft().revNo || "");
   const [saving, setSaving]         = useState(false);
 
   const sig = usePos19CheckedBy();
@@ -72,15 +70,12 @@ export default function HotHoldingTemperatureLogInput() {
     onLoad: (p) => {
       const list = Array.isArray(p.entries) ? p.entries.map((e) => ({ ...emptyRow(), ...e })) : [];
       setRows(list.length ? list : Array.from({ length: 5 }, () => emptyRow()));
-      setSection(p.section || "");
       setVerifiedBy(p.verifiedBy || "");
-      setRevDate(p.revDate || "");
-      setRevNo(p.revNo || "");
       sig.load({ ...p, checkedBy: p.checkedBy || list.find((r) => r.checkedBy)?.checkedBy || "" });
     },
     onBlank: () => {
       setRows(Array.from({ length: 5 }, () => emptyRow()));
-      setSection(""); setVerifiedBy(""); setRevDate(""); setRevNo("");
+      setVerifiedBy("");
       sig.reset();
     },
   });
@@ -91,10 +86,10 @@ export default function HotHoldingTemperatureLogInput() {
     try {
       localStorage.setItem(
         DRAFT_KEY,
-        JSON.stringify({ reportDate, section, rows, verifiedBy, revDate, revNo, ts: Date.now() })
+        JSON.stringify({ reportDate, rows, verifiedBy, ts: Date.now() })
       );
     } catch {}
-  }, [reportDate, section, rows, verifiedBy, revDate, revNo]);
+  }, [reportDate, rows, verifiedBy]);
 
   const thCell = {
     border: "1px solid #1f3b70", padding: "6px 4px",
@@ -123,11 +118,12 @@ export default function HotHoldingTemperatureLogInput() {
 
   const colDefs = useMemo(() => {
     const arr = [
-      <col key="food"   style={{ width: 200 }} />,
+      <col key="code"   style={{ width: 100 }} />,
+      <col key="food"   style={{ width: 190 }} />,
       <col key="target" style={{ width: 100 }} />,
     ];
     TIME_SLOTS.forEach((_, i) => {
-      arr.push(<col key={`t${i}time`} style={{ width: 90 }} />);
+      arr.push(<col key={`t${i}time`} style={{ width: 165 }} />);
       arr.push(<col key={`t${i}temp`} style={{ width: 90 }} />);
     });
     arr.push(<col key="ca"  style={{ width: 200 }} />);
@@ -137,7 +133,9 @@ export default function HotHoldingTemperatureLogInput() {
 
   async function handleSave() {
     if (!reportDate) { alert("الرجاء تحديد التاريخ"); return; }
-    const entries = rows.filter(r => r.foodItem.trim() !== "");
+    const entries = rows.filter(r => String(r.foodItem || "").trim() !== "" || String(r.foodItemCode || "").trim() !== "");
+    const bad = entries.findIndex((r) => !String(r.foodItem || "").trim());
+    if (bad >= 0) { alert(`Row ${bad + 1}: item code "${entries[bad].foodItemCode}" is not in the product catalog.`); return; }
     if (!entries.length) { alert("أضف على الأقل صفًا واحدًا"); return; }
     if (sig.errors.length) { alert("⚠️ " + sig.errors.join("\n")); return; }
     const signed = sig.fields();
@@ -147,13 +145,13 @@ export default function HotHoldingTemperatureLogInput() {
         type: TYPE,
         day,
         dateStatus,
-        label: `POS 19 Hot Holding ${reportDate}`,
+        label: `Al Warqa Kitchen Hot Holding ${reportDate}`,
         payload: {
           branch: BRANCH, formRef: FORM_REF, classification: "Official",
-          section, reportDate,
+          section: "Kitchen", reportDate,
           // the viewer reads the checker per row
           entries: entries.map((r) => ({ ...r, checkedBy: signed.checkedBy })),
-          ...signed, verifiedBy, revDate, revNo,
+          ...signed, verifiedBy,
         },
       });
       if (ok) { try { localStorage.removeItem(DRAFT_KEY); } catch {} }
@@ -169,7 +167,7 @@ export default function HotHoldingTemperatureLogInput() {
           { label: "Branch", value: BRANCH },
           { label: "Classification", value: "Official" },
           { label: "Report Date", type: "date", value: reportDate, onChange: setReportDate, note: dateStatus.note },
-          { label: "Section", value: section, onChange: setSection, placeholder: "e.g. Butchery" },
+          { label: "Section", value: "Kitchen" },
         ]}
       />
 
@@ -192,6 +190,7 @@ export default function HotHoldingTemperatureLogInput() {
           <colgroup>{colDefs}</colgroup>
           <thead>
             <tr>
+              <th style={thCell} rowSpan={2}>Item Code</th>
               <th style={thCell} rowSpan={2}>Food Item</th>
               <th style={thCell} rowSpan={2}>Target{"\n"}Temp</th>
               {TIME_SLOTS.map(s => (
@@ -212,11 +211,12 @@ export default function HotHoldingTemperatureLogInput() {
           <tbody>
             {rows.map((r, i) => (
               <tr key={i}>
-                <td style={tdCell}><FoodItemInput value={r.foodItem} code={r.foodItemCode || ""} onChange={(name, code) => setRows(prev => prev.map((row, idx) => idx === i ? { ...row, foodItem: name, foodItemCode: code } : row))} style={inputStyle} placeholder="Food item" /></td>
+                <td style={tdCell}><ProductCodeInput code={r.foodItemCode || ""} name={r.foodItem} onChange={({ code, name }) => setRows(prev => prev.map((row, idx) => idx === i ? { ...row, foodItem: name, foodItemCode: code } : row))} style={inputStyle} /></td>
+                <td style={tdCell}><LockedName name={r.foodItem} /></td>
                 <td style={tdCell}><input type="text" value={r.targetTemp} onChange={e=>updateRow(i,"targetTemp",e.target.value)} style={inputStyle} /></td>
                 {TIME_SLOTS.map(s => (
                   <React.Fragment key={s.key}>
-                    <td style={tdCell}><input type="time" value={r[`${s.key}_time`]} onChange={e=>updateRow(i,`${s.key}_time`,e.target.value)} style={inputStyle} /></td>
+                    <td style={tdCell}><Time12Input value={r[`${s.key}_time`]} onChange={v=>updateRow(i,`${s.key}_time`,v)} /></td>
                     <td style={{
                       ...tdCell,
                       background: r[`${s.key}_temp`] && parseFloat(r[`${s.key}_temp`]) < 60 ? "#fde8e8" : ""
@@ -251,22 +251,7 @@ export default function HotHoldingTemperatureLogInput() {
         <DayStatus day={day} />
       </div>
 
-      {/* Footer */}
-      <div style={{ marginTop:16 }}><CheckedByField sig={sig} /></div>
-      <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:12, marginTop:12, alignItems:"center", fontSize:12 }}>
-        <div style={{ display:"flex", alignItems:"center", gap:8 }}>
-          <span>Verified by:</span>
-          <input value={verifiedBy} onChange={e=>setVerifiedBy(e.target.value)} style={inputStyle} />
-        </div>
-        <div style={{ display:"flex", alignItems:"center", gap:8 }}>
-          <span>Rev. Date:</span>
-          <input value={revDate} onChange={e=>setRevDate(e.target.value)} style={inputStyle} placeholder="YYYY-MM-DD" />
-        </div>
-        <div style={{ display:"flex", alignItems:"center", gap:8 }}>
-          <span>Rev. No:</span>
-          <input value={revNo} onChange={e=>setRevNo(e.target.value)} style={inputStyle} />
-        </div>
-      </div>
+      <SignOffFooter sig={sig} verifiedBy={verifiedBy} setVerifiedBy={setVerifiedBy} />
     </div>
   );
 }

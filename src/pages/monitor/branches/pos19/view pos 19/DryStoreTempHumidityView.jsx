@@ -144,7 +144,7 @@ export default function DryStoreTempHumidityView() {
     if (!record) return;
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([JSON.stringify({ type: TYPE, payload: record.payload }, null, 2)], { type: "application/json" }));
-    a.download = `POS19_DryStore_${record?.payload?.reportDate || date}.json`;
+    a.download = `AlWarqaKitchen_DryStore_${record?.payload?.reportDate || date}.json`;
     a.click(); URL.revokeObjectURL(a.href);
   }
 
@@ -203,7 +203,7 @@ export default function DryStoreTempHumidityView() {
       const buf = await wb.xlsx.writeBuffer({ useStyles: true, useSharedStrings: true });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
-      a.download = `POS19_DryStore_${p.reportDate || date}.xlsx`;
+      a.download = `AlWarqaKitchen_DryStore_${p.reportDate || date}.xlsx`;
       a.click(); URL.revokeObjectURL(a.href);
     } catch (e) { console.error(e); alert("⚠️ XLSX export failed."); }
   }
@@ -221,7 +221,7 @@ export default function DryStoreTempHumidityView() {
       pdf.rect(0, 0, pageW, headerH, "F");
       pdf.setFont("helvetica", "bold");
       pdf.setFontSize(13);
-      pdf.text(`POS 19 | Dry Store Temp & Humidity — ${record?.payload?.reportDate || date}`, pageW / 2, 28, { align: "center" });
+      pdf.text(`Al Warqa Kitchen | Dry Store Temp & Humidity — ${record?.payload?.reportDate || date}`, pageW / 2, 28, { align: "center" });
     };
     drawH();
     const usableW = pageW - margin * 2;
@@ -237,7 +237,7 @@ export default function DryStoreTempHumidityView() {
       ypx += sliceH;
       if (ypx < canvas.height) { pdf.addPage("a4", "l"); drawH(); }
     }
-    pdf.save(`POS19_DryStore_${record?.payload?.reportDate || date}.pdf`);
+    pdf.save(`AlWarqaKitchen_DryStore_${record?.payload?.reportDate || date}.pdf`);
   }
 
   async function importJSON(file) {
@@ -285,7 +285,7 @@ export default function DryStoreTempHumidityView() {
   return (
     <div style={{ background: "#fff", border: "1px solid #dbe3f4", borderRadius: 12, padding: 16, color: "#0b1f4d", direction: "ltr" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 12 }}>
-        <div style={{ fontWeight: 800, fontSize: 18 }}>Dry Store Temp & Humidity — View (POS 19)</div>
+        <div style={{ fontWeight: 800, fontSize: 18 }}>Dry Store Temp & Humidity — View (Al Warqa Kitchen)</div>
         <div style={{ marginInlineStart: "auto", display: "flex", gap: 8, flexWrap: "wrap" }}>
           {canEdit("daily") && (
             <button onClick={toggleEdit} style={btn(editing ? "#6b7280" : "#7c3aed")}>{editing ? "Cancel Edit" : "Edit"}</button>

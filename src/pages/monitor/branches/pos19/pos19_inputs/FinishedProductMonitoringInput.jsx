@@ -4,8 +4,14 @@ import ReportHeader from "../_shared/AlMawashiHeader";
 import useReportDateStatus from "../_shared/useReportDateStatus";
 import {
   usePos19Day, savePos19Report, DayStatus, todayDubai,
-  usePos19CheckedBy, CheckedByField, FoodItemInput,
+  usePos19CheckedBy, SignOffFooter, ProductCodeInput, LockedName,
 } from "../_shared/pos19EntryKit";
+
+/* Who the product is for — internal use, or an outside delivery order. */
+const CUSTOMER_TYPES = [
+  { value: "Internal", label: "Internal — داخلي" },
+  { value: "External Delivery", label: "External Delivery — توصيل خارجي" },
+];
 
 const TYPE     = "pos19_finished_product_monitoring";
 const BRANCH   = "POS 19";
@@ -26,9 +32,9 @@ const DOC_META = {
 
 function emptyRow() {
   return {
+    productCode: "",
     productName: "",
     customerName: "",
-    time: "",
     productionDate: "",
     expDate: "",
     temp: "",
@@ -49,7 +55,8 @@ export default function FinishedProductMonitoringInput() {
   const sig = usePos19CheckedBy();
   const day = usePos19Day(TYPE, reportDate, {
     onLoad: (p) => {
-      const list = Array.isArray(p.entries) ? p.entries.map((e) => ({ ...emptyRow(), ...e })) : [];
+      // older rows kept the code as productNameCode
+      const list = Array.isArray(p.entries) ? p.entries.map((e) => ({ ...emptyRow(), productCode: e.productNameCode || "", ...e })) : [];
       setRows(list.length ? list : Array.from({ length: ROW_COUNT }, () => emptyRow()));
       setCorrectiveActions(p.correctiveActions || "");
       setVerifiedBy(p.verifiedBy || "");
@@ -95,9 +102,9 @@ export default function FinishedProductMonitoringInput() {
 
   const colDefs = useMemo(() => ([
     <col key="sl"      style={{ width: 50 }} />,
-    <col key="prod"    style={{ width: 200 }} />,
-    <col key="cust"    style={{ width: 180 }} />,
-    <col key="time"    style={{ width: 100 }} />,
+    <col key="code"    style={{ width: 110 }} />,
+    <col key="prod"    style={{ width: 220 }} />,
+    <col key="cust"    style={{ width: 190 }} />,
     <col key="pdate"   style={{ width: 130 }} />,
     <col key="edate"   style={{ width: 130 }} />,
     <col key="temp"    style={{ width: 90 }} />,
@@ -115,9 +122,11 @@ export default function FinishedProductMonitoringInput() {
   }
 
   async function handleSave() {
-    const entries = rows.filter((r) =>
-      Object.values(r).some((v) => String(v || "").trim() !== "")
-    );
+    const entries = rows
+      .filter((r) => Object.values(r).some((v) => String(v || "").trim() !== ""))
+      .map((r) => ({ ...r, productNameCode: r.productCode }));
+    const unknown = entries.findIndex((r) => String(r.productCode || "").trim() && !String(r.productName || "").trim());
+    if (unknown >= 0) { alert(`Row ${unknown + 1}: item code "${entries[unknown].productCode}" is not in the product catalog.`); return; }
     if (entries.length === 0 && !correctiveActions.trim() && !verifiedBy.trim()) {
       alert("لا يوجد بيانات للحفظ.");
       return;
@@ -129,7 +138,7 @@ export default function FinishedProductMonitoringInput() {
         type: TYPE,
         day,
         dateStatus,
-        label: `POS 19 Finished Product ${reportDate}`,
+        label: `Al Warqa Kitchen Finished Product ${reportDate}`,
         payload: {
           branch: BRANCH,
           formRef: FORM_REF,
@@ -186,9 +195,9 @@ export default function FinishedProductMonitoringInput() {
           <thead>
             <tr>
               <th style={thCell}>SL NO</th>
+              <th style={thCell}>Item Code</th>
               <th style={thCell}>Product Name</th>
-              <th style={thCell}>Customer Name</th>
-              <th style={thCell}>Time</th>
+              <th style={thCell}>Customer</th>
               <th style={thCell}>Production Date</th>
               <th style={thCell}>Exp Date</th>
               <th style={thCell}>Temp (°C)</th>
@@ -201,9 +210,15 @@ export default function FinishedProductMonitoringInput() {
             {rows.map((r, idx) => (
               <tr key={idx}>
                 <td style={{ ...tdCell, fontWeight: 700, background: "#f8fafc" }}>{idx + 1}</td>
-                <td style={tdCell}><FoodItemInput value={r.productName} code={r.productNameCode || ""} onChange={(name, code) => setRows((prev) => prev.map((row, i) => i === idx ? { ...row, productName: name, productNameCode: code } : row))} style={inputStyle} placeholder="Product" /></td>
-                <td style={tdCell}><input type="text" value={r.customerName} onChange={(e) => updateRow(idx, "customerName", e.target.value)} style={inputStyle} /></td>
-                <td style={tdCell}><input type="time" value={r.time} onChange={(e) => updateRow(idx, "time", e.target.value)} style={inputStyle} /></td>
+                <td style={tdCell}><ProductCodeInput code={r.productCode} name={r.productName} onChange={({ code, name }) => setRows((prev) => prev.map((row, i) => i === idx ? { ...row, productCode: code, productName: name } : row))} style={inputStyle} /></td>
+                <td style={tdCell}><LockedName name={r.productName} /></td>
+                <td style={tdCell}>
+                  <select value={r.customerName} onChange={(e) => updateRow(idx, "customerName", e.target.value)} style={inputStyle}>
+                    <option value=""></option>
+                    {CUSTOMER_TYPES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+                    {r.customerName && !CUSTOMER_TYPES.some((c) => c.value === r.customerName) ? <option value={r.customerName}>{r.customerName}</option> : null}
+                  </select>
+                </td>
                 <td style={tdCell}><input type="date" value={r.productionDate} onChange={(e) => updateRow(idx, "productionDate", e.target.value)} style={inputStyle} /></td>
                 <td style={tdCell}><input type="date" value={r.expDate} onChange={(e) => updateRow(idx, "expDate", e.target.value)} style={inputStyle} /></td>
                 <td style={tdCell}><input type="number" step="0.1" value={r.temp} onChange={(e) => updateRow(idx, "temp", e.target.value)} style={inputStyle} placeholder="°C" /></td>
@@ -242,14 +257,7 @@ export default function FinishedProductMonitoringInput() {
         />
       </div>
 
-      {/* Footer: Checked / Verified */}
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, marginTop: 14, fontSize: 13 }}>
-        <CheckedByField sig={sig} label="Checked By:" />
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <strong>Verified By:</strong>
-          <input value={verifiedBy} onChange={(e) => setVerifiedBy(e.target.value)} style={{ flex: 1, border: "none", borderBottom: "2px solid #1f3b70", padding: "4px 6px", outline: "none", fontSize: 13, color: "#0b1f4d" }} />
-        </div>
-      </div>
+      <SignOffFooter sig={sig} verifiedBy={verifiedBy} setVerifiedBy={setVerifiedBy} />
 
       {/* Save */}
       <div style={{ display: "flex", gap: 8, marginTop: 16, flexWrap: "wrap" }}>

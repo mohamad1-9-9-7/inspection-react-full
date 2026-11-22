@@ -105,7 +105,7 @@ export default function DefrostingRecordView() {
     if (!record) return;
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([JSON.stringify({ type:TYPE, payload:record.payload }, null, 2)], { type:"application/json" }));
-    a.download = `POS19_Defrosting_${record?.payload?.reportDate || date}.json`;
+    a.download = `AlWarqaKitchen_Defrosting_${record?.payload?.reportDate || date}.json`;
     a.click(); URL.revokeObjectURL(a.href);
   }
   async function importJSON(file) {
@@ -129,7 +129,7 @@ export default function DefrostingRecordView() {
       const COL_HEADERS = ["Item","Qty","Brand","RM Prod.","RM Exp.","Start Date","Start Time","Start °C","End Date","End Time","End °C","Chiller °C","Remarks"];
       ws.columns = [{width:18},{width:10},{width:14},{width:13},{width:13},{width:13},{width:11},{width:10},{width:13},{width:11},{width:10},{width:11},{width:22}];
       ws.mergeCells(1,1,1,COL_HEADERS.length);
-      const r1 = ws.getCell(1,1); r1.value = `POS 19 | Defrosting Record — ${FORM_REF}`;
+      const r1 = ws.getCell(1,1); r1.value = `Al Warqa Kitchen | Defrosting Record — ${FORM_REF}`;
       r1.alignment = {horizontal:"center", vertical:"middle"}; r1.font = {size:13, bold:true}; r1.fill = {type:"pattern", pattern:"solid", fgColor:{argb:"E9F0FF"}}; ws.getRow(1).height = 22;
       ws.mergeCells(2,1,2,COL_HEADERS.length); ws.getCell(2,1).value = `Branch: ${BRANCH} | Date: ${safe(p.reportDate)}`; ws.getCell(2,1).alignment = {horizontal:"center"}; ws.getRow(2).height = 18;
       const hr = ws.getRow(4); hr.values = COL_HEADERS; hr.eachCell(c => { c.font={bold:true}; c.alignment={horizontal:"center",vertical:"middle",wrapText:true}; c.fill={type:"pattern",pattern:"solid",fgColor:{argb:"DCE6F1"}}; c.border=border; }); hr.height = 28;
@@ -140,7 +140,7 @@ export default function DefrostingRecordView() {
       });
       const buf = await wb.xlsx.writeBuffer({ useStyles:true, useSharedStrings:true });
       const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([buf], { type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
-      a.download = `POS19_Defrosting_${p.reportDate || date}.xlsx`; a.click(); URL.revokeObjectURL(a.href);
+      a.download = `AlWarqaKitchen_Defrosting_${p.reportDate || date}.xlsx`; a.click(); URL.revokeObjectURL(a.href);
     } catch(e) { console.error(e); alert("⚠️ XLSX export failed."); }
   }
 
@@ -150,10 +150,10 @@ export default function DefrostingRecordView() {
     const canvas = await html2canvas(node, { scale:2, windowWidth:node.scrollWidth, windowHeight:node.scrollHeight });
     const pdf = new jsPDF("l","pt","a4");
     const pageW = pdf.internal.pageSize.getWidth(), pageH = pdf.internal.pageSize.getHeight(), margin = 20, headerH = 50;
-    const drawH = () => { pdf.setFillColor(233,240,255); pdf.rect(0,0,pageW,headerH,"F"); pdf.setFont("helvetica","bold"); pdf.setFontSize(13); pdf.text(`POS 19 | Defrosting Record — ${record?.payload?.reportDate || date}`, pageW/2, 28, { align:"center" }); };
+    const drawH = () => { pdf.setFillColor(233,240,255); pdf.rect(0,0,pageW,headerH,"F"); pdf.setFont("helvetica","bold"); pdf.setFontSize(13); pdf.text(`Al Warqa Kitchen | Defrosting Record — ${record?.payload?.reportDate || date}`, pageW/2, 28, { align:"center" }); };
     drawH(); const usableW = pageW - margin*2, ratio = usableW/canvas.width, availH = pageH-(headerH+10)-margin; let y = 0;
     while (y < canvas.height) { const sliceH = Math.min(canvas.height-y, availH/ratio); const pc = document.createElement("canvas"); pc.width=canvas.width; pc.height=sliceH; pc.getContext("2d").drawImage(canvas, 0, y, canvas.width, sliceH, 0, 0, canvas.width, sliceH); pdf.addImage(pc.toDataURL("image/png"), "PNG", margin, headerH+10, usableW, sliceH*ratio); y += sliceH; if (y < canvas.height) { pdf.addPage("a4","l"); drawH(); } }
-    pdf.save(`POS19_Defrosting_${record?.payload?.reportDate || date}.pdf`);
+    pdf.save(`AlWarqaKitchen_Defrosting_${record?.payload?.reportDate || date}.pdf`);
   }
 
   const grouped = useMemo(() => {
@@ -169,7 +169,7 @@ export default function DefrostingRecordView() {
   return (
     <div style={{ background:"#fff", border:"1px solid #dbe3f4", borderRadius:12, padding:16, color:"#0b1f4d", direction:"ltr" }}>
       <div style={{ display:"flex", alignItems:"center", gap:12, marginBottom:12 }}>
-        <div style={{ fontWeight:800, fontSize:18 }}>Defrosting Record — View (POS 19)</div>
+        <div style={{ fontWeight:800, fontSize:18 }}>Defrosting Record — View (Al Warqa Kitchen)</div>
         <div style={{ marginInlineStart:"auto", display:"flex", gap:8, flexWrap:"wrap" }}>
           {canEdit("daily") && (
             <button onClick={toggleEdit} style={btn(editing?"#6b7280":"#7c3aed")}>{editing?"Cancel Edit":"Edit"}</button>
@@ -219,7 +219,7 @@ export default function DefrostingRecordView() {
                   <div><strong>Branch:</strong> {safe(record.payload?.branch)}</div>
                   <div><strong>Report Date:</strong> {safe(record.payload?.reportDate)}</div>
                   <div><strong>Form Ref:</strong> {FORM_REF}</div>
-                  <div><strong>Section:</strong> {safe(record.payload?.section)}</div>
+                  <div><strong>Section:</strong> Kitchen</div>
                 </div>
 
                 <table style={gridStyle}>

@@ -172,7 +172,7 @@ export default function DailyCleaningChecklistInput() {
   return (
     <div style={{ background:"#fff", border:"1px solid #dbe3f4", borderRadius:12, padding:16, color:"#0b1f4d" }}>
       <ReportHeader
-        title="Daily Cleaning Checklist (Butchery)"
+        title="Daily Cleaning Checklist"
         fields={[
           { label: "Form Ref", value: FORM_REF },
           { label: "Branch", value: BRANCH },

@@ -26,9 +26,11 @@ import { makeEmployeeFinder } from "../../ftr1/ftr1Signatures";
 import { EmpNoField } from "../../ftr1/CreatorBadge";
 import {
   ItemNameInput,
+  ItemCodeInput,
   useCatalogIndex,
   normalizeName as normalizeCatalogName,
 } from "../../_shared/CodedProductField";
+import { normalizeCode as normalizeCatalogCode } from "../../_shared/ProductPicker";
 
 export const REPORTER = "pos19";
 export const TICK_OK = "√";
@@ -337,3 +339,166 @@ export function FoodItemInput({ value = "", code = "", onChange, style, placehol
 /* ══════════════════════════════════════ Staff roster (Personal Hygiene) */
 
 export const POS19_HYGIENE_FORM_KEY = "pos19_personal_hygiene";
+
+/* ══════════════════════════════════════ Al Warqa Kitchen constants */
+
+/** What the sheets SHOW. payload.branch stays "POS 19" — it is the record's identity. */
+export const BRANCH_LABEL = "Al Warqa Kitchen";
+export const SECTION_LABEL = "Kitchen";
+
+/* ══════════════════════════════════════ 12-hour time (AM / PM) */
+
+const pad2 = (n) => String(n).padStart(2, "0");
+
+/** "14:05" | "2:05 PM" | "02:05 pm" → { h: 2, m: "05", ap: "PM" } (null when empty/unknown). */
+export function parseTime12(v) {
+  const t = String(v ?? "").trim();
+  if (!t) return null;
+  let m = t.match(/^(\d{1,2}):(\d{2})\s*([AaPp])\.?[Mm]?\.?$/);
+  if (m) {
+    const h = Math.min(12, Math.max(1, Number(m[1]) || 12));
+    return { h, m: m[2], ap: /p/i.test(m[3]) ? "PM" : "AM" };
+  }
+  m = t.match(/^(\d{1,2}):(\d{2})/);
+  if (m) {
+    const H = Number(m[1]) % 24;
+    return { h: H % 12 || 12, m: m[2], ap: H >= 12 ? "PM" : "AM" };
+  }
+  return null;
+}
+
+/** Any stored time → "02:05 PM" (unknown text is returned as it is). */
+export function formatTime12(v) {
+  const p = parseTime12(v);
+  return p ? `${pad2(p.h)}:${p.m} ${p.ap}` : String(v ?? "");
+}
+
+/** Now in Dubai as "02:05 PM". */
+export function nowTime12() {
+  try {
+    return new Date().toLocaleTimeString("en-US", { timeZone: "Asia/Dubai", hour: "2-digit", minute: "2-digit", hour12: true });
+  } catch {
+    const d = new Date();
+    return formatTime12(`${d.getHours()}:${pad2(d.getMinutes())}`);
+  }
+}
+
+const HOURS12 = Array.from({ length: 12 }, (_, i) => i + 1);
+const MINUTES = Array.from({ length: 60 }, (_, i) => pad2(i));
+
+/**
+ * Time in 12-hour form: hour · minute · AM/PM. The value is stored as
+ * "02:05 PM"; an old "14:05" from the 24-hour box still opens correctly.
+ * The ⏱ button stamps the current Dubai time.
+ */
+export function Time12Input({ value = "", onChange, disabled = false, style }) {
+  const p = parseTime12(value);
+  const set = (patch) => {
+    const cur = p || { h: 12, m: "00", ap: "AM" };
+    const n = { ...cur, ...patch };
+    onChange(`${pad2(n.h)}:${n.m} ${n.ap}`);
+  };
+  const sel = {
+    border: "1px solid #c7d2fe", borderRadius: 6, padding: "4px 2px", background: "#fff",
+    fontSize: 12, minWidth: 0, flex: "1 1 0", color: "#0b1f4d",
+  };
+  return (
+    <div style={{ display: "flex", gap: 2, alignItems: "center", minWidth: 0, ...style }}>
+      <select disabled={disabled} value={p ? p.h : ""} onChange={(e) => set({ h: Number(e.target.value) })} style={sel} aria-label="Hour">
+        <option value="">--</option>
+        {HOURS12.map((h) => <option key={h} value={h}>{pad2(h)}</option>)}
+      </select>
+      <select disabled={disabled} value={p ? p.m : ""} onChange={(e) => set({ m: e.target.value })} style={sel} aria-label="Minute">
+        <option value="">--</option>
+        {MINUTES.map((m) => <option key={m} value={m}>{m}</option>)}
+      </select>
+      <select disabled={disabled} value={p ? p.ap : ""} onChange={(e) => set({ ap: e.target.value })} style={sel} aria-label="AM / PM">
+        <option value="">--</option>
+        <option value="AM">AM</option>
+        <option value="PM">PM</option>
+      </select>
+      {!disabled && (
+        <button
+          type="button"
+          title="Now"
+          onClick={() => onChange(nowTime12())}
+          style={{ border: "1px solid #c7d2fe", background: "#eef2ff", borderRadius: 6, padding: "3px 4px", cursor: "pointer", fontSize: 12, flex: "0 0 auto" }}
+        >
+          ⏱
+        </button>
+      )}
+    </div>
+  );
+}
+
+/* ══════════════════════════════════════ Item code → locked product name */
+
+/**
+ * The code is typed (or picked); the name follows from the catalog and is
+ * locked. `onChange({ code, name })`.
+ */
+export function ProductCodeInput({ code = "", name = "", onChange, style, placeholder = "Code" }) {
+  const { byCode } = useCatalogIndex();
+  return (
+    <ItemCodeInput
+      code={code}
+      name={name}
+      placeholder={placeholder}
+      style={style}
+      // An unknown code clears the name — the name only ever comes from the catalog.
+      onChange={({ code: c }) => {
+        const hit = byCode.get(normalizeCatalogCode(c));
+        onChange({ code: c, name: hit ? hit.description : "" });
+      }}
+    />
+  );
+}
+
+/** Read-only name box beside ProductCodeInput. */
+export function LockedName({ name = "", style, placeholder = "← type the code" }) {
+  return (
+    <input
+      type="text"
+      readOnly
+      tabIndex={-1}
+      value={name}
+      placeholder={placeholder}
+      title={name ? "Filled from the item code (locked)" : "Type the item code — the name fills itself"}
+      style={{
+        width: "100%", boxSizing: "border-box", border: "1px solid #e2e8f0", borderRadius: 6,
+        padding: "4px 6px", background: "#f1f5f9", color: "#0b1f4d", fontWeight: 700, cursor: "not-allowed",
+        overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0,
+        ...style,
+      }}
+    />
+  );
+}
+
+/* ══════════════════════════════════════ Sign-off (bottom of every sheet) */
+
+/**
+ * One "Checked by" (employee number → name) and one "Verified by" box at the
+ * very end of the sheet — nothing per row, no revision fields.
+ */
+export function SignOffFooter({ sig, verifiedBy, setVerifiedBy, style }) {
+  return (
+    <div
+      style={{
+        display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 16,
+        marginTop: 18, paddingTop: 12, borderTop: "2px solid #1f3b70", fontSize: 13, alignItems: "center",
+        ...style,
+      }}
+    >
+      <CheckedByField sig={sig} label="Checked by:" />
+      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        <strong style={{ whiteSpace: "nowrap" }}>Verified by:</strong>
+        <input
+          value={verifiedBy}
+          onChange={(e) => setVerifiedBy(e.target.value)}
+          placeholder="Name"
+          style={{ flex: 1, border: "none", borderBottom: "2px solid #1f3b70", padding: "4px 6px", outline: "none", fontSize: 13, color: "#0b1f4d", background: "transparent", minWidth: 0 }}
+        />
+      </div>
+    </div>
+  );
+}
