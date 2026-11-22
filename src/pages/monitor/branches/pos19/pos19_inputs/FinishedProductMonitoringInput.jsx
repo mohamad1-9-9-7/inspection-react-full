@@ -1,6 +1,7 @@
 // src/pages/monitor/branches/pos19/pos19_inputs/FinishedProductMonitoringInput.jsx
 import React, { useMemo, useState } from "react";
 import ReportHeader from "../_shared/AlMawashiHeader";
+import { useKitchenLang } from "../_shared/ReportHeader";
 import useReportDateStatus from "../_shared/useReportDateStatus";
 import {
   usePos19Day, savePos19Report, DayStatus, todayDubai,
@@ -9,8 +10,8 @@ import {
 
 /* Who the product is for — internal use, or an outside delivery order. */
 const CUSTOMER_TYPES = [
-  { value: "Internal", label: "Internal — داخلي" },
-  { value: "External Delivery", label: "External Delivery — توصيل خارجي" },
+  { value: "Internal", label: "Internal", labelAr: "داخلي" },
+  { value: "External Delivery", label: "External Delivery", labelAr: "توصيل خارجي" },
 ];
 
 const TYPE     = "pos19_finished_product_monitoring";
@@ -46,6 +47,7 @@ function emptyRow() {
 
 export default function FinishedProductMonitoringInput() {
   const [reportDate, setReportDate] = useState(todayDubai);
+  const ar = useKitchenLang() === "ar";
 
   const ROW_COUNT = 15;
   const [rows, setRows] = useState(() => Array.from({ length: ROW_COUNT }, () => emptyRow()));
@@ -215,7 +217,7 @@ export default function FinishedProductMonitoringInput() {
                 <td style={tdCell}>
                   <select value={r.customerName} onChange={(e) => updateRow(idx, "customerName", e.target.value)} style={inputStyle}>
                     <option value=""></option>
-                    {CUSTOMER_TYPES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+                    {CUSTOMER_TYPES.map((c) => <option key={c.value} value={c.value}>{ar ? c.labelAr : c.label}</option>)}
                     {r.customerName && !CUSTOMER_TYPES.some((c) => c.value === r.customerName) ? <option value={r.customerName}>{r.customerName}</option> : null}
                   </select>
                 </td>

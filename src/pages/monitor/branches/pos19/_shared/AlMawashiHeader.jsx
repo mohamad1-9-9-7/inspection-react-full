@@ -8,7 +8,7 @@
 // every <th>/<label>/<strong> in the surrounding form with an Arabic twin.
 
 import React, { useEffect, useRef } from "react";
-import { BilingualGuidance, TERM_AR } from "./ReportHeader";
+import { BilingualGuidance, FIELD_AR, TITLE_AR, useKitchenLang, applyKitchenLang } from "./ReportHeader";
 
 const NOTE_TONES = {
   ok:      { color: "#166534", background: "#dcfce7", border: "#bbf7d0" },
@@ -37,19 +37,6 @@ const cellInput = {
   border: "1px solid #1f3b70", borderRadius: 4, padding: "3px 6px",
   width: "100%", boxSizing: "border-box", outline: "none", marginTop: 3,
 };
-
-const normalizeTerm = (value) =>
-  String(value || "")
-    .replace(/\s*ⓘ/g, "")
-    .replace(/\s*\/\s*/g, " / ")
-    .replace(/\s+/g, " ")
-    .trim();
-
-function getArabicTerm(value) {
-  const raw = String(value || "").trim();
-  if (!raw || /[؀-ۿ]/.test(raw)) return "";
-  return TERM_AR[raw] || TERM_AR[normalizeTerm(raw)] || "";
-}
 
 function HeaderCell({ cell }) {
   if (!cell) return <td style={tdHeader} />;
@@ -112,17 +99,12 @@ function fixedCell(cell, kitchen) {
 export default function AlMawashiHeader({ title, subtitle, fields = [], bilingual = true }) {
   const rootRef = useRef(null);
 
-  // Decorate the surrounding form's headers/labels with their Arabic twin
-  // (same behaviour the previous gradient ReportHeader provided).
+  // One language per page: the form's known labels follow the account's
+  // language (ReportHeader.applyKitchenLang) — no English + Arabic twins.
+  const lang = useKitchenLang();
+  const ar = lang === "ar";
   useEffect(() => {
-    const root = rootRef.current?.parentElement;
-    if (!root || !bilingual) return;
-    root.classList.add("pos19-bilingual-scope");
-    const cells = root.querySelectorAll("th, label, strong");
-    cells.forEach((el) => {
-      const ar = getArabicTerm(el.textContent);
-      if (ar) el.setAttribute("data-ar", ar);
-    });
+    if (bilingual) applyKitchenLang(rootRef.current?.parentElement, lang);
   });
 
   // First cell is always "Document Title", the passed fields follow.
@@ -130,7 +112,9 @@ export default function AlMawashiHeader({ title, subtitle, fields = [], bilingua
   // (the record still stores branch "POS 19" — that is its identity, not text
   // for the reader), and no "POS 19" is shown anywhere in the header.
   const kitchen = isKitchenSheet(fields);
-  const cells = [{ label: "Document Title", value: title }, ...fields.map((c) => fixedCell(c, kitchen))];
+  const titleShown = ar && TITLE_AR[title] ? TITLE_AR[title] : title;
+  const cells = [{ label: "Document Title", value: titleShown }, ...fields.map((c) => fixedCell(c, kitchen))]
+    .map((c) => (c && ar && FIELD_AR[c.label] ? { ...c, label: FIELD_AR[c.label] } : c));
   const rows = [];
   for (let i = 0; i < cells.length; i += 2) {
     rows.push([cells[i], cells[i + 1] || null]);
@@ -138,23 +122,6 @@ export default function AlMawashiHeader({ title, subtitle, fields = [], bilingua
 
   return (
     <>
-      <style>{`
-        .pos19-bilingual-scope th[data-ar]::after,
-        .pos19-bilingual-scope label[data-ar]::after,
-        .pos19-bilingual-scope strong[data-ar]::after {
-          content: attr(data-ar);
-          display: block;
-          margin-top: 2px;
-          direction: rtl;
-          font-size: 11px;
-          line-height: 1.25;
-          font-weight: 700;
-          color: #475569;
-          letter-spacing: 0;
-          text-transform: none;
-          white-space: normal;
-        }
-      `}</style>
 
       {/* AL MAWASHI document-control table */}
       <table ref={rootRef} style={topTable}>
@@ -177,7 +144,7 @@ export default function AlMawashiHeader({ title, subtitle, fields = [], bilingua
 
       {/* Title band (English only) */}
       <div style={bandTitle}>
-        {String(title || "").toUpperCase()}
+        {ar ? titleShown : String(title || "").toUpperCase()}
         {subtitle ? (
           <div style={{ fontSize: 12, fontWeight: 600, color: "#475569", marginTop: 2 }}>{subtitle}</div>
         ) : null}

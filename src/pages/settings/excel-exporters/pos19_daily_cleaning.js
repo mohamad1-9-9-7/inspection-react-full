@@ -1,4 +1,8 @@
 import { buildPos19Sheet } from "./_pos19_base";
+import { makeFtrCleanBuilder } from "./_ftr_clean";
+
+// Since Nov 2026 the sheet is the branches' sections → items (C / NC) checklist.
+const buildSections = makeFtrCleanBuilder("Al Warqa Kitchen");
 
 const AREAS = [
   { key: "floorWallsDrains",   label: "Floor/Walls/Drains" },
@@ -22,6 +26,11 @@ const columns = [
 ];
 
 export default async function build(wb, record, ctx) {
+  if (record?.payload?.layout === "sections") {
+    // the shared builder reads informedTo; ours is "informed"
+    const entries = (record.payload.entries || []).map((e) => ({ ...e, informedTo: e.informedTo ?? e.informed, letter: e.subLetter, item: e.item || e.section }));
+    return buildSections(wb, { ...record, payload: { ...record.payload, entries } }, ctx);
+  }
   return buildPos19Sheet(wb, record, ctx, {
     title: "Daily Cleaning Checklist (Butchery)",
     formRef: "FS-HACCP/POS19/CLN/01",

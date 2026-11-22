@@ -20,11 +20,11 @@ import AlertsBell from "./AlertsBell";
 const CSS = `
 .top-tools {
   position: fixed; top: 6px; right: 8px; z-index: 9990;
-  display: flex; align-items: center; gap: 4px;
-  padding: 3px 4px; border-radius: 999px;
+  display: flex; align-items: center; gap: 8px;
+  padding: 4px 8px; border-radius: 999px;
   background: rgba(255,255,255,.72); border: 1px solid rgba(15,23,42,.08);
   box-shadow: 0 2px 8px rgba(15,23,42,.08);
-  opacity: .55; transition: opacity .15s;
+  opacity: .9; transition: opacity .15s;
   direction: ltr;
 }
 .top-tools:hover, .top-tools:focus-within { opacity: 1; }
@@ -37,15 +37,26 @@ html[data-theme="dark"] .top-tools { background: rgba(15,23,42,.72); border-colo
 #root .top-tools .abl.abl {
   position: relative !important; top: auto !important; bottom: auto !important;
   left: auto !important; right: auto !important;
-  width: 28px !important; height: 28px !important; min-width: 28px !important;
-  box-shadow: none !important; opacity: 1 !important;
-  font-size: 13px !important; margin: 0 !important;
+  width: 32px !important; height: 32px !important; min-width: 32px !important;
+  box-shadow: none !important; opacity: 1 !important; transform: none !important;
+  font-size: 15px !important; line-height: 1 !important; margin: 0 !important;
+  display: grid !important; place-items: center !important; padding: 0 !important;
+}
+#root .top-tools .lsw.lsw, #root .top-tools .lsw.lsw[lang] { font-size: 15px !important; font-weight: 900 !important; }
+#root .top-tools .a11y-fab { font-size: 13px !important; font-weight: 900 !important; }
+#root .top-tools .theme-toggle-btn.theme-toggle-btn { font-size: 14px !important; }
+
+/* alerts count: a small tag on the corner, never over the bell */
+#root .top-tools .abl-badge.abl-badge {
+  top: -7px !important; right: -9px !important; left: auto !important;
+  min-width: 17px !important; height: 17px !important; padding: 0 4px !important;
+  font-size: 10px !important; line-height: 17px !important; box-shadow: 0 0 0 2px #fff !important;
 }
 
 /* pop-ups: just under the row, on the right */
 #root .top-tools .a11y-panel,
 #root .top-tools .abl-panel.abl-panel {
-  position: fixed !important; top: 44px !important; bottom: auto !important;
+  position: fixed !important; top: 52px !important; bottom: auto !important;
   right: 8px !important; left: auto !important;
 }
 

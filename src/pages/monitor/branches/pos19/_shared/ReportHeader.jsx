@@ -3,6 +3,7 @@
 // Usage: <ReportHeader title="..." subtitle="..." titleAr="..." fields={[...]} />
 
 import React, { useEffect, useRef } from "react";
+import { useLangState, getAppLang } from "../../../../../utils/appLang";
 
 /**
  * ReportHeader — shared gradient banner + grid of fields
@@ -87,6 +88,17 @@ const TITLE_AR = {
 };
 
 const TERM_AR = {
+  "Item Code": "كود الصنف",
+  "Customer": "الزبون",
+  "Verified by:": "تم التحقق بواسطة:",
+  "Food Type\n(sets the limit)": "نوع الطعام",
+  "Batch / Qty": "الدفعة / الكمية",
+  "Core °C": "الحرارة الداخلية °م",
+  "Re-check °C": "إعادة الفحص °م",
+  "Corrective Action / Remarks": "الإجراء التصحيحي / ملاحظات",
+  "Fryer / Oil": "القلاية / الزيت",
+  "Strip colour (%FFA) — tap the matching colour": "لون الشريحة (%FFA) — اختر اللون المطابق",
+  "Peratek Conc. — PAA strip (ppm)": "تركيز البيراتك — شريحة PAA (ppm)",
   "#": "رقم",
   Action: "إجراء",
   Actions: "إجراءات",
@@ -375,7 +387,40 @@ function getArabicTerm(value) {
   return TERM_AR[raw] || TERM_AR[normalizeTerm(raw)] || "";
 }
 
+/* ── One language per page (Al Warqa Kitchen) ─────────────────────────────
+   The sheets used to show every label twice (English + its Arabic twin).
+   Now they follow the language the account picked (ع / EN):
+     • useKitchenLang()            → "ar" | "en", live
+     • applyKitchenLang(root, lang) → th / label / strong inside `root` whose
+       text is a known term are switched to Arabic, and back to English.
+   Only the DATA of React's own text nodes is changed (no node is replaced),
+   so React's later updates and removals still find the nodes they own. */
+export function useKitchenLang() {
+  const [lang] = useLangState(() => getAppLang());
+  return lang === "ar" ? "ar" : "en";
+}
+
+export function applyKitchenLang(root, lang) {
+  if (!root) return;
+  root.querySelectorAll("th, label, strong").forEach((el) => {
+    const nodes = Array.from(el.childNodes);
+    if (!nodes.length || nodes.some((n) => n.nodeType !== 3)) return; // text-only cells
+    if (lang === "ar") {
+      const en = el.dataset.kEn ?? el.textContent;
+      const ar = getArabicTerm(en);
+      if (!ar) return;
+      el.dataset.kEn = en;
+      nodes.forEach((n, i) => { n.data = i === 0 ? ar : ""; });
+    } else if (el.dataset.kEn != null) {
+      const en = el.dataset.kEn;
+      delete el.dataset.kEn;
+      nodes.forEach((n, i) => { n.data = i === 0 ? en : ""; });
+    }
+  });
+}
+
 function BilingualGuidance({ title }) {
+  const lang = useKitchenLang();
   const notes = GUIDANCE[title] || [];
   if (!notes.length) return null;
   return (
@@ -385,17 +430,14 @@ function BilingualGuidance({ title }) {
       border: "1px solid #fed7aa", background: "#fff7ed",
       color: "#7c2d12", fontSize: 12, lineHeight: 1.45,
     }}>
-      <div style={{ fontWeight: 800 }}>Operational guidance / ملاحظات تشغيلية</div>
+      <div style={{ fontWeight: 800 }} dir={lang === "ar" ? "rtl" : "ltr"}>{lang === "ar" ? "ملاحظات تشغيلية" : "Operational guidance"}</div>
       {notes.map(([en, ar], i) => (
-        <div key={i} style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))",
-          gap: "4px 18px",
+        <div key={i} dir={lang === "ar" ? "rtl" : "ltr"} style={{
           paddingTop: i ? 6 : 2,
           borderTop: i ? "1px solid #fed7aa" : "none",
+          textAlign: lang === "ar" ? "right" : "left",
         }}>
-          <div>{en}</div>
-          <div style={{ direction: "rtl", textAlign: "right", fontWeight: 700 }}>{ar}</div>
+          {lang === "ar" ? ar : en}
         </div>
       ))}
     </div>
@@ -429,16 +471,11 @@ export default function ReportHeader({
   const fields = kitchenFields(rawFields);
   const rootRef = useRef(null);
   const resolvedTitleAr = titleAr || TITLE_AR[title] || "";
+  const lang = useKitchenLang();
+  const ar = lang === "ar";
 
   useEffect(() => {
-    const root = rootRef.current?.parentElement;
-    if (!root) return;
-    root.classList.add("pos19-bilingual-scope");
-    const cells = root.querySelectorAll("th, label, strong");
-    cells.forEach((el) => {
-      const ar = getArabicTerm(el.textContent);
-      if (ar) el.setAttribute("data-ar", ar);
-    });
+    applyKitchenLang(rootRef.current?.parentElement, lang);
   });
 
   const headerCell = {
@@ -464,23 +501,6 @@ export default function ReportHeader({
 
   return (
     <>
-      <style>{`
-        .pos19-bilingual-scope th[data-ar]::after,
-        .pos19-bilingual-scope label[data-ar]::after,
-        .pos19-bilingual-scope strong[data-ar]::after {
-          content: attr(data-ar);
-          display: block;
-          margin-top: 2px;
-          direction: rtl;
-          font-size: 11px;
-          line-height: 1.25;
-          font-weight: 700;
-          color: #475569;
-          letter-spacing: 0;
-          text-transform: none;
-          white-space: normal;
-        }
-      `}</style>
       {/* Gradient banner */}
       <div ref={rootRef} style={{
         marginBottom: 14, padding: "12px 14px",
@@ -492,19 +512,11 @@ export default function ReportHeader({
           alignItems: "center", flexWrap: "wrap", gap: 8,
         }}>
           <div>
-            <div style={{ fontWeight: 800, fontSize: 17 }}>{title}</div>
+            <div style={{ fontWeight: 800, fontSize: 17 }} dir={ar && resolvedTitleAr ? "rtl" : "ltr"}>{ar && resolvedTitleAr ? resolvedTitleAr : title}</div>
             {subtitle ? (
               <div style={{ fontSize: 12, color: "#cbd5e1", marginTop: 3 }}>{subtitle}</div>
             ) : null}
           </div>
-          {resolvedTitleAr ? (
-            <div style={{
-              fontSize: 13, color: "#fef3c7",
-              direction: "rtl", fontWeight: 600,
-            }}>
-              {resolvedTitleAr}
-            </div>
-          ) : null}
         </div>
       </div>
 
@@ -521,12 +533,9 @@ export default function ReportHeader({
             return (
               <div key={i} style={headerCell}>
                 <div style={headerLabel}>
-                  <div>{f.label}</div>
-                  {fieldAr ? (
-                    <div style={{ direction: "rtl", textTransform: "none", letterSpacing: 0, color: "#1d4ed8" }}>
-                      {fieldAr}
-                    </div>
-                  ) : null}
+                  {ar && fieldAr
+                    ? <div style={{ direction: "rtl", textTransform: "none", letterSpacing: 0 }}>{fieldAr}</div>
+                    : <div>{f.label}</div>}
                 </div>
                 {typeof f.onChange === "function" ? (
                   <input
@@ -563,4 +572,4 @@ export default function ReportHeader({
   );
 }
 
-export { BilingualGuidance, FIELD_AR, TITLE_AR, TERM_AR };
+export { BilingualGuidance, FIELD_AR, TITLE_AR, TERM_AR, getArabicTerm };

@@ -7,6 +7,7 @@ import { reportTabFilter } from "../../../../utils/reportPerms";
 import { useSearchParams } from "react-router-dom";
 import { getPerms } from "../../../../utils/perms";
 import { useNavLayout, NavLayoutSettings } from "./_shared/navLayout";
+import { useKitchenLang } from "./_shared/ReportHeader";
 import {
   FiActivity,
   FiAlertTriangle,
@@ -204,6 +205,9 @@ function POS19LayoutInner({ TABS }) {
   const [cursor, setCursor] = useState(-1);
 
   const searchRef = useRef(null);
+  /* One language on screen — the account's (ع / EN). Search still matches both. */
+  const ar = useKitchenLang() === "ar";
+  const T = (en, arText) => (ar && arText ? arText : en);
   /* Sections + order come from the server config record (admin-editable). */
   const { layout, save: saveLayout } = useNavLayout(TABS, GROUPS);
   const [showSettings, setShowSettings] = useState(false);
@@ -231,21 +235,21 @@ function POS19LayoutInner({ TABS }) {
   /* ── Sections to render ── */
   const sections = useMemo(() => {
     if (searching) {
-      return [{ key: "__results", label: `RESULTS · ${results.length}`, color: "#f59e0b", Icon: FiSearch, items: results, pinnable: true, collapsible: false }];
+      return [{ key: "__results", label: `${T("RESULTS", "النتائج")} · ${results.length}`, color: "#f59e0b", Icon: FiSearch, items: results, pinnable: true, collapsible: false }];
     }
     const out = [];
     const pinnedItems = pinned.map((k) => TABS.find((t) => t.key === k)).filter(Boolean);
     if (pinnedItems.length) {
-      out.push({ key: "__pinned", label: "PINNED · المثبتة", color: "#facc15", Icon: IconStarFilled, items: pinnedItems, pinnable: true, collapsible: true });
+      out.push({ key: "__pinned", label: T("PINNED", "المثبتة"), color: "#facc15", Icon: IconStarFilled, items: pinnedItems, pinnable: true, collapsible: true });
     }
     const byKey = Object.fromEntries(TABS.map((t) => [t.key, t]));
     layout.sections.forEach((g) => {
       const items = layout.order.map((k) => byKey[k]).filter((t) => t && layout.assign[t.key] === g.key);
       const Icon = GROUPS.find((x) => x.key === g.key)?.Icon || FiSliders;
-      if (items.length) out.push({ key: g.key, label: g.labelAr ? `${g.label} · ${g.labelAr}` : g.label, color: g.color || "#94a3b8", Icon, items, pinnable: true, collapsible: true });
+      if (items.length) out.push({ key: g.key, label: T(g.label, g.labelAr), color: g.color || "#94a3b8", Icon, items, pinnable: true, collapsible: true });
     });
     return out;
-  }, [searching, results, pinned, layout, TABS]);
+  }, [searching, results, pinned, layout, TABS, ar]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* Flat list of currently visible rows — drives arrow-key navigation. */
   const visibleItems = useMemo(() => {
@@ -334,8 +338,8 @@ function POS19LayoutInner({ TABS }) {
           </div>
           {!sidebarCollapsed && (
             <div className="k19-brand-text">
-              <div className="k19-brand-title">Al Warqa Kitchen</div>
-              <div className="k19-brand-sub">Input Reports</div>
+              <div className="k19-brand-title">{T("Al Warqa Kitchen", "مطبخ الورقاء")}</div>
+              <div className="k19-brand-sub">{T("Input Reports", "تقارير الإدخال")}</div>
             </div>
           )}
         </div>
@@ -371,7 +375,7 @@ function POS19LayoutInner({ TABS }) {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={onSearchKeyDown}
-              placeholder="Search / ابحث عن تقرير…"
+              placeholder={T("Search reports…", "ابحث عن تقرير…")}
               aria-label="Search reports"
             />
             {query ? (
@@ -424,7 +428,7 @@ function POS19LayoutInner({ TABS }) {
                         ref={isCursor ? cursorRef : undefined}
                         className={`k19-nav-item ${isActive ? "active" : ""} ${isCursor ? "cursor" : ""}`}
                         onClick={() => selectTab(tab.key)}
-                        title={`${tab.title} / ${tab.titleAr}`}
+                        title={T(tab.title, tab.titleAr)}
                         style={isActive ? { "--accent": tab.accent } : undefined}
                       >
                         <span className="k19-nav-icon" style={{ color: tab.accent }}>
@@ -433,15 +437,12 @@ function POS19LayoutInner({ TABS }) {
                         {!sidebarCollapsed && (
                           <>
                             <span className="k19-nav-text">
-                              <span className="k19-nav-title">
-                                <Highlight text={tab.title} tokens={tokens} />
-                              </span>
-                              <span className="k19-nav-sub" dir="rtl">
-                                <Highlight text={tab.titleAr} tokens={tokens} />
+                              <span className="k19-nav-title" dir={ar ? "rtl" : "ltr"} style={ar ? { textAlign: "right" } : undefined}>
+                                <Highlight text={T(tab.title, tab.titleAr)} tokens={tokens} />
                               </span>
                               <span className="k19-nav-meta">
-                                <span className={`k19-cadence ${critical ? "ccp" : ""}`} title={`${tab.cadence} / ${tab.cadenceAr}`}>
-                                  {tab.cadence}
+                                <span className={`k19-cadence ${critical ? "ccp" : ""}`}>
+                                  {T(tab.cadence, tab.cadenceAr)}
                                 </span>
                                 {sec.pinnable && (
                                   <span
@@ -469,9 +470,8 @@ function POS19LayoutInner({ TABS }) {
           {searching && results.length === 0 && (
             <div className="k19-empty">
               <FiSearch size={22} />
-              <div className="k19-empty-title">No reports match “{query}”</div>
-              <div className="k19-empty-sub" dir="rtl">لا توجد تقارير مطابقة</div>
-              <button className="k19-empty-btn" onClick={() => setQuery("")}>Clear search</button>
+              <div className="k19-empty-title">{T(`No reports match “${query}”`, `لا توجد تقارير مطابقة لـ «${query}»`)}</div>
+              <button className="k19-empty-btn" onClick={() => setQuery("")}>{T("Clear search", "مسح البحث")}</button>
             </div>
           )}
         </nav>
@@ -484,11 +484,11 @@ function POS19LayoutInner({ TABS }) {
               TRANS EMIRATES
             </div>
             <div className="k19-footer-sub">
-              {TABS.length} reports{pinned.length ? ` · ${pinned.length} pinned` : ""}
+              {T(`${TABS.length} reports`, `${TABS.length} تقرير`)}{pinned.length ? T(` · ${pinned.length} pinned`, ` · ${pinned.length} مثبت`) : ""}
             </div>
             {isAdmin && (
               <button type="button" className="k19-settings-btn" onClick={() => setShowSettings(true)} title="Arrange reports and sections">
-                ⚙️ Sidebar settings · إعدادات القائمة
+                ⚙️ {T("Sidebar settings", "إعدادات القائمة")}
               </button>
             )}
           </div>
@@ -511,11 +511,10 @@ function POS19LayoutInner({ TABS }) {
               <activeTab.Icon size={22} />
             </div>
             <div>
-              <div className="k19-topbar-title">{activeTab.title}</div>
-              <div className="k19-topbar-sub" dir="rtl">{activeTab.titleAr}</div>
+              <div className="k19-topbar-title" dir={ar ? "rtl" : "ltr"}>{T(activeTab.title, activeTab.titleAr)}</div>
             </div>
             <span className={`k19-topbar-cadence ${isCCP ? "ccp" : ""}`}>
-              {activeTab.cadence} · {activeTab.cadenceAr}
+              {T(activeTab.cadence, activeTab.cadenceAr)}
             </span>
           </div>
           <div className="k19-topbar-right">
@@ -528,9 +527,9 @@ function POS19LayoutInner({ TABS }) {
 
         {/* Breadcrumb */}
         <div className="k19-breadcrumb">
-          <span>Al Warqa Kitchen</span>
+          <span>{T("Al Warqa Kitchen", "مطبخ الورقاء")}</span>
           <span className="k19-sep">›</span>
-          <span className="k19-current" style={{ color: activeTab.accent }}>{activeTab.title}</span>
+          <span className="k19-current" style={{ color: activeTab.accent }}>{T(activeTab.title, activeTab.titleAr)}</span>
         </div>
 
         {/* Content panel */}
@@ -538,7 +537,7 @@ function POS19LayoutInner({ TABS }) {
           <Suspense fallback={
             <div className="k19-loading">
               <div className="k19-spinner" />
-              <span>Loading… / جارٍ التحميل</span>
+              <span>{T("Loading…", "جارٍ التحميل…")}</span>
             </div>
           }>
             <ActiveComp />

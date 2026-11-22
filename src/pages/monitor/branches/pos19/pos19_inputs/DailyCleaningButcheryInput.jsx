@@ -1,325 +1,302 @@
-// src/pages/monitor/branches/pos19/pos19_inputs/DailyCleaningChecklistInput.jsx
+// src/pages/monitor/branches/pos19/pos19_inputs/DailyCleaningButcheryInput.jsx
+// Al Warqa Kitchen — Daily Cleaning Checklist.
+//
+// Same layout as the other branches' cleaning checklists (POS 10 / 11 / 15):
+// numbered sections → lettered items, each item C / NC with Observation,
+// Informed To and Remarks & CA — but with every known part of a kitchen
+// (hand wash, receiving & dry store, cold units, prep, cooking line, hot
+// holding & service, packing, equipment & utensils, dishwashing, waste,
+// building). Saved with payload.layout = "sections"; sheets saved before
+// (one row per cleaner, ticks per area) still open in the viewer.
 import React, { useMemo, useState } from "react";
-import ReportHeader from "../_shared/AlMawashiHeader";
+import { useKitchenLang } from "../_shared/ReportHeader";
+import AlMawashiHeader from "../_shared/AlMawashiHeader";
 import useReportDateStatus from "../_shared/useReportDateStatus";
-import { useStaffDirectory } from "../../_shared/staffRegistry";
+import CncToggle from "../../_shared/CncToggle";
 import {
   usePos19Day, savePos19Report, DayStatus, todayDubai,
-  useCheckedBy, CheckedByField, TickCell, tickAll, AllTickButton,
+  usePos19CheckedBy, SignOffFooter, Time12Input, nowTime12,
 } from "../_shared/pos19EntryKit";
-
 
 const TYPE = "pos19_daily_cleaning";
 const BRANCH = "POS 19";
 const FORM_REF = "FS-HACCP/KITC/CLN/01";
 
-const COLS = [
-  { key: "floorWallsDrains",   label: "FLOOR / WALLS / DRAINS\nالأرضيات / الجدران / المصارف" },
-  { key: "chillersFreezer",    label: "CHILLERS / FREEZER\nالثلاجات / الفريزر" },
-  { key: "cookingArea",        label: "COOKING AREA\nمنطقة الطبخ" },
-  { key: "preparationArea",    label: "PREPARATION AREA\nمنطقة التحضير" },
-  { key: "packingArea",        label: "PACKING AREA\nمنطقة التعبئة" },
-  { key: "frontUnderCounters", label: "FRONT & UNDER COUNTERS\nأمام وتحت الكاونترات" },
-  { key: "handWashingStation", label: "HAND WASHING STATION\nمحطة غسل اليدين" },
-  { key: "equipments",         label: "EQUIPMENT\nالمعدات" },
-  { key: "utensils",           label: "UTENSILS\nالأدوات" },
-  { key: "worktopTables",      label: "WORKTOP TABLES\nطاولات العمل" },
-  { key: "kitchenHoodFilters", label: "KITCHEN HOOD FILTERS\nفلاتر شفاط المطبخ" },
+/* [English, Arabic] — the screen shows the account's language only. */
+export const KITCHEN_CLEANING_SECTIONS = [
+  { title: ["HAND WASHING STATION", "محطة غسل اليدين"], items: [
+    ["Hand wash sink (clean, hot & cold water)", "مغسلة اليدين (نظيفة، ماء ساخن وبارد)"],
+    ["Liquid soap available", "الصابون السائل متوفر"],
+    ["Paper towels / tissue available", "المناديل الورقية متوفرة"],
+    ["Hand sanitizer available", "معقم اليدين متوفر"],
+    ["Hairnets, gloves & face masks available", "أغطية الشعر والقفازات والكمامات متوفرة"],
+    ["Pedal waste bin (lidded, lined)", "سلة نفايات بدواسة (مغطاة ومبطنة)"],
+  ]},
+  { title: ["RECEIVING & DRY STORE", "الاستلام والمخزن الجاف"], items: [
+    ["Receiving area floor & door", "أرضية وباب منطقة الاستلام"],
+    ["Dry store shelves (clean, off the floor)", "رفوف المخزن الجاف (نظيفة ومرفوعة عن الأرض)"],
+    ["Stock arranged FIFO & labelled", "البضاعة مرتبة FIFO ومُعلَّمة"],
+    ["Opened packs closed / in containers", "العبوات المفتوحة مغلقة أو في حاويات"],
+    ["No signs of pests", "لا توجد آثار حشرات أو قوارض"],
+  ]},
+  { title: ["COOLERS & FREEZER", "المبردات والفريزر"], items: [
+    ["Cooler 1 — inside, shelves & floor", "مبرد 1 — الداخل والرفوف والأرضية"],
+    ["Cooler 2 — inside, shelves & floor", "مبرد 2 — الداخل والرفوف والأرضية"],
+    ["Cooler 3 — inside, shelves & floor", "مبرد 3 — الداخل والرفوف والأرضية"],
+    ["Freezer — inside, shelves, no ice build-up", "الفريزر — الداخل والرفوف وبدون تراكم ثلج"],
+    ["Door gaskets & handles", "جوانات الأبواب والمقابض"],
+    ["Food covered, labelled, raw below cooked", "الطعام مغطى ومُعلَّم، والنيء تحت المطبوخ"],
+  ]},
+  { title: ["PREPARATION AREA", "منطقة التحضير"], items: [
+    ["Worktop tables", "طاولات العمل"],
+    ["Cutting boards (colour-coded)", "ألواح التقطيع (حسب الألوان)"],
+    ["Knives & knife rack", "السكاكين وحامل السكاكين"],
+    ["Preparation sink", "مغسلة التحضير"],
+    ["Vegetable washing sink", "مغسلة غسل الخضار"],
+    ["Weighing scale", "الميزان"],
+  ]},
+  { title: ["COOKING AREA", "منطقة الطبخ"], items: [
+    ["Cooking range / burners", "الطباخ / المواقد"],
+    ["Grill / griddle", "الشواية / الصاج"],
+    ["Oven", "الفرن"],
+    ["Fryers (oil filtered, outside clean)", "القلايات (الزيت مُصفّى والخارج نظيف)"],
+    ["Kitchen hood & filters", "شفاط المطبخ والفلاتر"],
+    ["Walls & floor behind the cooking line", "الجدران والأرضية خلف خط الطبخ"],
+  ]},
+  { title: ["HOT HOLDING & SERVICE", "الحفظ الساخن والتقديم"], items: [
+    ["Bain-marie / hot holding units", "البان ماري / وحدات الحفظ الساخن"],
+    ["Pass / service counter", "كاونتر التسليم / التقديم"],
+    ["Front & under counters", "أمام وتحت الكاونترات"],
+  ]},
+  { title: ["PACKING AREA", "منطقة التعبئة"], items: [
+    ["Packing table", "طاولة التعبئة"],
+    ["Packaging stored clean & covered", "مواد التغليف مخزنة نظيفة ومغطاة"],
+    ["Label printer / labelling area", "طابعة الملصقات / منطقة التلصيق"],
+  ]},
+  { title: ["EQUIPMENT & UTENSILS", "المعدات والأدوات"], items: [
+    ["Blast chiller", "المبرد السريع (بلاست شيلر)"],
+    ["Mixer / slicer / mincer", "الخلاط / القطاعة / الفرامة"],
+    ["Pots, pans, trays & containers", "القدور والمقالي والصواني والحاويات"],
+    ["Thermometer probes sanitized", "مجسات الحرارة معقمة"],
+    ["Small utensils (ladles, tongs, spatulas)", "الأدوات الصغيرة (مغارف، ملاقط، ملاعق)"],
+  ]},
+  { title: ["DISHWASHING AREA", "منطقة غسيل الأواني"], items: [
+    ["Dishwasher", "غسالة الصحون"],
+    ["Pot-wash sinks", "مغاسل الأواني"],
+    ["Drying racks", "رفوف التجفيف"],
+    ["Chemicals labelled & stored away from food", "المواد الكيميائية مُعلَّمة ومخزنة بعيداً عن الطعام"],
+  ]},
+  { title: ["WASTE DISPOSAL", "التخلص من النفايات"], items: [
+    ["Bins lidded & lined", "السلال مغطاة ومبطنة"],
+    ["Waste removed (not overfilled)", "النفايات مُزالة (غير ممتلئة)"],
+    ["Waste area clean", "منطقة النفايات نظيفة"],
+  ]},
+  { title: ["BUILDING & GENERAL", "المبنى والعام"], items: [
+    ["Floors", "الأرضيات"],
+    ["Walls & ceiling", "الجدران والسقف"],
+    ["Drains & grease trap", "المصارف ومصيدة الدهون"],
+    ["Lights (covered, working)", "الإنارة (مغطاة وتعمل)"],
+    ["Insect killer / fly catcher", "صاعق / مصيدة الحشرات"],
+    ["Doors & windows (closed, screened)", "الأبواب والنوافذ (مغلقة ومزودة بشبك)"],
+    ["Staff changing area / lockers", "منطقة تبديل الملابس / الخزائن"],
+  ]},
 ];
 
-function emptyRow() {
-  const base = { cleanerName: "", time: "", correctiveAction: "" };
-  COLS.forEach((c) => (base[c.key] = ""));
-  return base;
+function blankEntries() {
+  return KITCHEN_CLEANING_SECTIONS.flatMap((sec, si) => [
+    { isSection: true, secNo: si + 1, section: sec.title[0], sectionAr: sec.title[1] },
+    ...sec.items.map(([en, ar], ii) => ({
+      secNo: si + 1,
+      subLetter: String.fromCharCode(97 + ii),
+      item: en,
+      itemAr: ar,
+      status: "",
+      observation: "",
+      informed: "",
+      remarks: "",
+    })),
+  ]);
 }
 
+/** A saved sheet in this layout → the current list (new items added, answers kept). */
+function mergeSaved(savedEntries) {
+  const byItem = new Map(
+    (savedEntries || []).filter((e) => !e.isSection && e.item).map((e) => [`${e.secNo}|${e.item}`, e])
+  );
+  return blankEntries().map((e) => (e.isSection ? e : { ...e, ...pickAnswers(byItem.get(`${e.secNo}|${e.item}`)) }));
+}
+const pickAnswers = (s) => (s ? { status: s.status || "", observation: s.observation || "", informed: s.informed || "", remarks: s.remarks || "" } : {});
+
 export default function DailyCleaningChecklistInput() {
+  const ar = useKitchenLang() === "ar";
   const [date, setDate] = useState(todayDubai);
-  const [rows, setRows]             = useState([emptyRow()]);
+  const [time, setTime] = useState("");
+  const [entries, setEntries] = useState(blankEntries);
   const [verifiedBy, setVerifiedBy] = useState("");
+  const [legacy, setLegacy] = useState(false);
+  const [saving, setSaving] = useState(false);
 
-  const [saving, setSaving]         = useState(false);
-  const [monthText, setMonthText]   = useState(() => {
-    try { return new Date().toLocaleString("en-GB", { month: "long", timeZone: "Asia/Dubai" }); }
-    catch { return ""; }
-  });
-
-  const directory = useStaffDirectory();
-  const sig = useCheckedBy(directory);
+  const sig = usePos19CheckedBy();
   const day = usePos19Day(TYPE, date, {
     onLoad: (p) => {
-      const list = Array.isArray(p.entries) ? p.entries.map((e) => ({ ...emptyRow(), ...e })) : [];
-      setRows(list.length ? list : [emptyRow()]);
-      if (p.month) setMonthText(p.month);
+      const isNew = p.layout === "sections";
+      setLegacy(!isNew && Array.isArray(p.entries) && p.entries.length > 0);
+      setEntries(isNew ? mergeSaved(p.entries) : blankEntries());
+      setTime(p.reportTime || "");
       setVerifiedBy(p.verifiedBy || "");
       sig.load(p);
     },
     onBlank: () => {
-      setRows([emptyRow()]);
+      setEntries(blankEntries());
+      setTime("");
       setVerifiedBy("");
+      setLegacy(false);
       sig.reset();
     },
   });
   const dateStatus = useReportDateStatus(TYPE, date, { editing: day.editing });
-  const markAll = () => setRows((r) => tickAll(r, COLS.map((c) => c.key)));
 
-  const gridStyle = useMemo(() => ({
-    width: "100%",
-    borderCollapse: "collapse",
-    tableLayout: "fixed",
-    fontSize: 12,
-  }), []);
+  const itemRows = useMemo(() => entries.filter((e) => !e.isSection), [entries]);
+  const doneCount = itemRows.filter((e) => e.status).length;
+  const ncCount = itemRows.filter((e) => e.status === "NC").length;
 
-  const thCell = {
-    border: "1px solid #1f3b70",
-    padding: "6px 4px",
-    textAlign: "center",
-    whiteSpace: "pre-line",
-    fontWeight: 700,
-    background: "#f5f8ff",
-    color: "#0b1f4d",
-  };
-  const tdCell = {
-    border: "1px solid #1f3b70",
-    padding: "6px 4px",
-    textAlign: "center",
-    verticalAlign: "middle",
-  };
-  const inputStyle = {
-    width: "100%",
-    boxSizing: "border-box",
-    border: "1px solid #c7d2fe",
-    borderRadius: 6,
-    padding: "4px 6px",
-    display: "block",
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-    whiteSpace: "nowrap",
-    minWidth: 0,
-  };
-
-  const legendBox = (
-    <div style={{ fontSize: 11, textAlign: "center", padding: "6px 0", color: "#0b1f4d" }}>
-      <strong>(LEGEND: (√) – For Satisfactory & (✗) – For Needs Improvement)</strong>
-    </div>
-  );
-
-  function updateRow(index, key, val) {
-    setRows((prev) => prev.map((r, i) => i === index ? { ...r, [key]: val } : r));
-  }
-
-  function addRow() {
-    setRows((prev) => [...prev, emptyRow()]);
-  }
-
-  function removeRow(index) {
-    setRows((prev) => prev.length === 1 ? prev : prev.filter((_, i) => i !== index));
-  }
-
-  const colDefs = useMemo(() => {
-    const arr = [
-      <col key="name" style={{ width: 170 }} />,
-      <col key="time" style={{ width: 120 }} />,
-    ];
-    COLS.forEach((_, i) => arr.push(<col key={`c${i}`} style={{ width: 110 }} />));
-    arr.push(<col key="action" style={{ width: 210 }} />);
-    arr.push(<col key="del"    style={{ width: 40  }} />);
-    return arr;
-  }, []);
+  const update = (i, patch) => setEntries((prev) => prev.map((e, k) => (k === i ? { ...e, ...patch } : e)));
+  const markAllC = () => setEntries((prev) => prev.map((e) => (!e.isSection && !e.status ? { ...e, status: "C" } : e)));
 
   async function handleSave() {
-    if (!date) { alert("الرجاء تحديد التاريخ"); return; }
+    if (!date) { alert(ar ? "الرجاء تحديد التاريخ" : "Please choose the date."); return; }
+    if (!doneCount) { alert(ar ? "قيّم بنداً واحداً على الأقل (C / NC)." : "Mark at least one item C / NC."); return; }
+    const ncNoNote = itemRows.find((e) => e.status === "NC" && !String(e.remarks || e.observation || "").trim());
+    if (ncNoNote) {
+      alert(ar ? `«${ncNoNote.itemAr}»: غير مطابق — اكتب الملاحظة أو الإجراء التصحيحي.` : `"${ncNoNote.item}" is NC — write the observation or corrective action.`);
+      return;
+    }
     if (sig.errors.length) { alert("⚠️ " + sig.errors.join("\n")); return; }
     setSaving(true);
-    const entries = rows.map((row) => ({
-      cleanerName:        row.cleanerName        || "",
-      time:               row.time               || "",
-      floorWallsDrains:   row.floorWallsDrains   || "",
-      chillersFreezer:    row.chillersFreezer    || "",
-      cookingArea:        row.cookingArea        || "",
-      preparationArea:    row.preparationArea    || "",
-      packingArea:        row.packingArea        || "",
-      frontUnderCounters: row.frontUnderCounters || "",
-      handWashingStation: row.handWashingStation || "",
-      equipments:         row.equipments        || "",
-      utensils:           row.utensils          || "",
-      worktopTables:      row.worktopTables     || "",
-      kitchenHoodFilters: row.kitchenHoodFilters || "",
-      correctiveAction:   row.correctiveAction  || "",
-    }));
     try {
       await savePos19Report({
         type: TYPE,
         day,
         dateStatus,
-        label: `POS 19 Daily Cleaning ${date}`,
+        label: `Al Warqa Kitchen Daily Cleaning ${date}`,
         payload: {
           branch: BRANCH,
           formRef: FORM_REF,
           classification: "Official",
+          layout: "sections",
           reportDate: date,
-          month: monthText || "",
+          reportTime: time || nowTime12(),
           entries,
           ...sig.fields(),
           verifiedBy,
         },
       });
+      setLegacy(false);
     } finally {
       setSaving(false);
     }
   }
 
+  const th = { padding: "9px 6px", border: "1px solid #1f3b70", textAlign: "center", background: "#1e3a5f", color: "#fff", fontWeight: 800 };
+  const td = { padding: "6px", border: "1px solid #cbd5e1", textAlign: "center", verticalAlign: "middle" };
+  const input = { width: "100%", boxSizing: "border-box", padding: "6px 8px", borderRadius: 6, border: "1px solid #c7d2fe", fontSize: 13 };
+  const L = (en, a) => (ar ? a : en);
+
   return (
-    <div style={{ background:"#fff", border:"1px solid #dbe3f4", borderRadius:12, padding:16, color:"#0b1f4d" }}>
-      <ReportHeader
+    <div style={{ background: "#fff", border: "1px solid #dbe3f4", borderRadius: 12, padding: 16, color: "#0b1f4d" }}>
+      <AlMawashiHeader
         title="Daily Cleaning Checklist"
+        bilingual={false}
         fields={[
-          { label: "Form Ref", value: FORM_REF },
+          { label: "Document No", value: FORM_REF },
           { label: "Branch", value: BRANCH },
-          { label: "Classification", value: "Official" },
+          { label: "Section", value: "Kitchen" },
           { label: "Report Date", type: "date", value: date, onChange: setDate, note: dateStatus.note },
-          { label: "Month", value: monthText, onChange: setMonthText },
         ]}
       />
 
-      {/* Important info banner */}
-      <div style={{ display:"flex", gap:10, alignItems:"flex-start", padding:"12px 14px", background:"#eff6ff", border:"1px solid #bfdbfe", borderLeft:"4px solid #3b82f6", borderRadius:8, color:"#1e40af", fontSize:13, lineHeight:1.5, marginBottom:12 }}>
-        <div style={{ fontSize:18, lineHeight:1 }}>ℹ️</div>
-        <div><strong>Important (PRP):</strong> Clean and sanitize all areas, surfaces, and equipment at the <b>end of each shift</b> (or more frequently as needed). Apply sanitizer at the correct concentration with the required contact time. Mark each item ✓ when satisfactory or ✗ when needing corrective action.</div>
-      </div>
+      {legacy && (
+        <div style={{ margin: "0 0 10px", padding: "8px 12px", borderRadius: 8, background: "#fef3c7", border: "1px solid #fde68a", color: "#92400e", fontWeight: 700, fontSize: 13 }}>
+          {L("This day was saved in the old layout — it stays readable in View. Saving here replaces it with this checklist.",
+             "هذا اليوم محفوظ بالشكل القديم — يبقى ظاهراً في صفحة العرض. الحفظ هنا يستبدله بهذه القائمة.")}
+        </div>
+      )}
 
-      <div style={{ display:"flex", gap:8, marginBottom:10, flexWrap:"wrap", alignItems:"center" }}>
-        <AllTickButton onClick={markAll} />
-        <div style={{ flex:1 }} />
+      <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", margin: "4px 0 12px" }} dir={ar ? "rtl" : "ltr"}>
+        <span style={{ fontWeight: 800 }}>{L("Time:", "الوقت:")}</span>
+        <div style={{ width: 190 }}><Time12Input value={time} onChange={setTime} /></div>
+        <button type="button" onClick={markAllC} title={L("Mark every empty item C (items already NC stay)", "تعيين كل البنود الفارغة C (بنود NC تبقى)")}
+          style={{ background: "#16a34a", color: "#fff", border: "none", borderRadius: 10, padding: "9px 16px", fontWeight: 800, cursor: "pointer" }}>
+          ✓ {L("All C", "الكل C")}
+        </button>
+        <span style={{ fontWeight: 700, color: "#475569" }}>
+          {doneCount}/{itemRows.length} {L("checked", "مُقيَّم")}{ncCount ? ` · ${ncCount} NC` : ""}
+        </span>
+        <div style={{ flex: 1 }} />
         <DayStatus day={day} />
       </div>
 
-      <datalist id="pos19-dc-staff">
-        {directory.staff.map((s) => <option key={s.empNo} value={s.name}>{s.empNo}</option>)}
-      </datalist>
-
-      {/* Title + Legend */}
-      <div style={{ border:"1px solid #1f3b70", borderBottom:"none" }}>
-        <div style={{ ...thCell, background:"#e9f0ff" }}>AREA</div>
-        {legendBox}
-      </div>
-
-      {/* Table */}
-      <div style={{ overflowX:"auto" }}>
-        <table style={gridStyle}>
-          <colgroup>{colDefs}</colgroup>
+      <div style={{ overflowX: "auto" }}>
+        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, minWidth: 860 }} dir={ar ? "rtl" : "ltr"}>
+          <colgroup>
+            <col style={{ width: 60 }} />
+            <col />
+            <col style={{ width: 120 }} />
+            <col style={{ width: 200 }} />
+            <col style={{ width: 150 }} />
+            <col style={{ width: 200 }} />
+          </colgroup>
           <thead>
             <tr>
-              <th style={thCell}>Cleaner Name{"\n"}اسم عامل التنظيف</th>
-              <th style={thCell}>Time{"\n"}الوقت</th>
-              {COLS.map((c) => <th key={c.key} style={thCell}>{c.label}</th>)}
-              <th style={thCell}>CORRECTIVE ACTION{"\n"}الإجراء التصحيحي</th>
-              <th style={thCell}></th>
+              <th style={th}>{L("Sl-No", "م")}</th>
+              <th style={th}>{L("Area / Item", "المنطقة / البند")}</th>
+              <th style={th}>C / NC</th>
+              <th style={th}>{L("Observation", "الملاحظة")}</th>
+              <th style={th}>{L("Informed To", "تم إبلاغ")}</th>
+              <th style={th}>{L("Remarks & CA", "ملاحظات وإجراء تصحيحي")}</th>
             </tr>
           </thead>
           <tbody>
-            {rows.map((row, index) => (
-              <tr key={index}>
-                <td style={tdCell}>
-                  <input
-                    type="text"
-                    placeholder="Name"
-                    list="pos19-dc-staff"
-                    value={row.cleanerName}
-                    onChange={(e) => updateRow(index, "cleanerName", e.target.value)}
-                    style={inputStyle}
-                  />
-                </td>
-                <td style={tdCell}>
-                  <input
-                    type="time"
-                    value={row.time}
-                    onChange={(e) => updateRow(index, "time", e.target.value)}
-                    style={inputStyle}
-                  />
-                </td>
-                {COLS.map((c) => (
-                  <td style={tdCell} key={c.key}>
-                    <TickCell value={row[c.key]} onChange={(v) => updateRow(index, c.key, v)} />
+            {entries.map((e, i) =>
+              e.isSection ? (
+                <tr key={`s${e.secNo}`}>
+                  <td style={{ ...td, background: "#e0ecff", fontWeight: 900 }}>{e.secNo}</td>
+                  <td colSpan={5} style={{ ...td, background: "#e0ecff", fontWeight: 900, textAlign: ar ? "right" : "left", letterSpacing: ar ? 0 : ".04em" }}>
+                    {ar ? e.sectionAr : e.section}
                   </td>
-                ))}
-                <td style={tdCell}>
-                  <input
-                    type="text"
-                    placeholder="Action"
-                    value={row.correctiveAction}
-                    onChange={(e) => updateRow(index, "correctiveAction", e.target.value)}
-                    style={inputStyle}
-                  />
-                </td>
-                <td style={{ ...tdCell, padding: 4 }}>
-                  <button
-                    onClick={() => removeRow(index)}
-                    disabled={rows.length === 1}
-                    title="حذف السطر"
-                    style={{
-                      background: rows.length === 1 ? "#e5e7eb" : "#fee2e2",
-                      color: rows.length === 1 ? "#9ca3af" : "#dc2626",
-                      border: "none",
-                      borderRadius: 6,
-                      width: 28,
-                      height: 28,
-                      cursor: rows.length === 1 ? "not-allowed" : "pointer",
-                      fontWeight: 700,
-                      fontSize: 16,
-                      lineHeight: 1,
-                    }}>
-                    ×
-                  </button>
-                </td>
-              </tr>
-            ))}
+                </tr>
+              ) : (
+                <tr key={`${e.secNo}${e.subLetter}`} style={e.status === "NC" ? { background: "#fef2f2" } : undefined}>
+                  <td style={{ ...td, color: "#64748b", fontWeight: 700 }}>{e.subLetter}</td>
+                  <td style={{ ...td, textAlign: ar ? "right" : "left" }}>{ar ? e.itemAr : e.item}</td>
+                  <td style={td}><CncToggle value={e.status} onChange={(v) => update(i, { status: v })} /></td>
+                  <td style={td}><input value={e.observation} onChange={(ev) => update(i, { observation: ev.target.value })} style={input} /></td>
+                  <td style={td}><input value={e.informed} onChange={(ev) => update(i, { informed: ev.target.value })} style={input} /></td>
+                  <td style={td}>
+                    <input value={e.remarks} onChange={(ev) => update(i, { remarks: ev.target.value })}
+                      placeholder={e.status === "NC" ? L("Required", "مطلوب") : ""}
+                      style={{ ...input, borderColor: e.status === "NC" && !e.remarks && !e.observation ? "#ef4444" : "#c7d2fe" }} />
+                  </td>
+                </tr>
+              )
+            )}
           </tbody>
         </table>
       </div>
 
-      {/* Add Row */}
-      <div style={{ marginTop: 8 }}>
-        <button
-          onClick={addRow}
-          style={{
-            background: "#eff6ff",
-            color: "#2563eb",
-            border: "1px dashed #93c5fd",
-            borderRadius: 8,
-            padding: "7px 18px",
-            fontWeight: 700,
-            cursor: "pointer",
-            fontSize: 13,
-          }}
-        >
-          + إضافة سطر
-        </button>
+      <div style={{ marginTop: 10, fontSize: 12.5, color: "#475569", fontWeight: 700 }} dir={ar ? "rtl" : "ltr"}>
+        {L("C = Conform · NC = Non-conform — clean and sanitize at the end of every shift (or sooner when needed).",
+           "C = مطابق · NC = غير مطابق — التنظيف والتعقيم في نهاية كل وردية (أو أبكر عند الحاجة).")}
       </div>
 
-      {/* Controls */}
-      <div style={{ display:"flex", gap:8, marginTop:12, flexWrap:"wrap" }}>
-        <button onClick={handleSave} disabled={saving || day.loading || dateStatus.blocked} style={btnStyle("#2563eb")}>
-          {saving ? "Saving…" : day.editing ? "Update Daily Cleaning" : "Save Daily Cleaning"}
-        </button>
-      </div>
+      <SignOffFooter sig={sig} verifiedBy={verifiedBy} setVerifiedBy={setVerifiedBy} />
 
-      {/* Footer */}
-      <div style={{ display:"flex", flexWrap:"wrap", gap:12, marginTop:16, alignItems:"center", fontSize:12 }}>
-        <CheckedByField sig={sig} />
-        <div style={{ display:"flex", alignItems:"center", gap:8 }}>
-          <span>Verified by:</span>
-          <input value={verifiedBy} onChange={(e)=>setVerifiedBy(e.target.value)} style={inputStyle} />
-        </div>
+      <div style={{ display: "flex", gap: 8, marginTop: 14, flexWrap: "wrap" }}>
+        <button onClick={handleSave} disabled={saving || day.loading || dateStatus.blocked}
+          style={{ background: "#2563eb", color: "#fff", border: "none", borderRadius: 10, padding: "10px 16px", fontWeight: 800, cursor: "pointer" }}>
+          {saving ? L("Saving…", "جارٍ الحفظ…") : day.editing ? L("Update Daily Cleaning", "تحديث التنظيف اليومي") : L("Save Daily Cleaning", "حفظ التنظيف اليومي")}
+        </button>
       </div>
     </div>
   );
-}
-
-function btnStyle(bg) {
-  return {
-    background: bg, color: "#fff", border: "none",
-    borderRadius: 10, padding: "10px 14px", fontWeight: 700,
-    cursor: "pointer", boxShadow: "0 4px 12px rgba(0,0,0,.15)",
-  };
 }

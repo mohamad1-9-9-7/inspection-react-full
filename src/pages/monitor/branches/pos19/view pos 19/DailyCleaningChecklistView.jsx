@@ -408,6 +408,9 @@ export default function DailyCleaningChecklistView() {
                 ]}
               />
 
+              {record.payload?.layout === "sections" ? (
+                <SectionsTable entries={record.payload?.entries || []} time={record.payload?.reportTime} />
+              ) : (<>
               {/* ── Legend band ── */}
               <div style={{background:"#e0f2fe", border:"1px solid #bae6fd",borderRadius:"8px 8px 0 0",padding:"9px 16px",display:"flex",justifyContent:"space-between",alignItems:"center"}}>
                 <span style={{color:C.navy,fontWeight:900,fontSize:13}}>AREA — Daily Cleaning</span>
@@ -473,9 +476,10 @@ export default function DailyCleaningChecklistView() {
                   </tbody>
                 </table>
               </div>
+              </>)}
 
               {/* ── Add row (edit mode) ── */}
-              {editing && (
+              {editing && record.payload?.layout !== "sections" && (
                 <div style={{marginBottom:14}}>
                   <button onClick={addEditRow} style={{background:C.accentBg,color:C.accent,border:`1px dashed ${C.accent}`,borderRadius:8,padding:"7px 18px",fontWeight:700,cursor:"pointer",fontSize:13}}>
                     + إضافة سطر
@@ -504,3 +508,51 @@ export default function DailyCleaningChecklistView() {
   );
 }
 // انتهى الملف — تصميم الخارق 1
+
+
+/* Sheets saved in the sections layout (Nov 2026): sections → items, C / NC.
+   Edited on the input page (it opens the day's sheet), not here. */
+function SectionsTable({ entries, time }) {
+  const th = { padding: "8px 6px", border: "1px solid #1f3b70", background: "#1e3a5f", color: "#fff", fontWeight: 800, textAlign: "center" };
+  const td = { padding: "6px", border: "1px solid #cbd5e1", textAlign: "center" };
+  const items = entries.filter((e) => !e.isSection);
+  const nc = items.filter((e) => e.status === "NC").length;
+  return (
+    <div style={{ marginBottom: 14 }}>
+      <div style={{ display: "flex", gap: 14, flexWrap: "wrap", fontWeight: 800, fontSize: 13, margin: "0 0 8px" }}>
+        {time ? <span>Time: {time}</span> : null}
+        <span>{items.filter((e) => e.status).length}/{items.length} checked</span>
+        <span style={{ color: nc ? "#b91c1c" : "#166534" }}>NC: {nc}</span>
+      </div>
+      <div style={{ overflowX: "auto" }}>
+        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+          <thead>
+            <tr>
+              <th style={th}>Sl-No</th><th style={th}>Area / Item</th><th style={th}>C / NC</th>
+              <th style={th}>Observation</th><th style={th}>Informed To</th><th style={th}>Remarks & CA</th>
+            </tr>
+          </thead>
+          <tbody>
+            {entries.map((e, i) =>
+              e.isSection ? (
+                <tr key={i}>
+                  <td style={{ ...td, background: "#e0ecff", fontWeight: 900 }}>{e.secNo}</td>
+                  <td colSpan={5} style={{ ...td, background: "#e0ecff", fontWeight: 900, textAlign: "left" }}>{e.section}</td>
+                </tr>
+              ) : (
+                <tr key={i} style={e.status === "NC" ? { background: "#fef2f2" } : undefined}>
+                  <td style={{ ...td, color: "#64748b" }}>{e.subLetter}</td>
+                  <td style={{ ...td, textAlign: "left" }}>{e.item}</td>
+                  <td style={{ ...td, fontWeight: 900, color: e.status === "NC" ? "#b91c1c" : e.status === "C" ? "#166534" : "#94a3b8" }}>{e.status || "—"}</td>
+                  <td style={td}>{e.observation || ""}</td>
+                  <td style={td}>{e.informed || ""}</td>
+                  <td style={td}>{e.remarks || ""}</td>
+                </tr>
+              )
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
