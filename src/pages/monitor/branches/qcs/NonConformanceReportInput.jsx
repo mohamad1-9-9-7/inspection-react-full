@@ -22,7 +22,8 @@
 //     action and the final QA closure — before that the record saves freely,
 //     which is the whole point of raising one.
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useLangState } from "../../../../utils/appLang";
 import { useSearchParams } from "react-router-dom";
 import {
   getReportById,
@@ -343,16 +344,22 @@ html:has(.ncr), body:has(.ncr), #root:has(.ncr) { overflow-x: clip; }
 
 /* =========================
    Small building blocks
+   One language on screen — the account's (ع / EN). Every label carries both
+   texts; only the active one is shown (never an English + Arabic twin).
 ========================= */
+const NcrArContext = createContext(false);
+const useNcrText = () => {
+  const ar = useContext(NcrArContext);
+  return (en, arText) => (ar && arText ? arText : en);
+};
+
 function Card({ n, en, ar, badge, badgeCalm, locked, children }) {
+  const L = useNcrText();
   return (
     <section className={`ncr-card${locked ? " is-locked" : ""}`}>
       <header className="ncr-card-head">
         <div className="ncr-num">{n}</div>
-        <div className="ncr-card-title">
-          {en}
-          <small>{ar}</small>
-        </div>
+        <div className="ncr-card-title">{L(en, ar)}</div>
         {badge ? <div className={`ncr-badge${badgeCalm ? " calm" : ""}`}>{badge}</div> : null}
       </header>
       <div className="ncr-card-body">{children}</div>
@@ -361,10 +368,11 @@ function Card({ n, en, ar, badge, badgeCalm, locked, children }) {
 }
 
 function Field({ en, ar, required, hint, missing, span2, children }) {
+  const L = useNcrText();
   return (
     <label className={`ncr-f${span2 ? " span2" : ""}${missing ? " is-missing" : ""}`}>
       <div className="ncr-lbl">
-        {en} {required ? <b>*</b> : null} <span>— {ar}</span>
+        {L(en, ar)} {required ? <b>*</b> : null}
       </div>
       {children}
       {hint ? <div className="ncr-hint">{hint}</div> : null}
@@ -373,11 +381,12 @@ function Field({ en, ar, required, hint, missing, span2, children }) {
 }
 
 function Pill({ on, tone, onClick, type = "checkbox", en, ar }) {
+  const L = useNcrText();
   return (
     <label className={`ncr-pill${tone ? ` ${tone}` : ""}`} data-on={on ? "1" : "0"}>
       <input type={type} checked={!!on} onChange={onClick} />
       <span>
-        {en} {ar ? <small>{ar}</small> : null}
+        {L(en, ar)}
       </span>
     </label>
   );
@@ -397,6 +406,9 @@ export default function NonConformanceReportInput(props) {
   } = props || {};
   const TYPE = typeProp || DEFAULT_TYPE;
   const REPORTER = reporterProp || DEFAULT_REPORTER;
+  const [lang] = useLangState("en");
+  const isAr = lang === "ar";
+  const L = (en, arText) => (isAr && arText ? arText : en);
   const HEADER_LINE = headerLine || DEFAULT_HEADER_LINE;
 
   const [searchParams] = useSearchParams();
@@ -499,13 +511,13 @@ export default function NonConformanceReportInput(props) {
   const branchOptions = useMemo(() => {
     const list = INSPECTION_BRANCHES.map((b) => ({
       code: b.code,
-      label: `${b.icon}  ${b.labelEn}`,
+      label: `${b.icon}  ${isAr ? b.labelAr || b.labelEn : b.labelEn}`,
     }));
     if (location && !isKnownInspectionBranch(location)) {
       list.unshift({ code: location, label: `⚠️  ${location} (legacy)` });
     }
     return list;
-  }, [location]);
+  }, [location, isAr]);
 
   useEffect(() => {
     if (isISODate(queryDate)) setDateISO(queryDate);
@@ -814,18 +826,18 @@ export default function NonConformanceReportInput(props) {
   const statusMeta = STATUSES.find((s) => s.key === status) || STATUSES[0];
 
   return (
-    <div className="ncr">
+    <NcrArContext.Provider value={isAr}>
+    <div className="ncr" dir={isAr ? "rtl" : "ltr"}>
       <style>{NCR_CSS}</style>
 
       {/* ─── action bar ─── */}
       <div className="ncr-bar">
         <div className="ncr-bar-title">
-          🚫 Non-Conformance Report
-          <small>تقرير عدم المطابقة</small>
+          🚫 {L("Non-Conformance Report", "تقرير عدم المطابقة")}
         </div>
 
         <div className={`ncr-ref${refNo ? "" : " is-pending"}`} title="NC No. — allocated by the server">
-          {refNo || legacyNcNo || "No. assigned on save"}
+          {refNo || legacyNcNo || L("No. assigned on save", "الرقم يُعطى عند الحفظ")}
         </div>
 
         <div className="ncr-steps">
@@ -838,8 +850,7 @@ export default function NonConformanceReportInput(props) {
               style={{ "--step-color": s.color }}
               onClick={() => chooseStatus(s.key)}
             >
-              {s.en}
-              <small>{s.ar}</small>
+              {L(s.en, s.ar)}
             </button>
           ))}
         </div>
@@ -847,10 +858,10 @@ export default function NonConformanceReportInput(props) {
         <div className="ncr-spacer" />
 
         <button type="button" className="ncr-btn ghost small" onClick={startNewReport}>
-          ➕ New NCR
+          ➕ {L("New NCR", "تقرير جديد")}
         </button>
         <button type="button" className="ncr-btn" onClick={saveNCToServer} disabled={saving}>
-          {saving ? "Saving…" : "💾 Save"}
+          {saving ? L("Saving…", "جارٍ الحفظ…") : `💾 ${L("Save", "حفظ")}`}
         </button>
 
         {opMsg ? <div className="ncr-msg" style={{ width: "100%" }}>{opMsg}</div> : null}
@@ -868,7 +879,7 @@ export default function NonConformanceReportInput(props) {
           <span>
             {HEADER_LINE} · {header.documentNo} · Rev {header.revisionNo}
           </span>
-          <span style={{ marginInlineStart: "auto", color: "#64748b" }}>Document control ▾</span>
+          <span style={{ marginInlineStart: "auto", color: "#64748b" }}>{L("Document control", "ضبط الوثيقة")} ▾</span>
         </summary>
         <div className="ncr-doc-kv">
           <div><span>Document Title</span><span>{header.documentTitle}</span></div>
@@ -884,11 +895,9 @@ export default function NonConformanceReportInput(props) {
 
       {bilingual ? (
         <div className="ncr-guide">
-          <b>Operational guidance / ملاحظات تشغيلية</b>
-          <div>Describe the nonconformance clearly: what happened, where, date/time, affected product/area, and immediate containment.</div>
-          <div className="ar">اشرح عدم المطابقة بوضوح: ماذا حدث، أين، التاريخ/الوقت، المنتج أو المنطقة المتأثرة، وإجراء الاحتواء الفوري.</div>
-          <div>Corrective action must remove the cause, assign an owner, set a target date, and verify effectiveness before closure.</div>
-          <div className="ar">الإجراء التصحيحي يجب أن يزيل السبب، يحدد المسؤول، يضع تاريخًا مستهدفًا، ويتم التحقق من فعاليته قبل الإغلاق.</div>
+          <b>{L("Operational guidance", "ملاحظات تشغيلية")}</b>
+          <div>{L("Describe the nonconformance clearly: what happened, where, date/time, affected product/area, and immediate containment.", "اشرح عدم المطابقة بوضوح: ماذا حدث، أين، التاريخ/الوقت، المنتج أو المنطقة المتأثرة، وإجراء الاحتواء الفوري.")}</div>
+          <div>{L("Corrective action must remove the cause, assign an owner, set a target date, and verify effectiveness before closure.", "الإجراء التصحيحي يجب أن يزيل السبب، يحدد المسؤول، يضع تاريخًا مستهدفًا، ويتم التحقق من فعاليته قبل الإغلاق.")}</div>
         </div>
       ) : null}
 
@@ -900,7 +909,7 @@ export default function NonConformanceReportInput(props) {
               value={location}
               onChange={(e) => setLocation(e.target.value)}
             >
-              <option value="">— pick a branch —</option>
+              <option value="">{L("— pick a branch —", "— اختر الفرع —")}</option>
               {branchOptions.map((b) => (
                 <option key={b.code} value={b.code}>{b.label}</option>
               ))}
@@ -918,7 +927,7 @@ export default function NonConformanceReportInput(props) {
           <Field
             en="NC No."
             ar="رقم عدم المطابقة"
-            hint={refNo ? "Allocated by the server — cannot be edited." : "Allocated automatically when you save."}
+            hint={refNo ? L("Allocated by the server — cannot be edited.", "يُعطى من السيرفر — لا يمكن تعديله.") : L("Allocated automatically when you save.", "يُعطى تلقائياً عند الحفظ.")}
           >
             <input type="text" readOnly value={refNo || legacyNcNo || "— on save —"} />
           </Field>
@@ -928,7 +937,7 @@ export default function NonConformanceReportInput(props) {
               type="text"
               value={issuedTo}
               onChange={(e) => setIssuedTo(e.target.value)}
-              placeholder="Name / Department"
+              placeholder={L("Name / Department", "الاسم / القسم")}
             />
           </Field>
 
@@ -937,14 +946,14 @@ export default function NonConformanceReportInput(props) {
               type="text"
               value={issuedBy}
               onChange={(e) => setIssuedBy(e.target.value)}
-              placeholder="Name"
+              placeholder={L("Name", "الاسم")}
             />
           </Field>
         </div>
 
         <div style={{ marginTop: 16 }}>
           <div className="ncr-lbl" style={{ marginBottom: 8 }}>
-            Raised from <span>— مصدر عدم المطابقة</span>
+            {L("Raised from", "مصدر عدم المطابقة")}
           </div>
           <div className="ncr-pills">
             {SOURCES.map((s) => (
@@ -961,19 +970,19 @@ export default function NonConformanceReportInput(props) {
       </Card>
 
       {/* ─── ② description ─── */}
-      <Card n="2" en="What went wrong" ar="وصف عدم المطابقة" badge="Required" >
+      <Card n="2" en="What went wrong" ar="وصف عدم المطابقة" badge={L("Required", "مطلوب")} >
         <div className="ncr-grid wide">
           <Field
             en="Nonconformance / Report Details"
             ar="تفاصيل عدم المطابقة"
             required
             missing={show("details")}
-            hint="What happened, where, when, which product or area, and what was done immediately to contain it."
+            hint={L("What happened, where, when, which product or area, and what was done immediately to contain it.", "ماذا حدث، أين، متى، أي منتج أو منطقة، وما الذي تم فوراً لاحتوائه.")}
           >
             <textarea
               value={details}
               onChange={(e) => setDetails(e.target.value)}
-              placeholder="Write details here…"
+              placeholder={L("Write details here…", "اكتب التفاصيل هنا…")}
             />
           </Field>
         </div>
@@ -984,7 +993,7 @@ export default function NonConformanceReportInput(props) {
         n="3"
         en="Corrective Action"
         ar="الإجراء التصحيحي"
-        badge={closing ? "Required to close" : "Fill as work progresses"}
+        badge={closing ? L("Required to close", "مطلوب للإغلاق") : L("Fill as work progresses", "يُعبّأ مع تقدّم العمل")}
         badgeCalm={!closing}
       >
         <div className="ncr-grid wide">
@@ -993,12 +1002,12 @@ export default function NonConformanceReportInput(props) {
             ar="الإجراء التصحيحي"
             required={closing}
             missing={show("correctiveAction")}
-            hint="Remove the cause, not only the symptom."
+            hint={L("Remove the cause, not only the symptom.", "أزل السبب، لا العَرَض فقط.")}
           >
             <textarea
               value={correctiveAction}
               onChange={(e) => setCorrectiveAction(e.target.value)}
-              placeholder="Corrective action…"
+              placeholder={L("Corrective action…", "الإجراء التصحيحي…")}
               style={{ minHeight: 100 }}
             />
           </Field>
@@ -1010,7 +1019,7 @@ export default function NonConformanceReportInput(props) {
               type="text"
               value={implementationOwner}
               onChange={(e) => setImplementationOwner(e.target.value)}
-              placeholder="Responsible person"
+              placeholder={L("Responsible person", "الشخص المسؤول")}
             />
           </Field>
           <Field en="Target Completion Date" ar="تاريخ الإنجاز المستهدف">
@@ -1025,7 +1034,7 @@ export default function NonConformanceReportInput(props) {
               type="text"
               value={performedBy}
               onChange={(e) => setPerformedBy(e.target.value)}
-              placeholder="Name"
+              placeholder={L("Name", "الاسم")}
             />
           </Field>
           <Field en="Department" ar="القسم">
@@ -1033,7 +1042,7 @@ export default function NonConformanceReportInput(props) {
               type="text"
               value={department}
               onChange={(e) => setDepartment(e.target.value)}
-              placeholder="Department"
+              placeholder={L("Department", "القسم")}
             />
           </Field>
         </div>
@@ -1044,7 +1053,7 @@ export default function NonConformanceReportInput(props) {
         n="4"
         en="Evidence"
         ar="الأدلة والمرفقات"
-        badge={`${evidenceImages.length}/${MAX_EVIDENCE_IMAGES} images`}
+        badge={`${evidenceImages.length}/${MAX_EVIDENCE_IMAGES} ${L("images", "صور")}`}
         badgeCalm
       >
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
@@ -1054,7 +1063,7 @@ export default function NonConformanceReportInput(props) {
             onClick={() => evidenceInputRef.current?.click()}
             disabled={evidenceBusy || evidenceImages.length >= MAX_EVIDENCE_IMAGES}
           >
-            ⬆️ Upload images
+            ⬆️ {L("Upload images", "رفع صور")}
           </button>
           <button
             type="button"
@@ -1065,7 +1074,7 @@ export default function NonConformanceReportInput(props) {
               setEvidenceImages([]);
             }}
           >
-            Clear all
+            {L("Clear all", "مسح الكل")}
           </button>
           <input
             ref={evidenceInputRef}
@@ -1080,7 +1089,7 @@ export default function NonConformanceReportInput(props) {
 
         {evidenceImages.length === 0 ? (
           <div className="ncr-empty" style={{ marginTop: 14 }}>
-            No evidence images yet — لا توجد صور أدلة بعد
+            {L("No evidence images yet", "لا توجد صور أدلة بعد")}
           </div>
         ) : (
           <div className="ncr-shots">
@@ -1098,14 +1107,14 @@ export default function NonConformanceReportInput(props) {
       </Card>
 
       {/* ─── ⑤ QA verification ─── */}
-      <Card n="5" en="QA Verification" ar="التحقق من الجودة" badge="Quality only" badgeCalm>
+      <Card n="5" en="QA Verification" ar="التحقق من الجودة" badge={L("Quality only", "للجودة فقط")} badgeCalm>
         <div className="ncr-grid">
           <Field en="Verified by (QA)" ar="تحقق بواسطة الجودة">
             <input
               type="text"
               value={verifiedByQA}
               onChange={(e) => setVerifiedByQA(e.target.value)}
-              placeholder="Name"
+              placeholder={L("Name", "الاسم")}
             />
           </Field>
           <Field en="Verification Date" ar="تاريخ التحقق">
@@ -1119,7 +1128,7 @@ export default function NonConformanceReportInput(props) {
 
         <div style={{ marginTop: 16 }}>
           <div className="ncr-lbl" style={{ marginBottom: 8 }}>
-            Verification of Corrective Action <span>— التحقق من الإجراء التصحيحي</span>
+            {L("Verification of Corrective Action", "التحقق من الإجراء التصحيحي")}
           </div>
           <div className="ncr-pills">
             <Pill
@@ -1143,7 +1152,7 @@ export default function NonConformanceReportInput(props) {
 
         <div style={{ marginTop: 16 }}>
           <div className="ncr-lbl" style={{ marginBottom: 8 }}>
-            QA Verification Result <span>— نتيجة تحقق الجودة</span>
+            {L("QA Verification Result", "نتيجة تحقق الجودة")}
           </div>
           <div className="ncr-pills">
             <Pill
@@ -1174,7 +1183,7 @@ export default function NonConformanceReportInput(props) {
                 type="text"
                 value={followupActionsRequired}
                 onChange={(e) => setFollowupActionsRequired(e.target.value)}
-                placeholder="Write actions…"
+                placeholder={L("Write actions…", "اكتب الإجراءات…")}
               />
             </Field>
             <Field en="Follow-up Responsible" ar="مسؤول المتابعة">
@@ -1182,7 +1191,7 @@ export default function NonConformanceReportInput(props) {
                 type="text"
                 value={followupResponsible}
                 onChange={(e) => setFollowupResponsible(e.target.value)}
-                placeholder="Name"
+                placeholder={L("Name", "الاسم")}
               />
             </Field>
             <Field en="Follow-up Target Date" ar="تاريخ المتابعة المستهدف">
@@ -1202,16 +1211,17 @@ export default function NonConformanceReportInput(props) {
         en="Final QA Closure"
         ar="الإغلاق النهائي من الجودة"
         locked={!closing}
-        badge={closing ? "Required" : "Only when status = Closed"}
+        badge={closing ? L("Required", "مطلوب") : L("Only when status = Closed", "فقط عند الحالة «مغلق»")}
         badgeCalm={!closing}
       >
         {!closing ? (
           <div className="ncr-empty" style={{ marginBottom: 16 }}>
-            The NCR is <b>{statusMeta.en}</b> — leave this section empty until the finding is
-            actually resolved, then set the status to <b>Closed</b>.
-            <div style={{ direction: "rtl", marginTop: 6 }}>
-              التقرير <b>{statusMeta.ar}</b> — اتركه فارغاً لحين حل المخالفة، وبعدها اضبط الحالة على «مغلق».
-            </div>
+            {isAr ? (
+              <>التقرير <b>{statusMeta.ar}</b> — اتركه فارغاً لحين حل المخالفة، وبعدها اضبط الحالة على «مغلق».</>
+            ) : (
+              <>The NCR is <b>{statusMeta.en}</b> — leave this section empty until the finding is
+              actually resolved, then set the status to <b>Closed</b>.</>
+            )}
           </div>
         ) : null}
 
@@ -1233,7 +1243,7 @@ export default function NonConformanceReportInput(props) {
               type="text"
               value={finalQaName}
               onChange={(e) => setFinalQaName(e.target.value)}
-              placeholder="QA name"
+              placeholder={L("QA name", "اسم مسؤول الجودة")}
             />
           </Field>
           <Field
@@ -1250,7 +1260,7 @@ export default function NonConformanceReportInput(props) {
           </Field>
           <div className={`ncr-f${show("finalQaApproved") ? " is-missing" : ""}`}>
             <div className="ncr-lbl">
-              Approve {closing ? <b>*</b> : null} <span>— اعتماد</span>
+              {L("Approve", "اعتماد")} {closing ? <b>*</b> : null}
             </div>
             <div className="ncr-pills">
               <Pill
@@ -1298,8 +1308,9 @@ export default function NonConformanceReportInput(props) {
       </Card>
 
       <div className="ncr-foot">
-        معتمد إلكترونياً؛ لا حاجة للتوقيع — Electronically approved; no signature required.
+        {L("Electronically approved; no signature required.", "معتمد إلكترونياً؛ لا حاجة للتوقيع.")}
       </div>
     </div>
+    </NcrArContext.Provider>
   );
 }
