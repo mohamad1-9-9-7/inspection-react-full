@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import html2canvas from "html2canvas";
 import jsPDF from "jspdf";
-import ReportHeader from "../_shared/ReportHeader";
+import ReportHeader from "../_shared/AlMawashiHeader";
+import { TwoChoice, TICK_OK, TICK_BAD } from "../_shared/pos19EntryKit";
 import API_BASE from "../../../../../config/api";
 import { listReportDates, getReportByDate, invalidateReportDates } from "../_shared/reportsApi";
 import SignatureName from "../../../../shared/SignatureName";
@@ -11,7 +12,9 @@ import { colorBtn, useRevealDate } from "../_shared/viewUi";
 
 
 const TYPE     = "pos19_equipment_inspection";
-const BRANCH   = "WARQA KITCHEN";
+// Display text only. The record keeps its own payload.branch — an edit here
+// used to overwrite it with this label.
+const BRANCH   = "AL WARQA KITCHEN";
 const FORM_REF = "FS-HACCP/KTCH/EQP/02";
 
 const SLOTS = [
@@ -46,6 +49,12 @@ async function loadImageDataURL(src) {
     img.src = src;
   });
 }
+
+/* One sign-off per sheet. Older sheets kept the checker on every row. */
+const checkedByOf = (p) => String(p?.checkedBy || (p?.entries || []).find((e) => String(e?.checkedByRow || "").trim())?.checkedByRow || "").trim();
+const markedRow = (r) => !!(r?.freeFromDamage || r?.freeFromBrokenPieces || SLOTS.some((s) => r?.[s.key]));
+const YES_NO = [{ value: "Yes", label: "Yes", tone: "ok" }, { value: "No", label: "No", tone: "bad" }];
+const TICKS  = [{ value: TICK_OK, label: "√", tone: "ok" }, { value: TICK_BAD, label: "✗", tone: "bad" }];
 
 function emptyRow() {
   const base = { equipment: "", freeFromDamage: "", freeFromBrokenPieces: "", correctiveAction: "", checkedByRow: "" };
@@ -124,8 +133,7 @@ export default function EquipmentInspectionSanitizingLogView() {
     <col key="freeDamage" style={{ width: 130 }} />,
     <col key="freeBroken" style={{ width: 155 }} />,
     ...SLOTS.map((_, i) => <col key={`s${i}`} style={{ width: 85 }} />),
-    <col key="corr"       style={{ width: 200 }} />,
-    <col key="chk"        style={{ width: 130 }} />,
+    <col key="corr"       style={{ width: 220 }} />,
   ]), []);
 
   /* ── Fetch ── */
@@ -173,7 +181,7 @@ export default function EquipmentInspectionSanitizingLogView() {
       if (risky && !String(r.correctiveAction || "").trim()) { alert("صف به (✗/No) بدون Corrective Action."); return; }
     }
     const rid = getId(record);
-    const payload = { ...(record?.payload || {}), formRef: FORM_REF, branch: BRANCH, reportDate: record?.payload?.reportDate, entries: editRows, savedAt: Date.now() };
+    const payload = { ...(record?.payload || {}), formRef: FORM_REF, reportDate: record?.payload?.reportDate, entries: editRows, savedAt: Date.now() };
     try {
       setLoading(true);
       // PUT on the existing id (never DELETE+POST: a failed POST would lose the report)
@@ -218,13 +226,13 @@ export default function EquipmentInspectionSanitizingLogView() {
       const p = record?.payload || {};
       const rows = Array.isArray(p.entries) ? p.entries : [];
       const reportDate = p.reportDate || date;
-      const HEADERS = ["Equipment's", "Free from damage (yes/no)", "Free from broken metal/plastic pieces (yes/no)", ...SLOTS.map(s => s.label), "Corrective Action (if any)", "Checked by"];
+      const HEADERS = ["Equipment's", "Free from damage (yes/no)", "Free from broken metal/plastic pieces (yes/no)", ...SLOTS.map(s => s.label), "Corrective Action (if any)"];
       const lastCol = HEADERS.length;
       const BLUE = "1E3A5F"; const SKY = "DBEAFE"; const HEAD = "EFF6FF";
       const border = { top:{style:"thin",color:{argb:BLUE}}, left:{style:"thin",color:{argb:BLUE}}, bottom:{style:"thin",color:{argb:BLUE}}, right:{style:"thin",color:{argb:BLUE}} };
       const wb = new ExcelJS.Workbook();
       const ws = wb.addWorksheet("Equipment Log", { views:[{showGridLines:false}], pageSetup:{paperSize:9,orientation:"landscape",fitToPage:true,fitToWidth:1} });
-      ws.columns = [{width:38},{width:18},{width:30},...SLOTS.map(()=>({width:10})),{width:26},{width:14}];
+      ws.columns = [{width:38},{width:18},{width:30},...SLOTS.map(()=>({width:10})),{width:30}];
 
       // Title
       ws.mergeCells(1,1,1,lastCol);
@@ -267,16 +275,19 @@ export default function EquipmentInspectionSanitizingLogView() {
           if(v==="√") cell.font={bold:true,color:{argb:"166534"}};
           if(v==="✗") cell.font={bold:true,color:{argb:"B91C1C"}};
         });
-        put(safe(row.correctiveAction),"left"); put(safe(row.checkedByRow));
+        put(safe(row.correctiveAction),"left");
         ws.getRow(rIdx).height=20; rIdx++;
       });
 
       // Footer
       rIdx++;
-      ws.mergeCells(rIdx,1,rIdx,6);
-      ws.mergeCells(rIdx,7,rIdx,lastCol);
-      Object.assign(ws.getCell(rIdx,1), { value:`Verified by: ${safe(p.verifiedBy)}`, alignment:{horizontal:"left",vertical:"middle"}, font:{bold:true}, border });
-      Object.assign(ws.getCell(rIdx,7), { value:`Date: ${safe(reportDate)}`, alignment:{horizontal:"left",vertical:"middle"}, font:{bold:true}, border });
+      ws.mergeCells(rIdx,1,rIdx,3);
+      ws.mergeCells(rIdx,4,rIdx,7);
+      ws.mergeCells(rIdx,8,rIdx,lastCol);
+      const chk = checkedByOf(p);
+      Object.assign(ws.getCell(rIdx,1), { value:`Checked by: ${chk}${p.checkedByEmpNo ? ` (#${p.checkedByEmpNo})` : ""}`, alignment:{horizontal:"left",vertical:"middle"}, font:{bold:true}, border });
+      Object.assign(ws.getCell(rIdx,4), { value:`Verified by: ${safe(p.verifiedBy)}`, alignment:{horizontal:"left",vertical:"middle"}, font:{bold:true}, border });
+      Object.assign(ws.getCell(rIdx,8), { value:`Date: ${safe(reportDate)}`, alignment:{horizontal:"left",vertical:"middle"}, font:{bold:true}, border });
       ws.getRow(rIdx).height=20;
 
       const a = document.createElement("a");
@@ -435,19 +446,28 @@ export default function EquipmentInspectionSanitizingLogView() {
               <ReportHeader
                 title="Equipment Inspection & Sanitizing Log"
                 fields={[
-                  { label: "Report Date",    value: safe(record.payload?.reportDate) },
-                  { label: "Branch",         value: safe(record.payload?.branch) },
                   { label: "Form Ref",       value: FORM_REF },
+                  { label: "Branch",         value: "POS 19" },
                   { label: "Classification", value: safe(record.payload?.classification||"Official") },
+                  { label: "Report Date",    value: formatDMY(safe(record.payload?.reportDate)) },
+                  { label: "Section",        value: "Kitchen" },
+                  { label: "Frequency",      value: "Every 4 hours" },
                 ]}
               />
 
-              {/* ── Section ── */}
-              {record.payload?.section && (
-                <div style={{background:C.tealBg,border:`1px solid #99f6e4`,borderRadius:8,padding:"8px 14px",marginBottom:12,fontSize:12,color:C.teal,fontWeight:600}}>
-                  Section: {record.payload.section}
-                </div>
-              )}
+              {/* ── Summary ── */}
+              {(() => {
+                const list = record.payload?.entries || [];
+                const checked = list.filter(markedRow).length;
+                const bad = list.reduce((n, r) => n + SLOTS.filter((s) => r[s.key] === TICK_BAD).length + (r.freeFromDamage === "No") + (r.freeFromBrokenPieces === "No"), 0);
+                const chip = (bg, fg, text) => <span style={{ padding:"5px 12px", borderRadius:999, background:bg, color:fg, fontWeight:800, fontSize:12 }}>{text}</span>;
+                return (
+                  <div style={{ display:"flex", gap:8, flexWrap:"wrap", margin:"0 0 12px" }}>
+                    {chip("#e0f2fe", "#075985", `${checked} / ${list.length} equipment checked`)}
+                    {bad ? chip("#fee2e2", "#b91c1c", `⚠️ ${bad} issue(s) — see corrective action`) : chip("#dcfce7", "#166534", "✅ No issues")}
+                  </div>
+                );
+              })()}
 
               {/* ── Legend band ── */}
               <div style={{background:"#e0f2fe", border:"1px solid #bae6fd",borderRadius:"8px 8px 0 0",padding:"9px 16px",display:"flex",justifyContent:"space-between",alignItems:"center"}}>
@@ -466,7 +486,6 @@ export default function EquipmentInspectionSanitizingLogView() {
                       <th style={thCell}>Free from broken{"\n"}metal/plastic pieces{"\n"}(yes/no)</th>
                       {SLOTS.map(s=><th key={s.key} style={thCell}>{s.label}</th>)}
                       <th style={thCell}>Corrective{"\n"}Action</th>
-                      <th style={thCell}>Checked{"\n"}by</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -474,7 +493,7 @@ export default function EquipmentInspectionSanitizingLogView() {
                       record.payload?.entries?.length ? record.payload.entries.map((r,idx)=>{
                         const td = idx%2===0 ? tdCell : tdAlt;
                         return (
-                          <tr key={idx}>
+                          <tr key={idx} style={{ opacity: markedRow(r) ? 1 : 0.55 }} title={markedRow(r) ? undefined : "Not checked on this day"}>
                             <td style={{...td,textAlign:"left",fontWeight:600}}>{safe(r.equipment)}</td>
                             <td style={{...td,color: r.freeFromDamage==="No"?C.red:r.freeFromDamage==="Yes"?C.green:C.gray700, fontWeight:600}}>{safe(r.freeFromDamage)}</td>
                             <td style={{...td,color: r.freeFromBrokenPieces==="No"?C.red:r.freeFromBrokenPieces==="Yes"?C.green:C.gray700, fontWeight:600}}>{safe(r.freeFromBrokenPieces)}</td>
@@ -484,11 +503,10 @@ export default function EquipmentInspectionSanitizingLogView() {
                               </td>
                             ))}
                             <td style={{...td,textAlign:"left",fontSize:11}}>{safe(r.correctiveAction)}</td>
-                            <td style={td}>{safe(r.checkedByRow)}</td>
                           </tr>
                         );
                       }) : (
-                        <tr><td colSpan={3+SLOTS.length+2} style={{...tdCell,color:C.gray400,padding:20}}>— No data —</td></tr>
+                        <tr><td colSpan={3+SLOTS.length+1} style={{...tdCell,color:C.gray400,padding:20}}>— No data —</td></tr>
                       )
                     ) : (
                       editRows.map((r,i)=>{
@@ -498,24 +516,17 @@ export default function EquipmentInspectionSanitizingLogView() {
                           <tr key={i} style={{background:i%2===0?C.white:"#f8faff"}}>
                             <td style={tdCell}><input value={r.equipment||""} onChange={e=>upd(i,"equipment",e.target.value)} style={inp}/></td>
                             <td style={tdCell}>
-                              <select value={r.freeFromDamage||""} onChange={e=>upd(i,"freeFromDamage",e.target.value)} style={inp}>
-                                <option value=""/><option value="Yes">Yes</option><option value="No">No</option>
-                              </select>
+                              <TwoChoice value={r.freeFromDamage||""} onChange={v=>upd(i,"freeFromDamage",v)} options={YES_NO} />
                             </td>
                             <td style={tdCell}>
-                              <select value={r.freeFromBrokenPieces||""} onChange={e=>upd(i,"freeFromBrokenPieces",e.target.value)} style={inp}>
-                                <option value=""/><option value="Yes">Yes</option><option value="No">No</option>
-                              </select>
+                              <TwoChoice value={r.freeFromBrokenPieces||""} onChange={v=>upd(i,"freeFromBrokenPieces",v)} options={YES_NO} />
                             </td>
                             {SLOTS.map(s=>(
                               <td key={s.key} style={tdCell}>
-                                <select value={r[s.key]||""} onChange={e=>upd(i,s.key,e.target.value)} style={{...inp,background:r[s.key]==="√"?"#dcfce7":r[s.key]==="✗"?"#fee2e2":"#fff"}}>
-                                  <option value=""/><option value="√">√</option><option value="✗">✗</option>
-                                </select>
+                                <TwoChoice value={r[s.key]||""} onChange={v=>upd(i,s.key,v)} options={TICKS} />
                               </td>
                             ))}
                             <td style={tdCell}><input value={r.correctiveAction||""} onChange={e=>upd(i,"correctiveAction",e.target.value)} placeholder={risky?"Required!":""} style={{...inp,background:risky?"#fff7ed":"#fff"}}/></td>
-                            <td style={tdCell}><input value={r.checkedByRow||""} onChange={e=>upd(i,"checkedByRow",e.target.value)} style={inp}/></td>
                           </tr>
                         );
                       })
@@ -525,10 +536,11 @@ export default function EquipmentInspectionSanitizingLogView() {
               </div>
 
               {/* ── Footer ── */}
-              <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
+              <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit, minmax(200px, 1fr))",gap:10}}>
                 {[
+                  ["🧑‍💼 Checked by", checkedByOf(record.payload) ? <><SignatureName name={checkedByOf(record.payload)} underline={false} />{record.payload?.checkedByEmpNo ? <span style={{color:C.gray400,fontWeight:600}}> #{record.payload.checkedByEmpNo}</span> : null}</> : ""],
                   ["✅ Verified by", <SignatureName name={safe(record.payload?.verifiedBy)} underline={false} />],
-                  ["📅 Date",        safe(record.payload?.reportDate)],
+                  ["📅 Date",        formatDMY(safe(record.payload?.reportDate))],
                 ].map(([label,val])=>(
                   <div key={label} style={{background:C.tealBg,border:`1px solid #99f6e4`,borderRadius:8,padding:"9px 14px"}}>
                     <div style={{fontSize:10,color:C.teal,fontWeight:700,letterSpacing:.5,textTransform:"uppercase",marginBottom:2}}>{label}</div>
