@@ -1,88 +1,46 @@
 // src/pages/monitor/branches/pos19/pos19_inputs/CleaningProgrammeScheduleInput.jsx
-import React, { useEffect, useMemo, useState } from "react";
+// ───────────────────────────────────────────────────────────────────────────
+// Cleaning Programme Schedule — Al Warqa Kitchen, ONE record per month.
+//
+// Unlike the daily sheets this one is keyed by MONTH: older records carry
+// only `payload.month` (no reportDate), so the month's record is found by
+// month here, not through usePos19Day's date lookup. New saves also write
+// `reportDate = <month>-01` so date-based reads (index, backups) see them.
+//
+// Saving goes through the shared kit (savePos19Report): PUT over the opened
+// record, POST a new month, kept on the device when offline.
+// The View page and the Excel backup read `payload.month` + `payload.schedule`.
+// ───────────────────────────────────────────────────────────────────────────
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ReportHeader from "../_shared/AlMawashiHeader";
 import API_BASE from "../../../../../config/api";
+import { newOutboxId } from "../../../../../utils/reportOutbox";
+import { invalidateReportDates, reportId } from "../_shared/reportsApi";
+import { useStaffDirectory } from "../../_shared/staffRegistry";
+import { savePos19Report, todayDubai, useCheckedBy, SignOffFooter } from "../_shared/pos19EntryKit";
 
-/* ===== API base (aligned) ===== */
+const TYPE     = "pos19_cleaning_programme_schedule";
+const BRANCH   = "POS 19";
+const FORM_REF = "FS-HACCP/POS19/CPS/15";
+const STANDARD = "Free of dirt, grease, and food debris";
 
-
-/* ===== Constants ===== */
-const TYPE   = "pos19_cleaning_programme_schedule";
-const BRANCH = "POS 19";
-const STORAGE_KEY = `${TYPE}_draft`;
-
-/* ====== Styles ====== */
-const gridStyle = {
-  width: "100%",
-  borderCollapse: "collapse",
-  tableLayout: "fixed",
-  fontSize: 12,
-};
-const thCell = {
-  border: "1px solid #1f3b70",
-  padding: "8px 6px",
-  textAlign: "center",
-  whiteSpace: "pre-line",
-  fontWeight: 800,
-  background: "#e9f0ff",
-  color: "#0b1f4d",
-};
-const tdCell = {
-  border: "1px solid #1f3b70",
-  padding: "8px 6px",
-  verticalAlign: "top",
-  whiteSpace: "pre-line",
-  color: "#0b1f4d",
-};
-const inputStyle = {
-  width: "100%",
-  boxSizing: "border-box",
-  border: "1px solid #c7d2fe",
-  borderRadius: 6,
-  padding: "6px 8px",
-  display: "block",
-  overflow: "hidden",
-  textOverflow: "ellipsis",
-  minHeight: 34,
-};
-function btnStyle(bg) {
-  return {
-    background: bg,
-    color: "#fff",
-    border: "none",
-    borderRadius: 10,
-    padding: "10px 14px",
-    fontWeight: 700,
-    cursor: "pointer",
-    boxShadow: "0 4px 12px rgba(0,0,0,.15)",
-  };
-}
-
-/* ===== Utils ===== */
-function getQueryParam(name) {
-  try {
-    const url = new URL(window.location.href);
-    return url.searchParams.get(name) || "";
-  } catch {
-    return "";
-  }
-}
-function firstDayIsoWithOffset(monthYYYYMM) {
-  if (!/^\d{4}-\d{2}$/.test(monthYYYYMM || "")) return new Date().toISOString();
-  return `${monthYYYYMM}-01T00:00:00+04:00`;
-}
+/* ===== Month helpers ===== */
+const thisMonth = () => todayDubai().slice(0, 7);
 function normalizeMonth(m) {
-  if (!m) return "";
-  if (/^\d{4}-\d{2}$/.test(m)) return m;
-  try {
-    const d = new Date(`${m} 1, ${new Date().getFullYear()}`);
-    const y = d.getFullYear();
-    const mm = String(d.getMonth() + 1).padStart(2, "0");
-    return `${y}-${mm}`;
-  } catch {
-    return String(m);
-  }
+  const s = String(m || "").trim();
+  if (/^\d{4}-\d{2}$/.test(s)) return s;
+  const d = new Date(`${s} 1, ${new Date().getFullYear()}`);
+  return Number.isNaN(d.getTime()) ? s : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 }
+function shiftMonth(mm, delta) {
+  const [y, m] = mm.split("-").map(Number);
+  const d = new Date(y, m - 1 + delta, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+const monthLabel = (mm) => {
+  const [y, m] = mm.split("-").map(Number);
+  return new Date(y, (m || 1) - 1, 1).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+};
 
 /* ===== SCHEDULE DATA ===== */
 const SCHEDULE_ROWS = [
@@ -310,8 +268,7 @@ const SCHEDULE_ROWS = [
   },
 ];
 
-/* Helper to build one editable row state */
-function makeRowFromDocRow(docRow, month) {
+function blankRow(docRow, month) {
   return {
     item: docRow.item,
     equipment: docRow.equipment,
@@ -324,512 +281,290 @@ function makeRowFromDocRow(docRow, month) {
     month,
   };
 }
+const blankSchedule = (month) => SCHEDULE_ROWS.map((r) => blankRow(r, month));
+const isDone = (r) => !!String(r.dateOfCleaning || "").trim();
+
+/** The month's saved record (newest first when an old month was saved twice). */
+async function findMonthRecord(month) {
+  const res = await fetch(`${API_BASE}/api/reports?type=${TYPE}&limit=500`, { cache: "no-store" });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const data = await res.json().catch(() => []);
+  const list = Array.isArray(data) ? data : data?.data ?? [];
+  const stamp = (r) => Date.parse(r?.updated_at || r?.updatedAt || r?.created_at || r?.createdAt || 0) || 0;
+  return list
+    .filter((r) => normalizeMonth(r?.payload?.month || String(r?.payload?.reportDate || "").slice(0, 7)) === month)
+    .sort((a, b) => stamp(b) - stamp(a))[0] || null;
+}
+
+/* ===== Styles ===== */
+const thCell = {
+  border: "1px solid #1f3b70", padding: "8px 6px", textAlign: "center", whiteSpace: "pre-line",
+  fontWeight: 800, background: "#e9f0ff", color: "#0b1f4d",
+};
+const tdCell = { border: "1px solid #1f3b70", padding: "6px", verticalAlign: "top", color: "#0b1f4d" };
+const inputStyle = {
+  width: "100%", boxSizing: "border-box", border: "1px solid #c7d2fe", borderRadius: 6,
+  padding: "5px 6px", minHeight: 32, minWidth: 0, background: "#fff", color: "#0b1f4d",
+};
+const btnStyle = (bg) => ({
+  background: bg, color: "#fff", border: "none", borderRadius: 10, padding: "10px 14px",
+  fontWeight: 700, cursor: "pointer", boxShadow: "0 4px 12px rgba(0,0,0,.15)",
+});
+const smallBtn = {
+  border: "1px solid #c7d2fe", background: "#eef2ff", color: "#1e3a8a", borderRadius: 6,
+  padding: "4px 8px", fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap",
+};
+const PILL = {
+  load: { padding: "6px 10px", background: "#f1f5f9", color: "#475569", borderRadius: 8, fontWeight: 700 },
+  edit: { padding: "6px 10px", background: "#fef3c7", color: "#92400e", borderRadius: 8, fontWeight: 700 },
+  ok:   { padding: "6px 10px", background: "#e0f2fe", color: "#075985", borderRadius: 8, fontWeight: 700 },
+};
 
 export default function CleaningProgrammeScheduleInput() {
-  /* Month (monthly report) */
-  const monthFromQuery = normalizeMonth(getQueryParam("month"));
-  const [monthText, setMonthText] = useState(() => {
-    if (monthFromQuery) return monthFromQuery;
-    try {
-      const now = new Date();
-      const y = now.getFullYear();
-      const m = String(now.getMonth() + 1).padStart(2, "0");
-      return `${y}-${m}`;
-    } catch {
-      return "";
-    }
-  });
-
-  const [classification, setClassification] = useState("Official");
-  const [location] = useState("BUTCHERY");
-  const [revDate, setRevDate] = useState("");
-  const [revNo, setRevNo] = useState("");
+  const [month, setMonth] = useState(() => normalizeMonth(new URLSearchParams(window.location.search).get("month")) || thisMonth());
+  const [rows, setRows] = useState(() => blankSchedule(month));
+  const [verifiedBy, setVerifiedBy] = useState("");
+  const [existingId, setExistingId] = useState(null);
+  const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState("");
+  const [onlyOpen, setOnlyOpen] = useState(false);
+  const [openMethods, setOpenMethods] = useState(() => new Set());
 
-  /* Modal */
-  const [saveStage, setSaveStage] = useState("idle"); // idle | saving | done | error
-  const [saveError, setSaveError] = useState("");
+  const directory = useStaffDirectory();
+  const sig = useCheckedBy(directory);
+  const baseRef = useRef({});
+  const sheetIdRef = useRef(newOutboxId());
+  const reqRef = useRef(0);
 
-  /* existing report state (for updates) */
-  const [existingId, setExistingId] = useState(null);
+  const flash = useCallback((text, ms = 2500) => {
+    setMsg(text);
+    if (ms) setTimeout(() => setMsg((m) => (m === text ? "" : m)), ms);
+  }, []);
 
-  /* Table rows */
-  const [rows, setRows] = useState(() => SCHEDULE_ROWS.map((r) => makeRowFromDocRow(r, monthText)));
-
-  /* col widths */
-  const colDefs = useMemo(() => ([
-    <col key="item" style={{ width: 220 }} />,
-    <col key="equipment" style={{ width: 300 }} />,
-    <col key="method" style={{ width: 460 }} />,
-    <col key="freq" style={{ width: 160 }} />,
-    <col key="date" style={{ width: 140 }} />,
-    <col key="cleaned" style={{ width: 160 }} />,
-    <col key="monitored" style={{ width: 160 }} />,
-  ]), []);
-
-  /* uniqueKey شهري */
-  const uniqueKey = useMemo(() => `${TYPE}__${BRANCH}__${monthText || "unknown"}`, [monthText]);
-
-  /* draft load/persist */
+  /* ── open the month's record (edit in place) ── */
   useEffect(() => {
-    try {
-      const d = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
-      if (d && d.type === TYPE && d.monthText === monthText) {
-        setClassification(d.classification || "Official");
-        setRevDate(d.revDate || "");
-        setRevNo(d.revNo || "");
-        if (Array.isArray(d.rows) && d.rows.length) setRows(d.rows);
-      }
-    } catch {}
-    // eslint-disable-next-line
-  }, [monthText]);
-
-  useEffect(() => {
-    const payload = { type: TYPE, monthText, classification, rows, revDate, revNo };
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
-  }, [monthText, classification, rows, revDate, revNo]);
-
-  useEffect(() => {
-    setRows((prev) => prev.map((r) => ({ ...r, month: monthText })));
-  }, [monthText]);
-
-  /* ===== API helpers (robust upsert) ===== */
-
-  // فلترة صارمة حسب uniqueKey + النوع + الفرع حتى لو الـ API رجع أكثر من عنصر
-  async function apiGetByUniqueKey(uKey) {
-    try {
-      const res = await fetch(`${API_BASE}/api/reports?uniqueKey=${encodeURIComponent(uKey)}`, { cache: "no-store" });
-      if (!res.ok) return null;
-
-      const raw = await res.json().catch(() => ({}));
-      const arr = Array.isArray(raw)
-        ? raw
-        : Array.isArray(raw?.data)
-        ? raw.data
-        : raw
-        ? [raw]
-        : [];
-
-      const hit = arr.find(
-        (r) =>
-          r?.uniqueKey === uKey &&
-          r?.type === TYPE &&
-          ((r?.payload?.branch || r?.branch) === BRANCH)
-      );
-
-      return hit || null;
-    } catch {
-      return null;
-    }
-  }
-
-  async function findExistingForMonth(mm) {
-    const monthNorm = normalizeMonth(mm);
-    const uKey = `${TYPE}__${BRANCH}__${monthNorm}`;
-
-    // 1) محاولة عبر uniqueKey (مع فلترة صارمة)
-    const byUK = await apiGetByUniqueKey(uKey);
-    if (byUK) return byUK;
-
-    // 2) رجوع للخطة العامة: هات كل النوع وفلتر محليًا
-    try {
-      const q = new URLSearchParams({ type: TYPE });
-      const res = await fetch(`${API_BASE}/api/reports?${q.toString()}`, { cache: "no-store" });
-      if (!res.ok) return null;
-
-      const data = await res.json().catch(() => ({}));
-      const list = Array.isArray(data) ? data : data?.data ?? [];
-
-      const matches = list.filter((r) => {
-        const p  = r?.payload || {};
-        const br = p.branch || r.branch;
-        const m  = normalizeMonth(p.month);
-        return r?.type === TYPE && br === BRANCH && m === monthNorm;
-      });
-
-      matches.sort((a, b) => {
-        const ta = Date.parse(a?.updatedAt || a?.createdAt || a?.payload?.createdAtClient || 0);
-        const tb = Date.parse(b?.updatedAt || b?.createdAt || b?.payload?.createdAtClient || 0);
-        return tb - ta;
-      });
-
-      return matches[0] || null;
-    } catch {
-      return null;
-    }
-  }
-
-  async function loadMonth(mm = monthText) {
-    const monthNorm = normalizeMonth(mm);
-    setMsg("Loading month…");
-    setExistingId(null);
-    try {
-      const existing = await findExistingForMonth(monthNorm);
-      if (existing) {
-        const p = existing.payload || {};
-        setClassification(p.classification || "Official");
-        setRevDate(p.revDate || "");
-        setRevNo(p.revNo || "");
-        setRows(
-          Array.isArray(p.schedule) && p.schedule.length
-            ? p.schedule.map((r) => ({ ...r, month: monthNorm }))
-            : SCHEDULE_ROWS.map((r) => makeRowFromDocRow(r, monthNorm))
-        );
-        setExistingId(existing._id || existing.id || null);
-        setMsg("✅ Loaded existing report for this month.");
-      } else {
-        setRows(SCHEDULE_ROWS.map((r) => makeRowFromDocRow(r, monthNorm)));
-        setClassification("Official");
-        setRevDate("");
-        setRevNo("");
-        setExistingId(null);
-        setMsg("No existing report. Starting a new one.");
-      }
-    } catch {
-      setMsg("Failed to load. Starting a new one.");
-      setExistingId(null);
-      setRows(SCHEDULE_ROWS.map((r) => makeRowFromDocRow(r, monthNorm)));
-    }
-  }
-
-  useEffect(() => {
-    loadMonth(monthText);
-    // eslint-disable-next-line
-  }, [monthText]);
-
-  function updateRow(idx, field, value) {
-    setRows((prev) => {
-      const next = [...prev];
-      next[idx] = { ...next[idx], [field]: value };
-      return next;
-    });
-  }
-  function updateProposed(idx, wkey, value) {
-    setRows((prev) => {
-      const next = [...prev];
-      next[idx] = { ...next[idx], proposed: { ...(next[idx].proposed || {}), [wkey]: value } };
-      return next;
-    });
-  }
-
-  async function robustUpdateById(id, bodyFull, bodyLite) {
-    // 1) PUT /:id
-    try {
-      const resPut = await fetch(`${API_BASE}/api/reports/${id}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(bodyFull),
-      });
-      if (resPut.ok) return { ok: true, where: "PUT /:id" };
-      if (resPut.status !== 404 && resPut.status !== 405) {
-        const err = await resPut.json().catch(()=>({}));
-        return { ok: false, msg: err?.error || `Update failed (HTTP ${resPut.status})` };
-      }
-    } catch {}
-
-    // 2) PATCH /:id
-    try {
-      const resPatch = await fetch(`${API_BASE}/api/reports/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(bodyLite),
-      });
-      if (resPatch.ok) return { ok: true, where: "PATCH /:id" };
-      if (resPatch.status !== 404 && resPatch.status !== 405) {
-        const err = await resPatch.json().catch(()=>({}));
-        return { ok: false, msg: err?.error || `Update failed (HTTP ${resPatch.status})` };
-      }
-    } catch {}
-
-    return { ok: false, msg: "NotFound/MethodNotAllowed" };
-  }
-
-  async function robustUpsertByUniqueKey(uKey, fullBody) {
-    // 1) PUT ?uniqueKey=...
-    try {
-      const resPutQ = await fetch(`${API_BASE}/api/reports?uniqueKey=${encodeURIComponent(uKey)}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(fullBody),
-      });
-      if (resPutQ.ok) return { ok: true, where: "PUT ?uniqueKey" };
-    } catch {}
-
-    // 2) POST (create) مع معالجة 409
-    try {
-      const resPost = await fetch(`${API_BASE}/api/reports`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(fullBody),
-      });
-      if (resPost.ok) return { ok: true, where: "POST" };
-      if (resPost.status === 409) {
-        const existed = await apiGetByUniqueKey(uKey);
-        const id = existed?._id || existed?.id;
-        if (id) {
-          const lite = { payload: fullBody.payload };
-          const r = await robustUpdateById(id, fullBody, lite);
-          if (r.ok) return { ok: true, where: r.where + " after 409" };
-          return { ok: false, msg: r.msg || "Update after 409 failed." };
+    const my = ++reqRef.current;
+    setLoading(true);
+    setOpenMethods(new Set());
+    findMonthRecord(month)
+      .then((rec) => {
+        if (my !== reqRef.current) return;
+        if (rec) {
+          const p = rec.payload || {};
+          baseRef.current = p;
+          setExistingId(reportId(rec));
+          setRows(Array.isArray(p.schedule) && p.schedule.length
+            ? p.schedule.map((r) => ({ ...blankRow(r, month), ...r, proposed: { W1: "", W2: "", W3: "", W4: "", ...(r.proposed || {}) }, month }))
+            : blankSchedule(month));
+          setVerifiedBy(p.verifiedBy || "");
+          sig.load(p);
+          setMsg("📝 Loaded this month's sheet — edit mode");
+        } else {
+          baseRef.current = {};
+          setExistingId(null);
+          setRows(blankSchedule(month));
+          setVerifiedBy("");
+          sig.reset();
+          flash("✏️ New sheet for this month");
         }
-      }
-      const err = await resPost.json().catch(()=>({}));
-      return { ok: false, msg: err?.error || `Save failed (HTTP ${resPost.status})` };
-    } catch (e) {
-      return { ok: false, msg: e?.message || "POST failed" };
-    }
-  }
+      })
+      .catch(() => { if (my === reqRef.current) flash("⚠️ Could not load the saved sheet", 4000); })
+      .finally(() => { if (my === reqRef.current) setLoading(false); });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [month]);
 
+  /* ── row edits ── */
+  const updateRow = (idx, field, value) =>
+    setRows((prev) => prev.map((r, i) => (i === idx ? { ...r, [field]: value } : r)));
+  const updateProposed = (idx, wk, value) =>
+    setRows((prev) => prev.map((r, i) => (i === idx ? { ...r, proposed: { ...(r.proposed || {}), [wk]: value } } : r)));
+  const toggleMethod = (idx) =>
+    setOpenMethods((s) => { const n = new Set(s); if (n.has(idx)) n.delete(idx); else n.add(idx); return n; });
+
+  const doneCount = rows.filter(isDone).length;
+  const staffNames = useMemo(
+    () => (directory.staff || []).filter((s) => s.active !== false).map((s) => s.name).filter(Boolean),
+    [directory.staff]
+  );
+  const shown = rows.map((r, idx) => ({ r, idx })).filter(({ r }) => !onlyOpen || !isDone(r));
+
+  /* ── save ── */
   async function handleSave() {
-    setMsg("");
-    setSaveError("");
-    setSaveStage("saving");
+    if (sig.errors.length) { alert("⚠️ " + sig.errors.join("\n")); return; }
     setSaving(true);
-
-    const payload = {
-      formRef: "UC/HACCP/BR/F13A-1",
-      classification,
-      location,
-      month: monthText, // YYYY-MM
-      revDate,
-      revNo,
-      standard: "Free of dirt, grease, and food debris",
-      createdAtClient: firstDayIsoWithOffset(monthText), // اليوم الأول من الشهر
-      schedule: rows,
-      branch: BRANCH,
-    };
-
-    const fullBody = {
-      reporter: "pos19",
-      type: TYPE,
-      uniqueKey,
-      payload,
-    };
-    const liteBody = { payload };
-
     try {
-      if (existingId) {
-        const upd = await robustUpdateById(existingId, fullBody, liteBody);
-        if (upd.ok) {
-          setMsg("✅ Updated successfully.");
-          setSaveStage("done");
-          setTimeout(() => setSaveStage("idle"), 1200);
-          setSaving(false);
-          return;
-        }
-      }
-
-      const up = await robustUpsertByUniqueKey(uniqueKey, fullBody);
-      if (up.ok) {
-        const existed = await apiGetByUniqueKey(uniqueKey);
-        setExistingId(existed?._id || existed?.id || null);
-        setMsg("✅ Saved/Updated successfully.");
-        setSaveStage("done");
-        setTimeout(() => setSaveStage("idle"), 1200);
-      } else {
-        throw new Error(up.msg || "Save/Update failed.");
-      }
-    } catch (e) {
-      setMsg(`❌ ${e.message || "Save failed."}`);
-      setSaveError(e.message || "Save failed.");
-      setSaveStage("error");
+      const day = {
+        existingId,
+        base: () => baseRef.current,
+        sheetId: sheetIdRef.current,
+        flash,
+        setSaved: (id, payload) => {
+          if (id != null) setExistingId(id);
+          baseRef.current = payload || baseRef.current;
+        },
+      };
+      await savePos19Report({
+        type: TYPE,
+        day,
+        label: `POS 19 Cleaning Programme ${month}`,
+        payload: {
+          branch: BRANCH,
+          formRef: FORM_REF,
+          classification: "Official",
+          location: "Kitchen",
+          section: "Kitchen",
+          month,
+          reportDate: `${month}-01`,
+          createdAtClient: `${month}-01T00:00:00+04:00`,
+          standard: STANDARD,
+          schedule: rows.map((r) => ({ ...r, month })),
+          ...sig.fields(),
+          verifiedBy,
+        },
+      });
+      invalidateReportDates(TYPE);
     } finally {
       setSaving(false);
     }
   }
 
-  function handleClear() {
-    if (!window.confirm("Clear all rows and header fields for this month?")) return;
-    setRows(SCHEDULE_ROWS.map((r) => makeRowFromDocRow(r, monthText)));
-    setClassification("Official");
-    setRevDate("");
-    setRevNo("");
-    setMsg("Cleared.");
-  }
-
-  /* Modal UI */
-  const Modal = ({ stage, error }) => {
-    if (stage === "idle") return null;
-    const isSaving = stage === "saving";
-    const isDone   = stage === "done";
-    const isErr    = stage === "error";
-    return (
-      <div style={{
-        position:"fixed", inset:0, background:"rgba(0,0,0,0.25)",
-        display:"flex", alignItems:"center", justifyContent:"center", zIndex:9999
-      }}>
-        <div style={{
-          background:"#fff", borderRadius:12, padding:"18px 20px", minWidth:320,
-          boxShadow:"0 12px 30px rgba(0,0,0,.2)", textAlign:"center"
-        }}>
-          <div style={{ fontWeight:800, fontSize:16, marginBottom:8 }}>
-            {isSaving ? "جاري الحفظ…" : isDone ? "تم الحفظ ✅" : "فشل الحفظ ❌"}
-          </div>
-          <div style={{ color:"#4b5563", fontSize:13 }}>
-            {isSaving && "الرجاء الانتظار لحظات"}
-            {isDone && "تم تسجيل/تحديث الجدول لهذا الشهر."}
-            {isErr  && (error || "حاول مرة أخرى.")}
-          </div>
-        </div>
-      </div>
-    );
-  };
-
-  /* Header line */
-  const HeaderLine = ({ label, children }) => (
-    <div style={{ display:"contents" }}>
-      <div style={{ padding: "6px 8px", fontWeight: 700 }}>{label}</div>
-      <div style={{ border:"1px solid #1f3b70", padding:"6px 8px" }}>{children}</div>
-    </div>
-  );
-
   return (
-    <div style={{ background:"#fff", border:"1px solid #dbe3f4", borderRadius:12, padding:16, color:"#0b1f4d" }}>
-      <Modal stage={saveStage} error={saveError} />
-
-      {/* Top bar */}
-      <div style={{ display:"flex", gap:8, alignItems:"center", marginBottom:12, flexWrap:"wrap" }}>
-        <div style={{ fontWeight:900 }}>Cleaning Programme Schedule — Input (Monthly)</div>
-        <div style={{ marginInlineStart:"auto", display:"flex", gap:8, alignItems:"center" }}>
-          <input
-            type="month"
-            value={monthText}
-            onChange={(e)=>setMonthText(e.target.value)}
-            style={{ ...inputStyle, width: 160, minHeight: 0, padding: "6px 8px" }}
-          />
-          <button onClick={()=>loadMonth(monthText)} style={btnStyle("#0ea5e9")}>Load Month</button>
-          {existingId ? (
-            <span style={{ fontWeight:700, color:"#059669" }}>• Existing report detected (edit mode)</span>
-          ) : (
-            <span style={{ fontWeight:700, color:"#6b7280" }}>• New report for this month</span>
-          )}
-        </div>
-      </div>
-
+    <div style={{ background: "#fff", border: "1px solid #dbe3f4", borderRadius: 12, padding: 16, color: "#0b1f4d" }}>
       <ReportHeader
         title="Cleaning Programme Schedule"
-        subtitle="Butchery — Monthly"
         fields={[
-          { label: "Form Ref", value: "UC/HACCP/BR/F13A-1" },
+          { label: "Form Ref", value: FORM_REF },
           { label: "Branch", value: BRANCH },
-          { label: "Location", value: location },
-          { label: "Classification", value: classification, onChange: setClassification },
-          { label: "Month", value: monthText, onChange: setMonthText },
-          { label: "Page", value: "1 of 11" },
-          { label: "Rev Date", value: revDate, onChange: setRevDate, placeholder: "(optional)" },
-          { label: "Rev No", value: revNo, onChange: setRevNo, placeholder: "(optional)" },
+          { label: "Section", value: "Kitchen" },
+          { label: "Classification", value: "Official" },
+          { label: "Month", value: monthLabel(month) },
+          { label: "Standard", value: STANDARD },
         ]}
       />
 
       {/* Important info banner */}
-      <div style={{ display:"flex", gap:10, alignItems:"flex-start", padding:"12px 14px", background:"#eff6ff", border:"1px solid #bfdbfe", borderLeft:"4px solid #3b82f6", borderRadius:8, color:"#1e40af", fontSize:13, lineHeight:1.5, marginBottom:12 }}>
-        <div style={{ fontSize:18, lineHeight:1 }}>ℹ️</div>
+      <div style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: "12px 14px", background: "#eff6ff", border: "1px solid #bfdbfe", borderLeft: "4px solid #3b82f6", borderRadius: 8, color: "#1e40af", lineHeight: 1.5, marginBottom: 12 }}>
+        <div style={{ lineHeight: 1 }}>ℹ️</div>
         <div><strong>Important (PRP):</strong> Cleaning must be performed at the specified frequency for each area/equipment. Any missed schedule must be documented with the reason and corrective action. Use food-grade detergents and sanitizers at the correct concentration and contact time.</div>
       </div>
 
-      {/* Standard line */}
-      <div style={{
-        border:"1px solid #1f3b70",
-        marginBottom:10,
-        padding:"6px 8px",
-        fontSize:12,
-        fontWeight:700,
-        background:"#f5f8ff"
-      }}>
-        Standard  Free of dirt, grease, and food debris
+      {/* Toolbar: month · progress · filter · status */}
+      <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 10, flexWrap: "wrap" }}>
+        <button type="button" style={smallBtn} onClick={() => setMonth((m) => shiftMonth(m, -1))} title="Previous month">◀</button>
+        <input type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} style={{ ...inputStyle, width: 160 }} />
+        <button type="button" style={smallBtn} onClick={() => setMonth((m) => shiftMonth(m, 1))} title="Next month">▶</button>
+        {month !== thisMonth() && <button type="button" style={smallBtn} onClick={() => setMonth(thisMonth())}>This month</button>}
+
+        <span style={{ padding: "6px 10px", borderRadius: 8, fontWeight: 800, background: doneCount === rows.length ? "#dcfce7" : "#f1f5f9", color: doneCount === rows.length ? "#166534" : "#334155" }}>
+          🧽 {doneCount} / {rows.length} cleaned
+        </span>
+        <label style={{ display: "inline-flex", gap: 6, alignItems: "center", fontWeight: 700 }}>
+          <input type="checkbox" checked={onlyOpen} onChange={(e) => setOnlyOpen(e.target.checked)} />
+          Not cleaned yet
+        </label>
+        <button type="button" style={smallBtn}
+          onClick={() => setOpenMethods(openMethods.size ? new Set() : new Set(rows.map((_, i) => i)))}>
+          {openMethods.size ? "Hide all methods" : "Show all methods"}
+        </button>
+
+        <div style={{ flex: 1 }} />
+        {loading && <span style={PILL.load}>Loading…</span>}
+        {!loading && msg && <span style={existingId ? PILL.edit : PILL.ok}>{msg}</span>}
       </div>
 
+      <datalist id="cps-staff">{staffNames.map((n) => <option key={n} value={n} />)}</datalist>
+
       {/* Table */}
-      <div style={{ overflowX:"auto" }}>
-        <table style={gridStyle}>
-          <colgroup>{colDefs}</colgroup>
+      <div style={{ overflowX: "auto" }}>
+        <table style={{ width: "100%", borderCollapse: "collapse", tableLayout: "fixed", minWidth: 1080 }}>
+          <colgroup>
+            <col style={{ width: 210 }} />
+            <col style={{ width: 330 }} />
+            <col style={{ width: 230 }} />
+            <col style={{ width: 170 }} />
+            <col style={{ width: 150 }} />
+            <col style={{ width: 150 }} />
+          </colgroup>
           <thead>
             <tr>
-              <th style={thCell}>Item/Area{"\n"}to Clean</th>
-              <th style={thCell}>Equipment / Chemical</th>
-              <th style={thCell}>Cleaning Method</th>
-              <th style={thCell}>Frequency &{"\n"}Proposed Date{"\n"}W1 • W2 • W3 • W4</th>
-              <th style={thCell}>Date of{"\n"}Cleaning</th>
-              <th style={thCell}>Cleaned{"\n"}By</th>
-              <th style={thCell}>Monitored{"\n"}By</th>
+              <th style={thCell}>Item/Area to Clean{"\n"}& Frequency</th>
+              <th style={thCell}>Equipment / Chemical{"\n"}& Cleaning Method</th>
+              <th style={thCell}>Proposed Date{"\n"}W1 • W2 • W3 • W4</th>
+              <th style={thCell}>Date of Cleaning</th>
+              <th style={thCell}>Cleaned By</th>
+              <th style={thCell}>Monitored By</th>
             </tr>
           </thead>
           <tbody>
-            {rows.map((r, idx) => (
-              <tr key={idx}>
-                <td style={tdCell}>
-                  <div style={{ fontWeight:700, marginBottom:6 }}>{r.item}</div>
-                  <input
-                    value={r.item}
-                    onChange={(e)=>updateRow(idx,"item",e.target.value)}
-                    style={inputStyle}
-                  />
-                </td>
-                <td style={tdCell}>
-                  <textarea
-                    value={r.equipment}
-                    onChange={(e)=>updateRow(idx,"equipment",e.target.value)}
-                    style={{ ...inputStyle, minHeight: 120, resize:"vertical" }}
-                  />
-                </td>
-                <td style={tdCell}>
-                  <textarea
-                    value={r.method}
-                    onChange={(e)=>updateRow(idx,"method",e.target.value)}
-                    style={{ ...inputStyle, minHeight: 140, resize:"vertical" }}
-                  />
-                </td>
-                <td style={tdCell}>
-                  <div style={{ marginBottom:6, fontWeight:700 }}>{r.frequency}</div>
-                  <div style={{ display:"grid", gridTemplateColumns:"auto 1fr", gap:6, alignItems:"center" }}>
-                    <div>W1</div>
-                    <input type="date" value={r.proposed.W1||""} onChange={(e)=>updateProposed(idx,"W1",e.target.value)} style={inputStyle} />
-                    <div>W2</div>
-                    <input type="date" value={r.proposed.W2||""} onChange={(e)=>updateProposed(idx,"W2",e.target.value)} style={inputStyle} />
-                    <div>W3</div>
-                    <input type="date" value={r.proposed.W3||""} onChange={(e)=>updateProposed(idx,"W3",e.target.value)} style={inputStyle} />
-                    <div>W4</div>
-                    <input type="date" value={r.proposed.W4||""} onChange={(e)=>updateProposed(idx,"W4",e.target.value)} style={inputStyle} />
-                  </div>
-                </td>
-                <td style={tdCell}>
-                  <input
-                    type="date"
-                    value={r.dateOfCleaning||""}
-                    onChange={(e)=>updateRow(idx,"dateOfCleaning",e.target.value)}
-                    style={inputStyle}
-                  />
-                </td>
-                <td style={tdCell}>
-                  <input
-                    value={r.cleanedBy||""}
-                    onChange={(e)=>updateRow(idx,"cleanedBy",e.target.value)}
-                    placeholder="Name / Signature"
-                    style={inputStyle}
-                  />
-                </td>
-                <td style={tdCell}>
-                  <input
-                    value={r.monitoredBy||""}
-                    onChange={(e)=>updateRow(idx,"monitoredBy",e.target.value)}
-                    placeholder="Name / Signature"
-                    style={inputStyle}
-                  />
-                </td>
-              </tr>
-            ))}
+            {shown.map(({ r, idx }) => {
+              const open = openMethods.has(idx);
+              const done = isDone(r);
+              return (
+                <tr key={idx} style={{ background: done ? "#f0fdf4" : "#fff" }}>
+                  <td style={tdCell}>
+                    <div style={{ fontWeight: 800, marginBottom: 6 }}>{done ? "✅ " : ""}{r.item}</div>
+                    <span style={{ display: "inline-block", padding: "2px 8px", borderRadius: 999, background: "#e0e7ff", color: "#3730a3", fontWeight: 700 }}>
+                      {r.frequency}
+                    </span>
+                  </td>
+                  <td style={tdCell}>
+                    {open ? (
+                      <>
+                        <div style={{ fontWeight: 700, marginBottom: 4 }}>Equipment / Chemical</div>
+                        <textarea value={r.equipment} onChange={(e) => updateRow(idx, "equipment", e.target.value)} style={{ ...inputStyle, minHeight: 90, resize: "vertical" }} />
+                        <div style={{ fontWeight: 700, margin: "8px 0 4px" }}>Cleaning Method</div>
+                        <textarea value={r.method} onChange={(e) => updateRow(idx, "method", e.target.value)} style={{ ...inputStyle, minHeight: 120, resize: "vertical" }} />
+                      </>
+                    ) : (
+                      <div style={{ color: "#334155", whiteSpace: "pre-line", lineHeight: 1.45 }}>
+                        {String(r.equipment || "").split("\n")[0]}
+                      </div>
+                    )}
+                    <button type="button" style={{ ...smallBtn, marginTop: 6 }} onClick={() => toggleMethod(idx)}>
+                      {open ? "▲ Hide method" : "▼ Method & chemicals"}
+                    </button>
+                  </td>
+                  <td style={tdCell}>
+                    <div style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: 4, alignItems: "center" }}>
+                      {["W1", "W2", "W3", "W4"].map((wk) => (
+                        <React.Fragment key={wk}>
+                          <span style={{ fontWeight: 700 }}>{wk}</span>
+                          <input type="date" value={r.proposed?.[wk] || ""} onChange={(e) => updateProposed(idx, wk, e.target.value)} style={inputStyle} />
+                        </React.Fragment>
+                      ))}
+                    </div>
+                  </td>
+                  <td style={tdCell}>
+                    <input type="date" value={r.dateOfCleaning || ""} onChange={(e) => updateRow(idx, "dateOfCleaning", e.target.value)} style={inputStyle} />
+                    <button type="button" style={{ ...smallBtn, marginTop: 6, width: "100%" }} onClick={() => updateRow(idx, "dateOfCleaning", todayDubai())}>
+                      📅 Today
+                    </button>
+                  </td>
+                  <td style={tdCell}>
+                    <input list="cps-staff" value={r.cleanedBy || ""} onChange={(e) => updateRow(idx, "cleanedBy", e.target.value)} placeholder="Name" style={inputStyle} />
+                  </td>
+                  <td style={tdCell}>
+                    <input list="cps-staff" value={r.monitoredBy || ""} onChange={(e) => updateRow(idx, "monitoredBy", e.target.value)} placeholder="Name" style={inputStyle} />
+                  </td>
+                </tr>
+              );
+            })}
+            {!shown.length && (
+              <tr><td colSpan={6} style={{ ...tdCell, textAlign: "center", padding: 24, fontWeight: 800, color: "#166534" }}>
+                ✅ Everything on the schedule has a cleaning date this month.
+              </td></tr>
+            )}
           </tbody>
         </table>
       </div>
 
-      {/* Controls */}
-      <div style={{ display:"flex", gap:8, marginTop:12, flexWrap:"wrap" }}>
-        <button onClick={handleSave} disabled={saving} style={btnStyle("#2563eb")}>
+      <SignOffFooter sig={sig} verifiedBy={verifiedBy} setVerifiedBy={setVerifiedBy} />
+
+      <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
+        <button onClick={handleSave} disabled={saving || loading} style={btnStyle("#2563eb")}>
           {saving ? "Saving…" : existingId ? "Update Month" : "Save Month"}
         </button>
-        <button onClick={handleClear} style={btnStyle("#6b7280")}>Clear</button>
-        {msg && <span style={{ fontSize:13, fontWeight:700, padding:"8px 6px" }}>{msg}</span>}
       </div>
     </div>
   );
