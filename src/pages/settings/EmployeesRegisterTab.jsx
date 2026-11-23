@@ -13,6 +13,7 @@
 // ───────────────────────────────────────────────────────────────────────────
 import React, { useEffect, useMemo, useState } from "react";
 import {
+  diffEmployees,
   getEmployees,
   getEmployeesMeta,
   loadCompanyEmployees,
@@ -278,6 +279,9 @@ export default function EmployeesRegisterTab() {
     });
   }, [rows, q, fBranch, fJob, fStatus, onlyIssues, sort, issuesByNo]);
 
+  // edits made since the last Save — shown in the change log straight away
+  const pending = useMemo(() => (rows === saved ? [] : diffEmployees(saved, rows, currentUserName())), [rows, saved]);
+
   const counts = useMemo(() => ({
     total: rows.length,
     active: rows.filter((e) => e.active !== false).length,
@@ -363,7 +367,7 @@ export default function EmployeesRegisterTab() {
     { id: "list", en: "Employees", ar: "الموظفين", n: rows.length },
     { id: "issues", en: "Issues", ar: "الأخطاء", n: issues.length, warn: counts.high > 0 },
     { id: "branches", en: "Places of work", ar: "أماكن العمل", n: branches.length },
-    { id: "log", en: "Change log", ar: "سجل التعديلات", n: (meta.history || []).length },
+    { id: "log", en: "Change log", ar: "سجل التعديلات", n: (meta.history || []).length + pending.length, warn: pending.length > 0 },
   ];
 
   return (
@@ -600,7 +604,7 @@ export default function EmployeesRegisterTab() {
           onShow={(label) => { setFBranch(label); setFStatus(""); setTab("list"); }} />
       )}
 
-      {tab === "log" && <LogPanel history={meta.history || []} t={t} />}
+      {tab === "log" && <LogPanel history={meta.history || []} pending={pending} t={t} />}
 
       {/* unsaved bar — fixed, because #root overflow breaks position:sticky */}
       {dirty > 0 && (
@@ -766,7 +770,7 @@ function BranchesPanel({ branches, t, isAr, onRename, onShow }) {
 }
 
 /* ═════════════════════════════════════════════ change log tab */
-function LogPanel({ history, t }) {
+function LogPanel({ history, pending = [], t }) {
   const [q, setQ] = useState("");
   const KIND = {
     add: { en: "Added", ar: "إضافة", c: C.accent },
@@ -775,9 +779,20 @@ function LogPanel({ history, t }) {
     delete: { en: "Deleted", ar: "حذف", c: C.high },
   };
   const FIELD = { name: { en: "name", ar: "الاسم" }, job: { en: "job", ar: "المسمّى" }, branch: { en: "place of work", ar: "مكان العمل" }, active: { en: "status", ar: "الحالة" }, note: { en: "note", ar: "الملاحظة" } };
-  const list = history.filter((h) => !q || `${h.empNo} ${h.name} ${h.by}`.toLowerCase().includes(q.toLowerCase()));
-  if (!history.length) {
-    return <div style={{ ...ui.card, textAlign: "center", color: C.muted, padding: 30, fontWeight: 700 }}>{t({ en: "No changes saved yet.", ar: "لسّا ما في تعديلات محفوظة." })}</div>;
+  const match = (h) => !q || `${h.empNo} ${h.name} ${h.by}`.toLowerCase().includes(q.toLowerCase());
+  const list = [
+    ...[...pending].reverse().map((h) => ({ ...h, pending: true })),
+    ...history,
+  ].filter(match);
+  if (!history.length && !pending.length) {
+    return (
+      <div style={{ ...ui.card, textAlign: "center", color: C.muted, padding: 30, fontWeight: 700 }}>
+        {t({
+          en: "No changes yet. Every edit shows up here at once (marked “not saved”), and stays here with who and when after you press Save.",
+          ar: "لسّا ما في تعديلات. أي تعديل بيطلع هون فوراً (معلّم «ما انحفظ»)، وبعد ما تضغط حفظ بيضل هون مع مين عدّل وإيمتى.",
+        })}
+      </div>
+    );
   }
   return (
     <>
@@ -787,8 +802,9 @@ function LogPanel({ history, t }) {
           const k = KIND[h.kind] || KIND.edit;
           const fmt = (v) => (h.field === "active" ? (v === false || v === "false" ? t({ en: "Left", ar: "مغادر" }) : t({ en: "Active", ar: "على رأس العمل" })) : (v === "" || v == null ? "—" : String(v)));
           return (
-            <div key={i} style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center", padding: "9px 14px", borderTop: i ? `1px solid ${C.line}` : 0 }}>
+            <div key={i} style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center", padding: "9px 14px", borderTop: i ? `1px solid ${C.line}` : 0, background: h.pending ? "#fefce8" : "#fff" }}>
               <span style={{ ...chip(k.c, "#fff"), border: `1px solid ${k.c}` }}>{t(k)}</span>
+              {h.pending && <span style={chip(C.mid, C.midSoft)}>{t({ en: "Not saved", ar: "ما انحفظ" })}</span>}
               <b>{h.empNo}</b>
               <span style={{ fontWeight: 700 }}>{h.name}</span>
               {h.field && (
@@ -796,7 +812,7 @@ function LogPanel({ history, t }) {
                   {t(FIELD[h.field] || { en: h.field, ar: h.field })}: <s>{fmt(h.from)}</s> → <b style={{ color: C.ink }}>{fmt(h.to)}</b>
                 </span>
               )}
-              <span style={{ color: C.muted, marginInlineStart: "auto" }}>{h.by || "—"} · {h.at ? new Date(h.at).toLocaleString("en-GB") : ""}</span>
+              <span style={{ color: C.muted, marginInlineStart: "auto" }}>{h.pending ? t({ en: "press Save to keep it", ar: "اضغط حفظ لتثبيته" }) : `${h.by || "—"} · ${h.at ? new Date(h.at).toLocaleString("en-GB") : ""}`}</span>
             </div>
           );
         })}
