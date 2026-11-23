@@ -609,7 +609,7 @@ export default function EmployeesRegisterTab() {
       {/* unsaved bar — fixed, because #root overflow breaks position:sticky */}
       {dirty > 0 && (
         <div style={{
-          position: "fixed", insetInline: 0, bottom: 0, zIndex: 50, padding: "12px 16px",
+          position: "fixed", insetInline: 0, bottom: 0, zIndex: 70, padding: "12px 16px", // above the floating "All Tools" button (60)
           background: "#fffbeb", borderTop: "1px solid #fcd34d", display: "flex", gap: 12, alignItems: "center", justifyContent: "center", flexWrap: "wrap",
           boxShadow: "0 -6px 20px rgba(15,23,42,.08)",
         }}>
