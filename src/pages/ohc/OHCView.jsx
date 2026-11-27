@@ -15,6 +15,7 @@ import {
 } from "../BFS PIC EFST/certHistoryKit";
 import { RowMenu } from "../BFS PIC EFST/certRowMenu";
 import { CertPdfExportModal, certStatusText } from "../../components/CertPdfExportModal";
+import { exportOhcExcel } from "./exportOhcExcel";
 
 /* ========= API ========= */
 
@@ -184,27 +185,6 @@ function escapeHTML(v) {
     .replace(/'/g, "&#039;");
 }
 
-// CSV helpers
-function csvEscape(v) {
-  if (v === null || v === undefined) return "";
-  const s = String(v);
-  if (/[",\n\r]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
-  return s;
-}
-function downloadCSV(filename, rowsArr) {
-  const csv = rowsArr.map((r) => r.map(csvEscape).join(",")).join("\r\n");
-  const blob = new Blob(["﻿" + csv], {
-    type: "text/csv;charset=utf-8;",
-  });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
 const getId = (r) =>
   r?.id ||
   r?._id ||
@@ -300,6 +280,7 @@ export default function OHCView() {
   const [historyKey, setHistoryKey] = useState(null); // employee key | "__all__"
   const [selected, setSelected] = useState(() => new Set()); // record ids ticked for the PDF
   const [pdfOpen, setPdfOpen] = useState(false);
+  const [xlsxBusy, setXlsxBusy] = useState(false);
   const [busyRid, setBusyRid] = useState(null);
   const [edit, setEdit] = useState({
     name: "",
@@ -570,50 +551,28 @@ export default function OHCView() {
     setSortBy("expiry_asc");
   }
 
-  // تصدير CSV للسجلات الظاهرة
-  function exportCSV() {
+  // تصدير Excel (منسق) للسجلات الظاهرة
+  async function exportExcel() {
     if (!filtered.length) {
       alert("No certificates to export.");
       return;
     }
-    const header = [
-      "#",
-      "Employee Number",
-      "Name",
-      "Nationality",
-      "Occupation",
-      "Branch",
-      "Issue Date",
-      "Expiry Date",
-      "Days Left",
-      "Status",
-      "Result",
-      "Outside Dubai",
-      "Left Company",
-    ];
-    const overallStatus = (r) =>
-      r.leftCompany
-        ? "Left Company"
-        : r.outsideDubai
-        ? "Outside Dubai (Exempt)"
-        : r.status.label;
-    const body = filtered.map((r, i) => [
-      i + 1,
-      r.appNo,
-      r.name,
-      r.nationality,
-      r.job,
-      r.branch,
-      r.issueDate,
-      r.expiryDate,
-      r.status.days === null ? "" : r.status.days,
-      overallStatus(r),
-      r.result,
-      r.outsideDubai ? "Yes" : "No",
-      r.leftCompany ? "Yes" : "No",
-    ]);
-    const ts = new Date().toISOString().slice(0, 10);
-    downloadCSV(`ohc_certificates_${ts}.csv`, [header, ...body]);
+    const parts = [];
+    if (search.trim()) parts.push(`Search "${search.trim()}"`);
+    if (statusFilter !== "all") parts.push(`Status: ${statusFilter}`);
+    if (branchFilter !== "all") parts.push(`Branch: ${branchFilter}`);
+    if (resultFilter !== "all") parts.push(`Result: ${resultFilter}`);
+    if (nationalityFilter !== "all") parts.push(`Nationality: ${nationalityFilter}`);
+    if (jobFilter !== "all") parts.push(`Occupation: ${jobFilter}`);
+    setXlsxBusy(true);
+    try {
+      await exportOhcExcel(filtered, { filtersText: parts.join("  ·  ") });
+    } catch (e) {
+      console.error("OHC Excel export failed:", e);
+      alert("Excel export failed. Please try again.");
+    } finally {
+      setXlsxBusy(false);
+    }
   }
 
   // طباعة
@@ -1697,7 +1656,8 @@ export default function OHCView() {
 
             <button
               type="button"
-              onClick={exportCSV}
+              onClick={exportExcel}
+              disabled={xlsxBusy}
               style={{
                 padding: "6px 12px",
                 borderRadius: 999,
@@ -1710,7 +1670,7 @@ export default function OHCView() {
                 boxShadow: "0 4px 10px rgba(16,185,129,0.35)",
               }}
             >
-              ⬇ Export CSV
+              {xlsxBusy ? "⏳ Preparing…" : "⬇ Export Excel"}
             </button>
 
             <button
