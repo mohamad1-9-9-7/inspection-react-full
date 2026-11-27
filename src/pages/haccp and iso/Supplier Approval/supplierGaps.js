@@ -49,7 +49,7 @@ export const CATEGORY = {
   control: { en: "Questionnaire", ar: "الاستبيان" },
   field: { en: "Company details", ar: "بيانات الشركة" },
   document: { en: "Documents", ar: "المستندات" },
-  declaration: { en: "Declaration", ar: "الإقرار" },
+  declaration: { en: "Self-assessment declaration", ar: "إقرار التقييم الذاتي" },
   halal: { en: "Halal", ar: "الحلال" },
   evaluation: { en: "Re-evaluation", ar: "إعادة التقييم" },
   score: { en: "Score", ar: "الدرجة" },
@@ -178,7 +178,7 @@ export function buildSupplierGap(input, lang = "en") {
   const docsHave = docsRequired.filter((d) => d.have).length;
 
   /* Declaration */
-  const declLabel = lang === "ar" ? "الإقرار الموقّع والمختوم" : "Signed & stamped declaration";
+  const declLabel = lang === "ar" ? "إقرار التقييم الذاتي — النسخة الموقّعة والمختومة" : "Self-assessment declaration — signed & stamped copy";
   if (input.declState === "none") add("declaration", "critical", declLabel, "missing");
   else if (input.declState === "online") add("declaration", "major", declLabel, "online");
 

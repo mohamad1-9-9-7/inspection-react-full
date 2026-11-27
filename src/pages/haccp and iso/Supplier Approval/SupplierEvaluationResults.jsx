@@ -113,13 +113,15 @@ const UI = {
     kpiOpenGaps: "Open gaps",
     kpiCompliance: "Avg. compliance",
     kpiHalalMissing: "Halal missing / expired",
-    kpiDeclMissing: "Signed declaration missing",
+    kpiDeclMissing: "Self-assessment declaration copy missing",
+    declTitle: "Self-assessment declaration (accuracy of the information)",
+    declNotHalal: "This is the supplier's declaration that the questionnaire answers are true — a separate document from the Halal declaration below. A Halal file does not replace it.",
     compliance: "Compliance",
-    declShortOk: "Declaration ✓",
-    declShortNo: "No declaration",
-    declShortOnline: "Declaration: copy missing",
+    declShortOk: "Self-assessment decl. ✓",
+    declShortNo: "No self-assessment decl.",
+    declShortOnline: "Self-assessment decl.: copy missing",
     declStateSigned: "Signed & stamped copy on file",
-    declStateOnline: "Confirmed online only — signed & stamped copy not uploaded yet",
+    declStateOnline: "Confirmed online only — the signed & stamped copy of the self-assessment declaration is not uploaded yet",
     declStateNone: "Declaration not confirmed by the supplier",
     halal_notRequired: "Not required",
     halal_attention: "Missing or expired",
@@ -155,11 +157,11 @@ const UI = {
     drCopy: "📋 Copy link",
     drRevoke: "Close link",
     reevalOverdue: "Re-evaluation overdue",
-    fDecl: "Declaration",
-    declAll: "Declaration: All",
-    declSigned: "Declaration: signed copy",
-    declOnline: "Declaration: online only",
-    declNone: "Declaration: none",
+    fDecl: "Self-assessment declaration",
+    declAll: "Self-assessment decl.: All",
+    declSigned: "Self-assessment decl.: signed copy",
+    declOnline: "Self-assessment decl.: online only",
+    declNone: "Self-assessment decl.: none",
     compAll: "Compliance: All",
     compPass: "Compliance: 80%+ (pass)",
     compWatch: "Compliance: 60–79%",
@@ -228,7 +230,7 @@ const UI = {
     declUpload: "⬆ Upload signed declaration",
     declReplace: "🔁 Replace file",
     declRemove: "🗑 Remove file",
-    declNoFile: "No signed declaration file uploaded yet.",
+    declNoFile: "No signed self-assessment declaration file uploaded yet.",
     declUploading: "Uploading...",
     declView: "👁 View",
     declDownload: "⬇ Download",
@@ -303,13 +305,15 @@ const UI = {
     kpiOpenGaps: "نواقص مفتوحة",
     kpiCompliance: "متوسط المطابقة",
     kpiHalalMissing: "حلال ناقص / منتهي",
-    kpiDeclMissing: "إقرار موقَّع ناقص",
+    kpiDeclMissing: "نسخة إقرار التقييم الذاتي ناقصة",
+    declTitle: "إقرار التقييم الذاتي (صحة البيانات)",
+    declNotHalal: "هذا إقرار المورّد بصحة إجابات الاستبيان — مستند منفصل عن إقرار الحلال أدناه، ورفع ملف الحلال لا يُغني عنه.",
     compliance: "المطابقة",
-    declShortOk: "الإقرار ✓",
-    declShortNo: "لا يوجد إقرار",
-    declShortOnline: "الإقرار: النسخة ناقصة",
+    declShortOk: "إقرار التقييم ✓",
+    declShortNo: "لا يوجد إقرار تقييم",
+    declShortOnline: "إقرار التقييم: النسخة ناقصة",
     declStateSigned: "النسخة الموقّعة والمختومة مرفوعة",
-    declStateOnline: "تم التأكيد إلكترونياً فقط — لم تُرفع النسخة الموقّعة والمختومة بعد",
+    declStateOnline: "تم التأكيد إلكترونياً فقط — لم تُرفع النسخة الموقّعة والمختومة من إقرار التقييم الذاتي بعد",
     declStateNone: "لم يؤكد المورد الإقرار",
     halal_notRequired: "غير مطلوب",
     halal_attention: "ناقص أو منتهي",
@@ -345,11 +349,11 @@ const UI = {
     drCopy: "📋 نسخ الرابط",
     drRevoke: "إغلاق الرابط",
     reevalOverdue: "إعادة التقييم متأخرة",
-    fDecl: "الإقرار",
-    declAll: "الإقرار: الكل",
-    declSigned: "الإقرار: نسخة موقّعة",
-    declOnline: "الإقرار: إلكتروني فقط",
-    declNone: "الإقرار: لا يوجد",
+    fDecl: "إقرار التقييم الذاتي",
+    declAll: "إقرار التقييم: الكل",
+    declSigned: "إقرار التقييم: نسخة موقّعة",
+    declOnline: "إقرار التقييم: إلكتروني فقط",
+    declNone: "إقرار التقييم: لا يوجد",
     compAll: "المطابقة: الكل",
     compPass: "المطابقة: 80% فأكثر (ناجح)",
     compWatch: "المطابقة: 60–79%",
@@ -418,7 +422,7 @@ const UI = {
     declUpload: "⬆ رفع الإقرار الموقَّع",
     declReplace: "🔁 استبدال الملف",
     declRemove: "🗑 حذف الملف",
-    declNoFile: "لم يتم رفع ملف إقرار موقَّع بعد.",
+    declNoFile: "لم يتم رفع ملف إقرار التقييم الذاتي الموقَّع بعد.",
     declUploading: "جاري الرفع...",
     declView: "👁 عرض",
     declDownload: "⬇ تنزيل",
@@ -2150,7 +2154,7 @@ export default function SupplierEvaluationResults() {
     const pdfDs = declState(decl);
     const declHtml = decl
       ? `<div class="section decl ${pdfDs === "signed" ? "ok" : "bad"}">
-           <div class="section-title">${pdfDs === "signed" ? "✅" : "⚠"} ${esc(lang === "ar" ? "الإقرار" : "Declaration")}</div>
+           <div class="section-title">${pdfDs === "signed" ? "✅" : "⚠"} ${esc(t.declTitle)}</div>
            <div>${esc(pdfDs === "signed" ? t.declStateSigned : pdfDs === "online" ? t.declStateOnline : t.declStateNone)}</div>
            <div class="kvs">
              ${decl.name ? `<div class="kv"><div class="k">${esc(lang === "ar" ? "الاسم" : "Name")}</div><div class="v">${esc(decl.name)}</div></div>` : ""}
@@ -2159,7 +2163,7 @@ export default function SupplierEvaluationResults() {
            </div>
          </div>`
       : `<div class="section decl bad">
-           <div class="section-title">⚠ ${esc(lang === "ar" ? "الإقرار" : "Declaration")}</div>
+           <div class="section-title">⚠ ${esc(t.declTitle)}</div>
            <div>${esc(t.noDeclaration)}</div>
          </div>`;
 
@@ -3708,8 +3712,16 @@ export default function SupplierEvaluationResults() {
                         borderBottom: "2px dashed " + dc.border,
                       }}
                     >
-                      {ds === "signed" ? "✅" : ds === "online" ? "⏳" : "⚠"} {lang === "ar" ? "الإقرار" : "Declaration"}
+                      {ds === "signed" ? "✅" : ds === "online" ? "⏳" : "⚠"} {t.declTitle}
                     </div>
+                    {ds !== "signed" ? (
+                      <div
+                        className="ser-sm ser-sm"
+                        style={{ marginTop: -6, marginBottom: 12, fontWeight: 800, color: "#475569", background: "rgba(255,255,255,0.7)", borderRadius: 10, padding: "8px 10px", border: "1px dashed " + dc.border }}
+                      >
+                        ℹ {t.declNotHalal}
+                      </div>
+                    ) : null}
 
                     {editMode ? (
                       <div style={{ display: "grid", gap: 12 }}>

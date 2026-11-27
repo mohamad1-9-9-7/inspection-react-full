@@ -40,7 +40,7 @@ const T = {
     k: ["Suppliers", "Complete", "Has gaps", "Critical", "Avg completion", "Avg compliance"],
     cols: [
       "#", "Supplier", "Category", "Submitted", "Compliance %", "Performance", "Pass mark", "Result",
-      "Completion %", "Yes", "No", "N/A", "Docs on file", "Docs required", "Declaration", "Halal",
+      "Completion %", "Yes", "No", "N/A", "Docs on file", "Docs required", "Self-assessment decl.", "Halal decl.",
       "Next evaluation", "Critical", "Major", "Minor", "Status",
     ],
     gcols: ["#", "Supplier", "Category", "Area", "Item", "Severity", "Status", "Detail"],
@@ -73,7 +73,7 @@ const T = {
     k: ["المورّدون", "مكتمل", "به نواقص", "حرج", "متوسط الاكتمال", "متوسط المطابقة"],
     cols: [
       "#", "المورّد", "الفئة", "تاريخ الإرسال", "المطابقة %", "الأداء", "درجة النجاح", "النتيجة",
-      "الاكتمال %", "نعم", "لا", "غير متاح", "مستندات مرفقة", "مستندات مطلوبة", "الإقرار", "الحلال",
+      "الاكتمال %", "نعم", "لا", "غير متاح", "مستندات مرفقة", "مستندات مطلوبة", "إقرار التقييم", "إقرار الحلال",
       "التقييم القادم", "حرج", "رئيسي", "ثانوي", "الحالة",
     ],
     gcols: ["#", "المورّد", "الفئة", "المجال", "البند", "الخطورة", "الحالة", "تفاصيل"],
