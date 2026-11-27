@@ -718,7 +718,7 @@ function filterFormByType(supplierType) {
 }
 
 /* Collect ALL field keys / answer keys for a given type (used to init state) */
-function collectKeysForType(supplierType) {
+export function collectKeysForType(supplierType) {
   const pages = filterFormByType(supplierType);
   const fields = [];
   const answers = [];

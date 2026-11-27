@@ -14,7 +14,10 @@ import { printApprovedSupplierList, aslStatus } from "./supplierAsl";
 import { supplierRisk, nextEvaluationDate, daysUntil, RISK_STYLE, RISK_LABEL, RISK_LEVELS } from "./supplierRisk";
 import { fetchReceivingSuppliers, fetchReceivingConfig, saveReceivingConfig, matchReceiving } from "./supplierReceiving";
 import { buildPublicUrl } from "../../../config/publicOrigin";
-import { halalApplies, halalStatus, findHalalFilesInSubmission, HALAL_STATUS_STYLE } from "./halalDeclaration";
+import { halalApplies, halalStatus, findHalalFilesInSubmission, HALAL_STATUS_STYLE, getHalal, halalValidUntil } from "./halalDeclaration";
+import { collectKeysForType } from "./SupplierEvaluationPublic";
+import { buildSupplierGap, performanceIndex, supplierKey, summarizeGaps } from "./supplierGaps";
+import SupplierGapDashboard from "./SupplierGapDashboard";
 
 /* ===================== API base (NORMALIZED) ===================== */
 const API_ROOT_DEFAULT = "https://inspection-server-4nvj.onrender.com";
@@ -105,6 +108,9 @@ const UI = {
     tabDocs: "Documents",
     tabNotes: "Notes",
     kpiTotal: "Suppliers",
+    viewResults: "Evaluation results",
+    viewGaps: "Gap dashboard",
+    kpiOpenGaps: "Open gaps",
     kpiCompliance: "Avg. compliance",
     kpiHalalMissing: "Halal missing / expired",
     kpiDeclMissing: "Signed declaration missing",
@@ -292,6 +298,9 @@ const UI = {
     tabDocs: "المستندات",
     tabNotes: "الملاحظات",
     kpiTotal: "الموردون",
+    viewResults: "نتائج التقييم",
+    viewGaps: "لوحة النواقص",
+    kpiOpenGaps: "نواقص مفتوحة",
     kpiCompliance: "متوسط المطابقة",
     kpiHalalMissing: "حلال ناقص / منتهي",
     kpiDeclMissing: "إقرار موقَّع ناقص",
@@ -1255,24 +1264,26 @@ const shell = {
 };
 const wrap = { maxWidth: "100%", width: "100%", margin: "0 auto" };
 const panel = {
-  background: "rgba(255,255,255,0.92)",
-  border: "1px solid rgba(15, 23, 42, 0.14)",
-  borderRadius: 18,
-  boxShadow: "0 12px 30px rgba(2, 132, 199, 0.10)",
+  background: "rgba(255,255,255,0.96)",
+  border: "1px solid #dbeafe",
+  borderRadius: 20,
+  boxShadow: "0 1px 2px rgba(15,23,42,0.04), 0 12px 30px rgba(2, 132, 199, 0.08)",
   padding: 20,
 };
 const btn = {
   padding: "11px 16px",
-  borderRadius: 14,
-  border: "1px solid rgba(15,23,42,0.16)",
-  background: "rgba(255,255,255,0.95)",
+  borderRadius: 12,
+  border: "1px solid #cbd5e1",
+  background: "#ffffff",
+  color: "#0f172a",
   cursor: "pointer",
-  fontWeight: 950,
+  fontWeight: 900,
   fontSize: 15,
+  boxShadow: "0 1px 2px rgba(15,23,42,0.05)",
 };
 const btnPrimary = {
   ...btn,
-  background: "linear-gradient(135deg, #0ea5e9, #22c55e)",
+  background: "linear-gradient(135deg, #38bdf8, #0284c7)",
   color: "#fff",
   border: "1px solid rgba(255,255,255,0.85)",
 };
@@ -1286,7 +1297,7 @@ const input = {
   width: "100%",
   padding: "13px 14px",
   borderRadius: 12,
-  border: "1px solid rgba(2,6,23,0.14)",
+  border: "1px solid #cbd5e1",
   outline: "none",
   background: "rgba(255,255,255,0.98)",
   fontWeight: 900,
@@ -1548,6 +1559,8 @@ export default function SupplierEvaluationResults() {
   const [deletingId, setDeletingId] = useState(null);
   const [openAttachment, setOpenAttachment] = useState(null);
   const [rightView, setRightView] = useState("detail"); // "detail" | "receiving"
+  const [mainView, setMainView] = useState("results"); // "results" | "gaps"
+  const [perfIdx, setPerfIdx] = useState(() => new Map()); // supplierKey → latest performance score
   const [recv, setRecv] = useState({ loading: true, error: "", rows: [] });
   const [recvCfg, setRecvCfg] = useState({ ignored: [], aliases: {} });
   const [showDocRequest, setShowDocRequest] = useState(false);
@@ -2323,6 +2336,73 @@ export default function SupplierEvaluationResults() {
     return { total: (items || []).length, halalMissing, declMissing, avg: n ? Math.round(sum / n) : null };
   }, [items]);
 
+  /* Latest performance scores (product suppliers + service providers) for the gap dashboard */
+  useEffect(() => {
+    let alive = true;
+    const latestPayload = async (type) => {
+      try {
+        const list = await listReportsByType(type);
+        const rec = list.length ? list[list.length - 1] : null;
+        return getPayloadObj(rec)?.suppliers || {};
+      } catch {
+        return {};
+      }
+    };
+    Promise.all([latestPayload("supplier_performance"), latestPayload("service_provider_performance")]).then(([a, b]) => {
+      if (alive) setPerfIdx(performanceIndex(a, b));
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  /* One gap checklist per supplier — what is on file and what is still owed */
+  const gapRows = useMemo(() => {
+    const qLabel = (k) => (lang === "ar" ? AR_QUESTIONS[k] || QUESTIONS[k] || k : QUESTIONS[k] || k);
+    return (items || []).map((r) => {
+      const p = getPayloadObj(r) || {};
+      const st = getSupplierType(p);
+      const fields = p?.fields || p?.public?.submission?.fields || p?.public?.fields || {};
+      const answers = p?.answers || p?.public?.submission?.answers || p?.public?.answers || {};
+      const fa0 = getFieldAttachmentsFromReport(r);
+      const fa = fa0 && Object.keys(fa0).length ? fa0 : buildFieldAttachmentsFallbackFromFields(fields);
+      const submittedAt = getSubmittedAtIso(r);
+      const hs = halalApplies(st) ? rowHalalStatus(r) : "notRequired";
+      const h = getHalal(p);
+      const halalUntil =
+        hs === "notRequired" || hs === "missing" || hs === "requested"
+          ? null
+          : h.declarationFile?.url
+          ? halalValidUntil(h)
+          : halalValidUntil({ hasCertificate: h.hasCertificate, certExpiry: h.certExpiry }, submittedAt);
+      const name = String(fields.company_name || "").trim() || "—";
+      const perf = perfIdx.get(supplierKey(name));
+      return buildSupplierGap(
+        {
+          id: String(getReportObj(r)?.id ?? r?.id),
+          name,
+          type: st,
+          typeLabel: st ? getSupplierTypeLabel(st, lang) : lang === "ar" ? "غير محدَّد" : "Unspecified",
+          submittedAt,
+          recordDate: getRecordDate(r) === "—" ? "" : getRecordDate(r),
+          expectedKeys: st ? collectKeysForType(st).answers : [],
+          answers,
+          fields,
+          fieldAttachments: fa,
+          declState: rowDeclState(r),
+          halal: hs,
+          halalUntil,
+          nextEval: rowNextEval(r),
+          dueDays: rowDueDays(r),
+          perfScore: perf == null ? null : perf,
+          questionLabel: qLabel,
+        },
+        lang
+      );
+    });
+  }, [items, lang, perfIdx]);
+  const gapSummary = useMemo(() => summarizeGaps(gapRows), [gapRows]);
+
   // Reset notes-editing state when the opened report changes (or modal closes)
   useEffect(() => {
     setEditingNotes(false);
@@ -2695,45 +2775,76 @@ export default function SupplierEvaluationResults() {
         #root .ser-xs.ser-xs, #root .ser-xs.ser-xs * { font-size: calc(11.5px * var(--app-fs, 1)) !important; }
         #root .ser-name.ser-name { font-size: calc(14.5px * var(--app-fs, 1)) !important; }
         .ser-card:hover { border-color: #7dd3fc !important; }
+        .ser-card { transition: box-shadow .15s ease, transform .15s ease; }
+        .ser-card:hover { box-shadow: 0 8px 20px rgba(14,165,233,0.14) !important; }
+        .ser-kpi { transition: transform .15s ease, box-shadow .15s ease; }
+        .ser-kpi:hover { transform: translateY(-1px); box-shadow: 0 8px 18px rgba(2,132,199,0.12); }
+        #root .ser-tab.ser-tab { font-size: calc(14.5px * var(--app-fs, 1)) !important; }
+        #root .ser-ico.ser-ico { font-size: calc(19px * var(--app-fs, 1)) !important; }
+        #root input:focus, #root select:focus { outline: none; border-color: #38bdf8 !important; box-shadow: 0 0 0 3px rgba(56,189,248,0.18); }
       `}</style>
       <div style={{ ...wrap, marginTop: 14 }}>
         {/* KPIs + actions (the title lives in the page header) */}
-        <div style={{ ...panel, padding: "14px 18px", display: "flex", gap: 16, alignItems: "center", flexWrap: "wrap", justifyContent: "space-between" }}>
-
-          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-            {[
-              { key: "total", label: t.kpiTotal, value: stats.total, c: { bg: "#e0f2fe", fg: "#075985", border: "#7dd3fc" }, onClick: () => { setTypeFilter("all"); setHalalFilter("all"); setQuery(""); } },
-              { key: "avg", label: t.kpiCompliance, value: stats.avg == null ? "—" : stats.avg + "%", c: pctStyle(stats.avg) },
-              { key: "halal", label: t.kpiHalalMissing, value: stats.halalMissing, c: stats.halalMissing ? HALAL_STATUS_STYLE.missing : HALAL_STATUS_STYLE.received, onClick: () => setHalalFilter("attention") },
-              { key: "decl", label: t.kpiDeclMissing, value: stats.declMissing, c: stats.declMissing ? HALAL_STATUS_STYLE.requested : HALAL_STATUS_STYLE.received, onClick: () => setDeclFilter("online") },
-              {
-                key: "recv",
-                label: "🚚 " + t.kpiRecv,
-                value: recv.loading ? "…" : recv.error ? "!" : recvMatch.unevaluated.length,
-                c: recvMatch.unevaluated.length ? { bg: "#ffedd5", fg: "#9a3412", border: "#fdba74" } : HALAL_STATUS_STYLE.received,
-                onClick: () => setRightView("receiving"),
-              },
-            ].map((k) => (
-              <button
-                key={k.key}
-                type="button"
-                onClick={k.onClick}
-                style={{
-                  minWidth: 130,
-                  padding: "8px 14px",
-                  borderRadius: 14,
-                  border: "1px solid " + k.c.border,
-                  background: k.c.bg,
-                  color: k.c.fg,
-                  cursor: k.onClick ? "pointer" : "default",
-                  textAlign: "start",
-                }}
-              >
-                <div className="ser-kv ser-kv" style={{ fontWeight: 990, lineHeight: 1.15 }}>{k.value}</div>
-                <div className="ser-sm ser-sm" style={{ fontWeight: 900, opacity: 0.85 }}>{k.label}</div>
-              </button>
-            ))}
-          </div>
+        <div style={{ ...panel, padding: 0, overflow: "hidden" }}>
+          {/* view switch + actions */}
+          <div
+            style={{
+              display: "flex",
+              gap: 12,
+              alignItems: "center",
+              flexWrap: "wrap",
+              justifyContent: "space-between",
+              padding: "12px 16px",
+              background: "linear-gradient(90deg, #f0f9ff, #ffffff 55%, #f0fdf4)",
+              borderBottom: "1px solid #e0f2fe",
+            }}
+          >
+            <div role="tablist" style={{ display: "inline-flex", padding: 4, gap: 4, borderRadius: 14, background: "#e0f2fe", border: "1px solid #bae6fd" }}>
+              {[
+                { key: "results", label: "📋 " + t.viewResults, badge: stats.total },
+                { key: "gaps", label: "🧩 " + t.viewGaps, badge: gapSummary.critical + gapSummary.withGaps, warn: gapSummary.critical > 0 },
+              ].map((v) => {
+                const on = mainView === v.key;
+                return (
+                  <button
+                    key={v.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={on}
+                    onClick={() => setMainView(v.key)}
+                    className="ser-tab ser-tab"
+                    style={{
+                      border: "none",
+                      borderRadius: 11,
+                      padding: "8px 16px",
+                      cursor: "pointer",
+                      fontWeight: 950,
+                      background: on ? "#ffffff" : "transparent",
+                      color: on ? "#075985" : "#0c4a6e",
+                      boxShadow: on ? "0 2px 8px rgba(2,132,199,0.18)" : "none",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 8,
+                    }}
+                  >
+                    {v.label}
+                    <span
+                      className="ser-xs ser-xs"
+                      style={{
+                        minWidth: 22,
+                        padding: "1px 7px",
+                        borderRadius: 99,
+                        background: v.warn ? "#fee2e2" : on ? "#e0f2fe" : "#f0f9ff",
+                        color: v.warn ? "#991b1b" : "#075985",
+                        fontWeight: 950,
+                      }}
+                    >
+                      {v.badge}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
 
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
             {!hideSectionLangToggle() && (
@@ -2754,13 +2865,81 @@ export default function SupplierEvaluationResults() {
               {loading ? t.refreshing : t.refresh}
             </button>
           </div>
+          </div>
+
+          {mainView === "results" ? (
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10, padding: "14px 16px" }}>
+              {[
+                { key: "total", icon: "🏢", label: t.kpiTotal, value: stats.total, c: { bg: "#f0f9ff", fg: "#075985", border: "#bae6fd" }, onClick: () => { setTypeFilter("all"); setHalalFilter("all"); setQuery(""); } },
+                { key: "avg", icon: "📈", label: t.kpiCompliance, value: stats.avg == null ? "—" : stats.avg + "%", c: pctStyle(stats.avg), bar: stats.avg },
+                { key: "gaps", icon: "🧩", label: t.kpiOpenGaps, value: gapSummary.totalGaps, c: gapSummary.critical ? HALAL_STATUS_STYLE.missing : gapSummary.totalGaps ? HALAL_STATUS_STYLE.requested : HALAL_STATUS_STYLE.received, onClick: () => setMainView("gaps") },
+                { key: "halal", icon: "☪", label: t.kpiHalalMissing, value: stats.halalMissing, c: stats.halalMissing ? HALAL_STATUS_STYLE.missing : HALAL_STATUS_STYLE.received, onClick: () => setHalalFilter("attention") },
+                { key: "decl", icon: "✍", label: t.kpiDeclMissing, value: stats.declMissing, c: stats.declMissing ? HALAL_STATUS_STYLE.requested : HALAL_STATUS_STYLE.received, onClick: () => setDeclFilter("online") },
+                {
+                  key: "recv",
+                  icon: "🚚",
+                  label: t.kpiRecv,
+                  value: recv.loading ? "…" : recv.error ? "!" : recvMatch.unevaluated.length,
+                  c: recvMatch.unevaluated.length ? { bg: "#ffedd5", fg: "#9a3412", border: "#fdba74" } : HALAL_STATUS_STYLE.received,
+                  onClick: () => setRightView("receiving"),
+                },
+              ].map((k) => (
+                <button
+                  key={k.key}
+                  type="button"
+                  onClick={k.onClick}
+                  className="ser-kpi"
+                  style={{
+                    padding: "10px 14px",
+                    borderRadius: 16,
+                    border: "1px solid " + k.c.border,
+                    background: `linear-gradient(160deg, #ffffff, ${k.c.bg})`,
+                    color: k.c.fg,
+                    cursor: k.onClick ? "pointer" : "default",
+                    textAlign: "start",
+                    display: "grid",
+                    gridTemplateColumns: "auto minmax(0,1fr)",
+                    columnGap: 12,
+                    alignItems: "center",
+                    minWidth: 0,
+                  }}
+                >
+                  <span
+                    className="ser-ico ser-ico"
+                    style={{ gridRow: "1 / span 2", width: 40, height: 40, borderRadius: 12, display: "grid", placeItems: "center", background: k.c.bg, border: "1px solid " + k.c.border }}
+                  >
+                    {k.icon}
+                  </span>
+                  <span className="ser-kv ser-kv" style={{ fontWeight: 990, lineHeight: 1.1 }}>{k.value}</span>
+                  <span className="ser-sm ser-sm" style={{ fontWeight: 900, opacity: 0.85, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={k.label}>
+                    {k.label}
+                  </span>
+                </button>
+              ))}
+            </div>
+          ) : null}
         </div>
+
+        {mainView === "gaps" ? (
+          <div style={{ marginTop: 14 }}>
+            <SupplierGapDashboard
+              rows={gapRows}
+              lang={lang}
+              loading={loading}
+              onOpen={(id) => {
+                setMainView("results");
+                setRightView("detail");
+                setOpenId(id);
+              }}
+            />
+          </div>
+        ) : null}
 
         {/* Body: supplier list + evaluation detail */}
         <div
           ref={bodyRef}
           style={{
-            display: isWide ? "grid" : "block",
+            display: mainView === "gaps" ? "none" : isWide ? "grid" : "block",
             gridTemplateColumns: "minmax(440px, 540px) minmax(0, 1fr)",
             gap: 14,
             marginTop: 14,
