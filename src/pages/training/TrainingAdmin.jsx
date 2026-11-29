@@ -33,7 +33,7 @@ const TXT = {
   en: {
     title: "Training Admin",
     sub: "Every training is one card. Open it to set its questions, quiz rules, certificate and content.",
-    btnNew: "➕ New training", btnBackup: "⬇ Backup", btnRestore: "⬆ Restore", btnBack: "↩ Back", btnReload: "🔄",
+    btnNew: "➕ New training", btnBackup: "⬇ Backup", btnRestore: "⬆ Import / Restore", btnBack: "↩ Back", btnReload: "🔄",
     search: "Search trainings…", nTrainings: "{0} trainings", nQuestions: "{0} questions",
     qBuiltin: "{0} built-in questions", qCustom: "{0} questions", qNone: "No questions — the trainee link can't be created",
     incomplete: "{0} incomplete", pass: "Pass {0}%", validity: "Certificate {0} mo",
@@ -72,7 +72,7 @@ const TXT = {
   ar: {
     title: "إدارة التدريب",
     sub: "كل تدريب بكرت واحد. افتحه لتضبط أسئلته وشروط الاختبار والشهادة والمحتوى.",
-    btnNew: "➕ تدريب جديد", btnBackup: "⬇ نسخة احتياطية", btnRestore: "⬆ استعادة", btnBack: "↩ رجوع", btnReload: "🔄",
+    btnNew: "➕ تدريب جديد", btnBackup: "⬇ نسخة احتياطية", btnRestore: "⬆ استيراد / استعادة", btnBack: "↩ رجوع", btnReload: "🔄",
     search: "ابحث عن تدريب…", nTrainings: "{0} تدريب", nQuestions: "{0} سؤال",
     qBuiltin: "{0} سؤال مدمج", qCustom: "{0} سؤال", qNone: "لا يوجد أسئلة — ما بينعمل رابط للمتدرب",
     incomplete: "{0} ناقص", pass: "النجاح {0}%", validity: "الشهادة {0} شهر",
@@ -581,7 +581,16 @@ export default function TrainingAdmin() {
 
     setBusy(true);
     try {
-      await saveConfig({ modules: [], hidden: [], meta: {}, ...config });
+      // MERGE into the current config: a file holding one training (an import)
+      // must add it, not wipe every other training's name, order and rules.
+      const fileMods = (Array.isArray(config.modules) ? config.modules : []).filter(Boolean);
+      const fileHidden = (Array.isArray(config.hidden) ? config.hidden : []).filter((h) => h && !fileMods.includes(h));
+      await saveConfig({
+        ...cfg,
+        modules: [...modules, ...fileMods.filter((m) => !modules.includes(m))],
+        hidden: [...new Set([...hidden.filter((h) => !fileMods.includes(h)), ...fileHidden])],
+        meta: { ...(cfg.meta || {}), ...(config.meta && typeof config.meta === "object" ? config.meta : {}) },
+      });
       for (const q of questions) {
         if (!q?.module || !Array.isArray(q.questions)) continue;
         const rec = bankFor(q.module).rec;

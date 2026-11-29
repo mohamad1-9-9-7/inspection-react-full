@@ -1,0 +1,285 @@
+{
+  "kind": "training-admin-backup",
+  "version": 2,
+  "generatedAt": "2026-11-29T11:04:24.916Z",
+  "config": {
+    "modules": [
+      "Halal Awareness"
+    ],
+    "hidden": [],
+    "meta": {
+      "Halal Awareness": {
+        "labelEn": "Halal Awareness",
+        "labelAr": "التوعية بالحلال",
+        "icon": "🥩",
+        "color": "emerald",
+        "description": "Halal principles, UAE standards, slaughter, receiving, segregation and doubtful products.",
+        "passMark": 80,
+        "quizSize": 10,
+        "shuffle": true,
+        "validityMonths": 12
+      }
+    }
+  },
+  "questions": [
+    {
+      "module": "Halal Awareness",
+      "questions": [
+        {
+          "difficulty": "Easy",
+          "q_en": "What does \"Halal\" mean?",
+          "q_ar": "ما معنى «حلال»؟",
+          "options_en": [
+            "Doubtful",
+            "Forbidden",
+            "Permitted"
+          ],
+          "options_ar": [
+            "مشتبه به",
+            "ممنوع",
+            "مباح"
+          ],
+          "correct": 2
+        },
+        {
+          "difficulty": "Easy",
+          "q_en": "A product whose halal status is unclear (Mashbooh) should be:",
+          "q_ar": "المنتج غير الواضح الحكم (المشتبه به) يجب أن:",
+          "options_en": [
+            "Treated as not halal until QA confirms",
+            "Sold at a discount",
+            "Used normally"
+          ],
+          "options_ar": [
+            "يُعامل كغير حلال حتى تؤكد الجودة",
+            "يُباع بخصم",
+            "يُستخدم بشكل عادي"
+          ],
+          "correct": 0
+        },
+        {
+          "difficulty": "Easy",
+          "q_en": "Can pork products be stored in our production areas?",
+          "q_ar": "هل يُسمح بتخزين منتجات الخنزير في مناطق الإنتاج لدينا؟",
+          "options_en": [
+            "Yes, if labelled",
+            "No, never",
+            "Yes, in a separate box"
+          ],
+          "options_ar": [
+            "نعم، إذا كان عليها ملصق",
+            "لا، أبداً",
+            "نعم، في صندوق منفصل"
+          ],
+          "correct": 1
+        },
+        {
+          "difficulty": "Easy",
+          "q_en": "A meat delivery arrives without a Halal certificate. You:",
+          "q_ar": "وصلت شحنة لحم بدون شهادة حلال. ماذا تفعل؟",
+          "options_en": [
+            "Put it in the freezer",
+            "Accept it and ask later",
+            "Hold it and inform QA"
+          ],
+          "options_ar": [
+            "أضعها في الفريزر",
+            "أستلمها وأسأل لاحقاً",
+            "أحجزها وأبلغ الجودة"
+          ],
+          "correct": 2
+        },
+        {
+          "difficulty": "Easy",
+          "q_en": "Who can perform halal slaughter?",
+          "q_ar": "من يحق له القيام بالذبح الحلال؟",
+          "options_en": [
+            "An adult, sane Muslim",
+            "Only the supervisor",
+            "Any trained worker"
+          ],
+          "options_ar": [
+            "مسلم بالغ عاقل",
+            "المشرف فقط",
+            "أي عامل مدرّب"
+          ],
+          "correct": 0
+        },
+        {
+          "difficulty": "Medium",
+          "q_en": "What must be said at the slaughter of each animal?",
+          "q_ar": "ماذا يجب أن يُقال عند ذبح كل حيوان؟",
+          "options_en": [
+            "Nothing",
+            "\"Bismillah, Allahu Akbar\"",
+            "The batch number"
+          ],
+          "options_ar": [
+            "لا شيء",
+            "«بسم الله، الله أكبر»",
+            "رقم الدفعة"
+          ],
+          "correct": 1
+        },
+        {
+          "difficulty": "Medium",
+          "q_en": "Which vessels must be cut in halal slaughter?",
+          "q_ar": "ما الذي يجب قطعه في الذبح الحلال؟",
+          "options_en": [
+            "The head completely",
+            "The spinal cord only",
+            "Trachea, oesophagus and both jugular veins"
+          ],
+          "options_ar": [
+            "الرأس بالكامل",
+            "النخاع الشوكي فقط",
+            "الحلقوم والمريء والودجان"
+          ],
+          "correct": 2
+        },
+        {
+          "difficulty": "Medium",
+          "q_en": "Sharpening the knife in front of the animal is:",
+          "q_ar": "حدّ السكين أمام الحيوان:",
+          "options_en": [
+            "Not allowed",
+            "Required",
+            "Allowed if quick"
+          ],
+          "options_ar": [
+            "ممنوع",
+            "واجب",
+            "مسموح إذا كان سريعاً"
+          ],
+          "correct": 0
+        },
+        {
+          "difficulty": "Medium",
+          "q_en": "Which UAE standard covers animal slaughtering according to Islamic rules?",
+          "q_ar": "أي مواصفة إماراتية تغطي ذبح الحيوانات وفق الشريعة الإسلامية؟",
+          "options_en": [
+            "UAE.S 5010",
+            "UAE.S 993",
+            "ISO 9001"
+          ],
+          "options_ar": [
+            "UAE.S 5010",
+            "UAE.S 993",
+            "ISO 9001"
+          ],
+          "correct": 1
+        },
+        {
+          "difficulty": "Medium",
+          "q_en": "A knife used on non-halal meat elsewhere can be used on halal meat:",
+          "q_ar": "سكين استُخدمت للحم غير حلال في مكان آخر، هل تُستخدم للحلال؟",
+          "options_en": [
+            "Yes, if it is stainless steel",
+            "After a quick rinse",
+            "Never without the approved cleaning — use dedicated tools"
+          ],
+          "options_ar": [
+            "نعم، إذا كانت من الستانلس",
+            "بعد شطفة سريعة",
+            "لا، دون التنظيف المعتمد — استخدم أدوات مخصصة"
+          ],
+          "correct": 2
+        },
+        {
+          "difficulty": "Hard",
+          "q_en": "Gelatine is in an ingredient list. What is required before use?",
+          "q_ar": "يوجد جيلاتين في قائمة المكونات. ما المطلوب قبل الاستخدام؟",
+          "options_en": [
+            "A halal certificate proving a halal source",
+            "Only a COA",
+            "Nothing, gelatine is always halal"
+          ],
+          "options_ar": [
+            "شهادة حلال تثبت أن المصدر حلال",
+            "شهادة تحليل COA فقط",
+            "لا شيء، الجيلاتين حلال دائماً"
+          ],
+          "correct": 0
+        },
+        {
+          "difficulty": "Hard",
+          "q_en": "If stunning is used, which condition is essential?",
+          "q_ar": "إذا استُخدم التدويخ، ما الشرط الأساسي؟",
+          "options_en": [
+            "The animal may die from the stunning",
+            "The animal must still be alive at slaughter",
+            "Stunning replaces the cut"
+          ],
+          "options_ar": [
+            "لا مانع أن يموت الحيوان من التدويخ",
+            "يجب أن يكون الحيوان حياً لحظة الذبح",
+            "التدويخ يغني عن القطع"
+          ],
+          "correct": 1
+        },
+        {
+          "difficulty": "Hard",
+          "q_en": "A halal certificate in the file has expired but the product looks fine. Correct action:",
+          "q_ar": "شهادة الحلال في الملف منتهية لكن المنتج يبدو سليماً. الإجراء الصحيح:",
+          "options_en": [
+            "Change the date on the copy",
+            "Sell it, the product is the same",
+            "Hold the stock and get a valid certificate from the supplier"
+          ],
+          "options_ar": [
+            "غيّر التاريخ على النسخة",
+            "بيعه، فالمنتج نفسه",
+            "احجز البضاعة واطلب شهادة سارية من المورد"
+          ],
+          "correct": 2
+        },
+        {
+          "difficulty": "Hard",
+          "q_en": "Non-halal material touched a halal mincer. What happens to the mincer?",
+          "q_ar": "لامست مادة غير حلال مفرمة الحلال. ماذا يحدث للمفرمة؟",
+          "options_en": [
+            "Isolate it; clean by the procedure approved by the certifying body before reuse",
+            "Use it only for chicken",
+            "Normal cleaning and continue"
+          ],
+          "options_ar": [
+            "تُعزل وتُنظف وفق الإجراء المعتمد من جهة الإصدار قبل إعادة استخدامها",
+            "تُستخدم للدجاج فقط",
+            "تنظيف عادي ومتابعة العمل"
+          ],
+          "correct": 0
+        },
+        {
+          "difficulty": "Hard",
+          "q_en": "Which record proves the halal status of a product on the shelf?",
+          "q_ar": "ما السجل الذي يثبت أن منتجاً على الرف حلال؟",
+          "options_en": [
+            "The storage temperature log",
+            "Traceability to the supplier, slaughterhouse and its valid Halal certificate",
+            "The sales invoice only"
+          ],
+          "options_ar": [
+            "سجل حرارة التخزين",
+            "التتبع إلى المورد والمسلخ وشهادة الحلال السارية",
+            "فاتورة البيع فقط"
+          ],
+          "correct": 1
+        }
+      ]
+    }
+  ],
+  "references": [
+    {
+      "title": "Halal Awareness — Reference",
+      "module": "Halal Awareness",
+      "refType": "Document",
+      "url": "",
+      "description": "A) What Halal Means — Halal = permitted; Haram = forbidden; Mashbooh = doubtful (treat as NOT halal until cleared).",
+      "content": "A) What Halal Means — Halal = permitted; Haram = forbidden; Mashbooh = doubtful (treat as NOT halal until cleared).\n   Halal is not only the slaughter: it covers the animal, the ingredients, the equipment, storage, transport and the label.\n   Tayyib: the food must also be safe, clean and wholesome — a halal product that is unsafe is not acceptable.\n   أ) معنى الحلال — الحلال = المباح؛ الحرام = الممنوع؛ المشتبه به = غير واضح الحكم (يُعامل كغير حلال حتى يتم التأكد).\n   الحلال لا يقتصر على الذبح، بل يشمل الحيوان والمكونات والمعدات والتخزين والنقل والملصق.\n   الطيّب: يجب أن يكون الغذاء أيضاً آمناً ونظيفاً وسليماً — المنتج الحلال غير الآمن غير مقبول.\nB) UAE Standards & Certification — The company follows the UAE Halal system.\n   UAE.S 2055-1: general requirements for Halal food. UAE.S 993: animal slaughtering requirements according to Islamic rules.\n   Halal certificates must come from a certification body approved in the UAE. The Halal mark may appear only on certified products.\n   ب) المواصفات الإماراتية والشهادات — تلتزم الشركة بنظام الحلال في دولة الإمارات.\n   UAE.S 2055-1: المتطلبات العامة للأغذية الحلال. UAE.S 993: متطلبات ذبح الحيوانات وفق الشريعة الإسلامية.\n   يجب أن تصدر شهادة الحلال عن جهة إصدار معتمدة في الدولة، ولا توضع علامة الحلال إلا على المنتجات المعتمدة.\nC) Slaughter Requirements — Every point is mandatory.\n   Slaughterman: adult, sane Muslim, trained. Animal: halal species, alive and healthy at the moment of slaughter.\n   Tasmiyah: say \"Bismillah, Allahu Akbar\" at each animal. Use a very sharp knife; one swift cut without lifting the knife.\n   Cut the trachea, the oesophagus and both jugular veins / carotid arteries; allow complete bleeding before further processing.\n   ج) متطلبات الذبح — جميع النقاط إلزامية.\n   الذابح: مسلم بالغ عاقل ومدرّب. الحيوان: من الأنواع المباحة، حيّ وسليم لحظة الذبح.\n   التسمية: قول «بسم الله، الله أكبر» عند كل ذبيحة. سكين حادة جداً، وقطع واحد سريع دون رفع السكين.\n   قطع الحلقوم والمريء والودجين، وترك الدم ينزف بالكامل قبل أي تجهيز.\nD) Animal Welfare — Respect for the animal is part of Halal.\n   Water and rest before slaughter. Gentle handling, no beating or dragging.\n   Never sharpen the knife in front of the animal; an animal must not see another being slaughtered.\n   Stunning only if permitted by the standard and the certifying body, and the animal must still be alive at slaughter.\n   د) الرفق بالحيوان — احترام الحيوان جزء من الحلال.\n   توفير الماء والراحة قبل الذبح، والتعامل بلطف، ويُمنع الضرب أو السحب.\n   يُمنع حدّ السكين أمام الحيوان، ولا يجوز أن يرى الحيوان غيره وهو يُذبح.\n   لا يُستخدم التدويخ إلا إذا سمحت به المواصفة وجهة الإصدار، ويجب أن يبقى الحيوان حياً لحظة الذبح.\nE) Receiving Meat & Products — No certificate, no entry.\n   Every consignment: valid Halal certificate + health certificate; check plant name, product, batch and dates match the delivery.\n   Check the Halal mark on cartons and labels. Expired, missing or mismatched certificate = HOLD and inform QA.\n   هـ) استلام اللحوم والمنتجات — لا دخول بدون شهادة.\n   لكل شحنة: شهادة حلال سارية + شهادة صحية، مع التأكد من مطابقة اسم المسلخ والمنتج والدفعة والتواريخ للشحنة.\n   افحص علامة الحلال على الكراتين والملصقات. الشهادة المنتهية أو المفقودة أو غير المطابقة = حجز الشحنة وإبلاغ الجودة.\nF) Segregation — Halal must never touch non-halal.\n   No pork, pork products or non-halal meat in production or storage areas.\n   Dedicated knives, boards, containers and machines for halal products. Separate, labelled storage if any non-certified item exists.\n   و) الفصل — يجب ألا يلامس الحلال غير الحلال أبداً.\n   يُمنع وجود لحم الخنزير أو منتجاته أو أي لحم غير حلال في مناطق الإنتاج والتخزين.\n   سكاكين وألواح وحاويات وآلات مخصصة للمنتج الحلال، وتخزين منفصل ومُعلَّم لأي مادة غير معتمدة.\nG) Ingredients & Additives — Check what is inside.\n   Gelatine, enzymes, emulsifiers and flavours can come from non-halal sources; each needs a halal certificate or approval.\n   Alcohol used as an ingredient is not allowed. Casings must be from halal animals or approved collagen/cellulose.\n   Only use ingredients on the approved supplier list.\n   ز) المكونات والإضافات — اعرف مكوّنات المنتج.\n   قد يكون مصدر الجيلاتين والإنزيمات والمستحلبات والنكهات غير حلال، وكلٌّ منها يحتاج شهادة حلال أو موافقة.\n   يُمنع استخدام الكحول كمكوّن، ويجب أن تكون الأغلفة من حيوان حلال أو من كولاجين/سليلوز معتمد.\n   استخدم فقط المكونات الموجودة في قائمة الموردين المعتمدين.\nH) Cleaning After Contamination — Follow the written procedure.\n   If non-halal material touches halal equipment: stop, isolate the equipment and the product, inform QA.\n   The equipment is cleaned by the procedure approved by the certifying body before it is used again; the affected product is not sold as halal.\n   ح) التنظيف بعد التلوث — اتبع الإجراء المكتوب.\n   إذا لامست مادة غير حلال معدات الحلال: أوقف العمل، واعزل المعدات والمنتج، وأبلغ الجودة.\n   تُنظَّف المعدات وفق الإجراء المعتمد من جهة الإصدار قبل إعادة استخدامها، ولا يُباع المنتج المتأثر على أنه حلال.\nI) Labelling & Traceability — The label is a promise.\n   Halal logo only on certified products. Each product traceable to the supplier, slaughterhouse and Halal certificate.\n   Keep certificate copies on file and track their expiry dates.\n   ط) الملصقات والتتبع — الملصق وعدٌ للعميل.\n   لا يوضع شعار الحلال إلا على المنتجات المعتمدة، ويجب تتبّع كل منتج إلى مورده ومسلخه وشهادة الحلال الخاصة به.\n   احتفظ بنسخ الشهادات وتابع تواريخ انتهائها.\nJ) Staff Responsibilities — Everyone protects Halal integrity.\n   Do not bring outside or non-halal food into production areas.\n   Report any doubt immediately to the supervisor or QA — never guess.\n   ي) مسؤوليات الموظفين — كل موظف مسؤول عن سلامة الحلال.\n   يُمنع إدخال طعام من الخارج أو طعام غير حلال إلى مناطق الإنتاج.\n   أبلغ المشرف أو الجودة فوراً عن أي شك — لا تخمّن أبداً.\nK) Doubtful Product (Mashbooh) — Hold first, decide later.\n   Label it \"ON HOLD\", keep it apart, inform QA and record a non-conformance (NCR).\n   It is released only after QA confirms it is halal; otherwise it is rejected or returned.\n   ك) المنتج المشتبه به — احجز أولاً ثم يُتخذ القرار.\n   ضع عليه ملصق «محجوز»، وافصله، وأبلغ الجودة، وسجّل حالة عدم مطابقة (NCR).\n   لا يُفرج عنه إلا بعد تأكيد الجودة أنه حلال، وإلا يُرفض أو يُعاد.\nL) Audits & Records — Proof that we comply.\n   Internal Halal audits, audits by the certifying body, and records of certificates, suppliers, training and NCRs.\n   Records must be complete and available on request.\n   ل) التدقيق والسجلات — الدليل على التزامنا.\n   تدقيق حلال داخلي، وتدقيق من جهة الإصدار، وسجلات للشهادات والموردين والتدريب وحالات عدم المطابقة.\n   يجب أن تكون السجلات كاملة ومتاحة عند الطلب.",
+      "tags": [],
+      "isBuiltIn": false,
+      "isMain": true,
+      "addedAt": "2026-11-29"
+    }
+  ]
+}
