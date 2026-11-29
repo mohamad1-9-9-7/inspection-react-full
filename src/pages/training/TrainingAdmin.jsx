@@ -245,7 +245,7 @@ const REF_ICONS = { Link: "🔗", PDF: "📄", Video: "🎬", SOP: "📘", Polic
 const CSS = `
 #root .ta{min-height:100vh;background:linear-gradient(180deg,#f5f9ff 0%,#eef5ff 100%);color:#1e293b;font-family:Cairo,system-ui,-apple-system,"Segoe UI",sans-serif;padding:18px clamp(12px,2.4vw,28px) 40px;box-sizing:border-box}
 #root .ta *{box-sizing:border-box}
-#root .ta .ta-shell{max-width:1240px;margin:0 auto;display:grid;gap:16px}
+#root .ta .ta-shell{width:100%;display:grid;gap:16px}
 #root .ta .ta-h1{font-size:calc(22px * var(--app-fs,1)) !important;font-weight:900;color:#0f172a;margin:0}
 #root .ta .ta-h2{font-size:calc(16px * var(--app-fs,1)) !important;font-weight:900;color:#0f172a;margin:0}
 #root .ta .ta-sm{font-size:calc(12px * var(--app-fs,1)) !important}
