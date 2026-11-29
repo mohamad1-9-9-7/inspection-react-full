@@ -103,19 +103,81 @@ export const MODULES_AR_SHORT = {
   "Quality System Usage": "نظام الجودة",
 };
 
+/* ===================== Training config registry =====================
+   Training Admin keeps ONE `training_config` record:
+     { modules: [key…], hidden: [key…], meta: { [key]: {
+         labelEn, labelAr, icon, color, description,
+         passMark, quizSize, shuffle, validityMonths } } }
+   The module KEY never changes once created: sessions and question banks are
+   stored under it, so "renaming" only edits labelEn / labelAr.
+   Pages that load the record call registerTrainingConfig(payload) so names,
+   pass marks and certificate validity follow the admin everywhere. */
+export const MODULE_DEFAULTS = { passMark: PASS_MARK, quizSize: 0, shuffle: false, validityMonths: 12 };
+
+let TRAINING_CFG = { meta: {}, hidden: [] };
+
+export function registerTrainingConfig(payload) {
+  const p = payload && typeof payload === "object" ? payload : {};
+  TRAINING_CFG = {
+    meta: p.meta && typeof p.meta === "object" ? p.meta : {},
+    hidden: Array.isArray(p.hidden) ? p.hidden : [],
+  };
+}
+
+/** Saved modules first (admin order), then any built-in module not deleted. */
+export function resolveModuleList(payload, canonical = []) {
+  const p = payload && typeof payload === "object" ? payload : {};
+  const hidden = new Set(Array.isArray(p.hidden) ? p.hidden : []);
+  const saved = Array.isArray(p.modules) ? p.modules : [];
+  const out = [];
+  for (const m of [...saved, ...canonical]) {
+    const k = String(m || "").trim();
+    if (k && !hidden.has(k) && !out.includes(k)) out.push(k);
+  }
+  return out;
+}
+
+function clampNum(v, min, max, dflt) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return dflt;
+  return Math.min(max, Math.max(min, Math.round(n)));
+}
+
+/** Effective quiz/certificate settings for one module. */
+export function getModuleSettings(name) {
+  const m = TRAINING_CFG.meta[String(name || "").trim()] || {};
+  return {
+    passMark: clampNum(m.passMark, 1, 100, MODULE_DEFAULTS.passMark),
+    quizSize: clampNum(m.quizSize, 0, 100, MODULE_DEFAULTS.quizSize),
+    shuffle: typeof m.shuffle === "boolean" ? m.shuffle : MODULE_DEFAULTS.shuffle,
+    validityMonths: clampNum(m.validityMonths, 1, 120, MODULE_DEFAULTS.validityMonths),
+  };
+}
+
+/** Training date + the module's certificate validity → "YYYY-MM-DD". */
+export function certExpiryFor(dateStr, moduleName) {
+  if (!dateStr) return "";
+  const d = new Date(dateStr);
+  if (Number.isNaN(d.getTime())) return "";
+  d.setMonth(d.getMonth() + getModuleSettings(moduleName).validityMonths);
+  return d.toISOString().split("T")[0];
+}
+
 /** Returns module name in the requested language. Falls back to English. */
 export function getModuleName(name, lang = "en") {
   if (!name) return "";
   const l = lang === "ar" || lang === "AR" ? "ar" : "en";
-  if (l === "ar") return MODULES_AR[name] || name;
-  return name;
+  const meta = TRAINING_CFG.meta[name] || {};
+  if (l === "ar") return String(meta.labelAr || "").trim() || MODULES_AR[name] || String(meta.labelEn || "").trim() || name;
+  return String(meta.labelEn || "").trim() || name;
 }
 
 export function getModuleNameShort(name, lang = "en") {
   if (!name) return "";
   const l = lang === "ar" || lang === "AR" ? "ar" : "en";
-  if (l === "ar") return MODULES_AR_SHORT[name] || MODULES_AR[name] || name;
-  return name;
+  const meta = TRAINING_CFG.meta[name] || {};
+  if (l === "ar") return String(meta.labelAr || "").trim() || MODULES_AR_SHORT[name] || MODULES_AR[name] || name;
+  return String(meta.labelEn || "").trim() || name;
 }
 
 /* ===================== ✅ PUBLIC ORIGIN (Netlify/Vite/CRA) ===================== */

@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { FiArrowLeft, FiBookOpen, FiSave } from "react-icons/fi";
 import logo from "../../assets/almawashi-logo.jpg";
 import TrainingReferenceModal, { MODULE_DETAILS_BI } from './TrainingReferenceModal';
-import { QUIZ_BANK } from './TrainingSessionsList.helpers';
+import { QUIZ_BANK, registerTrainingConfig, resolveModuleList, getModuleName } from './TrainingSessionsList.helpers';
 
 /* ===================== API base ===================== */
 const API_ROOT_DEFAULT = "https://inspection-server-4nvj.onrender.com";
@@ -243,7 +243,9 @@ async function loadAdminTrainingConfig() {
   ]);
 
   const config = normalizeReports(configData)[0]?.payload || {};
-  const modules = uniqueStrings([...(config.modules || []), ...MODULES]);
+  registerTrainingConfig(config);
+  // Saved order + new built-ins, minus the ones deleted in Training Admin
+  const modules = resolveModuleList(config, MODULES);
 
   const questionBank = {};
   // Rows arrive newest-first; keep the NEWEST record per module so that any
@@ -730,7 +732,7 @@ export default function TrainingSessionCreate() {
                   }}
                   style={inputSt}
                 >
-                  {availableModules.map(m => <option key={m} value={m}>{m}</option>)}
+                  {availableModules.map(m => <option key={m} value={m}>{getModuleName(m, "en")}</option>)}
                 </select>
               ) : (
                 <input

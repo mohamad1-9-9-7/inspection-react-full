@@ -9,7 +9,6 @@ import { exportNodeToPdf, safeFileName, pdfStageStyle } from "../../utils/nodeTo
 import {
   REPORTS_URL,
   TYPE,
-  PASS_MARK,
   QUIZ_BANK,
   fetchJson,
   updateReportOnServer,
@@ -30,6 +29,9 @@ import {
   PUBLIC_ORIGIN, // ✅ NEW
   useGlobalLang, // ✅ unified language hook
   getModuleName, // ✅ AR/EN module name helper
+  registerTrainingConfig,
+  getModuleSettings,
+  certExpiryFor,
 } from "./TrainingSessionsList.helpers";
 import { getPublicOrigin } from "../../config/publicOrigin";
 import { uploadImageToServer } from "../monitor/branches/shipment_recc/qcsRawApi";
@@ -147,6 +149,30 @@ function pickLevelQuestions(all, level, count = 5) {
     }
   }
   return chosen;
+}
+
+/* Stable shuffle: the same session always gets the same order, so the in-app
+   quiz, the stored trainee-link quiz and the scoring all agree. */
+function seededShuffle(arr, seedStr) {
+  let h = 2166136261;
+  for (const ch of String(seedStr || "")) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
+  const rnd = () => { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; return ((h >>> 0) % 100000) / 100000; };
+  const out = [...arr];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+/* Admin settings → the questions one session actually uses. */
+function questionsForSession(all, moduleName, level, seed) {
+  const cfg = getModuleSettings(moduleName);
+  let arr = Array.isArray(all) ? all : [];
+  if (cfg.shuffle) arr = seededShuffle(arr, `${seed}|${moduleName}`);
+  arr = pickLevelQuestions(arr, level, cfg.quizSize || 5);
+  if (cfg.quizSize > 0 && arr.length > cfg.quizSize) arr = arr.slice(0, cfg.quizSize);
+  return arr;
 }
 
 /* ===================== ✅ NEW: dedupe participants (EmployeeId first, then name) ===================== */
@@ -422,13 +448,8 @@ function CertificateCard({ participant, session, moduleName, branch, date, condu
   const qTotal   = answers.length;
   const qCorrect = answers.filter(a => a && a.chosen === a.correct).length;
 
-  // Expiry = training date + 1 year
-  const expiryDate = (() => {
-    if (!date) return '';
-    const d = new Date(date);
-    d.setFullYear(d.getFullYear() + 1);
-    return d.toISOString().split('T')[0];
-  })();
+  // Expiry = training date + the module's certificate validity (Training Admin)
+  const expiryDate = certExpiryFor(date, moduleName);
   const daysLeft = expiryDate
     ? Math.ceil((new Date(expiryDate) - new Date()) / 86400000)
     : null;
@@ -940,6 +961,7 @@ export default function TrainingSessionsList() {
   const [info, setInfo] = useState("");
   // ✅ Live question bank fetched from DB (training_questions records from admin)
   const [liveQuizBank, setLiveQuizBank] = useState({});
+  const [cfgVersion, setCfgVersion] = useState(0); // bumps when training_config loads
 
   // ✅ Smart filter / sort tools
   const [sortBy, setSortBy] = useState("newest");
@@ -993,6 +1015,7 @@ export default function TrainingSessionsList() {
   const [detailOpen, setDetailOpen] = useState(() => ({}));
 
   const moduleName = selected ? safeModule(selected) : "";
+  const selectedId = selected ? String(getId(selected) || "") : "";
   // ✅ Level (difficulty) this session targets — "" means all levels
   const sessionLevel = selected ? String(selected?.payload?.level || "").trim() : "";
 
@@ -1004,9 +1027,10 @@ export default function TrainingSessionsList() {
     // correctly use the built-in QUIZ_BANK.
     const live = lookupBank(liveQuizBank, moduleName);
     const all = live.length ? live : lookupBank(QUIZ_BANK, moduleName);
-    // ✅ If the session targets a level, return that level's 5 questions
-    return pickLevelQuestions(all, sessionLevel, 5);
-  }, [moduleName, liveQuizBank, sessionLevel]);
+    // ✅ Level, quiz size and shuffle all come from the module's admin card
+    return questionsForSession(all, moduleName, sessionLevel, selectedId);
+  }, [moduleName, liveQuizBank, sessionLevel, cfgVersion, selectedId]);
+  const passMark = useMemo(() => getModuleSettings(moduleName).passMark, [moduleName, cfgVersion]);
 
   const sessionStats = useMemo(() => {
     if (!selected) return null;
@@ -1043,10 +1067,14 @@ export default function TrainingSessionsList() {
     setInfo("");
     try {
       // ✅ Fetch sessions AND the admin's question bank in parallel
-      const [data, qData] = await Promise.all([
+      const [data, qData, cfgData] = await Promise.all([
         fetchJson(`${REPORTS_URL}?type=${encodeURIComponent(TYPE)}`),
         fetchJson(`${REPORTS_URL}?type=training_questions`).catch(() => []),
+        fetchJson(`${REPORTS_URL}?type=training_config`).catch(() => []),
       ]);
+      // Names, pass marks, quiz size and certificate validity set in Training Admin
+      registerTrainingConfig(normalizeToArray(cfgData)[0]?.payload);
+      setCfgVersion((v) => v + 1);
 
       // Build live question bank map: { [moduleName]: questions[] }
       const qArr = normalizeToArray(qData);
@@ -1408,7 +1436,7 @@ export default function TrainingSessionsList() {
           alert(`No question bank for this module yet.\nCannot generate trainee link.${hint}`);
           return null; // ← null = already alerted, callers should NOT add another alert
         }
-        nextPayload.quiz = buildQuizFromBank(moduleName, questions, PASS_MARK, sessionLevel);
+        nextPayload.quiz = buildQuizFromBank(moduleName, questions, passMark, sessionLevel);
       }
 
       const finalToken = existingToken || nextPayload.quizToken;
@@ -1643,12 +1671,12 @@ export default function TrainingSessionsList() {
       if (quizAnswers[i] === questions[i].correct) correctCount++;
     }
     const score = Math.round((correctCount / questions.length) * 100);
-    const result = score >= PASS_MARK ? "PASS" : "FAIL";
+    const result = score >= passMark ? "PASS" : "FAIL";
 
     const attemptSnapshot = {
       module: moduleName || "",
       submittedAt: new Date().toISOString(),
-      passMark: PASS_MARK,
+      passMark,
       score,
       result,
       answers: questions.map((qq, i) => ({
@@ -1957,8 +1985,9 @@ export default function TrainingSessionsList() {
     for (const r of rows) {
       const d = safeDate(r);
       if (!d) continue;
-      const expiry = new Date(d);
-      expiry.setFullYear(expiry.getFullYear() + 1);
+      const expiryStr = certExpiryFor(d, safeModule(r));
+      if (!expiryStr) continue;
+      const expiry = new Date(expiryStr);
       const daysLeft = Math.ceil((expiry - today) / 86400000);
       if (daysLeft > 90) continue; // only show within 90 days
       const parts = normalizeToArray(r.payload?.participants || r.participants || []);
@@ -3325,7 +3354,7 @@ export default function TrainingSessionsList() {
               >
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
                   <Badge text={`Questions: ${questions.length}`} tone="blue" />
-                  <Badge text={`Pass Mark: ${PASS_MARK}%`} tone="green" />
+                  <Badge text={`Pass Mark: ${passMark}%`} tone="green" />
                 </div>
 
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -3670,7 +3699,7 @@ export default function TrainingSessionsList() {
         >
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <Badge text={`Questions: ${questions.length}`} tone="blue" />
-            <Badge text={`Pass Mark: ${PASS_MARK}%`} tone="green" />
+            <Badge text={`Pass Mark: ${passMark}%`} tone="green" />
           </div>
 
           <div style={{ display: "flex", gap: 8 }}>
@@ -4038,7 +4067,7 @@ export default function TrainingSessionsList() {
               </tr>
               <tr>
                 <td style={ATT.metaKey}>Pass mark</td>
-                <td style={ATT.metaVal}>{PASS_MARK}%</td>
+                <td style={ATT.metaVal}>{passMark}%</td>
                 <td style={ATT.metaKey}>Trainees</td>
                 <td style={ATT.metaVal}>{namedParticipants(selected, participants).length}</td>
               </tr>

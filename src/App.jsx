@@ -16,7 +16,7 @@ import { branchIdFromPath } from "./config/branches";
 import { getSecuritySettings, isDeleteAllowedForBranch, refreshSecuritySettings } from "./pages/settings/SecurityControlsTab";
 import { clearAppSession } from "./utils/authFetch";
 import { isSubscriptionExpired, refreshSubscriptionCache } from "./utils/subscriptionLock";
-import { hasSection, branchAllowed } from "./utils/perms";
+import { hasSection, branchAllowed, can } from "./utils/perms";
 import { isItemAllowed } from "./utils/sectionItems";
 import { useInventoryOfficer } from "./pages/workforce/workforceAccess";
 
@@ -721,6 +721,16 @@ function AdminRoute({ branch, children }) {
   return <SectionRoute section="admin" branch={branch}>{children}</SectionRoute>;
 }
 
+/* Training Admin rewrites the question banks, pass marks and certificate
+   rules every session uses — viewing training is not enough to open it. */
+function TrainingAdminRoute({ children }) {
+  return (
+    <ProtectedRoute>
+      {can("internalTraining", "edit") ? children : <Navigate to="/training" replace />}
+    </ProtectedRoute>
+  );
+}
+
 // ⏳ مؤشر تحميل فوري لصفحات الفروع الثقيلة
 // مع v7_startTransition يبقى React على الصفحة القديمة حتى يكتمل تحميل chunk الفرع،
 // فيبدو أن الضغط على الفرع "علّق". حدود Suspense جديدة لكل مسار تُظهر اللودر فوراً.
@@ -1199,9 +1209,9 @@ export default function App() {
         <Route
           path="/training/admin"
           element={
-            <ProtectedRoute>
+            <TrainingAdminRoute>
               <TrainingAdmin />
-            </ProtectedRoute>
+            </TrainingAdminRoute>
           }
         />
 

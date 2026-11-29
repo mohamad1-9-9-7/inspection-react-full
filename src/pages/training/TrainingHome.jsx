@@ -14,6 +14,7 @@ import {
 import logo from "../../assets/almawashi-logo.jpg";
 import { useGlobalLang } from "./TrainingSessionsList.helpers";
 import { hideSectionLangToggle } from "../../utils/appLang";
+import { can } from "../../utils/perms";
 
 const cards = [
   {
@@ -84,9 +85,11 @@ export default function TrainingHome() {
   const displayName = currentUser.displayName || currentUser.username || "User";
 
   const filtered = useMemo(() => {
+    // Training Admin needs edit rights — same rule as its route in App.jsx
+    const visible = cards.filter((item) => item.to !== "/training/admin" || can("internalTraining", "edit"));
     const q = query.trim().toLowerCase();
-    if (!q) return cards;
-    return cards.filter((item) =>
+    if (!q) return visible;
+    return visible.filter((item) =>
       `${item.label} ${item.ar} ${item.desc}`.toLowerCase().includes(q)
     );
   }, [query]);
