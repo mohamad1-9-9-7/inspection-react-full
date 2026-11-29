@@ -7,10 +7,10 @@ import {
   safeDate, safeBranch, safeModule, normalizeToArray,
   useGlobalLang, getModuleNameShort, getModuleName,
 } from './TrainingSessionsList.helpers';
-import { MODULE_DETAILS_BI } from './TrainingReferenceModal';
+import { loadTrainingCatalog, catalogModules } from './trainingCatalog';
 
-/* ─── All 16 required modules (order determines column order) ─── */
-const ALL_MODULES = Object.keys(MODULE_DETAILS_BI).filter(k => k !== '__DEFAULT__');
+/* Required modules = the trainings in Training Admin (its order = column
+   order). Comes from the server via trainingCatalog — not a code list. */
 
 /* short label for chips / headers (uses helper for AR + EN) */
 const shortLabel = (m, lang = 'en') => {
@@ -34,7 +34,7 @@ const shortLabel = (m, lang = 'en') => {
     'TESTO OIL — Oil Quality Test':   'TESTO Oil',
     'Quality System Usage':           'QMS',
   };
-  return map[m] || m.split(' ')[0];
+  return map[m] || getModuleNameShort(m, 'en');
 };
 
 function scoreColor(score) {
@@ -46,7 +46,7 @@ function scoreColor(score) {
 }
 
 /* ─── Build employee map from all rows ─── */
-function buildEmployeeMap(rows) {
+function buildEmployeeMap(rows, ALL_MODULES) {
   const map = new Map();
 
   for (const r of rows) {
@@ -114,18 +114,22 @@ export default function TrainingGapAnalysis() {
   const [search, setSearch]   = useState('');
   const [view, setView]       = useState('summary'); // 'summary' | 'matrix'
   const [expandedKey, setExpanded] = useState(null);
+  const [allModules, setAllModules] = useState(() => catalogModules());
+  const ALL_MODULES = allModules;
 
   /* fetch all training sessions — must use normalizeToArray like the main list page */
   useEffect(() => {
     setLoading(true);
-    fetchJson(`${REPORTS_URL}?type=${encodeURIComponent(TYPE)}`)
-      .then(data => setRows(normalizeToArray(data)))
+    Promise.all([
+      fetchJson(`${REPORTS_URL}?type=${encodeURIComponent(TYPE)}`).then(data => setRows(normalizeToArray(data))),
+      loadTrainingCatalog().then(() => setAllModules(catalogModules())),
+    ])
       .catch(() => {})
       .finally(() => setLoading(false));
   }, []);
 
   /* build employee list */
-  const employees = useMemo(() => buildEmployeeMap(rows), [rows]);
+  const employees = useMemo(() => buildEmployeeMap(rows, allModules), [rows, allModules]);
 
   /* branches for filter */
   const branches = useMemo(() => {
@@ -155,7 +159,7 @@ export default function TrainingGapAnalysis() {
     const avgDone = Math.round(filtered.reduce((s, e) => s + e.done, 0) / filtered.length);
     const coverage = Math.round(full / filtered.length * 100);
     return { total: filtered.length, full, avgDone, coverage };
-  }, [filtered]);
+  }, [filtered, ALL_MODULES]);
 
   /* ── Render ── */
   return (

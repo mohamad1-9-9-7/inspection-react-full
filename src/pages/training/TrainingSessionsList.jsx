@@ -9,7 +9,6 @@ import { exportNodeToPdf, safeFileName, pdfStageStyle } from "../../utils/nodeTo
 import {
   REPORTS_URL,
   TYPE,
-  QUIZ_BANK,
   fetchJson,
   updateReportOnServer,
   deleteReportOnServer,
@@ -29,11 +28,11 @@ import {
   PUBLIC_ORIGIN, // ✅ NEW
   useGlobalLang, // ✅ unified language hook
   getModuleName, // ✅ AR/EN module name helper
-  registerTrainingConfig,
   getModuleSettings,
   certExpiryFor,
 } from "./TrainingSessionsList.helpers";
 import { getPublicOrigin } from "../../config/publicOrigin";
+import { loadTrainingCatalog, catalogBankMap, catalogContent, catalogModules } from "./trainingCatalog";
 import { uploadImageToServer } from "../monitor/branches/shipment_recc/qcsRawApi";
 
 /* ===================== ✅ Participant images (Cloudinary, max 2/each) ===================== */
@@ -319,9 +318,7 @@ function missingEmployeeIdParticipants(r, overrideList) {
 function hasAnyQuestionSource(r, bank) {
   if (hasQuiz(r?.payload)) return true;
   const moduleName = safeModule(r);
-  const live = lookupBank(bank, moduleName);
-  if (live.length) return true;
-  return lookupBank(QUIZ_BANK, moduleName).length > 0;
+  return lookupBank(bank, moduleName).length > 0;
 }
 
 function dataQualityIssuesForSession(r, bank, participantOverride) {
@@ -365,7 +362,8 @@ function issueTone(issue) {
 }
 
 /* ===================== Constants ===================== */
-const TOTAL_MODULES = Object.keys(MODULE_DETAILS_BI).filter((k) => k !== '__DEFAULT__').length; // مشتق من المرجع حتى لا يتخلّف عن عدد الوحدات
+// Number of trainings = the catalog's list (Training Admin), never a code count
+const totalModules = () => Math.max(1, catalogModules().length);
 // Default QA signatory (same as the training record's "Approved By" in TrainingSessionCreate)
 const DEFAULT_QA_MANAGER = "Hussam O.Sarhan";
 const TRAINING_DOC_NO = "FS-QM/REC/TR/1";
@@ -431,7 +429,7 @@ function CertificateCard({ participant, session, moduleName, branch, date, condu
   // ── Key training points (A–L) — from the session's own details, else the module reference
   const detailsText =
     String(session?.payload?.details || '').trim() ||
-    MODULE_DETAILS_BI[moduleName] ||
+    catalogContent(moduleName) ||
     MODULE_DETAILS_BI.__DEFAULT__ ||
     '';
   const headline = (s) => {
@@ -1021,12 +1019,9 @@ export default function TrainingSessionsList() {
 
   const questions = useMemo(() => {
     if (!moduleName) return [];
-    // ✅ DB questions (from admin) take priority; hardcoded bank is the fallback.
-    // IMPORTANT: lookupBank returns [] (truthy) when empty, so `a || b` never
-    // fell through to the fallback — check .length explicitly so HACCP & others
-    // correctly use the built-in QUIZ_BANK.
-    const live = lookupBank(liveQuizBank, moduleName);
-    const all = live.length ? live : lookupBank(QUIZ_BANK, moduleName);
+    // The catalog bank (trainingCatalog.js) — server questions only once the
+    // built-ins are converted to data.
+    const all = lookupBank(liveQuizBank, moduleName);
     // ✅ Level, quiz size and shuffle all come from the module's admin card
     return questionsForSession(all, moduleName, sessionLevel, selectedId);
   }, [moduleName, liveQuizBank, sessionLevel, cfgVersion, selectedId]);
@@ -1066,29 +1061,14 @@ export default function TrainingSessionsList() {
     setLoading(true);
     setInfo("");
     try {
-      // ✅ Fetch sessions AND the admin's question bank in parallel
-      const [data, qData, cfgData] = await Promise.all([
+      // ✅ Sessions + the training catalog (names, rules, questions, content —
+      // everything Training Admin saves) in parallel
+      const [data] = await Promise.all([
         fetchJson(`${REPORTS_URL}?type=${encodeURIComponent(TYPE)}`),
-        fetchJson(`${REPORTS_URL}?type=training_questions`).catch(() => []),
-        fetchJson(`${REPORTS_URL}?type=training_config`).catch(() => []),
+        loadTrainingCatalog({ force: true }).catch((e) => console.warn("training catalog", e)),
       ]);
-      // Names, pass marks, quiz size and certificate validity set in Training Admin
-      registerTrainingConfig(normalizeToArray(cfgData)[0]?.payload);
       setCfgVersion((v) => v + 1);
-
-      // Build live question bank map: { [moduleName]: questions[] }
-      const qArr = normalizeToArray(qData);
-      const bankMap = {};
-      // Rows arrive newest-first. If duplicate records exist for a module,
-      // keep the NEWEST one (skip once set) so freshly added questions win.
-      qArr.forEach((rec) => {
-        const mod = rec?.payload?.module;
-        const qs = rec?.payload?.questions;
-        if (mod && Array.isArray(qs) && qs.length > 0 && !bankMap[mod]) {
-          bankMap[mod] = qs;
-        }
-      });
-      setLiveQuizBank(bankMap);
+      setLiveQuizBank(catalogBankMap());
 
       const arr = normalizeToArray(data).slice().sort(sortByNewest);
       setRows(arr);
@@ -1971,7 +1951,7 @@ export default function TrainingSessionsList() {
       if (d && (!b.lastDate || d > b.lastDate)) b.lastDate = d;
     }
     return Object.entries(map).map(([branch, data]) => {
-      const coverage = Math.round((data.modules.size / TOTAL_MODULES) * 100);
+      const coverage = Math.round((data.modules.size / totalModules()) * 100);
       const passRate  = data.total > 0 ? Math.round((data.pass / data.total) * 100) : 0;
       const score     = Math.round((coverage + passRate) / 2);
       return { branch, coverage, passRate, score, modules: data.modules.size, sessions: data.sessions, lastDate: data.lastDate };
@@ -2190,7 +2170,7 @@ export default function TrainingSessionsList() {
         {complianceOpen && (
           <div style={{ padding:'4px 14px 16px', borderTop:'1px solid #f1f5f9' }}>
             <div style={{ fontSize:10, color:'#64748b', marginBottom:10, padding:'0 4px' }}>
-              Score = (Modules Covered / {TOTAL_MODULES} total × 50%) + (Pass Rate × 50%)
+              Score = (Modules Covered / {totalModules()} total × 50%) + (Pass Rate × 50%)
             </div>
             <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fill, minmax(210px, 1fr))', gap:10 }}>
               {branchCompliance.length === 0 ? (
@@ -2228,7 +2208,7 @@ export default function TrainingSessionsList() {
                     {/* Coverage bar */}
                     <div style={{ marginBottom:6 }}>
                       <div style={{ display:'flex', justifyContent:'space-between', fontSize:9.5, fontWeight:700, color:'#475569', marginBottom:3 }}>
-                        <span>📚 Coverage ({bc.modules}/{TOTAL_MODULES} modules)</span>
+                        <span>📚 Coverage ({bc.modules}/{totalModules()} modules)</span>
                         <span style={{ color: col }}>{bc.coverage}%</span>
                       </div>
                       <div style={{ height:5, background:'#e2e8f0', borderRadius:99 }}>
@@ -4145,12 +4125,11 @@ export default function TrainingSessionsList() {
           moduleName={moduleName}
           branch={safeBranch(selected)}
           date={safeDate(selected)}
-          details={MODULE_DETAILS_BI[moduleName] || selected?.payload?.details || ''}
+          details={catalogContent(moduleName) || selected?.payload?.details || ''}
           objectives={selected?.payload?.objectives || ''}
           conductedBy={selected?.payload?.conductedBy || ''}
           quickCheckQuestions={(() => {
-            const live = lookupBank(liveQuizBank, moduleName);
-            return (live.length ? live : lookupBank(QUIZ_BANK, moduleName)).slice(0, 5);
+            return lookupBank(liveQuizBank, moduleName).slice(0, 5);
           })()}
         />
       )}

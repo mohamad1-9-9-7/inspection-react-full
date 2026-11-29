@@ -19,11 +19,10 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  API_BASE, QUIZ_BANK, MODULES_AR, MODULE_DEFAULTS,
-  useGlobalLang, getModuleName, registerTrainingConfig, resolveModuleList, getModuleSettings,
+  API_BASE, MODULES_AR, MODULE_DEFAULTS,
+  useGlobalLang, getModuleName, registerTrainingConfig, getModuleSettings,
 } from "./TrainingSessionsList.helpers";
-import { MODULES as CANON_MODULES, QUESTION_BANK as CANON_QB } from "./TrainingSessionCreate";
-import { MODULE_DETAILS_BI } from "./TrainingReferenceModal";
+import { seedQuestions, seedContent, SEED_MODULES, moduleListFor, invalidateTrainingCatalog } from "./trainingCatalog";
 import { hideSectionLangToggle } from "../../utils/appLang";
 
 const REPORTS_URL = `${API_BASE}/api/reports`;
@@ -68,6 +67,10 @@ const TXT = {
     cClose: "Discard the unsaved changes?", cBuiltinQs: "Replace the current questions with the {0} built-in ones?",
     cRestore: "Restore this backup?\n\nTrainings, questions and content in the file overwrite the current ones. Anything not in the file is kept.",
     eBadFile: "This is not a Training Admin backup file",
+    convertNote: "The built-in trainings still run from the program's code. Convert them once into saved data — after that every training (questions, content, Arabic name) is exactly what you see and edit here.",
+    btnConvert: "🌱 Convert built-in trainings to data",
+    cConvert: "Save the built-in questions and content of every built-in training as data?\n\nTrainings you already edited are not touched. After this, nothing is read from the program's code.",
+    tConverted: "Converted ✓ — {0} question banks and {1} contents saved",
   },
   ar: {
     title: "إدارة التدريب",
@@ -107,6 +110,10 @@ const TXT = {
     cClose: "تجاهل التعديلات غير المحفوظة؟", cBuiltinQs: "استبدال الأسئلة الحالية بالـ {0} سؤال المدمجة؟",
     cRestore: "استعادة هالنسخة؟\n\nالتدريبات والأسئلة والمحتوى اللي بالملف بيحلّوا محل الموجود. أي شي مش بالملف بيضل.",
     eBadFile: "هاد الملف مش نسخة احتياطية لإدارة التدريب",
+    convertNote: "التدريبات الأساسية لسا شغالة من كود البرنامج. حوّلها مرة وحدة لبيانات محفوظة — بعدها كل تدريب (أسئلته ومحتواه واسمه العربي) هو بالضبط اللي بتشوفه وبتعدّله هون.",
+    btnConvert: "🌱 حوّل التدريبات الأساسية لبيانات",
+    cConvert: "حفظ أسئلة ومحتوى كل تدريب أساسي كبيانات؟\n\nالتدريبات اللي عدّلتها من قبل ما بتنلمس. بعدها ما في شي بينقرأ من كود البرنامج.",
+    tConverted: "تم التحويل ✓ — انحفظ {0} بنك أسئلة و{1} محتوى",
   },
 };
 function fmt(s, args) {
@@ -144,31 +151,10 @@ const DIFFICULTY = ["Easy", "Medium", "Hard"];
 const DIFF_LABEL = { en: { Easy: "Easy", Medium: "Medium", Hard: "Hard" }, ar: { Easy: "سهل", Medium: "متوسط", Hard: "صعب" } };
 const MAX_OPTIONS = 6;
 
-function builtInQuestions(mod) {
-  // QUIZ_BANK is what the trainee quiz falls back to (15 per module, tagged
-  // Easy/Medium/Hard); the session-sheet bank is the older fallback.
-  const quiz = QUIZ_BANK[mod];
-  if (Array.isArray(quiz) && quiz.length) {
-    return quiz.map((q) => ({
-      q_en: q.q_en || "", q_ar: q.q_ar || "",
-      options_en: [...(q.options_en || [])], options_ar: [...(q.options_ar || [])],
-      correct: typeof q.correct === "number" ? q.correct : 0,
-      difficulty: q.difficulty || "Medium",
-    }));
-  }
-  const pack = CANON_QB[mod];
-  if (!pack) return [];
-  const en = pack.en || [], ar = pack.ar || [];
-  return Array.from({ length: Math.max(en.length, ar.length) }, (_, i) => {
-    const e = en[i] || {}, a = ar[i] || {};
-    return {
-      q_en: e.q || "", q_ar: a.q || "",
-      options_en: [...(e.options || [])], options_ar: [...(a.options || [])],
-      correct: typeof e.correct === "number" ? e.correct : (typeof a.correct === "number" ? a.correct : 0),
-      difficulty: "Medium",
-    };
-  });
-}
+// Built-in = seed material (trainingSeed.js / QUIZ_BANK / MODULE_DETAILS_BI).
+// Used to fill a training only until "convert to data"; afterwards it is just
+// an optional "start from the built-in questions" button.
+const builtInQuestions = (mod) => seedQuestions(mod);
 
 /** Editor shape: paired answer rows so EN/AR stay aligned. */
 function toEditable(q) {
@@ -350,10 +336,13 @@ export default function TrainingAdmin() {
     registerTrainingConfig(p);
     return p;
   }, [cfgRec]);
-  const modules = useMemo(() => resolveModuleList(cfg, CANON_MODULES), [cfg]);
+  const converted = Boolean(cfg.seededAt);
+  const modules = useMemo(() => moduleListFor(cfg), [cfg]);
   const hidden = useMemo(() => (Array.isArray(cfg.hidden) ? cfg.hidden.filter(Boolean) : []), [cfg]);
 
   async function loadAll() {
+    // Any save here changes what the session pages must show next time.
+    invalidateTrainingCatalog();
     setLoading(true);
     try {
       const [c, q, r] = await Promise.all([apiGet("training_config"), apiGet("training_questions"), apiGet("training_reference")]);
@@ -373,7 +362,8 @@ export default function TrainingAdmin() {
     const filled = recs.find((r) => Array.isArray(r.payload?.questions) && r.payload.questions.length);
     const rec = filled || recs[0] || null;
     if (filled) return { rec, questions: filled.payload.questions, source: "custom" };
-    const b = builtInQuestions(mod);
+    // After conversion a training has only what is saved — same as the session pages
+    const b = converted ? [] : builtInQuestions(mod);
     return { rec, questions: b, source: b.length ? "builtin" : "none" };
   }
   function refsFor(mod) {
@@ -381,7 +371,7 @@ export default function TrainingAdmin() {
     const main = list.find((r) => String(r.payload?.content || "").trim()) || list.find((r) => r.payload?.isMain) || null;
     return { main, links: list.filter((r) => r !== main) };
   }
-  const builtinContent = (mod) => MODULE_DETAILS_BI[mod] || "";
+  const builtinContent = (mod) => (converted ? "" : seedContent(mod));
 
   const cards = useMemo(() => modules.map((mod) => {
     const bank = bankFor(mod);
@@ -555,6 +545,50 @@ export default function TrainingAdmin() {
     }
   }
 
+  /* ---------- one-time: built-in trainings → saved data ---------- */
+  async function convertBuiltins() {
+    if (converted || busy || loadError) return;
+    if (!window.confirm(tt("cConvert"))) return;
+    setBusy(true);
+    let nQ = 0, nC = 0;
+    try {
+      // Visible trainings + deleted built-ins (so restoring one later has data)
+      const all = [...new Set([...modules, ...hidden.filter((h) => SEED_MODULES.includes(h))])];
+      for (const mod of all) {
+        const recs = qRecs.filter((r) => r?.payload?.module === mod);
+        const filled = recs.find((r) => Array.isArray(r.payload?.questions) && r.payload.questions.length);
+        const seedQs = seedQuestions(mod).map((q) => toStored(toEditable(q)));
+        if (!filled && seedQs.length) {
+          const body = { module: mod, questions: seedQs };
+          if (recs[0]?.id) await apiPut(recs[0].id, "training_questions", body);
+          else await apiPost("training_questions", body);
+          nQ++;
+        }
+        const sc = seedContent(mod);
+        if (!refsFor(mod).main && sc) {
+          await apiPost("training_reference", {
+            title: `${mod} — Reference`, module: mod, refType: "Document", url: "",
+            description: sc.split("\n")[0].trim().slice(0, 120), content: sc, tags: [], isBuiltIn: true, isMain: true, addedAt: today(),
+          });
+          nC++;
+        }
+      }
+      const meta = { ...(cfg.meta || {}) };
+      for (const mod of all) {
+        if (!meta[mod]?.labelAr && MODULES_AR[mod]) meta[mod] = { ...(meta[mod] || {}), labelAr: MODULES_AR[mod] };
+      }
+      // seededAt LAST: if anything above failed, the seed still fills the gaps
+      // and pressing the button again finishes the job (already-saved ones are skipped).
+      await saveConfig({ ...cfg, modules, hidden, meta, seededAt: new Date().toISOString() });
+      toast(tt("tConverted", nQ, nC));
+    } catch (e) {
+      toast(e.message, "error");
+    } finally {
+      setBusy(false);
+      loadAll();
+    }
+  }
+
   /* ---------- backup / restore ---------- */
   function downloadBackup() {
     const data = {
@@ -648,6 +682,13 @@ export default function TrainingAdmin() {
         </div>
 
         {loadError && <div className="ta-banner ta-sm">⚠️ {tt("loadFailBanner")}<div className="ta-xs" style={{ marginTop: 4, fontWeight: 600 }}>{loadError}</div></div>}
+
+        {loadedOnce && !converted && !loadError && (
+          <div className="ta-panel" style={{ borderColor: "#bfdbfe", background: "#f0f7ff", display: "flex", gap: 12, alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" }}>
+            <div className="ta-sm" style={{ fontWeight: 700, color: "#1e3a8a", flex: "1 1 320px", lineHeight: 1.6 }}>🌱 {tt("convertNote")}</div>
+            <button className="ta-btn pri" onClick={convertBuiltins} disabled={busy}>{busy ? tt("saving") : tt("btnConvert")}</button>
+          </div>
+        )}
 
         <input className="ta-input" style={{ maxWidth: 360 }} placeholder={`🔍 ${tt("search")}`} value={search} onChange={(e) => setSearch(e.target.value)} />
 

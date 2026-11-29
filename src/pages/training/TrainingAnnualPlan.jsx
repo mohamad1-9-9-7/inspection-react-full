@@ -2,6 +2,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useGlobalLang, getModuleNameShort, getModuleName } from "./TrainingSessionsList.helpers";
+import { loadTrainingCatalog, catalogModules } from "./trainingCatalog";
 
 /* ===================== API base ===================== */
 const API_ROOT_DEFAULT = "https://inspection-server-4nvj.onrender.com";
@@ -177,27 +178,7 @@ function getId(r) {
 }
 
 /* ===================== Modules & Branches ===================== */
-const MODULES = [
-  "Personnel Hygiene",
-  "GHP / Cleaning & Sanitation",
-  "Receiving",
-  "Storage",
-  "Time & Temperature / CCP",
-  "HACCP Basics",
-  "Allergen Control",
-  "Cross Contamination Control",
-  "Chemical Safety (Food + OHS)",
-  "Pest Control Awareness",
-  "Waste Management",
-  "OHS: PPE & Safe Work",
-  "OHS: Knife Safety",
-  "OHS: Manual Handling",
-  "OHS: Loading & Unloading",
-  "OHS: Fire Safety & Emergency",
-  "OHS: First Aid & Incident Reporting",
-  "TESTO OIL — Oil Quality Test",
-  "Quality System Usage",
-];
+// Trainings to plan = the Training Admin list (trainingCatalog), not a code list.
 
 /* ✅ الأفرع الحقيقية فقط */
 const BRANCHES = [
@@ -369,6 +350,7 @@ export default function TrainingAnnualPlan() {
   const [showActual, setShowActual] = useState(true);
   const [duplicateCount, setDuplicateCount] = useState(0); // multiple saved plans for same year
   const [showUnmatched, setShowUnmatched] = useState(false);
+  const [modules, setModules] = useState(() => catalogModules());
 
   /* ---------- Load ---------- */
   async function loadAll(y) {
@@ -377,7 +359,11 @@ export default function TrainingAnnualPlan() {
     setInfo("");
     setDuplicateCount(0);
     try {
-      const [items, sess] = await Promise.all([listPlans(y), listSessions(y).catch(() => [])]);
+      const [items, sess] = await Promise.all([
+        listPlans(y),
+        listSessions(y).catch(() => []),
+        loadTrainingCatalog().then(() => setModules(catalogModules())).catch(() => {}),
+      ]);
       setSessions(Array.isArray(sess) ? sess : []);
 
       if (items.length > 0) {
@@ -1557,7 +1543,11 @@ export default function TrainingAnnualPlan() {
                 Select Training Modules
               </div>
               <div style={{ display: "grid", gap: 6 }}>
-                {MODULES.map((m) => {
+                {[
+                  ...modules,
+                  // a training deleted since it was planned stays visible in its cell
+                  ...(matrix?.[editor.branch]?.[editor.month] || []).filter((x) => !modules.includes(x)),
+                ].map((m) => {
                   const checked = (matrix?.[editor.branch]?.[editor.month] || []).includes(m);
                   const isOHS = m.startsWith("OHS:");
                   const stMod = cellStatus(editor.branch, editor.month);
