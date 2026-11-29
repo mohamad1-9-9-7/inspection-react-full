@@ -323,6 +323,10 @@ export default function TrainingAdmin() {
 
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
+  // Until the server answers, the list would be only the built-in modules
+  // (no custom ones like an imported training, deleted ones still showing),
+  // then jump a second later — so nothing is drawn before the first load.
+  const [loadedOnce, setLoadedOnce] = useState(false);
   const [busy, setBusy] = useState(false);
   const [cfgRec, setCfgRec] = useState(null);
   const [qRecs, setQRecs] = useState([]);
@@ -353,7 +357,7 @@ export default function TrainingAdmin() {
     setLoading(true);
     try {
       const [c, q, r] = await Promise.all([apiGet("training_config"), apiGet("training_questions"), apiGet("training_reference")]);
-      setCfgRec(c[0] || null); setQRecs(q); setRefRecs(r); setLoadError("");
+      setCfgRec(c[0] || null); setQRecs(q); setRefRecs(r); setLoadError(""); setLoadedOnce(true);
     } catch (e) {
       setLoadError(String(e?.message || e));
       toast(tt("tLoadFail", e?.message || e), "error");
@@ -624,10 +628,12 @@ export default function TrainingAdmin() {
           <div style={{ minWidth: 0 }}>
             <h1 className="ta-h1">🛠️ {tt("title")}</h1>
             <div className="ta-sm ta-muted" style={{ marginTop: 4, fontWeight: 700 }}>{tt("sub")}</div>
-            <div className="ta-row" style={{ marginTop: 10 }}>
-              <span className="ta-chip ta-xs">📋 {tt("nTrainings", modules.length)}</span>
-              <span className="ta-chip ta-xs">❓ {tt("nQuestions", totalQ)}</span>
-            </div>
+            {loadedOnce && (
+              <div className="ta-row" style={{ marginTop: 10 }}>
+                <span className="ta-chip ta-xs">📋 {tt("nTrainings", modules.length)}</span>
+                <span className="ta-chip ta-xs">❓ {tt("nQuestions", totalQ)}</span>
+              </div>
+            )}
           </div>
           <div className="ta-row">
             <button className="ta-btn pri" onClick={openNew} disabled={locked}>{tt("btnNew")}</button>
@@ -646,8 +652,8 @@ export default function TrainingAdmin() {
         <input className="ta-input" style={{ maxWidth: 360 }} placeholder={`🔍 ${tt("search")}`} value={search} onChange={(e) => setSearch(e.target.value)} />
 
         {/* ===== Cards ===== */}
-        {loading && !cards.length ? (
-          <div className="ta-panel ta-muted" style={{ textAlign: "center", fontWeight: 800 }}>{tt("loading")}</div>
+        {!loadedOnce ? (
+          !loadError && <div className="ta-panel ta-muted" style={{ textAlign: "center", fontWeight: 800 }}>⏳ {tt("loading")}</div>
         ) : (
           <div className="ta-grid">
             {shown.map((c) => {
@@ -692,7 +698,7 @@ export default function TrainingAdmin() {
         )}
 
         {/* ===== Deleted trainings ===== */}
-        {hidden.length > 0 && (
+        {loadedOnce && hidden.length > 0 && (
           <div className="ta-panel">
             <div className="ta-h2" style={{ marginBottom: 10 }}>🗂️ {tt("deletedTitle")} ({hidden.length})</div>
             <div className="ta-row">
