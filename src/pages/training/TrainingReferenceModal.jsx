@@ -1486,6 +1486,7 @@ export default function TrainingReferenceModal({
   open, onClose, moduleName, branch, date,
   details, objectives, conductedBy,
   quickCheckQuestions,   // optional: array of {q_en|q, q_ar, options_en|options, options_ar, correct}
+  links,                 // optional: [{ title, url, refType }] attached in Training Admin
 }) {
   const [openIdx, setOpenIdx] = useState(0);
   const [globalLang, setGlobalLang] = useGlobalLang();
@@ -1503,6 +1504,9 @@ export default function TrainingReferenceModal({
   const isQuestion   = t => /[?؟]\s*$/.test(t.trimEnd());
   const illustration = getModuleIllustration(moduleName);
   const qqList       = Array.isArray(quickCheckQuestions) ? quickCheckQuestions : [];
+  const linkList     = (Array.isArray(links) ? links : []).filter(l => /^https?:\/\//i.test(String(l?.url || '')));
+  const AR           = viewMode === 'ar';
+  const L            = (en, ar) => (AR ? ar : en);
 
   const doPrint = () => {
     const s = document.createElement('style');
@@ -1542,7 +1546,7 @@ export default function TrainingReferenceModal({
             </div>
             <div style={{ flex:1, minWidth:180 }}>
               <div style={{ color:'rgba(255,255,255,.45)', fontSize:9.5, fontWeight:800, letterSpacing:2.5, textTransform:'uppercase', marginBottom:5 }}>
-                Al Mawashi — Training Reference Guide
+                {L('Al Mawashi — Training Reference Guide', 'المواشي — دليل مرجع التدريب')}
               </div>
               <div style={{ color:'#fff', fontWeight:800, fontSize:22, letterSpacing:'-0.03em', lineHeight:1.2 }}>{getModuleName(moduleName, viewMode)}</div>
               <div style={{ display:'flex', gap:14, marginTop:8, flexWrap:'wrap' }}>
@@ -1585,7 +1589,7 @@ export default function TrainingReferenceModal({
         {objectives && (
           <div style={{ background:'#f0fdf4', borderBottom:'1px solid #bbf7d0', padding:'13px 28px' }}>
             <div style={{ fontSize:9.5, fontWeight:800, color:'#16a34a', letterSpacing:2, textTransform:'uppercase', marginBottom:6 }}>
-              🎯 Objectives — الأهداف ومعايير التقييم
+              🎯 {L('Objectives & assessment criteria', 'الأهداف ومعايير التقييم')}
             </div>
             <div style={{ fontSize:14, color:'#166534', lineHeight:1.85, whiteSpace:'pre-wrap' }}>{objectives}</div>
           </div>
@@ -1628,7 +1632,7 @@ export default function TrainingReferenceModal({
         {/* ── Accordion sections ── */}
         <div style={{ padding:'12px 28px 8px' }}>
           <div style={{ fontSize:10, fontWeight:800, color:'#4338ca', letterSpacing:2, textTransform:'uppercase', marginBottom:12, display:'flex', alignItems:'center', gap:8 }}>
-            <span>📋</span><span>Training Content — محتوى التدريب</span>
+            <span>📋</span><span>{L('Training content', 'محتوى التدريب')}</span>
           </div>
 
           {sections.length > 0 ? (
@@ -1664,7 +1668,7 @@ export default function TrainingReferenceModal({
                       }}>{sec.letter}</div>
 
                       <div style={{ flex:1, minWidth:0 }}>
-                        {viewMode !== 'ar' && (
+                        {(viewMode !== 'ar' || !sec.ar) && (
                           <div style={{ fontSize:15, fontWeight:700, color: isOpen ? '#0f172a' : '#374151', lineHeight:1.35 }}>{sec.en}</div>
                         )}
                         {sec.ar && viewMode !== 'en' && (
@@ -1729,7 +1733,7 @@ export default function TrainingReferenceModal({
             </div>
           ) : (
             <div style={{ background:'#f8fafc', border:'1px solid #e2e8f0', borderRadius:12, padding:20, fontSize:14, color:'#334155', lineHeight:1.85, whiteSpace:'pre-wrap' }}>
-              {details || 'No details available.'}
+              {details || L('No details available.', 'لا يوجد محتوى.')}
             </div>
           )}
         </div>
@@ -1741,25 +1745,28 @@ export default function TrainingReferenceModal({
               fontSize:10, fontWeight:800, letterSpacing:2, textTransform:'uppercase',
               marginBottom:12, display:'flex', alignItems:'center', gap:8, color:'#b45309',
             }}>
-              <span>🎯</span><span>Quick Check — الفحص السريع</span>
+              <span>🎯</span><span>{L('Quick check — discussion questions', 'الفحص السريع — أسئلة للنقاش')}</span>
             </div>
             <div style={{ display:'flex', flexDirection:'column', gap:10 }}>
               {qqList.map((qq, i) => {
-                const qText  = qq.q_en  || qq.q  || '';
-                const qAr    = qq.q_ar  || '';
-                const opts   = qq.options_en || qq.options || [];
-                const optsAr = qq.options_ar || [];
-                const right  = typeof qq.correct === 'number' ? qq.correct : -1;
+                // One language only, and never mark the right answer: these are
+                // the same questions the quiz asks, and this window is shown to trainees.
+                const qEn  = qq.q_en || qq.q || '';
+                const oEn  = qq.options_en || qq.options || [];
+                const useAr = AR && (qq.q_ar || '').trim();
+                const qText = useAr ? qq.q_ar : qEn;
+                const opts  = useAr && (qq.options_ar || []).length ? qq.options_ar : oEn;
+                if (!String(qText || '').trim()) return null;
                 return (
-                  <div key={i} style={{
+                  <div key={i} dir={useAr ? 'rtl' : 'ltr'} style={{
                     borderRadius:12, overflow:'hidden',
                     border:'1.5px solid #fde68a',
                     boxShadow:'0 2px 8px rgba(245,158,11,.12)',
+                    textAlign: useAr ? 'right' : 'left',
                   }}>
-                    {/* Question — highlighted */}
                     <div style={{
                       background:'linear-gradient(90deg,#fef9c3 0%,#fefce8 100%)',
-                      borderLeft:'4px solid #f59e0b',
+                      borderInlineStart:'4px solid #f59e0b',
                       padding:'10px 16px',
                     }}>
                       <div style={{ display:'flex', alignItems:'flex-start', gap:8 }}>
@@ -1767,45 +1774,18 @@ export default function TrainingReferenceModal({
                           flexShrink:0, background:'#f59e0b', color:'#fff',
                           borderRadius:6, padding:'2px 7px',
                           fontSize:11, fontWeight:800,
-                        }}>Q{i+1}</span>
-                        <div style={{ flex:1 }}>
-                          <div style={{ fontSize:14.5, fontWeight:700, color:'#78350f', lineHeight:1.5 }}>{qText}</div>
-                          {qAr && (
-                            <div style={{ fontSize:15, fontWeight:600, color:'#92400e', direction:'rtl', textAlign:'right', lineHeight:1.6, marginTop:4 }}>{qAr}</div>
-                          )}
-                        </div>
+                        }}>{useAr ? `س${i+1}` : `Q${i+1}`}</span>
+                        <div style={{ flex:1, fontSize: useAr ? 15 : 14.5, fontWeight:700, color:'#78350f', lineHeight:1.55 }}>{qText}</div>
                       </div>
                     </div>
-                    {/* Options */}
                     {opts.length > 0 && (
                       <div style={{ background:'#fffbeb', padding:'8px 16px 10px', display:'flex', flexDirection:'column', gap:5 }}>
-                        {opts.map((opt, oi) => {
-                          const isRight = oi === right;
-                          return (
-                            <div key={oi} style={{ display:'flex', flexDirection:'column', gap:2 }}>
-                              <div style={{
-                                display:'flex', alignItems:'center', gap:8,
-                                fontSize:13.5, fontWeight: isRight ? 700 : 400,
-                                color: isRight ? '#15803d' : '#64748b',
-                                background: isRight ? '#f0fdf4' : 'transparent',
-                                borderRadius: isRight ? 7 : 0,
-                                padding: isRight ? '3px 8px' : '1px 0',
-                                border: isRight ? '1px solid #bbf7d0' : 'none',
-                              }}>
-                                <span style={{ fontSize:14 }}>{isRight ? '✅' : '○'}</span>
-                                <span>{opt}</span>
-                              </div>
-                              {optsAr[oi] && (
-                                <div style={{
-                                  fontSize:13, fontWeight: isRight ? 600 : 400,
-                                  color: isRight ? '#166534' : '#94a3b8',
-                                  direction:'rtl', textAlign:'right',
-                                  paddingRight:8, lineHeight:1.5,
-                                }}>{optsAr[oi]}</div>
-                              )}
-                            </div>
-                          );
-                        })}
+                        {opts.map((opt, oi) => (
+                          <div key={oi} style={{ display:'flex', alignItems:'center', gap:8, fontSize: useAr ? 14 : 13.5, color:'#475569', padding:'1px 0' }}>
+                            <span style={{ fontSize:13, color:'#b45309', fontWeight:800 }}>{String.fromCharCode(65 + oi)}.</span>
+                            <span>{opt}</span>
+                          </div>
+                        ))}
                       </div>
                     )}
                   </div>
@@ -1815,11 +1795,33 @@ export default function TrainingReferenceModal({
           </div>
         )}
 
+        {/* ── Links & files (attached in Training Admin) ── */}
+        {linkList.length > 0 && (
+          <div style={{ padding:'4px 28px 12px' }} dir={AR ? 'rtl' : 'ltr'}>
+            <div style={{ fontSize:10, fontWeight:800, letterSpacing:2, textTransform:'uppercase', marginBottom:12, display:'flex', alignItems:'center', gap:8, color:'#0f766e' }}>
+              <span>🔗</span><span>{L('Links & files', 'روابط وملفات')}</span>
+            </div>
+            <div style={{ display:'flex', flexDirection:'column', gap:8 }}>
+              {linkList.map((l, i) => (
+                <a key={i} href={l.url} target="_blank" rel="noopener noreferrer" style={{
+                  display:'flex', alignItems:'center', gap:10, padding:'10px 14px',
+                  border:'1.5px solid #99f6e4', borderRadius:12, background:'#f0fdfa',
+                  color:'#115e59', fontWeight:700, fontSize:14, textDecoration:'none',
+                }}>
+                  <span>{/video|youtube/i.test(l.refType + l.url) ? '🎬' : /pdf|doc/i.test(l.refType + l.url) ? '📄' : '🔗'}</span>
+                  <span style={{ flex:1, minWidth:0, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{l.title || l.url}</span>
+                  <span className="tm-noprint" style={{ fontSize:12, color:'#0d9488' }}>↗</span>
+                </a>
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* ── Footer ── */}
         <div style={{ margin:'16px 28px 28px', paddingTop:16, borderTop:'2px solid #e2e8f0', display:'flex', justifyContent:'space-between', alignItems:'center', flexWrap:'wrap', gap:10 }}>
           <div style={{ display:'flex', alignItems:'center', gap:10 }}>
             <img src="/mawashi-logo.jpg" alt="" style={{ height:26, width:26, objectFit:'contain', borderRadius:6, opacity:.5 }} />
-            <span style={{ fontSize:11, color:'#94a3b8', fontWeight:600 }}>Al Mawashi — QA / Food Safety Training Reference</span>
+            <span style={{ fontSize:11, color:'#94a3b8', fontWeight:600 }}>{L('Al Mawashi — QA / Food Safety Training Reference', 'المواشي — مرجع تدريب الجودة وسلامة الغذاء')}</span>
           </div>
           <div style={{ fontSize:11, color:'#94a3b8', textAlign:'right', lineHeight:1.7 }}>
             <div>Doc No: FS-QM/REC/TR/1 | Rev: 0</div>

@@ -48,7 +48,7 @@ export function seedContent(mod) {
 export { SEED_MODULES };
 
 /* ===================== Registry ===================== */
-let CAT = { loaded: false, converted: false, config: {}, modules: [...SEED_MODULES], bank: {}, content: {} };
+let CAT = { loaded: false, converted: false, config: {}, modules: [...SEED_MODULES], bank: {}, content: {}, links: {} };
 
 const norm = (s) => String(s || "").trim().toLowerCase();
 function lookup(map, mod) {
@@ -76,6 +76,11 @@ export function catalogContent(mod) {
   const saved = lookup(CAT.content, mod);
   if (saved) return saved;
   return CAT.converted ? "" : seedContent(mod);
+}
+
+/** Links & files the admin attached to a training: [{ title, url, refType }]. */
+export function catalogLinks(mod) {
+  return lookup(CAT.links, mod) || [];
 }
 
 /** { [module]: questions[] } for every visible training — the shape the
@@ -113,7 +118,16 @@ export function setCatalogFromRecords(cfgRows, qRows, refRows) {
     const c = String(r?.payload?.content || "").trim();
     if (mod && c && !content[mod]) content[mod] = r.payload.content;
   }
-  CAT = { loaded: true, converted: Boolean(config.seededAt), config, modules: moduleListFor(config), bank, content };
+  const links = {};
+  for (const r of normalizeToArray(refRows)) {
+    const p = r?.payload || {};
+    const mod = String(p.module || "").trim();
+    const url = String(p.url || "").trim();
+    if (!mod || !url || p.isMain) continue;
+    if (!links[mod]) links[mod] = [];
+    links[mod].push({ title: String(p.title || url), url, refType: p.refType || "Link" });
+  }
+  CAT = { loaded: true, converted: Boolean(config.seededAt), config, modules: moduleListFor(config), bank, content, links };
   return CAT;
 }
 

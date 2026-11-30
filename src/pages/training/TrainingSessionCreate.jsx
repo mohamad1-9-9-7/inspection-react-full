@@ -5,7 +5,7 @@ import { FiArrowLeft, FiBookOpen, FiSave } from "react-icons/fi";
 import logo from "../../assets/almawashi-logo.jpg";
 import TrainingReferenceModal, { MODULE_DETAILS_BI } from './TrainingReferenceModal';
 import { getModuleName } from './TrainingSessionsList.helpers';
-import { loadTrainingCatalog, catalogModules, catalogQuestions, catalogContent } from './trainingCatalog';
+import { loadTrainingCatalog, catalogModules, catalogQuestions, catalogContent, catalogLinks } from './trainingCatalog';
 
 /* ===================== API base ===================== */
 const API_ROOT_DEFAULT = "https://inspection-server-4nvj.onrender.com";
@@ -585,6 +585,7 @@ export default function TrainingSessionCreate() {
         details={details}
         objectives={objectives}
         conductedBy={conductedBy}
+        links={useCustomModule ? [] : catalogLinks(effectiveModule)}
         quickCheckQuestions={(questionsPack?.en || []).slice(0, 5).map((q, i) => ({
           q_en: q.q, options_en: q.options, correct: q.correct,
           q_ar: questionsPack?.ar?.[i]?.q || "",

@@ -32,7 +32,7 @@ import {
   certExpiryFor,
 } from "./TrainingSessionsList.helpers";
 import { getPublicOrigin } from "../../config/publicOrigin";
-import { loadTrainingCatalog, catalogBankMap, catalogContent, catalogModules } from "./trainingCatalog";
+import { loadTrainingCatalog, catalogBankMap, catalogContent, catalogLinks, catalogModules } from "./trainingCatalog";
 import { uploadImageToServer } from "../monitor/branches/shipment_recc/qcsRawApi";
 
 /* ===================== ✅ Participant images (Cloudinary, max 2/each) ===================== */
@@ -4125,7 +4125,8 @@ export default function TrainingSessionsList() {
           moduleName={moduleName}
           branch={safeBranch(selected)}
           date={safeDate(selected)}
-          details={catalogContent(moduleName) || selected?.payload?.details || ''}
+          details={String(selected?.payload?.details || '').trim() ? selected.payload.details : catalogContent(moduleName)}
+          links={catalogLinks(moduleName)}
           objectives={selected?.payload?.objectives || ''}
           conductedBy={selected?.payload?.conductedBy || ''}
           quickCheckQuestions={(() => {
