@@ -1122,7 +1122,7 @@ function IllusSvg({ children }) {
   });
   return (
     <svg ref={ref} viewBox="0 0 320 88" fill="none" xmlns="http://www.w3.org/2000/svg" direction="ltr"
-      style={{ width:'100%', maxWidth:360, height:'auto', display:'block', margin:'0 auto', direction:'ltr' }}>
+      style={{ width:'100%', maxWidth:620, height:'auto', display:'block', margin:'0 auto', direction:'ltr' }}>
       {children}
     </svg>
   );
@@ -1541,11 +1541,11 @@ export default function TrainingReferenceModal({
         position:'fixed', inset:0, zIndex:9999,
         background:'rgba(8,12,28,0.85)', backdropFilter:'blur(10px)',
         display:'flex', alignItems:'flex-start', justifyContent:'center',
-        padding:'20px 14px', overflowY:'auto',
+        padding:'12px 10px', overflowY:'auto',
       }}
     >
       <div id="tm-ref-print" style={{
-        width:'100%', maxWidth:920,
+        width:'100%', maxWidth:1500, minHeight:'calc(100vh - 24px)',
         background:'#fff', borderRadius:24,
         boxShadow:'0 48px 130px rgba(0,0,0,.6)',
         overflow:'hidden',
