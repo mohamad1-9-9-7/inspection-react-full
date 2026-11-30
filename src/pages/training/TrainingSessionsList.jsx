@@ -3,7 +3,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { QRCodeCanvas } from 'qrcode.react';
-import TrainingReferenceModal, { MODULE_DETAILS_BI, parseRefSections, LETTER_PALETTE } from './TrainingReferenceModal';
+import TrainingReferenceModal, { MODULE_DETAILS_BI, parseRefSections, LETTER_PALETTE, isImgLine } from './TrainingReferenceModal';
 import { exportNodeToPdf, safeFileName, pdfStageStyle } from "../../utils/nodeToPdf";
 
 import {
@@ -256,7 +256,7 @@ function parseTrainingDetails(rawText) {
   let cur = null;
 
   for (const line of lines) {
-    if (!line) continue;
+    if (!line || isImgLine(line)) continue; // pictures show in the Reference window
     if (isHeader(line)) {
       if (cur) sections.push(cur);
       const key = line.trim().slice(0, 1);

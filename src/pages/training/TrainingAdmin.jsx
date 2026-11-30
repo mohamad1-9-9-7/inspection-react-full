@@ -24,6 +24,8 @@ import {
 } from "./TrainingSessionsList.helpers";
 import { seedQuestions, seedContent, SEED_MODULES, moduleListFor, invalidateTrainingCatalog } from "./trainingCatalog";
 import { hideSectionLangToggle } from "../../utils/appLang";
+import { uploadImage, deleteImage, thumbUrl } from "../../utils/imageUpload";
+import { parseRefSections, addSectionImage, removeSectionImage, imgSrcFor } from "./TrainingReferenceModal";
 
 const REPORTS_URL = `${API_BASE}/api/reports`;
 
@@ -50,6 +52,7 @@ const TXT = {
     shuffle: "Shuffle the questions (each session gets its own order)", validityM: "Certificate valid for (months)",
     sContent: "3 · Training content", contentHint: "Printed on the session sheet; lines starting with A), B)… become the certificate topics.",
     contentBuiltin: "Built-in text — saved only if you change it", resetContent: "Reset to built-in text",
+    sPhotos: "📷 Pictures per section", photosHint: "Upload a photo or drawing for any section; it shows inside that section in the Reference window.", addPhoto: "📷 Add picture", uploading: "Uploading…", noSections: "Write sections first (lines starting with A), B)…).", eUpload: "Upload failed: {0}", rmPhoto: "Remove this picture?",
     sQuestions: "4 · Questions", editLang: "Writing in", addQ: "➕ Add question", useBuiltinQs: "Use built-in questions ({0})",
     qSourceBuiltin: "Built-in questions — they become yours when you change them",
     qText: "Question", options: "Answers — tick the correct one", addOpt: "+ Answer", difficulty: "Level",
@@ -93,6 +96,7 @@ const TXT = {
     shuffle: "ترتيب الأسئلة عشوائي (كل جلسة إلها ترتيبها)", validityM: "صلاحية الشهادة (أشهر)",
     sContent: "٣ · محتوى التدريب", contentHint: "بينطبع على ورقة الجلسة؛ الأسطر اللي بتبلّش بـ A) و B)… بتصير مواضيع الشهادة.",
     contentBuiltin: "نص مدمج — بينحفظ بس إذا عدّلته", resetContent: "رجّع النص المدمج",
+    sPhotos: "📷 صور لكل قسم", photosHint: "ارفع صورة أو رسمة لأي قسم؛ بتطلع جوّا هالقسم بنافذة المرجع.", addPhoto: "📷 أضف صورة", uploading: "عم يرفع…", noSections: "اكتب الأقسام أول (أسطر بتبلّش بـ A) و B)…).", eUpload: "فشل الرفع: {0}", rmPhoto: "تشيل هالصورة؟",
     sQuestions: "٤ · الأسئلة", editLang: "لغة الكتابة", addQ: "➕ إضافة سؤال", useBuiltinQs: "استخدم الأسئلة المدمجة ({0})",
     qSourceBuiltin: "أسئلة مدمجة — بتصير أسئلتك أول ما تعدّل عليها",
     qText: "السؤال", options: "الأجوبة — علّم الصحيح", addOpt: "+ جواب", difficulty: "المستوى",
@@ -461,6 +465,9 @@ export default function TrainingAdmin() {
   function closeEditor() {
     if (busy) return;
     if (isDirty() && !window.confirm(tt("cClose"))) return;
+    // Pictures uploaded in this editor that were never saved: drop the files.
+    const kept = new Set(imgUrlsOf(startRef.current?.content || ""));
+    for (const u of draft?.uploaded || []) if (!kept.has(u)) deleteImage(u).catch(() => {});
     setDraft(null);
   }
 
@@ -517,6 +524,10 @@ export default function TrainingAdmin() {
             description: content.split("\n")[0].trim().slice(0, 120), content, tags: [], isBuiltIn: false, isMain: true, addedAt: today(),
           });
         }
+        // Hosted pictures no longer in the text: delete the stored files.
+        const now = new Set(imgUrlsOf(content));
+        const had = new Set([...imgUrlsOf(start.content), ...(d.uploaded || [])]);
+        for (const u of had) if (!now.has(u) && isHostedUrl(u)) deleteImage(u).catch(() => {});
       }
 
       // 4 · links
@@ -779,6 +790,66 @@ export default function TrainingAdmin() {
   );
 }
 
+/* ===================== Pictures per section ===================== */
+// Every picture is a line "IMG: <url>" inside its section of the content
+// text, so it is plain data the admin can also edit by hand.
+const imgUrlsOf = (text) => parseRefSections(text).flatMap((s) => (s.images || []).map((im) => im.url));
+const isHostedUrl = (u) => /^https?:\/\//i.test(String(u || ""));
+
+function SectionPhotos({ content, onChange, onUploaded, tt, L, busy }) {
+  const [upAt, setUpAt] = useState(null); // section letter being uploaded
+  const sections = parseRefSections(content);
+  if (!sections.length) return <div className="ta-xs ta-muted">{tt("noSections")}</div>;
+
+  async function pick(letter, file) {
+    if (!file) return;
+    setUpAt(letter);
+    try {
+      const url = await uploadImage(file, "training_reference");
+      onUploaded(url);
+      onChange(addSectionImage(content, letter, url));
+    } catch (e) {
+      window.alert(tt("eUpload", e?.message || e));
+    } finally {
+      setUpAt(null);
+    }
+  }
+
+  return (
+    <div style={{ display: "grid", gap: 8 }}>
+      {sections.map((s) => (
+        <div key={s.letter} style={{ border: "1px solid #e2e8f0", borderRadius: 12, padding: "8px 10px", background: "#fbfdff" }}>
+          <div className="ta-row" style={{ justifyContent: "space-between", gap: 8 }}>
+            <div className="ta-sm" style={{ fontWeight: 700, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1 }} dir="auto">
+              {s.letter}) {L === "ar" && s.ar ? s.ar : s.en}
+            </div>
+            <label className="ta-btn mini" style={{ cursor: busy || upAt ? "wait" : "pointer", opacity: busy || (upAt && upAt !== s.letter) ? 0.5 : 1 }}>
+              {upAt === s.letter ? tt("uploading") : tt("addPhoto")}
+              <input type="file" accept="image/*" hidden disabled={busy || Boolean(upAt)}
+                onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; pick(s.letter, f); }} />
+            </label>
+          </div>
+          {s.images.length > 0 && (
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
+              {s.images.map((im) => {
+                const src = imgSrcFor(im.url, L);
+                return (
+                  <div key={im.url} style={{ position: "relative" }}>
+                    <img src={isHostedUrl(src) ? thumbUrl(src, 240) : src} alt="" style={{ width: 120, height: 80, objectFit: "contain", borderRadius: 8, border: "1px solid #dbe7f5", background: "#fff", display: "block" }} />
+                    <button type="button" className="ta-btn mini" title="✕" disabled={busy}
+                      style={{ position: "absolute", top: 2, insetInlineEnd: 2, padding: "0 6px" }}
+                      onClick={() => { if (window.confirm(tt("rmPhoto"))) onChange(removeSectionImage(content, s.letter, im.url)); }}>✕</button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /* ===================== Editor: everything about one training ===================== */
 function ModuleEditor({ draft, setDraft, tt, L, busy, builtinQs, builtinText, onSave, onClose, onDelete }) {
   const [qLang, setQLang] = useState(L);
@@ -931,6 +1002,13 @@ function ModuleEditor({ draft, setDraft, tt, L, busy, builtinQs, builtinText, on
               <span className="ta-chip ta-xs" style={{ justifySelf: "start" }}>📥 {tt("contentBuiltin")}</span>
             )}
             <textarea className="ta-input ta-sm" dir="auto" style={{ minHeight: 180 }} value={draft.content} onChange={(e) => set({ content: e.target.value })} />
+            <div className="ta-h2" style={{ marginTop: 6 }}>{tt("sPhotos")}</div>
+            <div className="ta-xs ta-muted">ℹ️ {tt("photosHint")}</div>
+            <SectionPhotos
+              content={draft.content} tt={tt} L={L} busy={busy}
+              onChange={(content) => set({ content })}
+              onUploaded={(url) => setDraft((d) => ({ ...d, uploaded: [...(d.uploaded || []), url] }))}
+            />
           </div>
 
           {/* 4 · questions */}

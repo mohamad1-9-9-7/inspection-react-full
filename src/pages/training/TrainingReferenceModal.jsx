@@ -1078,6 +1078,40 @@ L) Technical support: For system errors — take a screenshot, note what action 
   __DEFAULT__: DEFAULT_DETAILS_BI,
 };
 
+/* ===================== Section pictures ===================== */
+// A section line "IMG: <url>" (or "صورة: <url>"), optionally "| caption",
+// attaches a picture to that section. "{lang}" in the URL becomes en / ar, so
+// one line can point at a drawing that exists in both languages.
+const IMG_LINE = /^(?:IMG|صورة)\s*:\s*(\S+)(?:\s*\|\s*(.*))?$/i;
+export function parseImgLine(line) {
+  const m = String(line || '').trim().match(IMG_LINE);
+  return m ? { url: m[1], caption: (m[2] || '').trim() } : null;
+}
+export function isImgLine(line) { return IMG_LINE.test(String(line || '').trim()); }
+export function imgSrcFor(url, lang) { return String(url || '').replace(/\{lang\}/g, lang === 'ar' ? 'ar' : 'en'); }
+
+/** Content text with one more picture line in section `letter`
+    (right after its title lines). */
+export function addSectionImage(text, letter, url) {
+  const lines = String(text || '').split('\n');
+  const start = lines.findIndex((l) => new RegExp(`^${letter}\\)`).test(l));
+  if (start < 0) return text;
+  let at = start + 1;
+  while (at < lines.length && !/^[A-L]\)/.test(lines[at]) &&
+         (/^\s*[ء-ي]ـ?\)\s/.test(lines[at]) || isImgLine(lines[at]))) at++;
+  lines.splice(at, 0, `   IMG: ${url}`);
+  return lines.join('\n');
+}
+/** Content text without the picture line for `url` in section `letter`. */
+export function removeSectionImage(text, letter, url) {
+  const lines = String(text || '').split('\n');
+  let inSec = false;
+  return lines.filter((l) => {
+    if (/^[A-L]\)/.test(l)) inSec = l.startsWith(`${letter})`);
+    return !(inSec && parseImgLine(l)?.url === url);
+  }).join('\n');
+}
+
 /* ===================== Parse A–L bilingual text ===================== */
 export function parseRefSections(text) {
   if (!text) return [];
@@ -1088,12 +1122,15 @@ export function parseRefSections(text) {
     const m = line.match(/^([A-L])\)\s*(.+)/);
     if (m) {
       if (cur) result.push(cur);
-      cur = { letter: m[1], en: m[2].trim(), ar: '', body: [] };
+      cur = { letter: m[1], en: m[2].trim(), ar: '', body: [], images: [] };
       continue;
     }
     if (cur) {
       const tr = line.trim();
       if (!tr) continue;
+      // Picture line: "IMG: <url> | caption" — goes to images, never to the text.
+      const img = parseImgLine(tr);
+      if (img) { cur.images.push(img); continue; }
       // Arabic letter label: "أ)", "ب)" … "هـ)" (هـ carries a tatweel).
       if (/^[ء-ي]ـ?\)\s/.test(tr)) {
         cur.ar = tr.replace(/^[ء-ي]ـ?\)\s*/, '').trim();
@@ -1657,7 +1694,7 @@ export default function TrainingReferenceModal({
               {sections.map((sec, idx) => {
                 const col     = LETTER_PALETTE[idx % LETTER_PALETTE.length];
                 const isOpen  = openIdx === idx;
-                const hasBody = sec.body?.length > 0;
+                const hasBody = sec.body?.length > 0 || sec.images?.length > 0;
                 return (
                   <div key={sec.letter} style={{
                     borderRadius:14, overflow:'hidden',
@@ -1742,6 +1779,20 @@ export default function TrainingReferenceModal({
                             );
                           })}
                         </div>
+                        {sec.images?.length > 0 && (
+                          <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(260px, 1fr))', gap:12, marginTop: sec.body.length ? 14 : 0 }}>
+                            {sec.images.map((im, ii) => (
+                              <figure key={ii} style={{ margin:0, border:`1px solid ${col}33`, borderRadius:12, overflow:'hidden', background:'#f8fafc' }}>
+                                <img src={imgSrcFor(im.url, viewMode)} alt={im.caption || sec.en} loading="lazy"
+                                  onError={e => { e.currentTarget.parentElement.style.display = 'none'; }}
+                                  style={{ display:'block', width:'100%', height:'auto', maxHeight:520, objectFit:'contain', background:'#fff' }} />
+                                {im.caption && (
+                                  <figcaption dir="auto" style={{ padding:'6px 10px', fontSize:12.5, color:'#475569', fontWeight:600 }}>{im.caption}</figcaption>
+                                )}
+                              </figure>
+                            ))}
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>
