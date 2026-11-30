@@ -6,6 +6,7 @@ import {
   useGlobalLang,
   getModuleName,
   LANG_STORAGE_KEY,
+  quizView, hasUrdu, readUrduPref, writeUrduPref,
 } from "./TrainingSessionsList.helpers";
 import { EMPLOYEES } from "../ohc/OHCUpload";
 
@@ -85,8 +86,14 @@ export default function TrainingQuizLink() {
   const [info, setInfo] = useState(null);
   // ✅ Unified lang via localStorage (qcs_training_lang) — shared across all training pages
   const [langLower, setLangLower] = useGlobalLang(); // "en" | "ar"
-  const lang = langLower === "ar" ? "AR" : "EN";
-  const setLang = (v) => setLangLower(v === "AR" || v === "ar" ? "ar" : "en");
+  // Urdu is a quiz-only language, kept beside the shared EN/AR setting.
+  const [urdu, setUrdu] = useState(readUrduPref);
+  const lang = urdu ? "UR" : (langLower === "ar" ? "AR" : "EN");
+  const setLang = (v) => {
+    const ur = v === "UR";
+    setUrdu(ur); writeUrduPref(ur);
+    if (!ur) setLangLower(v === "AR" || v === "ar" ? "ar" : "en");
+  };
   const [answers, setAnswers] = useState({});
   const [saving, setSaving] = useState(false);
   const [done, setDone] = useState(false);
@@ -281,18 +288,18 @@ export default function TrainingQuizLink() {
     const employeeId = norm(pEmployeeId);
 
     if (!name) {
-      alert("Please enter your name.");
+      alert(tL("Please enter your name.", "يرجى إدخال الاسم.", "براہ کرم اپنا نام درج کریں۔"));
       return;
     }
     if (!employeeId) {
-      alert("Please enter your Employee ID.");
+      alert(tL("Please enter your Employee ID.", "يرجى إدخال الرقم الوظيفي.", "براہ کرم اپنا ملازم نمبر درج کریں۔"));
       return;
     }
 
     // validate all answered
     for (let i = 0; i < questions.length; i++) {
       if (typeof answers[i] !== "number") {
-        alert(`Please answer question #${i + 1}`);
+        alert(tL(`Please answer question #${i + 1}`, `يرجى الإجابة على السؤال رقم ${i + 1}`, `براہ کرم سوال نمبر ${i + 1} کا جواب دیں`));
         return;
       }
     }
@@ -337,7 +344,7 @@ export default function TrainingQuizLink() {
       const result = out?.data?.result ?? "";
 
       setDone(true);
-      setMsg(`✅ Submitted. Score: ${score}% — ${result}`);
+      setMsg(tL(`✅ Submitted. Score: ${score}% — ${result}`, `✅ تم الإرسال. النتيجة: ${score}% — ${result === "PASS" ? "ناجح" : result === "FAIL" ? "راسب" : result}`, `✅ جمع ہو گیا۔ نمبر: ${score}% — ${result === "PASS" ? "کامیاب" : result === "FAIL" ? "ناکام" : result}`));
     } catch (e) {
       setMsg(String(e?.message || e));
     } finally {
@@ -391,13 +398,13 @@ export default function TrainingQuizLink() {
   };
 
   // ✅ tiny translator for quiz UI
-  const tL = (en, ar) => (lang === "AR" ? ar : en);
-  const isAr = lang === "AR";
+  const tL = (en, ar, ur) => (lang === "AR" ? ar : lang === "UR" ? (ur ?? en) : en);
+  const isAr = lang === "AR" || lang === "UR"; // right-to-left page
 
   if (loading) {
     return (
       <div style={page}>
-        <div style={card}>{tL("Loading…", "جارٍ التحميل…")}</div>
+        <div style={card}>{tL("Loading…", "جارٍ التحميل…", "لوڈ ہو رہا ہے…")}</div>
       </div>
     );
   }
@@ -406,7 +413,7 @@ export default function TrainingQuizLink() {
     return (
       <div style={page}>
         <div style={card}>
-          <div style={{ fontWeight: 1100, color: "#be123c" }}>{tL("Error", "خطأ")}</div>
+          <div style={{ fontWeight: 1100, color: "#be123c" }}>{tL("Error", "خطأ", "خرابی")}</div>
           <div style={{ marginTop: 8, whiteSpace: "pre-wrap" }}>{msg}</div>
         </div>
       </div>
@@ -446,15 +453,15 @@ export default function TrainingQuizLink() {
                 alignItems: "center",
               }}
             >
-              <div style={{ fontWeight: 1100, color: "#0f172a" }}>📌 {tL("Scan QR", "مسح الـ QR")}</div>
+              <div style={{ fontWeight: 1100, color: "#0f172a" }}>📌 {tL("Scan QR", "مسح الـ QR", "QR اسکین کریں")}</div>
               <QRCodeCanvas value={shareUrl || ""} size={200} level="M" marginSize={4} />
               <div style={{ fontSize: 12, fontWeight: 900, color: "#64748b" }}>
-                {tL("Training Quiz Link", "رابط الاختبار التدريبي")}
+                {tL("Training Quiz Link", "رابط الاختبار التدريبي", "تربیتی کوئز کا لنک")}
               </div>
             </div>
 
             <div style={{ minWidth: 260 }}>
-              <div style={{ fontWeight: 1100, color: "#0f172a" }}>🔗 {tL("Link", "الرابط")}</div>
+              <div style={{ fontWeight: 1100, color: "#0f172a" }}>🔗 {tL("Link", "الرابط", "لنک")}</div>
               <div
                 style={{
                   marginTop: 6,
@@ -471,9 +478,9 @@ export default function TrainingQuizLink() {
                 {shareUrl}
               </div>
               <div style={{ marginTop: 10, display: "flex", gap: 8, flexWrap: "wrap" }}>
-                <button onClick={copyLink} style={btn(false)}>{tL("Copy Link", "نسخ الرابط")}</button>
-                <button onClick={downloadQR} style={btn(false)}>{tL("Download QR", "تنزيل الـ QR")}</button>
-                <button onClick={printQR} style={btn(false)}>{tL("Print", "طباعة")}</button>
+                <button onClick={copyLink} style={btn(false)}>{tL("Copy Link", "نسخ الرابط", "لنک کاپی کریں")}</button>
+                <button onClick={downloadQR} style={btn(false)}>{tL("Download QR", "تنزيل الـ QR", "QR ڈاؤن لوڈ کریں")}</button>
+                <button onClick={printQR} style={btn(false)}>{tL("Print", "طباعة", "پرنٹ")}</button>
               </div>
             </div>
           </div>
@@ -485,6 +492,11 @@ export default function TrainingQuizLink() {
             <button onClick={() => setLang("AR")} style={btn(lang === "AR")}>
               عربي
             </button>
+            {(urdu || hasUrdu(questions)) && (
+              <button onClick={() => setLang("UR")} style={btn(lang === "UR")}>
+                اردو
+              </button>
+            )}
           </div>
         </div>
 
@@ -499,14 +511,14 @@ export default function TrainingQuizLink() {
         >
           <div>
             <div style={{ fontWeight: 1100, fontSize: 18, color: "#0f172a" }}>
-              🧪 {quiz?.module ? getModuleName(quiz.module, langLower) : (lang === "AR" ? "اختبار تدريبي" : "Training Quiz")}
+              🧪 {quiz?.module ? getModuleName(quiz.module, langLower) : tL("Training Quiz", "اختبار تدريبي", "تربیتی کوئز")}
             </div>
             <div style={{ marginTop: 6, color: "#64748b", fontWeight: 900 }}>
-              {lang === "AR" ? "درجة النجاح" : "Pass Mark"}: {passMark}%
+              {tL("Pass Mark", "درجة النجاح", "کامیابی کے نمبر")}: {passMark}%
             </div>
             {quiz?.level ? (
               <div style={{ marginTop: 4, color: "#64748b", fontWeight: 900 }}>
-                {lang === "AR" ? "المستوى" : "Level"}: {quiz.level}
+                {tL("Level", "المستوى", "سطح")}: {quiz.level}
               </div>
             ) : null}
           </div>
@@ -523,51 +535,51 @@ export default function TrainingQuizLink() {
           }}
         >
           <div style={{ fontWeight: 1100, color: "#0f172a", marginBottom: 10 }}>
-            👤 {tL("Trainee Details", "بيانات المتدرّب")}
+            👤 {tL("Trainee Details", "بيانات المتدرّب", "زیرِ تربیت فرد کی تفصیلات")}
           </div>
 
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 10 }}>
             <div>
               <div style={{ fontWeight: 900, color: "#64748b", fontSize: 12, marginBottom: 6 }}>
-                {tL("Employee ID", "الرقم الوظيفي")}
+                {tL("Employee ID", "الرقم الوظيفي", "ملازم نمبر")}
               </div>
               <input
                 value={pEmployeeId}
                 onChange={(e) => handleEmployeeIdChange(e.target.value)}
-                placeholder={tL("Enter Employee ID", "اكتب الرقم الوظيفي")}
+                placeholder={tL("Enter Employee ID", "اكتب الرقم الوظيفي", "ملازم نمبر درج کریں")}
                 style={inputStyle}
               />
             </div>
 
             <div>
               <div style={{ fontWeight: 900, color: "#64748b", fontSize: 12, marginBottom: 6 }}>
-                {tL("Name", "الاسم")}
+                {tL("Name", "الاسم", "نام")}
               </div>
               <input
                 value={pName}
                 readOnly
                 tabIndex={-1}
-                placeholder={tL("Auto-filled from Employee ID", "يُعبّأ تلقائياً من الرقم الوظيفي")}
+                placeholder={tL("Auto-filled from Employee ID", "يُعبّأ تلقائياً من الرقم الوظيفي", "ملازم نمبر سے خود بخود بھر جاتا ہے")}
                 style={readOnlyInputStyle}
               />
             </div>
 
             <div style={{ gridColumn: "1 / -1" }}>
               <div style={{ fontWeight: 900, color: "#64748b", fontSize: 12, marginBottom: 6 }}>
-                {tL("Designation", "المسمى الوظيفي")}
+                {tL("Designation", "المسمى الوظيفي", "عہدہ")}
               </div>
               <input
                 value={pDesignation}
                 readOnly
                 tabIndex={-1}
-                placeholder={tL("Auto-filled from Employee ID", "يُعبّأ تلقائياً من الرقم الوظيفي")}
+                placeholder={tL("Auto-filled from Employee ID", "يُعبّأ تلقائياً من الرقم الوظيفي", "ملازم نمبر سے خود بخود بھر جاتا ہے")}
                 style={readOnlyInputStyle}
               />
             </div>
           </div>
 
           <div style={{ marginTop: 10, color: "#64748b", fontWeight: 900, fontSize: 12 }}>
-            {tL("Submission key (for tracking)", "مفتاح الإرسال (للتتبع)")}:{" "}
+            {tL("Submission key (for tracking)", "مفتاح الإرسال (للتتبع)", "جمع کرانے کی کلید (ٹریکنگ کے لیے)")}:{" "}
             <span style={{ userSelect: "all" }}>{participantKey || "-"}</span>
           </div>
         </div>
@@ -584,12 +596,12 @@ export default function TrainingQuizLink() {
               whiteSpace: "pre-wrap",
             }}
           >
-            {msg || (tL("✅ Done", "✅ تم"))}
+            {msg || (tL("✅ Done", "✅ تم", "✅ مکمل"))}
           </div>
         ) : (
           <>
             <div style={{ marginTop: 10, color: "#64748b", fontWeight: 900 }}>
-              {tL("Questions", "عدد الأسئلة")}: {questions.length}
+              {tL("Questions", "عدد الأسئلة", "سوالات")}: {questions.length}
             </div>
 
             {msg ? (
@@ -610,10 +622,9 @@ export default function TrainingQuizLink() {
 
             <div style={{ marginTop: 14, display: "grid", gap: 12 }}>
               {questions.map((q, i) => {
-                const qText = lang === "AR" ? (q.q_ar || q.q_en) : (q.q_en || q.q_ar);
-                const opts = lang === "AR"
-                  ? (q.options_ar?.length ? q.options_ar : (q.options_en || []))
-                  : (q.options_en?.length ? q.options_en : (q.options_ar || []));
+                const qv = quizView(q, lang);
+                const qText = qv.text;
+                const opts = qv.options;
                 return (
                   <div
                     key={i}
@@ -629,7 +640,7 @@ export default function TrainingQuizLink() {
                         fontWeight: 1100,
                         color: "#0f172a",
                         marginBottom: 10,
-                        direction: lang === "AR" ? "rtl" : "ltr",
+                        direction: qv.rtl ? "rtl" : "ltr",
                       }}
                     >
                       {i + 1}) {qText}
@@ -639,7 +650,7 @@ export default function TrainingQuizLink() {
                       style={{
                         display: "grid",
                         gap: 8,
-                        direction: lang === "AR" ? "rtl" : "ltr",
+                        direction: qv.rtl ? "rtl" : "ltr",
                       }}
                     >
                       {opts.map((opt, oi) => {
@@ -693,7 +704,7 @@ export default function TrainingQuizLink() {
                 opacity: saving ? 0.75 : 1,
               }}
             >
-              {saving ? tL("Saving...", "جارٍ الحفظ...") : tL("✅ Submit", "✅ إرسال")}
+              {saving ? tL("Saving...", "جارٍ الحفظ...", "محفوظ ہو رہا ہے...") : tL("✅ Submit", "✅ إرسال", "✅ جمع کرائیں")}
             </button>
           </>
         )}

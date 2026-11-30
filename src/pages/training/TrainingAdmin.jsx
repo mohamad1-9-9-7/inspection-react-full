@@ -160,21 +160,29 @@ const MAX_OPTIONS = 6;
 // an optional "start from the built-in questions" button.
 const builtInQuestions = (mod) => seedQuestions(mod);
 
-/** Editor shape: paired answer rows so EN/AR stay aligned. */
+// Quiz languages. EN/AR are the base (at least one is required); Urdu is an
+// extra the trainee can pick on the quiz link, and must be complete if used.
+const Q_LANGS = ["en", "ar", "ur"];
+const BASE_LANGS = ["en", "ar"];
+const Q_LANG_LABEL = { en: "EN", ar: "ع", ur: "اردو" };
+
+/** Editor shape: paired answer rows so EN/AR/UR stay aligned. */
 function toEditable(q) {
   const en = Array.isArray(q?.options_en) ? q.options_en : [];
   const ar = Array.isArray(q?.options_ar) ? q.options_ar : [];
-  const n = Math.max(en.length, ar.length, 2);
+  const ur = Array.isArray(q?.options_ur) ? q.options_ur : [];
+  const n = Math.max(en.length, ar.length, ur.length, 2);
   return {
-    q_en: String(q?.q_en || ""), q_ar: String(q?.q_ar || ""),
+    q_en: String(q?.q_en || ""), q_ar: String(q?.q_ar || ""), q_ur: String(q?.q_ur || ""),
     options_en: Array.from({ length: n }, (_, i) => String(en[i] || "")),
     options_ar: Array.from({ length: n }, (_, i) => String(ar[i] || "")),
+    options_ur: Array.from({ length: n }, (_, i) => String(ur[i] || "")),
     correct: Number.isFinite(Number(q?.correct)) ? Number(q.correct) : 0,
     difficulty: DIFFICULTY.includes(q?.difficulty) ? q.difficulty : "Medium",
   };
 }
 function blankQuestion() {
-  return toEditable({ options_en: ["", "", ""], options_ar: ["", "", ""], correct: 0 });
+  return toEditable({ options_en: ["", "", ""], options_ar: ["", "", ""], options_ur: ["", "", ""], correct: 0 });
 }
 function langUsed(q, L) {
   return Boolean(String(q[`q_${L}`] || "").trim() || (q[`options_${L}`] || []).some((o) => String(o).trim()));
@@ -185,16 +193,16 @@ function langComplete(q, L, rows) {
   return rows.length >= 2 && rows.every((i) => String(q[`options_${L}`][i] || "").trim());
 }
 function keptRows(q) {
-  const n = Math.max(q.options_en.length, q.options_ar.length);
+  const n = Math.max(...Q_LANGS.map((L) => (q[`options_${L}`] || []).length));
   const rows = [];
-  for (let i = 0; i < n; i++) if (String(q.options_en[i] || "").trim() || String(q.options_ar[i] || "").trim()) rows.push(i);
+  for (let i = 0; i < n; i++) if (Q_LANGS.some((L) => String((q[`options_${L}`] || [])[i] || "").trim())) rows.push(i);
   return rows;
 }
 function questionStatus(q) {
   const rows = keptRows(q);
-  const used = ["en", "ar"].filter((L) => langUsed(q, L));
-  const ok = used.length > 0 && rows.includes(q.correct) && used.every((L) => langComplete(q, L, rows));
-  return { ok, missing: ["en", "ar"].filter((L) => !used.includes(L)) };
+  const used = Q_LANGS.filter((L) => langUsed(q, L));
+  const ok = used.some((L) => BASE_LANGS.includes(L)) && rows.includes(q.correct) && used.every((L) => langComplete(q, L, rows));
+  return { ok, missing: BASE_LANGS.filter((L) => !used.includes(L)), hasUr: used.includes("ur") };
 }
 /** Saved shape. An unused language is stored EMPTY ([] / "") — the quiz link
     only falls back to the other language when the array is empty, so
@@ -202,8 +210,9 @@ function questionStatus(q) {
 function toStored(q) {
   const rows = keptRows(q);
   const out = { correct: Math.max(0, rows.indexOf(q.correct)), difficulty: q.difficulty || "Medium" };
-  for (const L of ["en", "ar"]) {
+  for (const L of Q_LANGS) {
     const used = langUsed(q, L);
+    if (L === "ur" && !used) continue; // Urdu is optional — no empty keys
     out[`q_${L}`] = used ? q[`q_${L}`].trim() : "";
     out[`options_${L}`] = used ? rows.map((i) => String(q[`options_${L}`][i] || "").trim()) : [];
   }
@@ -487,7 +496,7 @@ export default function TrainingAdmin() {
     if (!Number.isInteger(quizSize) || quizSize < 0 || quizSize > 100) return toast(tt("eSize"), "error");
     if (!Number.isInteger(validityMonths) || validityMonths < 1 || validityMonths > 120) return toast(tt("eValid"), "error");
     // A question left completely empty (e.g. the starter row) is just dropped.
-    const isBlank = (q) => !langUsed(q, "en") && !langUsed(q, "ar");
+    const isBlank = (q) => !Q_LANGS.some((L) => langUsed(q, L));
     const badQ = d.questions.findIndex((q) => !isBlank(q) && !questionStatus(q).ok);
     if (badQ >= 0) return toast(tt("eQ", badQ + 1), "error");
     const finalQs = d.questions.filter((q) => !isBlank(q));
@@ -875,14 +884,14 @@ function ModuleEditor({ draft, setDraft, tt, L, busy, builtinQs, builtinText, on
     }),
   }));
   const addOpt = (i) => setDraft((d) => ({
-    ...d, questions: d.questions.map((q, k) => (k === i ? { ...q, options_en: [...q.options_en, ""], options_ar: [...q.options_ar, ""] } : q)),
+    ...d, questions: d.questions.map((q, k) => (k === i ? { ...q, options_en: [...q.options_en, ""], options_ar: [...q.options_ar, ""], options_ur: [...(q.options_ur || []), ""] } : q)),
   }));
   const removeOpt = (i, row) => setDraft((d) => ({
     ...d,
     questions: d.questions.map((q, k) => {
       if (k !== i) return q;
       const correct = q.correct === row ? 0 : q.correct > row ? q.correct - 1 : q.correct;
-      return { ...q, options_en: q.options_en.filter((_, r) => r !== row), options_ar: q.options_ar.filter((_, r) => r !== row), correct };
+      return { ...q, options_en: q.options_en.filter((_, r) => r !== row), options_ar: q.options_ar.filter((_, r) => r !== row), options_ur: (q.options_ur || []).filter((_, r) => r !== row), correct };
     }),
   }));
   const moveQ = (i, dir) => setDraft((d) => {
@@ -1020,6 +1029,7 @@ function ModuleEditor({ draft, setDraft, tt, L, busy, builtinQs, builtinText, on
                 <div className="ta-seg">
                   <button className={qLang === "en" ? "on" : ""} onClick={() => setQLang("en")}><span className="ta-xs">EN</span></button>
                   <button className={qLang === "ar" ? "on" : ""} onClick={() => setQLang("ar")}><span className="ta-xs">ع</span></button>
+                  <button className={qLang === "ur" ? "on" : ""} onClick={() => setQLang("ur")}><span className="ta-xs">اردو</span></button>
                 </div>
               </div>
             </div>
@@ -1034,7 +1044,7 @@ function ModuleEditor({ draft, setDraft, tt, L, busy, builtinQs, builtinText, on
               {draft.questions.map((q, i) => {
                 const st = questionStatus(q);
                 const open = openQ === i;
-                const text = q[`q_${qLang}`] || q[`q_${qLang === "en" ? "ar" : "en"}`] || "—";
+                const text = q[`q_${qLang}`] || q.q_en || q.q_ar || "—";
                 return (
                   <div key={i} className="ta-q" style={st.ok ? null : { borderColor: "#fed7aa" }}>
                     <div className="ta-q-row" onClick={() => setOpenQ(open ? -1 : i)}>
@@ -1043,21 +1053,22 @@ function ModuleEditor({ draft, setDraft, tt, L, busy, builtinQs, builtinText, on
                       <span className="ta-chip ta-xs">{DIFF_LABEL[L][q.difficulty] || q.difficulty}</span>
                       {!st.ok && <span className="ta-chip warn ta-xs">⚠</span>}
                       {st.ok && st.missing.map((m) => <span key={m} className="ta-chip ta-xs">{tt("missingLang", otherLang[m])}</span>)}
+                      {st.hasUr && <span className="ta-chip ta-xs">اردو ✓</span>}
                       <span className="ta-xs ta-muted">{open ? "▲" : "▼"}</span>
                     </div>
                     {open && (
                       <div className="ta-q-body">
                         <div>
-                          <label className="ta-label ta-sm">{tt("qText")} ({qLang === "en" ? "EN" : "ع"})</label>
-                          <textarea className="ta-input" dir={qLang === "ar" ? "rtl" : "ltr"} value={q[`q_${qLang}`]} onChange={(e) => setQ(i, { [`q_${qLang}`]: e.target.value })} />
+                          <label className="ta-label ta-sm">{tt("qText")} ({Q_LANG_LABEL[qLang]})</label>
+                          <textarea className="ta-input" dir={qLang === "en" ? "ltr" : "rtl"} value={q[`q_${qLang}`]} onChange={(e) => setQ(i, { [`q_${qLang}`]: e.target.value })} />
                         </div>
                         <div>
                           <label className="ta-label ta-sm">{tt("options")}</label>
                           <div style={{ display: "grid", gap: 6 }}>
-                            {q[`options_${qLang}`].map((opt, row) => (
+                            {(q[`options_${qLang}`] || []).map((opt, row) => (
                               <div key={row} className="ta-opt">
                                 <input type="radio" name={`correct-${i}`} checked={q.correct === row} onChange={() => setQ(i, { correct: row })} />
-                                <input className="ta-input" dir={qLang === "ar" ? "rtl" : "ltr"} value={opt} onChange={(e) => setOpt(i, row, e.target.value)}
+                                <input className="ta-input" dir={qLang === "en" ? "ltr" : "rtl"} value={opt} onChange={(e) => setOpt(i, row, e.target.value)}
                                   style={q.correct === row ? { borderColor: "#6ee7b7", background: "#f0fdf4" } : null} />
                                 {q.options_en.length > 2 && (
                                   <button className="ta-btn mini" title={tt("remove")} onClick={() => removeOpt(i, row)}>✕</button>

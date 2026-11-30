@@ -30,6 +30,7 @@ import {
   getModuleName, // ✅ AR/EN module name helper
   getModuleSettings,
   certExpiryFor,
+  quizView, hasUrdu, readUrduPref, writeUrduPref,
 } from "./TrainingSessionsList.helpers";
 import { getPublicOrigin } from "../../config/publicOrigin";
 import { loadTrainingCatalog, catalogBankMap, catalogContent, catalogLinks, catalogModules } from "./trainingCatalog";
@@ -124,6 +125,8 @@ function buildQuizFromBank(moduleName, questions, passMark, level = "") {
       q_en: qq?.q_en || "",
       options_ar: Array.isArray(qq?.options_ar) ? qq.options_ar : [],
       options_en: Array.isArray(qq?.options_en) ? qq.options_en : [],
+      ...(String(qq?.q_ur || "").trim() && Array.isArray(qq?.options_ur) && qq.options_ur.length
+        ? { q_ur: qq.q_ur, options_ur: qq.options_ur } : {}),
       correct: Number.isFinite(Number(qq?.correct)) ? Number(qq.correct) : 0,
     })),
   };
@@ -988,13 +991,18 @@ export default function TrainingSessionsList() {
   const [quizSaving, setQuizSaving] = useState(false);
   // ✅ Unified language (qcs_training_lang) shared across all training pages
   const [globalLang, setGlobalLang] = useGlobalLang(); // "en" | "ar"
-  const quizLang = globalLang === "ar" ? "AR" : "EN";
-  const setQuizLang = (v) => setGlobalLang(v === "AR" || v === "ar" ? "ar" : "en");
+  const [quizUrdu, setQuizUrdu] = useState(readUrduPref); // Urdu = quiz-only language
+  const quizLang = quizUrdu ? "UR" : (globalLang === "ar" ? "AR" : "EN");
+  const setQuizLang = (v) => {
+    const ur = v === "UR";
+    setQuizUrdu(ur); writeUrduPref(ur);
+    if (!ur) setGlobalLang(v === "AR" || v === "ar" ? "ar" : "en");
+  };
 
   // ✅ View Answers modal
   const [viewOpen, setViewOpen] = useState(false);
   const [viewIndex, setViewIndex] = useState(-1);
-  const viewLang = globalLang === "ar" ? "AR" : "EN";
+  const viewLang = quizLang;
   const setViewLang = setQuizLang;
 
   const [rightTab, setRightTab] = useState("SESSIONS");
@@ -1664,6 +1672,7 @@ export default function TrainingSessionsList() {
         q_en: qq.q_en,
         options_ar: qq.options_ar,
         options_en: qq.options_en,
+        ...(qq.q_ur ? { q_ur: qq.q_ur, options_ur: qq.options_ur } : {}),
         correct: qq.correct,
         chosen: quizAnswers[i],
       })),
@@ -3701,6 +3710,17 @@ export default function TrainingSessionsList() {
             >
               عربي
             </button>
+            {(quizUrdu || hasUrdu(questions)) && (
+              <button
+                onClick={() => setQuizLang("UR")}
+                style={{
+                  ...btn(quizLang === "UR" ? "dark" : "light"),
+                  padding: "8px 10px",
+                }}
+              >
+                اردو
+              </button>
+            )}
           </div>
         </div>
 
@@ -3711,10 +3731,9 @@ export default function TrainingSessionsList() {
         ) : (
           <div style={{ display: "grid", gap: 12 }}>
             {questions.map((qq, i) => {
-              const qText = quizLang === "AR" ? (qq.q_ar || qq.q_en) : (qq.q_en || qq.q_ar);
-              const opts = quizLang === "AR"
-                ? (qq.options_ar?.length ? qq.options_ar : (qq.options_en || []))
-                : (qq.options_en?.length ? qq.options_en : (qq.options_ar || []));
+              const qv = quizView(qq, quizLang);
+              const qText = qv.text;
+              const opts = qv.options;
 
               return (
                 <div
@@ -3722,7 +3741,7 @@ export default function TrainingSessionsList() {
                   style={{
                     ...surface,
                     padding: 14,
-                    direction: quizLang === "AR" ? "rtl" : "ltr",
+                    direction: qv.rtl ? "rtl" : "ltr",
                   }}
                 >
                   <div style={{ fontWeight: 1100, marginBottom: 10, color: THEME.textStrong }}>
@@ -3826,15 +3845,25 @@ export default function TrainingSessionsList() {
                 >
                   عربي
                 </button>
+                {(quizUrdu || hasUrdu(viewParticipant.quizAttempt.answers)) && (
+                  <button
+                    onClick={() => setViewLang("UR")}
+                    style={{
+                      ...btn(viewLang === "UR" ? "dark" : "light"),
+                      padding: "8px 10px",
+                    }}
+                  >
+                    اردو
+                  </button>
+                )}
               </div>
             </div>
 
             <div style={{ display: "grid", gap: 12 }}>
               {viewParticipant.quizAttempt.answers.map((a, i) => {
-                const qText = viewLang === "AR" ? (a.q_ar || a.q_en) : (a.q_en || a.q_ar);
-                const opts = viewLang === "AR"
-                  ? (a.options_ar?.length ? a.options_ar : (a.options_en || []))
-                  : (a.options_en?.length ? a.options_en : (a.options_ar || []));
+                const qv = quizView(a, viewLang);
+                const qText = qv.text;
+                const opts = qv.options;
 
                 const chosen = typeof a.chosen === "number" ? a.chosen : -1;
                 const correct = typeof a.correct === "number" ? a.correct : -1;
@@ -3845,7 +3874,7 @@ export default function TrainingSessionsList() {
                     style={{
                       ...surface,
                       padding: 14,
-                      direction: viewLang === "AR" ? "rtl" : "ltr",
+                      direction: qv.rtl ? "rtl" : "ltr",
                     }}
                   >
                     <div

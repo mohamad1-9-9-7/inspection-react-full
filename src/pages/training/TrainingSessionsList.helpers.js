@@ -163,6 +163,42 @@ export function certExpiryFor(dateStr, moduleName) {
   return d.toISOString().split("T")[0];
 }
 
+/* ===================== Quiz languages ===================== */
+// EN / AR are the base languages; Urdu (q_ur / options_ur) is optional.
+// A missing Urdu question falls back to English (most Urdu readers here read
+// some English, none read Arabic).
+export const QUIZ_LANGS = [
+  { key: "EN", label: "EN" },
+  { key: "AR", label: "عربي" },
+  { key: "UR", label: "اردو" },
+];
+const URDU_PREF_KEY = "qcs_training_quiz_ur";
+export function readUrduPref() {
+  try { return window.localStorage.getItem(URDU_PREF_KEY) === "1"; } catch { return false; }
+}
+export function writeUrduPref(on) {
+  try { window.localStorage.setItem(URDU_PREF_KEY, on ? "1" : "0"); } catch { /* private mode */ }
+}
+/** { text, options, rtl } of question q in "EN" | "AR" | "UR". */
+export function quizView(q, lang) {
+  const en = { text: q?.q_en || q?.q_ar || "", options: q?.options_en?.length ? q.options_en : (q?.options_ar || []), rtl: false };
+  if (lang === "UR" && String(q?.q_ur || "").trim() && q?.options_ur?.length) {
+    return { text: q.q_ur, options: q.options_ur, rtl: true };
+  }
+  if (lang === "AR") {
+    return {
+      text: q?.q_ar || q?.q_en || "",
+      options: q?.options_ar?.length ? q.options_ar : (q?.options_en || []),
+      rtl: Boolean(String(q?.q_ar || "").trim()),
+    };
+  }
+  return en;
+}
+/** Does any question of the list have Urdu? (to show the اردو button) */
+export function hasUrdu(questions) {
+  return (Array.isArray(questions) ? questions : []).some((q) => String(q?.q_ur || "").trim());
+}
+
 /** Returns module name in the requested language. Falls back to English. */
 export function getModuleName(name, lang = "en") {
   if (!name) return "";
