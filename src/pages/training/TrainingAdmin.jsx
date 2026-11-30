@@ -70,6 +70,8 @@ const TXT = {
     cClose: "Discard the unsaved changes?", cBuiltinQs: "Replace the current questions with the {0} built-in ones?",
     cRestore: "Restore this backup?\n\nTrainings, questions and content in the file overwrite the current ones. Anything not in the file is kept.",
     eBadFile: "This is not a Training Admin backup file",
+    cPack: "Add “{0}”?\n\n{1} trainings get Urdu questions and/or pictures. Only what is missing is added — your own edits are kept.",
+    tPack: "Added: Urdu for {0} questions, {1} pictures ✓",
     convertNote: "The built-in trainings still run from the program's code. Convert them once into saved data — after that every training (questions, content, Arabic name) is exactly what you see and edit here.",
     btnConvert: "🌱 Convert built-in trainings to data",
     cConvert: "Save the built-in questions and content of every built-in training as data?\n\nTrainings you already edited are not touched. After this, nothing is read from the program's code.",
@@ -114,6 +116,8 @@ const TXT = {
     cClose: "تجاهل التعديلات غير المحفوظة؟", cBuiltinQs: "استبدال الأسئلة الحالية بالـ {0} سؤال المدمجة؟",
     cRestore: "استعادة هالنسخة؟\n\nالتدريبات والأسئلة والمحتوى اللي بالملف بيحلّوا محل الموجود. أي شي مش بالملف بيضل.",
     eBadFile: "هاد الملف مش نسخة احتياطية لإدارة التدريب",
+    cPack: "إضافة «{0}»؟\n\n{1} تدريب رح ياخدوا أسئلة بالأوردو و/أو صور. بينضاف بس الناقص — تعديلاتك بتضل متل ما هي.",
+    tPack: "انضاف: أوردو لـ {0} سؤال، و {1} صورة ✓",
     convertNote: "التدريبات الأساسية لسا شغالة من كود البرنامج. حوّلها مرة وحدة لبيانات محفوظة — بعدها كل تدريب (أسئلته ومحتواه واسمه العربي) هو بالضبط اللي بتشوفه وبتعدّله هون.",
     btnConvert: "🌱 حوّل التدريبات الأساسية لبيانات",
     cConvert: "حفظ أسئلة ومحتوى كل تدريب أساسي كبيانات؟\n\nالتدريبات اللي عدّلتها من قبل ما بتنلمس. بعدها ما في شي بينقرأ من كود البرنامج.",
@@ -623,9 +627,85 @@ export default function TrainingAdmin() {
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     toast(tt("tBackup"));
   }
+  /* ---------- add-on pack: Urdu questions + section pictures ----------
+     { kind: "training-pack", name, urdu: { [module]: [{ q_en, q_ur, options_ur }] },
+       pictures: { [module]: { [letter]: ["<url> | caption", …] } } }
+     Merges only what is missing into the saved data (or the built-in text
+     before conversion) — it never replaces an edited question or text. */
+  async function applyPack(data) {
+    const urdu = data.urdu && typeof data.urdu === "object" ? data.urdu : {};
+    const pics = data.pictures && typeof data.pictures === "object" ? data.pictures : {};
+    const known = [...new Set([...modules, ...hidden, ...SEED_MODULES])];
+    const keyOf = (m) => known.find((k) => k.toLowerCase().trim() === String(m).toLowerCase().trim());
+    const mods = [...new Set([...Object.keys(urdu), ...Object.keys(pics)].map(keyOf).filter(Boolean))];
+    if (!mods.length) return toast(tt("eBadFile"), "error");
+    if (!window.confirm(tt("cPack", data.name || "pack", mods.length))) return;
+
+    const normQ = (t) => String(t || "").toLowerCase().replace(/\s+/g, " ").trim();
+    setBusy(true);
+    let nU = 0, nP = 0;
+    try {
+      for (const [fileMod, list] of Object.entries(urdu)) {
+        const mod = keyOf(fileMod);
+        if (!mod || !Array.isArray(list)) continue;
+        const { rec, questions } = bankFor(mod);
+        if (!questions.length) continue;
+        const byEn = new Map(list.map((u) => [normQ(u.q_en), u]));
+        let changed = 0;
+        const next = questions.map((q) => {
+          const u = byEn.get(normQ(q.q_en));
+          if (!u || String(q.q_ur || "").trim()) return q;            // keep an existing Urdu
+          const opts = Array.isArray(u.options_ur) ? u.options_ur.map((o) => String(o || "").trim()) : [];
+          const n = (q.options_en?.length ? q.options_en : q.options_ar || []).length;
+          if (!String(u.q_ur || "").trim() || opts.length !== n || opts.some((o) => !o)) return q;
+          changed++;
+          return { ...q, q_ur: String(u.q_ur).trim(), options_ur: opts };
+        });
+        if (!changed) continue;
+        const body = { module: mod, questions: next };
+        if (rec?.id) await apiPut(rec.id, "training_questions", { ...(rec.payload || {}), ...body });
+        else await apiPost("training_questions", body);
+        nU += changed;
+      }
+      for (const [fileMod, byLetter] of Object.entries(pics)) {
+        const mod = keyOf(fileMod);
+        if (!mod || !byLetter || typeof byLetter !== "object") continue;
+        const { main } = refsFor(mod);
+        const before = main ? String(main.payload?.content || "") : builtinContent(mod);
+        if (!before.trim()) continue;
+        let content = before;
+        for (const [letter, lines] of Object.entries(byLetter)) {
+          const have = new Set(imgUrlsOf(content));
+          for (const line of Array.isArray(lines) ? lines : [lines]) {
+            const url = String(line || "").split("|")[0].trim();
+            if (!url || have.has(url)) continue;
+            const caption = String(line).includes("|") ? String(line).split("|").slice(1).join("|").trim() : "";
+            content = addSectionImage(content, letter, caption ? `${url} | ${caption}` : url);
+            if (content.includes(url)) { have.add(url); nP++; }
+          }
+        }
+        if (content === before) continue;
+        if (main) await apiPut(main.id, "training_reference", { ...main.payload, content, isMain: true });
+        else {
+          await apiPost("training_reference", {
+            title: `${mod} — Reference`, module: mod, refType: "Document", url: "",
+            description: content.split("\n")[0].trim().slice(0, 120), content, tags: [], isBuiltIn: true, isMain: true, addedAt: today(),
+          });
+        }
+      }
+      toast(tt("tPack", nU, nP));
+    } catch (e) {
+      toast(e.message, "error");
+    } finally {
+      setBusy(false);
+      loadAll();
+    }
+  }
+
   async function restoreFile(file) {
     let data;
     try { data = JSON.parse(await file.text()); } catch { return toast(tt("eBadFile"), "error"); }
+    if (data?.kind === "training-pack") return applyPack(data);
     let config, questions, references;
     if (data?.kind === "training-admin-backup" && data.config) {
       ({ config, questions = [], references = [] } = data);
