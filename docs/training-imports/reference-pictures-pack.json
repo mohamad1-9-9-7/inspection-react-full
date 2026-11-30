@@ -1,0 +1,759 @@
+{
+ "kind": "training-pack",
+ "version": 1,
+ "name": "Reference drawings (all trainings)",
+ "generatedAt": "2026-11-30T07:59:51.425Z",
+ "pictures": {
+  "Personnel Hygiene": {
+   "A": [
+    "/training-visuals/personnel-hygiene/A.{lang}.svg"
+   ],
+   "B": [
+    "/training-visuals/personnel-hygiene/B.{lang}.svg"
+   ],
+   "C": [
+    "/training-visuals/personnel-hygiene/C.{lang}.svg"
+   ],
+   "D": [
+    "/training-visuals/personnel-hygiene/D.{lang}.svg"
+   ],
+   "E": [
+    "/training-visuals/personnel-hygiene/E.{lang}.svg"
+   ],
+   "F": [
+    "/training-visuals/personnel-hygiene/F.{lang}.svg"
+   ],
+   "G": [
+    "/training-visuals/personnel-hygiene/G.{lang}.svg"
+   ],
+   "H": [
+    "/training-visuals/personnel-hygiene/H.{lang}.svg"
+   ],
+   "I": [
+    "/training-visuals/personnel-hygiene/I.{lang}.svg"
+   ],
+   "J": [
+    "/training-visuals/personnel-hygiene/J.{lang}.svg"
+   ],
+   "K": [
+    "/training-visuals/personnel-hygiene/K.{lang}.svg"
+   ],
+   "L": [
+    "/training-visuals/personnel-hygiene/L.{lang}.svg"
+   ]
+  },
+  "GHP / Cleaning & Sanitation": {
+   "A": [
+    "/training-visuals/ghp-cleaning-and-sanitation/A.{lang}.svg"
+   ],
+   "B": [
+    "/training-visuals/ghp-cleaning-and-sanitation/B.{lang}.svg"
+   ],
+   "C": [
+    "/training-visuals/ghp-cleaning-and-sanitation/C.{lang}.svg"
+   ],
+   "D": [
+    "/training-visuals/ghp-cleaning-and-sanitation/D.{lang}.svg"
+   ],
+   "E": [
+    "/training-visuals/ghp-cleaning-and-sanitation/E.{lang}.svg"
+   ],
+   "F": [
+    "/training-visuals/ghp-cleaning-and-sanitation/F.{lang}.svg"
+   ],
+   "G": [
+    "/training-visuals/ghp-cleaning-and-sanitation/G.{lang}.svg"
+   ],
+   "H": [
+    "/training-visuals/ghp-cleaning-and-sanitation/H.{lang}.svg"
+   ],
+   "I": [
+    "/training-visuals/ghp-cleaning-and-sanitation/I.{lang}.svg"
+   ],
+   "J": [
+    "/training-visuals/ghp-cleaning-and-sanitation/J.{lang}.svg"
+   ],
+   "K": [
+    "/training-visuals/ghp-cleaning-and-sanitation/K.{lang}.svg"
+   ],
+   "L": [
+    "/training-visuals/ghp-cleaning-and-sanitation/L.{lang}.svg"
+   ]
+  },
+  "Receiving": {
+   "A": [
+    "/training-visuals/receiving/A.{lang}.svg"
+   ],
+   "B": [
+    "/training-visuals/receiving/B.{lang}.svg"
+   ],
+   "C": [
+    "/training-visuals/receiving/C.{lang}.svg"
+   ],
+   "D": [
+    "/training-visuals/receiving/D.{lang}.svg"
+   ],
+   "E": [
+    "/training-visuals/receiving/E.{lang}.svg"
+   ],
+   "F": [
+    "/training-visuals/receiving/F.{lang}.svg"
+   ],
+   "G": [
+    "/training-visuals/receiving/G.{lang}.svg"
+   ],
+   "H": [
+    "/training-visuals/receiving/H.{lang}.svg"
+   ],
+   "I": [
+    "/training-visuals/receiving/I.{lang}.svg"
+   ],
+   "J": [
+    "/training-visuals/receiving/J.{lang}.svg"
+   ],
+   "K": [
+    "/training-visuals/receiving/K.{lang}.svg"
+   ],
+   "L": [
+    "/training-visuals/receiving/L.{lang}.svg"
+   ]
+  },
+  "Storage": {
+   "A": [
+    "/training-visuals/storage/A.{lang}.svg"
+   ],
+   "B": [
+    "/training-visuals/storage/B.{lang}.svg"
+   ],
+   "C": [
+    "/training-visuals/storage/C.{lang}.svg"
+   ],
+   "D": [
+    "/training-visuals/storage/D.{lang}.svg"
+   ],
+   "E": [
+    "/training-visuals/storage/E.{lang}.svg"
+   ],
+   "F": [
+    "/training-visuals/storage/F.{lang}.svg"
+   ],
+   "G": [
+    "/training-visuals/storage/G.{lang}.svg"
+   ],
+   "H": [
+    "/training-visuals/storage/H.{lang}.svg"
+   ],
+   "I": [
+    "/training-visuals/storage/I.{lang}.svg"
+   ],
+   "J": [
+    "/training-visuals/storage/J.{lang}.svg"
+   ],
+   "K": [
+    "/training-visuals/storage/K.{lang}.svg"
+   ],
+   "L": [
+    "/training-visuals/storage/L.{lang}.svg"
+   ]
+  },
+  "Time & Temperature / CCP": {
+   "A": [
+    "/training-visuals/time-and-temperature-ccp/A.{lang}.svg"
+   ],
+   "B": [
+    "/training-visuals/time-and-temperature-ccp/B.{lang}.svg"
+   ],
+   "C": [
+    "/training-visuals/time-and-temperature-ccp/C.{lang}.svg"
+   ],
+   "D": [
+    "/training-visuals/time-and-temperature-ccp/D.{lang}.svg"
+   ],
+   "E": [
+    "/training-visuals/time-and-temperature-ccp/E.{lang}.svg"
+   ],
+   "F": [
+    "/training-visuals/time-and-temperature-ccp/F.{lang}.svg"
+   ],
+   "G": [
+    "/training-visuals/time-and-temperature-ccp/G.{lang}.svg"
+   ],
+   "H": [
+    "/training-visuals/time-and-temperature-ccp/H.{lang}.svg"
+   ],
+   "I": [
+    "/training-visuals/time-and-temperature-ccp/I.{lang}.svg"
+   ],
+   "J": [
+    "/training-visuals/time-and-temperature-ccp/J.{lang}.svg"
+   ],
+   "K": [
+    "/training-visuals/time-and-temperature-ccp/K.{lang}.svg"
+   ],
+   "L": [
+    "/training-visuals/time-and-temperature-ccp/L.{lang}.svg"
+   ]
+  },
+  "HACCP Basics": {
+   "A": [
+    "/training-visuals/haccp-basics/A.{lang}.svg"
+   ],
+   "B": [
+    "/training-visuals/haccp-basics/B.{lang}.svg"
+   ],
+   "C": [
+    "/training-visuals/haccp-basics/C.{lang}.svg"
+   ],
+   "D": [
+    "/training-visuals/haccp-basics/D.{lang}.svg"
+   ],
+   "E": [
+    "/training-visuals/haccp-basics/E.{lang}.svg"
+   ],
+   "F": [
+    "/training-visuals/haccp-basics/F.{lang}.svg"
+   ],
+   "G": [
+    "/training-visuals/haccp-basics/G.{lang}.svg"
+   ],
+   "H": [
+    "/training-visuals/haccp-basics/H.{lang}.svg"
+   ],
+   "I": [
+    "/training-visuals/haccp-basics/I.{lang}.svg"
+   ],
+   "J": [
+    "/training-visuals/haccp-basics/J.{lang}.svg"
+   ],
+   "K": [
+    "/training-visuals/haccp-basics/K.{lang}.svg"
+   ],
+   "L": [
+    "/training-visuals/haccp-basics/L.{lang}.svg"
+   ]
+  },
+  "Allergen Control": {
+   "A": [
+    "/training-visuals/allergen-control/A.{lang}.svg"
+   ],
+   "B": [
+    "/training-visuals/allergen-control/B.{lang}.svg"
+   ],
+   "C": [
+    "/training-visuals/allergen-control/C.{lang}.svg"
+   ],
+   "D": [
+    "/training-visuals/allergen-control/D.{lang}.svg"
+   ],
+   "E": [
+    "/training-visuals/allergen-control/E.{lang}.svg"
+   ],
+   "F": [
+    "/training-visuals/allergen-control/F.{lang}.svg"
+   ],
+   "G": [
+    "/training-visuals/allergen-control/G.{lang}.svg"
+   ],
+   "H": [
+    "/training-visuals/allergen-control/H.{lang}.svg"
+   ],
+   "I": [
+    "/training-visuals/allergen-control/I.{lang}.svg"
+   ],
+   "J": [
+    "/training-visuals/allergen-control/J.{lang}.svg"
+   ],
+   "K": [
+    "/training-visuals/allergen-control/K.{lang}.svg"
+   ],
+   "L": [
+    "/training-visuals/allergen-control/L.{lang}.svg"
+   ]
+  },
+  "Cross Contamination Control": {
+   "A": [
+    "/training-visuals/cross-contamination-control/A.{lang}.svg"
+   ],
+   "B": [
+    "/training-visuals/cross-contamination-control/B.{lang}.svg"
+   ],
+   "C": [
+    "/training-visuals/cross-contamination-control/C.{lang}.svg"
+   ],
+   "D": [
+    "/training-visuals/cross-contamination-control/D.{lang}.svg"
+   ],
+   "E": [
+    "/training-visuals/cross-contamination-control/E.{lang}.svg"
+   ],
+   "F": [
+    "/training-visuals/cross-contamination-control/F.{lang}.svg"
+   ],
+   "G": [
+    "/training-visuals/cross-contamination-control/G.{lang}.svg"
+   ],
+   "H": [
+    "/training-visuals/cross-contamination-control/H.{lang}.svg"
+   ],
+   "I": [
+    "/training-visuals/cross-contamination-control/I.{lang}.svg"
+   ],
+   "J": [
+    "/training-visuals/cross-contamination-control/J.{lang}.svg"
+   ],
+   "K": [
+    "/training-visuals/cross-contamination-control/K.{lang}.svg"
+   ],
+   "L": [
+    "/training-visuals/cross-contamination-control/L.{lang}.svg"
+   ]
+  },
+  "Chemical Safety (Food + OHS)": {
+   "A": [
+    "/training-visuals/chemical-safety-food-ohs/A.{lang}.svg"
+   ],
+   "B": [
+    "/training-visuals/chemical-safety-food-ohs/B.{lang}.svg"
+   ],
+   "C": [
+    "/training-visuals/chemical-safety-food-ohs/C.{lang}.svg"
+   ],
+   "D": [
+    "/training-visuals/chemical-safety-food-ohs/D.{lang}.svg"
+   ],
+   "E": [
+    "/training-visuals/chemical-safety-food-ohs/E.{lang}.svg"
+   ],
+   "F": [
+    "/training-visuals/chemical-safety-food-ohs/F.{lang}.svg"
+   ],
+   "G": [
+    "/training-visuals/chemical-safety-food-ohs/G.{lang}.svg"
+   ],
+   "H": [
+    "/training-visuals/chemical-safety-food-ohs/H.{lang}.svg"
+   ],
+   "I": [
+    "/training-visuals/chemical-safety-food-ohs/I.{lang}.svg"
+   ],
+   "J": [
+    "/training-visuals/chemical-safety-food-ohs/J.{lang}.svg"
+   ],
+   "K": [
+    "/training-visuals/chemical-safety-food-ohs/K.{lang}.svg"
+   ],
+   "L": [
+    "/training-visuals/chemical-safety-food-ohs/L.{lang}.svg"
+   ]
+  },
+  "Pest Control Awareness": {
+   "A": [
+    "/training-visuals/pest-control-awareness/A.{lang}.svg"
+   ],
+   "B": [
+    "/training-visuals/pest-control-awareness/B.{lang}.svg"
+   ],
+   "C": [
+    "/training-visuals/pest-control-awareness/C.{lang}.svg"
+   ],
+   "D": [
+    "/training-visuals/pest-control-awareness/D.{lang}.svg"
+   ],
+   "E": [
+    "/training-visuals/pest-control-awareness/E.{lang}.svg"
+   ],
+   "F": [
+    "/training-visuals/pest-control-awareness/F.{lang}.svg"
+   ],
+   "G": [
+    "/training-visuals/pest-control-awareness/G.{lang}.svg"
+   ],
+   "H": [
+    "/training-visuals/pest-control-awareness/H.{lang}.svg"
+   ],
+   "I": [
+    "/training-visuals/pest-control-awareness/I.{lang}.svg"
+   ],
+   "J": [
+    "/training-visuals/pest-control-awareness/J.{lang}.svg"
+   ],
+   "K": [
+    "/training-visuals/pest-control-awareness/K.{lang}.svg"
+   ],
+   "L": [
+    "/training-visuals/pest-control-awareness/L.{lang}.svg"
+   ]
+  },
+  "Waste Management": {
+   "A": [
+    "/training-visuals/waste-management/A.{lang}.svg"
+   ],
+   "B": [
+    "/training-visuals/waste-management/B.{lang}.svg"
+   ],
+   "C": [
+    "/training-visuals/waste-management/C.{lang}.svg"
+   ],
+   "D": [
+    "/training-visuals/waste-management/D.{lang}.svg"
+   ],
+   "E": [
+    "/training-visuals/waste-management/E.{lang}.svg"
+   ],
+   "F": [
+    "/training-visuals/waste-management/F.{lang}.svg"
+   ],
+   "G": [
+    "/training-visuals/waste-management/G.{lang}.svg"
+   ],
+   "H": [
+    "/training-visuals/waste-management/H.{lang}.svg"
+   ],
+   "I": [
+    "/training-visuals/waste-management/I.{lang}.svg"
+   ],
+   "J": [
+    "/training-visuals/waste-management/J.{lang}.svg"
+   ],
+   "K": [
+    "/training-visuals/waste-management/K.{lang}.svg"
+   ],
+   "L": [
+    "/training-visuals/waste-management/L.{lang}.svg"
+   ]
+  },
+  "OHS: PPE & Safe Work": {
+   "A": [
+    "/training-visuals/ohs-ppe-and-safe-work/A.{lang}.svg"
+   ],
+   "B": [
+    "/training-visuals/ohs-ppe-and-safe-work/B.{lang}.svg"
+   ],
+   "C": [
+    "/training-visuals/ohs-ppe-and-safe-work/C.{lang}.svg"
+   ],
+   "D": [
+    "/training-visuals/ohs-ppe-and-safe-work/D.{lang}.svg"
+   ],
+   "E": [
+    "/training-visuals/ohs-ppe-and-safe-work/E.{lang}.svg"
+   ],
+   "F": [
+    "/training-visuals/ohs-ppe-and-safe-work/F.{lang}.svg"
+   ],
+   "G": [
+    "/training-visuals/ohs-ppe-and-safe-work/G.{lang}.svg"
+   ],
+   "H": [
+    "/training-visuals/ohs-ppe-and-safe-work/H.{lang}.svg"
+   ],
+   "I": [
+    "/training-visuals/ohs-ppe-and-safe-work/I.{lang}.svg"
+   ],
+   "J": [
+    "/training-visuals/ohs-ppe-and-safe-work/J.{lang}.svg"
+   ],
+   "K": [
+    "/training-visuals/ohs-ppe-and-safe-work/K.{lang}.svg"
+   ],
+   "L": [
+    "/training-visuals/ohs-ppe-and-safe-work/L.{lang}.svg"
+   ]
+  },
+  "OHS: Knife Safety": {
+   "A": [
+    "/training-visuals/ohs-knife-safety/A.{lang}.svg"
+   ],
+   "B": [
+    "/training-visuals/ohs-knife-safety/B.{lang}.svg"
+   ],
+   "C": [
+    "/training-visuals/ohs-knife-safety/C.{lang}.svg"
+   ],
+   "D": [
+    "/training-visuals/ohs-knife-safety/D.{lang}.svg"
+   ],
+   "E": [
+    "/training-visuals/ohs-knife-safety/E.{lang}.svg"
+   ],
+   "F": [
+    "/training-visuals/ohs-knife-safety/F.{lang}.svg"
+   ],
+   "G": [
+    "/training-visuals/ohs-knife-safety/G.{lang}.svg"
+   ],
+   "H": [
+    "/training-visuals/ohs-knife-safety/H.{lang}.svg"
+   ],
+   "I": [
+    "/training-visuals/ohs-knife-safety/I.{lang}.svg"
+   ],
+   "J": [
+    "/training-visuals/ohs-knife-safety/J.{lang}.svg"
+   ],
+   "K": [
+    "/training-visuals/ohs-knife-safety/K.{lang}.svg"
+   ],
+   "L": [
+    "/training-visuals/ohs-knife-safety/L.{lang}.svg"
+   ]
+  },
+  "OHS: Manual Handling": {
+   "A": [
+    "/training-visuals/ohs-manual-handling/A.{lang}.svg"
+   ],
+   "B": [
+    "/training-visuals/ohs-manual-handling/B.{lang}.svg"
+   ],
+   "C": [
+    "/training-visuals/ohs-manual-handling/C.{lang}.svg"
+   ],
+   "D": [
+    "/training-visuals/ohs-manual-handling/D.{lang}.svg"
+   ],
+   "E": [
+    "/training-visuals/ohs-manual-handling/E.{lang}.svg"
+   ],
+   "F": [
+    "/training-visuals/ohs-manual-handling/F.{lang}.svg"
+   ],
+   "G": [
+    "/training-visuals/ohs-manual-handling/G.{lang}.svg"
+   ],
+   "H": [
+    "/training-visuals/ohs-manual-handling/H.{lang}.svg"
+   ],
+   "I": [
+    "/training-visuals/ohs-manual-handling/I.{lang}.svg"
+   ],
+   "J": [
+    "/training-visuals/ohs-manual-handling/J.{lang}.svg"
+   ],
+   "K": [
+    "/training-visuals/ohs-manual-handling/K.{lang}.svg"
+   ],
+   "L": [
+    "/training-visuals/ohs-manual-handling/L.{lang}.svg"
+   ]
+  },
+  "OHS: Loading & Unloading": {
+   "A": [
+    "/training-visuals/ohs-loading-and-unloading/A.{lang}.svg"
+   ],
+   "B": [
+    "/training-visuals/ohs-loading-and-unloading/B.{lang}.svg"
+   ],
+   "C": [
+    "/training-visuals/ohs-loading-and-unloading/C.{lang}.svg"
+   ],
+   "D": [
+    "/training-visuals/ohs-loading-and-unloading/D.{lang}.svg"
+   ],
+   "E": [
+    "/training-visuals/ohs-loading-and-unloading/E.{lang}.svg"
+   ],
+   "F": [
+    "/training-visuals/ohs-loading-and-unloading/F.{lang}.svg"
+   ],
+   "G": [
+    "/training-visuals/ohs-loading-and-unloading/G.{lang}.svg"
+   ],
+   "H": [
+    "/training-visuals/ohs-loading-and-unloading/H.{lang}.svg"
+   ],
+   "I": [
+    "/training-visuals/ohs-loading-and-unloading/I.{lang}.svg"
+   ]
+  },
+  "OHS: Fire Safety & Emergency": {
+   "A": [
+    "/training-visuals/ohs-fire-safety-and-emergency/A.{lang}.svg"
+   ],
+   "B": [
+    "/training-visuals/ohs-fire-safety-and-emergency/B.{lang}.svg"
+   ],
+   "C": [
+    "/training-visuals/ohs-fire-safety-and-emergency/C.{lang}.svg"
+   ],
+   "D": [
+    "/training-visuals/ohs-fire-safety-and-emergency/D.{lang}.svg"
+   ],
+   "E": [
+    "/training-visuals/ohs-fire-safety-and-emergency/E.{lang}.svg"
+   ],
+   "F": [
+    "/training-visuals/ohs-fire-safety-and-emergency/F.{lang}.svg"
+   ],
+   "G": [
+    "/training-visuals/ohs-fire-safety-and-emergency/G.{lang}.svg"
+   ],
+   "H": [
+    "/training-visuals/ohs-fire-safety-and-emergency/H.{lang}.svg"
+   ],
+   "I": [
+    "/training-visuals/ohs-fire-safety-and-emergency/I.{lang}.svg"
+   ],
+   "J": [
+    "/training-visuals/ohs-fire-safety-and-emergency/J.{lang}.svg"
+   ],
+   "K": [
+    "/training-visuals/ohs-fire-safety-and-emergency/K.{lang}.svg"
+   ],
+   "L": [
+    "/training-visuals/ohs-fire-safety-and-emergency/L.{lang}.svg"
+   ]
+  },
+  "OHS: First Aid & Incident Reporting": {
+   "A": [
+    "/training-visuals/ohs-first-aid-and-incident-reporting/A.{lang}.svg"
+   ],
+   "B": [
+    "/training-visuals/ohs-first-aid-and-incident-reporting/B.{lang}.svg"
+   ],
+   "C": [
+    "/training-visuals/ohs-first-aid-and-incident-reporting/C.{lang}.svg"
+   ],
+   "D": [
+    "/training-visuals/ohs-first-aid-and-incident-reporting/D.{lang}.svg"
+   ],
+   "E": [
+    "/training-visuals/ohs-first-aid-and-incident-reporting/E.{lang}.svg"
+   ],
+   "F": [
+    "/training-visuals/ohs-first-aid-and-incident-reporting/F.{lang}.svg"
+   ],
+   "G": [
+    "/training-visuals/ohs-first-aid-and-incident-reporting/G.{lang}.svg"
+   ],
+   "H": [
+    "/training-visuals/ohs-first-aid-and-incident-reporting/H.{lang}.svg"
+   ],
+   "I": [
+    "/training-visuals/ohs-first-aid-and-incident-reporting/I.{lang}.svg"
+   ],
+   "J": [
+    "/training-visuals/ohs-first-aid-and-incident-reporting/J.{lang}.svg"
+   ],
+   "K": [
+    "/training-visuals/ohs-first-aid-and-incident-reporting/K.{lang}.svg"
+   ],
+   "L": [
+    "/training-visuals/ohs-first-aid-and-incident-reporting/L.{lang}.svg"
+   ]
+  },
+  "TESTO OIL — Oil Quality Test": {
+   "A": [
+    "/training-visuals/testo-oil-oil-quality-test/A.{lang}.svg"
+   ],
+   "B": [
+    "/training-visuals/testo-oil-oil-quality-test/B.{lang}.svg"
+   ],
+   "C": [
+    "/training-visuals/testo-oil-oil-quality-test/C.{lang}.svg"
+   ],
+   "D": [
+    "/training-visuals/testo-oil-oil-quality-test/D.{lang}.svg"
+   ],
+   "E": [
+    "/training-visuals/testo-oil-oil-quality-test/E.{lang}.svg"
+   ],
+   "F": [
+    "/training-visuals/testo-oil-oil-quality-test/F.{lang}.svg"
+   ],
+   "G": [
+    "/training-visuals/testo-oil-oil-quality-test/G.{lang}.svg"
+   ],
+   "H": [
+    "/training-visuals/testo-oil-oil-quality-test/H.{lang}.svg"
+   ],
+   "I": [
+    "/training-visuals/testo-oil-oil-quality-test/I.{lang}.svg"
+   ],
+   "J": [
+    "/training-visuals/testo-oil-oil-quality-test/J.{lang}.svg"
+   ],
+   "K": [
+    "/training-visuals/testo-oil-oil-quality-test/K.{lang}.svg"
+   ],
+   "L": [
+    "/training-visuals/testo-oil-oil-quality-test/L.{lang}.svg"
+   ]
+  },
+  "Quality System Usage": {
+   "A": [
+    "/training-visuals/quality-system-usage/A.{lang}.svg"
+   ],
+   "B": [
+    "/training-visuals/quality-system-usage/B.{lang}.svg"
+   ],
+   "C": [
+    "/training-visuals/quality-system-usage/C.{lang}.svg"
+   ],
+   "D": [
+    "/training-visuals/quality-system-usage/D.{lang}.svg"
+   ],
+   "E": [
+    "/training-visuals/quality-system-usage/E.{lang}.svg"
+   ],
+   "F": [
+    "/training-visuals/quality-system-usage/F.{lang}.svg"
+   ],
+   "G": [
+    "/training-visuals/quality-system-usage/G.{lang}.svg"
+   ],
+   "H": [
+    "/training-visuals/quality-system-usage/H.{lang}.svg"
+   ],
+   "I": [
+    "/training-visuals/quality-system-usage/I.{lang}.svg"
+   ],
+   "J": [
+    "/training-visuals/quality-system-usage/J.{lang}.svg"
+   ],
+   "K": [
+    "/training-visuals/quality-system-usage/K.{lang}.svg"
+   ],
+   "L": [
+    "/training-visuals/quality-system-usage/L.{lang}.svg"
+   ]
+  },
+  "Halal Awareness": {
+   "A": [
+    "/training-visuals/halal-awareness/A.{lang}.svg"
+   ],
+   "B": [
+    "/training-visuals/halal-awareness/B.{lang}.svg"
+   ],
+   "C": [
+    "/training-visuals/halal-awareness/C.{lang}.svg"
+   ],
+   "D": [
+    "/training-visuals/halal-awareness/D.{lang}.svg"
+   ],
+   "E": [
+    "/training-visuals/halal-awareness/E.{lang}.svg"
+   ],
+   "F": [
+    "/training-visuals/halal-awareness/F.{lang}.svg"
+   ],
+   "G": [
+    "/training-visuals/halal-awareness/G.{lang}.svg"
+   ],
+   "H": [
+    "/training-visuals/halal-awareness/H.{lang}.svg"
+   ],
+   "I": [
+    "/training-visuals/halal-awareness/I.{lang}.svg"
+   ],
+   "J": [
+    "/training-visuals/halal-awareness/J.{lang}.svg"
+   ],
+   "K": [
+    "/training-visuals/halal-awareness/K.{lang}.svg"
+   ],
+   "L": [
+    "/training-visuals/halal-awareness/L.{lang}.svg"
+   ]
+  }
+ }
+}
