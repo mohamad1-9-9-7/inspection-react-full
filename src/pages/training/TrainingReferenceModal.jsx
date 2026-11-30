@@ -1094,8 +1094,9 @@ export function parseRefSections(text) {
     if (cur) {
       const tr = line.trim();
       if (!tr) continue;
-      if (/^[أ-ي]\)\s/.test(tr)) {
-        cur.ar = tr.replace(/^[أ-ي]\)\s*/, '').trim();
+      // Arabic letter label: "أ)", "ب)" … "هـ)" (هـ carries a tatweel).
+      if (/^[ء-ي]ـ?\)\s/.test(tr)) {
+        cur.ar = tr.replace(/^[ء-ي]ـ?\)\s*/, '').trim();
       } else {
         cur.body.push(tr);
       }
@@ -1106,14 +1107,30 @@ export function parseRefSections(text) {
 }
 
 /* ===================== Module Illustrations (SVG) ===================== */
-export function getModuleIllustration(n) {
-  n = n || '';
-  const Svg = ({ children }) => (
-    <svg viewBox="0 0 320 88" fill="none" xmlns="http://www.w3.org/2000/svg"
-      style={{ width:'100%', maxWidth:360, height:'auto', display:'block', margin:'0 auto' }}>
+// globals.css forces `#root * { font-size: 14px !important }`, which also hits
+// SVG <text> and blows every label up past its box. Only an inline !important
+// beats it, so copy each fontSize attribute into one after render.
+function IllusSvg({ children }) {
+  const ref = React.useRef(null);
+  React.useLayoutEffect(() => {
+    const root = ref.current;
+    if (!root) return;
+    root.querySelectorAll('text').forEach((t) => {
+      const fs = t.getAttribute('font-size');
+      if (fs) t.style.setProperty('font-size', `${fs}px`, 'important');
+    });
+  });
+  return (
+    <svg ref={ref} viewBox="0 0 320 88" fill="none" xmlns="http://www.w3.org/2000/svg" direction="ltr"
+      style={{ width:'100%', maxWidth:360, height:'auto', display:'block', margin:'0 auto', direction:'ltr' }}>
       {children}
     </svg>
   );
+}
+
+export function getModuleIllustration(n) {
+  n = n || '';
+  const Svg = IllusSvg;
 
   if (n.includes('Hygiene')) {
     const steps = [
@@ -1774,7 +1791,7 @@ export default function TrainingReferenceModal({
                           flexShrink:0, background:'#f59e0b', color:'#fff',
                           borderRadius:6, padding:'2px 7px',
                           fontSize:11, fontWeight:800,
-                        }}>{useAr ? `س${i+1}` : `Q${i+1}`}</span>
+                        }}>{useAr ? `س ${i+1}` : `Q${i+1}`}</span>
                         <div style={{ flex:1, fontSize: useAr ? 15 : 14.5, fontWeight:700, color:'#78350f', lineHeight:1.55 }}>{qText}</div>
                       </div>
                     </div>
@@ -1782,7 +1799,7 @@ export default function TrainingReferenceModal({
                       <div style={{ background:'#fffbeb', padding:'8px 16px 10px', display:'flex', flexDirection:'column', gap:5 }}>
                         {opts.map((opt, oi) => (
                           <div key={oi} style={{ display:'flex', alignItems:'center', gap:8, fontSize: useAr ? 14 : 13.5, color:'#475569', padding:'1px 0' }}>
-                            <span style={{ fontSize:13, color:'#b45309', fontWeight:800 }}>{String.fromCharCode(65 + oi)}.</span>
+                            <span style={{ fontSize:13, color:'#b45309', fontWeight:800 }}>{useAr ? `${'أبجدهو'[oi] || oi + 1})` : `${String.fromCharCode(65 + oi)}.`}</span>
                             <span>{opt}</span>
                           </div>
                         ))}
