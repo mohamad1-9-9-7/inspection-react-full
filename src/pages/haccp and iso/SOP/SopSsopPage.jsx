@@ -718,7 +718,7 @@ function SopModal({ sop, onClose, lang, navigate, onAuditChanged }) {
         {/* Body */}
         <div ref={modalBodyRef} data-sop-modal-body={sop.id} style={{
           overflowY: "auto", padding: "28px 40px 40px", flex: 1,
-          maxWidth: "1100px", width: "100%", alignSelf: "center", boxSizing: "border-box",
+          width: "100%", boxSizing: "border-box",
         }}>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 10, marginBottom: 18 }}>
             {[
@@ -1126,7 +1126,7 @@ export default function SopSsopPage() {
     }}>
       {selectedSop && <SopModal sop={selectedSop} onClose={() => setSelectedSop(null)} lang={lang} navigate={navigate} onAuditChanged={refreshDocMeta} />}
 
-      <div style={{ maxWidth: "1200px", margin: "0 auto" }}>
+      <div style={{ width: "100%", margin: "0 auto" }}>
         {/* Top Bar */}
         <div style={{
           display: "flex", alignItems: "center", justifyContent: "space-between",
