@@ -1,6 +1,7 @@
 // src/pages/training/TrainingReferenceModal.jsx
 // Shared trainer reference card — used by TrainingSessionCreate AND TrainingSessionsList
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useGlobalLang, getModuleName } from './TrainingSessionsList.helpers';
 
 /* ===================== Letter colour palette (A–L) ===================== */
@@ -1549,6 +1550,26 @@ export default function TrainingReferenceModal({
   // sync when global lang changes
   React.useEffect(() => { setViewMode(globalLang); }, [globalLang]);
 
+  // Controlled documents this training covers (SOP ↔ training map). Loaded on
+  // demand so the training pages don't carry the SOP texts in their bundle.
+  const navigate = useNavigate();
+  const [linkedDocs, setLinkedDocs] = useState({ sops: [], hse: [] });
+  React.useEffect(() => {
+    if (!open || !moduleName) return undefined;
+    let alive = true;
+    Promise.all([
+      import('../haccp and iso/SOP/sopRegistry'),
+      import('../haccp and iso/SOP/sopTrainingLinks'),
+    ]).then(([reg, links]) => {
+      if (!alive) return;
+      setLinkedDocs({
+        sops: links.sopIdsForTraining(moduleName).map((id) => reg.findDoc(id)).filter(Boolean),
+        hse: links.hseSopsForTraining(moduleName),
+      });
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, [open, moduleName]);
+
   if (!open) return null;
 
   const sections     = parseRefSections(details);
@@ -1638,6 +1659,44 @@ export default function TrainingReferenceModal({
             </div>
           </div>
         </div>
+
+        {/* ── Linked controlled documents ── */}
+        {(linkedDocs.sops.length > 0 || linkedDocs.hse.length > 0) && (
+          <div className="tm-noprint" dir={AR ? 'rtl' : 'ltr'} style={{
+            display:'flex', alignItems:'center', gap:8, flexWrap:'wrap',
+            padding:'10px 28px', background:'#eff6ff', borderBottom:'1px solid #dbeafe',
+          }}>
+            <span style={{ fontSize:12, fontWeight:800, color:'#1e3a8a' }}>📘 {L('Linked procedures', 'الإجراءات المرتبطة')}:</span>
+            {linkedDocs.sops.map((d) => (
+              <button key={d.id} type="button"
+                onClick={() => { onClose(); navigate(`/haccp-iso/sop-ssop?focus=${encodeURIComponent(d.id)}`); }}
+                title={d.docNo}
+                style={{
+                  display:'inline-flex', alignItems:'center', gap:6, cursor:'pointer',
+                  padding:'5px 11px', borderRadius:999, border:'1px solid #bfdbfe', background:'#fff',
+                  fontSize:12, fontWeight:700, color:'#0f172a',
+                }}>
+                <b style={{ color:'#1d4ed8' }}>{d.number}</b>
+                {AR ? (d.titleAr || d.title) : d.title}
+                <span style={{ background:'#dcfce7', color:'#166534', borderRadius:999, padding:'1px 7px', fontSize:11, fontWeight:800 }}>
+                  {L('Rev', 'إصدار')} {d.revision}
+                </span>
+              </button>
+            ))}
+            {linkedDocs.hse.map((h) => (
+              <button key={h.code} type="button"
+                onClick={() => { onClose(); navigate('/hse/sops'); }}
+                style={{
+                  display:'inline-flex', alignItems:'center', gap:6, cursor:'pointer',
+                  padding:'5px 11px', borderRadius:999, border:'1px solid #fde68a', background:'#fffbeb',
+                  fontSize:12, fontWeight:700, color:'#0f172a',
+                }}>
+                <b style={{ color:'#b45309' }}>HSE {h.code}</b>
+                {AR ? h.ar : h.en}
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* ── Objectives ── */}
         {objectives && (

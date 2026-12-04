@@ -1,0 +1,1815 @@
+{
+  "kind": "training-admin-backup",
+  "version": 2,
+  "generatedAt": "2026-12-04T08:14:07.445Z",
+  "config": {
+    "modules": [
+      "Traceability, Recall & Withdrawal",
+      "Food Defense & Food Fraud",
+      "Supplier & Service Provider Control",
+      "Customer Complaint Handling",
+      "Rework & New Product Approval",
+      "Glass, Brittle Plastic & Foreign Bodies",
+      "Visitors & Contractors Rules",
+      "Maintenance & Hygienic Equipment"
+    ],
+    "hidden": [],
+    "meta": {
+      "Traceability, Recall & Withdrawal": {
+        "labelEn": "Traceability, Recall & Withdrawal",
+        "labelAr": "التتبع والاسترجاع والسحب",
+        "icon": "🚨",
+        "color": "orange",
+        "description": "One step back / one step forward, batch records, mock recall, recall vs withdrawal, what to do in the first hour. Covers SOP 9 · SOP 10 · SOP 30.",
+        "passMark": 80,
+        "quizSize": 10,
+        "shuffle": true,
+        "validityMonths": 12
+      },
+      "Food Defense & Food Fraud": {
+        "labelEn": "Food Defense & Food Fraud",
+        "labelAr": "الدفاع الغذائي والغش الغذائي",
+        "icon": "🚷",
+        "color": "rose",
+        "description": "Protecting food from deliberate harm and from fraud: access control, tamper signs, suspicious behaviour, fraud red flags. Covers SOP 22 · SOP 23.",
+        "passMark": 80,
+        "quizSize": 10,
+        "shuffle": true,
+        "validityMonths": 12
+      },
+      "Supplier & Service Provider Control": {
+        "labelEn": "Supplier & Service Provider Control",
+        "labelAr": "ضبط الموردين ومزودي الخدمات",
+        "icon": "📦",
+        "color": "teal",
+        "description": "Approving, monitoring and re-evaluating suppliers and service providers (pest control, laundry, transport, labs). Covers SOP 13 · SOP 27 · SOP 28.",
+        "passMark": 80,
+        "quizSize": 10,
+        "shuffle": true,
+        "validityMonths": 12
+      },
+      "Customer Complaint Handling": {
+        "labelEn": "Customer Complaint Handling",
+        "labelAr": "التعامل مع شكاوى العملاء",
+        "icon": "📝",
+        "color": "amber",
+        "description": "Receiving a complaint correctly, keeping the evidence, recording it, investigation and response. Covers SOP 26.",
+        "passMark": 80,
+        "quizSize": 10,
+        "shuffle": true,
+        "validityMonths": 12
+      },
+      "Rework & New Product Approval": {
+        "labelEn": "Rework & New Product Approval",
+        "labelAr": "إعادة التصنيع واعتماد المنتجات الجديدة",
+        "icon": "⚙️",
+        "color": "violet",
+        "description": "When product may be reworked, how rework is identified and recorded, and how a new product is approved before sale. Covers SOP 19 · SOP 25.",
+        "passMark": 80,
+        "quizSize": 10,
+        "shuffle": true,
+        "validityMonths": 12
+      },
+      "Glass, Brittle Plastic & Foreign Bodies": {
+        "labelEn": "Glass, Brittle Plastic & Foreign Bodies",
+        "labelAr": "الزجاج والبلاستيك القابل للكسر والأجسام الغريبة",
+        "icon": "🔬",
+        "color": "sky",
+        "description": "Glass and brittle plastic register, breakage procedure, and preventing bone, metal and other foreign bodies. Covers Policy 2.",
+        "passMark": 80,
+        "quizSize": 10,
+        "shuffle": true,
+        "validityMonths": 12
+      },
+      "Visitors & Contractors Rules": {
+        "labelEn": "Visitors & Contractors Rules",
+        "labelAr": "قواعد الزوار والمقاولين",
+        "icon": "🚷",
+        "color": "indigo",
+        "description": "Health questionnaire, PPE, escort and hygiene rules for visitors, drivers and contractors entering food areas. Covers Policy 1.",
+        "passMark": 80,
+        "quizSize": 10,
+        "shuffle": true,
+        "validityMonths": 12
+      },
+      "Maintenance & Hygienic Equipment": {
+        "labelEn": "Maintenance & Hygienic Equipment",
+        "labelAr": "الصيانة والمعدات الصحية",
+        "icon": "⚙️",
+        "color": "lime",
+        "description": "Planned maintenance, hygienic repairs, food-grade lubricants, equipment design and release after maintenance. Covers sSOP 3 · sSOP 7.",
+        "passMark": 80,
+        "quizSize": 10,
+        "shuffle": true,
+        "validityMonths": 12
+      }
+    }
+  },
+  "questions": [
+    {
+      "module": "Traceability, Recall & Withdrawal",
+      "questions": [
+        {
+          "difficulty": "Easy",
+          "q_en": "Traceability means knowing:",
+          "q_ar": "التتبع يعني معرفة:",
+          "options_en": [
+            "Only the product price",
+            "Where each batch came from and where it went",
+            "Only the expiry date"
+          ],
+          "options_ar": [
+            "سعر المنتج فقط",
+            "من أين جاءت كل دفعة وإلى أين ذهبت",
+            "تاريخ الانتهاء فقط"
+          ],
+          "correct": 1
+        },
+        {
+          "difficulty": "Easy",
+          "q_en": "The basic traceability rule is:",
+          "q_ar": "قاعدة التتبع الأساسية هي:",
+          "options_en": [
+            "Only the final customer",
+            "One step back and one step forward",
+            "Only one step back"
+          ],
+          "options_ar": [
+            "العميل النهائي فقط",
+            "خطوة للخلف وخطوة للأمام",
+            "خطوة للخلف فقط"
+          ],
+          "correct": 1
+        },
+        {
+          "difficulty": "Easy",
+          "q_en": "When you are told a product is recalled, the first thing to do is:",
+          "q_ar": "عند إبلاغك باسترجاع منتج، أول ما تفعله هو:",
+          "options_en": [
+            "Stop selling it and move it to HOLD",
+            "Sell it quickly at a discount",
+            "Throw it away"
+          ],
+          "options_ar": [
+            "إيقاف بيعه ونقله إلى الحجز",
+            "بيعه بسرعة بخصم",
+            "إتلافه"
+          ],
+          "correct": 0
+        },
+        {
+          "difficulty": "Easy",
+          "q_en": "Which record links a delivery to its supplier batch?",
+          "q_ar": "أي سجل يربط الشحنة بدفعة المورد؟",
+          "options_en": [
+            "The receiving record",
+            "The cleaning record",
+            "The staff rota"
+          ],
+          "options_ar": [
+            "سجل الاستلام",
+            "سجل التنظيف",
+            "جدول الدوام"
+          ],
+          "correct": 0
+        },
+        {
+          "difficulty": "Medium",
+          "q_en": "A product still in our stores (not yet with consumers) is removed. This is a:",
+          "q_ar": "منتج ما زال في مخازننا (لم يصل للمستهلك) تمت إزالته. هذا يسمى:",
+          "options_en": [
+            "Rework",
+            "Recall",
+            "Withdrawal"
+          ],
+          "options_ar": [
+            "إعادة تصنيع",
+            "استرجاع",
+            "سحب"
+          ],
+          "correct": 2
+        },
+        {
+          "difficulty": "Medium",
+          "q_en": "A recall involves:",
+          "q_ar": "الاسترجاع يتضمن:",
+          "options_en": [
+            "Consumers, public notice and the authority",
+            "Nobody outside the store",
+            "Only the branch manager"
+          ],
+          "options_ar": [
+            "المستهلكين والإعلان العام والجهة الرقابية",
+            "لا أحد خارج المتجر",
+            "مدير الفرع فقط"
+          ],
+          "correct": 0
+        },
+        {
+          "difficulty": "Medium",
+          "q_en": "Why keep the supplier label or a photo of it?",
+          "q_ar": "لماذا نحتفظ بملصق المورد أو صورته؟",
+          "options_en": [
+            "For decoration",
+            "To trace the batch until it is fully used",
+            "It is not needed"
+          ],
+          "options_ar": [
+            "للزينة",
+            "لتتبع الدفعة حتى تُستهلك بالكامل",
+            "لا حاجة لذلك"
+          ],
+          "correct": 1
+        },
+        {
+          "difficulty": "Medium",
+          "q_en": "During a recall, recalled stock should be:",
+          "q_ar": "أثناء الاسترجاع يجب أن يكون المخزون المسترجع:",
+          "options_en": [
+            "Disposed of immediately without records",
+            "Counted, labelled and kept until QA decides",
+            "Mixed with good stock"
+          ],
+          "options_ar": [
+            "متلفاً فوراً دون سجلات",
+            "معدوداً ومعلَّماً ومحفوظاً حتى تقرر الجودة",
+            "مخلوطاً مع المخزون السليم"
+          ],
+          "correct": 1
+        },
+        {
+          "difficulty": "Hard",
+          "q_en": "In a cutting room, traceability is kept by:",
+          "q_ar": "في غرفة التقطيع يُحفظ التتبع عن طريق:",
+          "options_en": [
+            "Writing only the day's total weight",
+            "Remembering it",
+            "Recording which input batch produced which output products"
+          ],
+          "options_ar": [
+            "كتابة الوزن الإجمالي لليوم فقط",
+            "التذكر",
+            "تسجيل دفعة الإدخال التي أنتجت المنتجات الناتجة"
+          ],
+          "correct": 2
+        },
+        {
+          "difficulty": "Hard",
+          "q_en": "The target for a mock recall is:",
+          "q_ar": "الهدف من الاسترجاع التجريبي هو:",
+          "options_en": [
+            "50 % found within 1 week",
+            "100 % of quantity found within about 4 hours",
+            "Only to find the supplier name"
+          ],
+          "options_ar": [
+            "إيجاد 50 % خلال أسبوع",
+            "إيجاد 100 % من الكمية خلال 4 ساعات تقريباً",
+            "معرفة اسم المورد فقط"
+          ],
+          "correct": 1
+        },
+        {
+          "difficulty": "Hard",
+          "q_en": "A mock recall finds that 10 % of a batch cannot be traced. Next step:",
+          "q_ar": "استرجاع تجريبي أظهر أن 10 % من الدفعة لا يمكن تتبعها. الخطوة التالية:",
+          "options_en": [
+            "Delete the test results",
+            "Ignore it — it was only a test",
+            "Open a corrective action to fix the record gap"
+          ],
+          "options_ar": [
+            "حذف نتائج الاختبار",
+            "تجاهله — كان مجرد اختبار",
+            "فتح إجراء تصحيحي لسد ثغرة السجلات"
+          ],
+          "correct": 2
+        },
+        {
+          "difficulty": "Hard",
+          "q_en": "Who decides what happens to recalled product?",
+          "q_ar": "من يقرر مصير المنتج المسترجع؟",
+          "options_en": [
+            "QA / the recall team",
+            "The customer",
+            "Any employee"
+          ],
+          "options_ar": [
+            "الجودة / فريق الاسترجاع",
+            "العميل",
+            "أي موظف"
+          ],
+          "correct": 0
+        }
+      ]
+    },
+    {
+      "module": "Food Defense & Food Fraud",
+      "questions": [
+        {
+          "difficulty": "Easy",
+          "q_en": "Food defense protects food from:",
+          "q_ar": "الدفاع الغذائي يحمي الغذاء من:",
+          "options_en": [
+            "Normal spoilage",
+            "High prices",
+            "Deliberate contamination or sabotage"
+          ],
+          "options_ar": [
+            "الفساد الطبيعي",
+            "ارتفاع الأسعار",
+            "التلوث المتعمد أو التخريب"
+          ],
+          "correct": 2
+        },
+        {
+          "difficulty": "Easy",
+          "q_en": "Selling buffalo meat labelled as beef is an example of:",
+          "q_ar": "بيع لحم جاموس على أنه لحم بقر مثال على:",
+          "options_en": [
+            "Food fraud",
+            "Good practice",
+            "Cross-contamination"
+          ],
+          "options_ar": [
+            "الغش الغذائي",
+            "ممارسة جيدة",
+            "التلوث المتبادل"
+          ],
+          "correct": 0
+        },
+        {
+          "difficulty": "Easy",
+          "q_en": "You see a person you don't know in the cold room. You should:",
+          "q_ar": "رأيت شخصاً لا تعرفه في الغرفة الباردة. يجب أن:",
+          "options_en": [
+            "Lock him inside",
+            "Ignore him",
+            "Politely ask who he is and inform the supervisor"
+          ],
+          "options_ar": [
+            "تقفل عليه",
+            "تتجاهله",
+            "تسأله بأدب من هو وتبلغ المشرف"
+          ],
+          "correct": 2
+        },
+        {
+          "difficulty": "Easy",
+          "q_en": "Visitors in food areas must:",
+          "q_ar": "الزوار في مناطق الغذاء يجب أن:",
+          "options_en": [
+            "Sign in, wear a badge and be escorted",
+            "Only wear gloves",
+            "Walk freely"
+          ],
+          "options_ar": [
+            "يسجلوا دخولهم ويرتدوا بطاقة ويُرافَقوا",
+            "يرتدوا القفازات فقط",
+            "يتجولوا بحرية"
+          ],
+          "correct": 0
+        },
+        {
+          "difficulty": "Medium",
+          "q_en": "Which is a sign of tampering?",
+          "q_ar": "أي مما يلي علامة على العبث؟",
+          "options_en": [
+            "A re-taped carton seal",
+            "A clean, intact pack",
+            "A correct label"
+          ],
+          "options_ar": [
+            "ختم كرتونة مُعاد لصقه",
+            "عبوة نظيفة وسليمة",
+            "ملصق صحيح"
+          ],
+          "correct": 0
+        },
+        {
+          "difficulty": "Medium",
+          "q_en": "The truck seal number does not match the delivery note. You should:",
+          "q_ar": "رقم ختم الشاحنة لا يطابق مذكرة التسليم. يجب أن:",
+          "options_en": [
+            "Change the number on the note",
+            "Accept the delivery anyway",
+            "Hold the delivery and inform QA"
+          ],
+          "options_ar": [
+            "تغيّر الرقم في المذكرة",
+            "تستلم الشحنة على أي حال",
+            "تحجز الشحنة وتبلغ الجودة"
+          ],
+          "correct": 2
+        },
+        {
+          "difficulty": "Medium",
+          "q_en": "A new supplier offers meat at half the market price with no certificates. This is:",
+          "q_ar": "مورد جديد يعرض لحماً بنصف سعر السوق بلا شهادات. هذا:",
+          "options_en": [
+            "A food fraud red flag",
+            "Normal",
+            "A great deal — buy"
+          ],
+          "options_ar": [
+            "مؤشر على غش غذائي",
+            "أمر طبيعي",
+            "صفقة رائعة — اشترِ"
+          ],
+          "correct": 0
+        },
+        {
+          "difficulty": "Medium",
+          "q_en": "Chemical stores and loading bays should be:",
+          "q_ar": "مخازن الكيماويات وأرصفة التحميل يجب أن تكون:",
+          "options_en": [
+            "Open all day",
+            "Locked when not in use",
+            "Used as rest areas"
+          ],
+          "options_ar": [
+            "مفتوحة طوال اليوم",
+            "مغلقة عند عدم الاستخدام",
+            "أماكن للاستراحة"
+          ],
+          "correct": 1
+        },
+        {
+          "difficulty": "Hard",
+          "q_en": "You suspect a product was deliberately contaminated. You must NOT:",
+          "q_ar": "تشتبه أن منتجاً لُوِّث عمداً. يجب ألّا:",
+          "options_en": [
+            "Keep others away from it",
+            "Report it to QA",
+            "Taste or move it to check"
+          ],
+          "options_ar": [
+            "تُبعد الآخرين عنه",
+            "تبلغ الجودة",
+            "تتذوقه أو تحرّكه للتأكد"
+          ],
+          "correct": 2
+        },
+        {
+          "difficulty": "Hard",
+          "q_en": "A halal certificate looks altered. The right action is:",
+          "q_ar": "شهادة حلال تبدو معدّلة. الإجراء الصحيح:",
+          "options_en": [
+            "Hold the product and ask QA to verify with the issuer",
+            "Remove the certificate",
+            "Accept if the meat looks fine"
+          ],
+          "options_ar": [
+            "حجز المنتج وطلب تحقق الجودة من الجهة المصدرة",
+            "إزالة الشهادة",
+            "القبول إذا بدا اللحم جيداً"
+          ],
+          "correct": 0
+        },
+        {
+          "difficulty": "Hard",
+          "q_en": "Relabelling expired meat with a new date is:",
+          "q_ar": "إعادة وضع تاريخ جديد على لحم منتهي هو:",
+          "options_en": [
+            "Food fraud and a serious violation",
+            "Allowed if it smells fine",
+            "Stock rotation"
+          ],
+          "options_ar": [
+            "غش غذائي ومخالفة خطيرة",
+            "مسموح إذا كانت الرائحة جيدة",
+            "تدوير مخزون"
+          ],
+          "correct": 0
+        },
+        {
+          "difficulty": "Hard",
+          "q_en": "Why can food defense reports be confidential?",
+          "q_ar": "لماذا يمكن أن تكون بلاغات الدفاع الغذائي سرية؟",
+          "options_en": [
+            "There is no reason",
+            "So people report without fear",
+            "To hide problems"
+          ],
+          "options_ar": [
+            "لا يوجد سبب",
+            "ليُبلغ الناس دون خوف",
+            "لإخفاء المشاكل"
+          ],
+          "correct": 1
+        }
+      ]
+    },
+    {
+      "module": "Supplier & Service Provider Control",
+      "questions": [
+        {
+          "difficulty": "Easy",
+          "q_en": "Raw materials may be bought from:",
+          "q_ar": "يمكن شراء المواد الخام من:",
+          "options_en": [
+            "Any market",
+            "Any cheap supplier",
+            "Suppliers on the Approved Supplier List"
+          ],
+          "options_ar": [
+            "أي سوق",
+            "أي مورد رخيص",
+            "الموردين في قائمة الموردين المعتمدين"
+          ],
+          "correct": 2
+        },
+        {
+          "difficulty": "Easy",
+          "q_en": "A pest control company is a:",
+          "q_ar": "شركة مكافحة الآفات هي:",
+          "options_en": [
+            "Customer",
+            "Raw material",
+            "Service provider"
+          ],
+          "options_ar": [
+            "عميل",
+            "مادة خام",
+            "مزود خدمة"
+          ],
+          "correct": 2
+        },
+        {
+          "difficulty": "Easy",
+          "q_en": "Halal certificates must come from:",
+          "q_ar": "يجب أن تصدر شهادات الحلال عن:",
+          "options_en": [
+            "Any company",
+            "A body approved in the UAE",
+            "The supplier himself"
+          ],
+          "options_ar": [
+            "أي شركة",
+            "جهة معتمدة في الدولة",
+            "المورد نفسه"
+          ],
+          "correct": 1
+        },
+        {
+          "difficulty": "Easy",
+          "q_en": "The supplier evaluation pass mark is:",
+          "q_ar": "درجة النجاح في تقييم المورد هي:",
+          "options_en": [
+            "100 %",
+            "50 %",
+            "80 %"
+          ],
+          "options_ar": [
+            "100 %",
+            "50 %",
+            "80 %"
+          ],
+          "correct": 2
+        },
+        {
+          "difficulty": "Medium",
+          "q_en": "When is QA approval needed for a new supplier?",
+          "q_ar": "متى تلزم موافقة الجودة على مورد جديد؟",
+          "options_en": [
+            "Before the first order",
+            "Never",
+            "After the first delivery"
+          ],
+          "options_ar": [
+            "قبل أول طلب",
+            "أبداً",
+            "بعد أول شحنة"
+          ],
+          "correct": 0
+        },
+        {
+          "difficulty": "Medium",
+          "q_en": "After every visit a pest control technician must leave:",
+          "q_ar": "بعد كل زيارة يجب أن يترك فني مكافحة الآفات:",
+          "options_en": [
+            "A service report",
+            "Nothing",
+            "Only an invoice"
+          ],
+          "options_ar": [
+            "تقرير خدمة",
+            "لا شيء",
+            "فاتورة فقط"
+          ],
+          "correct": 0
+        },
+        {
+          "difficulty": "Medium",
+          "q_en": "A testing laboratory used by the company should be:",
+          "q_ar": "مختبر الفحص الذي تستخدمه الشركة يجب أن يكون:",
+          "options_en": [
+            "Unknown",
+            "Accredited",
+            "The cheapest"
+          ],
+          "options_ar": [
+            "مجهولاً",
+            "معتمداً",
+            "الأرخص"
+          ],
+          "correct": 1
+        },
+        {
+          "difficulty": "Medium",
+          "q_en": "Repeated rejections from one supplier lead to:",
+          "q_ar": "تكرار رفض شحنات مورد واحد يؤدي إلى:",
+          "options_en": [
+            "Warning, corrective action request or removal from the list",
+            "Higher price",
+            "Nothing"
+          ],
+          "options_ar": [
+            "إنذار أو طلب إجراء تصحيحي أو حذف من القائمة",
+            "رفع السعر",
+            "لا شيء"
+          ],
+          "correct": 0
+        },
+        {
+          "difficulty": "Hard",
+          "q_en": "A supplier's food safety certificate expired last week. Status:",
+          "q_ar": "انتهت شهادة سلامة الغذاء لدى مورد الأسبوع الماضي. الوضع:",
+          "options_en": [
+            "Still approved",
+            "Suspended until a valid certificate is received",
+            "Approved for one more year"
+          ],
+          "options_ar": [
+            "ما زال معتمداً",
+            "معلّق حتى استلام شهادة سارية",
+            "معتمد لسنة أخرى"
+          ],
+          "correct": 1
+        },
+        {
+          "difficulty": "Hard",
+          "q_en": "How often are approved suppliers re-evaluated (at least)?",
+          "q_ar": "كم مرة يُعاد تقييم الموردين المعتمدين (على الأقل)؟",
+          "options_en": [
+            "Never",
+            "Every 5 years",
+            "Once a year and after serious incidents"
+          ],
+          "options_ar": [
+            "أبداً",
+            "كل 5 سنوات",
+            "مرة سنوياً وبعد الحوادث الخطيرة"
+          ],
+          "correct": 2
+        },
+        {
+          "difficulty": "Hard",
+          "q_en": "Which is evidence of a refrigerated transporter's control?",
+          "q_ar": "أي مما يلي دليل على ضبط ناقل التبريد؟",
+          "options_en": [
+            "The driver's phone number",
+            "The truck colour",
+            "Truck temperature records and cleaning records"
+          ],
+          "options_ar": [
+            "رقم هاتف السائق",
+            "لون الشاحنة",
+            "سجلات حرارة الشاحنة وسجلات تنظيفها"
+          ],
+          "correct": 2
+        },
+        {
+          "difficulty": "Hard",
+          "q_en": "Why record receiving rejections against the supplier?",
+          "q_ar": "لماذا تُسجل حالات الرفض عند الاستلام على المورد؟",
+          "options_en": [
+            "To measure supplier performance at re-evaluation",
+            "To blame the store keeper",
+            "It is not needed"
+          ],
+          "options_ar": [
+            "لقياس أداء المورد عند إعادة التقييم",
+            "للوم أمين المخزن",
+            "لا حاجة لذلك"
+          ],
+          "correct": 0
+        }
+      ]
+    },
+    {
+      "module": "Customer Complaint Handling",
+      "questions": [
+        {
+          "difficulty": "Easy",
+          "q_en": "When a customer complains, you should first:",
+          "q_ar": "عندما يشتكي عميل، يجب أولاً أن:",
+          "options_en": [
+            "Argue",
+            "Listen politely and thank them",
+            "Ignore them"
+          ],
+          "options_ar": [
+            "تجادل",
+            "تستمع بأدب وتشكره",
+            "تتجاهله"
+          ],
+          "correct": 1
+        },
+        {
+          "difficulty": "Easy",
+          "q_en": "A customer found a piece of plastic in meat. This is a:",
+          "q_ar": "عميل وجد قطعة بلاستيك في اللحم. هذه شكوى:",
+          "options_en": [
+            "Not a complaint",
+            "Food safety complaint",
+            "Price complaint"
+          ],
+          "options_ar": [
+            "ليست شكوى",
+            "سلامة غذاء",
+            "سعر"
+          ],
+          "correct": 1
+        },
+        {
+          "difficulty": "Easy",
+          "q_en": "The complaint sample should be:",
+          "q_ar": "عينة الشكوى يجب أن:",
+          "options_en": [
+            "Kept sealed and labelled",
+            "Returned to the shelf",
+            "Thrown away"
+          ],
+          "options_ar": [
+            "تُحفظ مغلقة ومعلَّمة",
+            "تُعاد إلى الرف",
+            "تُرمى"
+          ],
+          "correct": 0
+        },
+        {
+          "difficulty": "Easy",
+          "q_en": "Where is the complaint recorded?",
+          "q_ar": "أين تُسجل الشكوى؟",
+          "options_en": [
+            "In the quality system, immediately",
+            "Nowhere",
+            "On a scrap of paper"
+          ],
+          "options_ar": [
+            "في نظام الجودة فوراً",
+            "لا مكان",
+            "على ورقة متفرقة"
+          ],
+          "correct": 0
+        },
+        {
+          "difficulty": "Medium",
+          "q_en": "Which detail is MOST important to trace the product?",
+          "q_ar": "أي معلومة هي الأهم لتتبع المنتج؟",
+          "options_en": [
+            "Weather",
+            "Batch / expiry and item code",
+            "Customer's favourite colour"
+          ],
+          "options_ar": [
+            "الطقس",
+            "الدفعة / الانتهاء ورمز الصنف",
+            "اللون المفضل للعميل"
+          ],
+          "correct": 1
+        },
+        {
+          "difficulty": "Medium",
+          "q_en": "Food safety complaints must reach QA:",
+          "q_ar": "شكاوى سلامة الغذاء يجب أن تصل للجودة:",
+          "options_en": [
+            "At the end of the month",
+            "Never",
+            "The same day"
+          ],
+          "options_ar": [
+            "في نهاية الشهر",
+            "أبداً",
+            "في نفس اليوم"
+          ],
+          "correct": 2
+        },
+        {
+          "difficulty": "Medium",
+          "q_en": "Remaining stock of the same batch should be:",
+          "q_ar": "باقي مخزون نفس الدفعة يجب أن يكون:",
+          "options_en": [
+            "Sold quickly",
+            "Put on HOLD until QA checks it",
+            "Discounted"
+          ],
+          "options_ar": [
+            "يُباع بسرعة",
+            "على الحجز حتى تفحصه الجودة",
+            "بخصم"
+          ],
+          "correct": 1
+        },
+        {
+          "difficulty": "Medium",
+          "q_en": "Before investigation, staff should:",
+          "q_ar": "قبل التحقيق يجب على الموظفين:",
+          "options_en": [
+            "Promise compensation",
+            "Admit fault immediately",
+            "Not admit fault, record facts"
+          ],
+          "options_ar": [
+            "الوعد بتعويض",
+            "الاعتراف بالخطأ فوراً",
+            "عدم الاعتراف بالخطأ وتسجيل الحقائق"
+          ],
+          "correct": 2
+        },
+        {
+          "difficulty": "Hard",
+          "q_en": "The aim of the investigation is to:",
+          "q_ar": "الهدف من التحقيق هو:",
+          "options_en": [
+            "Find someone to blame",
+            "Close the file fast",
+            "Find the root cause and prevent repeat"
+          ],
+          "options_ar": [
+            "إيجاد شخص للومه",
+            "إغلاق الملف بسرعة",
+            "إيجاد السبب الجذري ومنع التكرار"
+          ],
+          "correct": 2
+        },
+        {
+          "difficulty": "Hard",
+          "q_en": "An investigation shows other packs of the batch may be affected. Next:",
+          "q_ar": "التحقيق أظهر أن عبوات أخرى من الدفعة قد تكون متأثرة. التالي:",
+          "options_en": [
+            "Consider withdrawal of the batch",
+            "Do nothing",
+            "Relabel the batch"
+          ],
+          "options_ar": [
+            "النظر في سحب الدفعة",
+            "لا شيء",
+            "إعادة وضع ملصقات"
+          ],
+          "correct": 0
+        },
+        {
+          "difficulty": "Hard",
+          "q_en": "Why are complaints trended monthly?",
+          "q_ar": "لماذا تُحلل الشكاوى شهرياً؟",
+          "options_en": [
+            "To count customers",
+            "To spot repeated issues for management review",
+            "For decoration"
+          ],
+          "options_ar": [
+            "لعد العملاء",
+            "لاكتشاف المشاكل المتكررة لمراجعة الإدارة",
+            "للزينة"
+          ],
+          "correct": 1
+        },
+        {
+          "difficulty": "Hard",
+          "q_en": "A suspected food poisoning complaint should be:",
+          "q_ar": "شكوى اشتباه بتسمم غذائي يجب:",
+          "options_en": [
+            "Handled only by the cashier",
+            "Ignored without medical proof",
+            "Escalated to management and, when required, the authority"
+          ],
+          "options_ar": [
+            "معالجتها من الكاشير فقط",
+            "تجاهلها دون إثبات طبي",
+            "رفعها للإدارة وللجهة الرقابية عند الحاجة"
+          ],
+          "correct": 2
+        }
+      ]
+    },
+    {
+      "module": "Rework & New Product Approval",
+      "questions": [
+        {
+          "difficulty": "Easy",
+          "q_en": "Rework is allowed for:",
+          "q_ar": "إعادة التصنيع مسموحة لـ:",
+          "options_en": [
+            "Expired product",
+            "Product that fell on the floor",
+            "Safe product with a quality issue (e.g. wrong cut)"
+          ],
+          "options_ar": [
+            "منتج منتهي",
+            "منتج سقط على الأرض",
+            "منتج آمن فيه مشكلة جودة (مثل قطعية خاطئة)"
+          ],
+          "correct": 2
+        },
+        {
+          "difficulty": "Easy",
+          "q_en": "Who approves rework?",
+          "q_ar": "من يوافق على إعادة التصنيع؟",
+          "options_en": [
+            "QA",
+            "Any butcher",
+            "The customer"
+          ],
+          "options_ar": [
+            "الجودة",
+            "أي جزار",
+            "العميل"
+          ],
+          "correct": 0
+        },
+        {
+          "difficulty": "Easy",
+          "q_en": "A new marinade product can be sold:",
+          "q_ar": "يمكن بيع منتج تتبيلة جديد:",
+          "options_en": [
+            "Without a label",
+            "After QA approval",
+            "Immediately"
+          ],
+          "options_ar": [
+            "بدون ملصق",
+            "بعد موافقة الجودة",
+            "فوراً"
+          ],
+          "correct": 1
+        },
+        {
+          "difficulty": "Easy",
+          "q_en": "Product waiting for rework should be labelled:",
+          "q_ar": "المنتج الذي ينتظر إعادة التصنيع يُعلَّم بـ:",
+          "options_en": [
+            "FRESH",
+            "Nothing",
+            "REWORK"
+          ],
+          "options_ar": [
+            "طازج",
+            "لا شيء",
+            "إعادة تصنيع"
+          ],
+          "correct": 2
+        },
+        {
+          "difficulty": "Medium",
+          "q_en": "Reworked product's expiry date is:",
+          "q_ar": "تاريخ انتهاء المنتج المُعاد تصنيعه هو:",
+          "options_en": [
+            "The ORIGINAL date",
+            "Extended by 3 days",
+            "Today + shelf life"
+          ],
+          "options_ar": [
+            "التاريخ الأصلي",
+            "ممدد 3 أيام",
+            "اليوم + مدة الصلاحية"
+          ],
+          "correct": 0
+        },
+        {
+          "difficulty": "Medium",
+          "q_en": "Can a customer return be reworked?",
+          "q_ar": "هل يمكن إعادة تصنيع مرتجع من عميل؟",
+          "options_en": [
+            "Yes, if it looks good",
+            "No",
+            "Yes, always"
+          ],
+          "options_ar": [
+            "نعم إذا بدا جيداً",
+            "لا",
+            "نعم دائماً"
+          ],
+          "correct": 1
+        },
+        {
+          "difficulty": "Medium",
+          "q_en": "A new product label must highlight:",
+          "q_ar": "يجب أن يُبرز ملصق المنتج الجديد:",
+          "options_en": [
+            "The butcher's name",
+            "The price only",
+            "Allergens in the ingredients"
+          ],
+          "options_ar": [
+            "اسم الجزار",
+            "السعر فقط",
+            "مسببات الحساسية في المكونات"
+          ],
+          "correct": 2
+        },
+        {
+          "difficulty": "Medium",
+          "q_en": "The halal mark on a label may appear:",
+          "q_ar": "علامة الحلال على الملصق يمكن أن تظهر:",
+          "options_en": [
+            "Only if the product is certified",
+            "On every product",
+            "Never"
+          ],
+          "options_ar": [
+            "فقط إذا كان المنتج معتمداً",
+            "على كل منتج",
+            "أبداً"
+          ],
+          "correct": 0
+        },
+        {
+          "difficulty": "Hard",
+          "q_en": "Rework of a product containing sesame into a sesame-free product is:",
+          "q_ar": "إعادة تصنيع منتج فيه سمسم إلى منتج خالٍ من السمسم:",
+          "options_en": [
+            "Allowed if labelled later",
+            "Not allowed",
+            "Allowed"
+          ],
+          "options_ar": [
+            "مسموح إذا عُدل الملصق لاحقاً",
+            "غير مسموح",
+            "مسموح"
+          ],
+          "correct": 1
+        },
+        {
+          "difficulty": "Hard",
+          "q_en": "When does a new product require a HACCP plan update?",
+          "q_ar": "متى يتطلب المنتج الجديد تحديث خطة HACCP؟",
+          "options_en": [
+            "Never",
+            "Only if it is expensive",
+            "When it adds a hazard or a process step"
+          ],
+          "options_ar": [
+            "أبداً",
+            "فقط إذا كان غالياً",
+            "عندما يضيف خطراً أو خطوة تجهيز"
+          ],
+          "correct": 2
+        },
+        {
+          "difficulty": "Hard",
+          "q_en": "Shelf life of a new product is validated by:",
+          "q_ar": "تُثبت صلاحية المنتج الجديد عن طريق:",
+          "options_en": [
+            "Micro and sensory tests to the end date",
+            "Guessing",
+            "Copying a competitor"
+          ],
+          "options_ar": [
+            "فحوص ميكروبية وحسية حتى تاريخ الانتهاء",
+            "التخمين",
+            "النسخ من منافس"
+          ],
+          "correct": 0
+        },
+        {
+          "difficulty": "Hard",
+          "q_en": "The rework record must include:",
+          "q_ar": "يجب أن يتضمن سجل إعادة التصنيع:",
+          "options_en": [
+            "Nothing",
+            "Batch, quantity, reason, output and approver",
+            "Only the date"
+          ],
+          "options_ar": [
+            "لا شيء",
+            "الدفعة والكمية والسبب والناتج ومن وافق",
+            "التاريخ فقط"
+          ],
+          "correct": 1
+        }
+      ]
+    },
+    {
+      "module": "Glass, Brittle Plastic & Foreign Bodies",
+      "questions": [
+        {
+          "difficulty": "Easy",
+          "q_en": "Lights in food areas should have:",
+          "q_ar": "الإنارة في مناطق الغذاء يجب أن يكون لها:",
+          "options_en": [
+            "Paper covers",
+            "Shatter-proof covers",
+            "No covers"
+          ],
+          "options_ar": [
+            "أغطية ورقية",
+            "أغطية مقاومة للكسر",
+            "بدون أغطية"
+          ],
+          "correct": 1
+        },
+        {
+          "difficulty": "Easy",
+          "q_en": "A glass breaks in the cutting room. First:",
+          "q_ar": "انكسر زجاج في غرفة التقطيع. أولاً:",
+          "options_en": [
+            "Continue working",
+            "Sweep it under the table",
+            "Stop work and keep people away"
+          ],
+          "options_ar": [
+            "تابع العمل",
+            "اكنسه تحت الطاولة",
+            "أوقف العمل وأبعد الناس"
+          ],
+          "correct": 2
+        },
+        {
+          "difficulty": "Easy",
+          "q_en": "Which is a physical hazard?",
+          "q_ar": "أي مما يلي خطر فيزيائي؟",
+          "options_en": [
+            "A metal knife tip",
+            "Salmonella",
+            "Cleaning chemical"
+          ],
+          "options_ar": [
+            "طرف سكين معدني",
+            "السالمونيلا",
+            "مادة تنظيف"
+          ],
+          "correct": 0
+        },
+        {
+          "difficulty": "Easy",
+          "q_en": "Plasters used in food areas are:",
+          "q_ar": "لاصقات الجروح في مناطق الغذاء تكون:",
+          "options_en": [
+            "Not needed",
+            "Blue and detectable",
+            "Skin colour"
+          ],
+          "options_ar": [
+            "غير مطلوبة",
+            "زرقاء وقابلة للكشف",
+            "بلون الجلد"
+          ],
+          "correct": 1
+        },
+        {
+          "difficulty": "Medium",
+          "q_en": "After a breakage, exposed product nearby is:",
+          "q_ar": "بعد الكسر، المنتج المكشوف القريب:",
+          "options_en": [
+            "Sold",
+            "Washed and used",
+            "Held and discarded as QA decides"
+          ],
+          "options_ar": [
+            "يُباع",
+            "يُغسل ويُستخدم",
+            "يُحجز ويُتلف حسب قرار الجودة"
+          ],
+          "correct": 2
+        },
+        {
+          "difficulty": "Medium",
+          "q_en": "Glass pieces should be collected with:",
+          "q_ar": "تُجمع قطع الزجاج بـ:",
+          "options_en": [
+            "Dedicated tools, not bare hands",
+            "Bare hands",
+            "The production brush"
+          ],
+          "options_ar": [
+            "أدوات مخصصة وليس باليد",
+            "اليد العارية",
+            "فرشاة الإنتاج"
+          ],
+          "correct": 0
+        },
+        {
+          "difficulty": "Medium",
+          "q_en": "The glass register lists:",
+          "q_ar": "سجل الزجاج يحتوي:",
+          "options_en": [
+            "Prices",
+            "Every glass/brittle item, location and condition",
+            "Staff names"
+          ],
+          "options_ar": [
+            "الأسعار",
+            "كل قطعة زجاج/قابلة للكسر وموقعها وحالتها",
+            "أسماء الموظفين"
+          ],
+          "correct": 1
+        },
+        {
+          "difficulty": "Medium",
+          "q_en": "A knife tip is missing at the end of the shift. You must:",
+          "q_ar": "طرف سكين مفقود في نهاية الوردية. يجب أن:",
+          "options_en": [
+            "Go home",
+            "Get a new knife and forget it",
+            "Search until it is found and hold product"
+          ],
+          "options_ar": [
+            "تذهب للبيت",
+            "تأخذ سكيناً جديدة وتنسى",
+            "تبحث حتى تجده وتحجز المنتج"
+          ],
+          "correct": 2
+        },
+        {
+          "difficulty": "Hard",
+          "q_en": "Work restarts after a breakage when:",
+          "q_ar": "يُستأنف العمل بعد الكسر عندما:",
+          "options_en": [
+            "QA releases the area after cleaning and checks",
+            "The supervisor's break ends",
+            "Immediately"
+          ],
+          "options_ar": [
+            "تفرج الجودة عن المنطقة بعد التنظيف والفحص",
+            "تنتهي استراحة المشرف",
+            "فوراً"
+          ],
+          "correct": 0
+        },
+        {
+          "difficulty": "Hard",
+          "q_en": "Why open packaging away from open product?",
+          "q_ar": "لماذا تُفتح العبوات بعيداً عن المنتج المكشوف؟",
+          "options_en": [
+            "No reason",
+            "Staples, strings and cardboard can fall in",
+            "It is faster"
+          ],
+          "options_ar": [
+            "لا سبب",
+            "قد تسقط الدبابيس والخيوط والكرتون فيه",
+            "أسرع"
+          ],
+          "correct": 1
+        },
+        {
+          "difficulty": "Hard",
+          "q_en": "Bone fragments in minced meat are best prevented by:",
+          "q_ar": "أفضل وقاية من شظايا العظم في اللحم المفروم:",
+          "options_en": [
+            "Adding water",
+            "Mincing faster",
+            "Careful trimming and inspecting mincer plates"
+          ],
+          "options_ar": [
+            "إضافة الماء",
+            "الفرم أسرع",
+            "التشذيب بحذر وفحص أقراص الفرامة"
+          ],
+          "correct": 2
+        },
+        {
+          "difficulty": "Hard",
+          "q_en": "Minimum zone to hold exposed product around a breakage:",
+          "q_ar": "أقل منطقة لحجز المنتج المكشوف حول الكسر:",
+          "options_en": [
+            "At least 3 m",
+            "10 cm",
+            "Only the broken item"
+          ],
+          "options_ar": [
+            "3 م على الأقل",
+            "10 سم",
+            "القطعة المكسورة فقط"
+          ],
+          "correct": 0
+        }
+      ]
+    },
+    {
+      "module": "Visitors & Contractors Rules",
+      "questions": [
+        {
+          "difficulty": "Easy",
+          "q_en": "Before entering food areas a visitor must:",
+          "q_ar": "قبل دخول مناطق الغذاء يجب على الزائر:",
+          "options_en": [
+            "Sign in and complete the health questionnaire",
+            "Only say hello",
+            "Nothing"
+          ],
+          "options_ar": [
+            "تسجيل الدخول وتعبئة استبيان الصحة",
+            "إلقاء التحية فقط",
+            "لا شيء"
+          ],
+          "correct": 0
+        },
+        {
+          "difficulty": "Easy",
+          "q_en": "A visitor had diarrhoea yesterday. He may:",
+          "q_ar": "زائر أصيب بإسهال أمس. يمكنه:",
+          "options_en": [
+            "Enter quickly",
+            "Not enter food areas",
+            "Enter with gloves"
+          ],
+          "options_ar": [
+            "الدخول بسرعة",
+            "عدم دخول مناطق الغذاء",
+            "الدخول بقفازات"
+          ],
+          "correct": 1
+        },
+        {
+          "difficulty": "Easy",
+          "q_en": "Visitors in food areas must be:",
+          "q_ar": "الزوار في مناطق الغذاء يجب أن يكونوا:",
+          "options_en": [
+            "Alone",
+            "In a hurry",
+            "Escorted at all times"
+          ],
+          "options_ar": [
+            "بمفردهم",
+            "مستعجلين",
+            "مرافَقين طوال الوقت"
+          ],
+          "correct": 2
+        },
+        {
+          "difficulty": "Easy",
+          "q_en": "Visitors must wear:",
+          "q_ar": "يجب على الزوار ارتداء:",
+          "options_en": [
+            "Clean coat and hairnet",
+            "Their own street clothes only",
+            "Jewellery"
+          ],
+          "options_ar": [
+            "معطف نظيف وشبكة شعر",
+            "ملابسهم العادية فقط",
+            "مجوهرات"
+          ],
+          "correct": 0
+        },
+        {
+          "difficulty": "Medium",
+          "q_en": "Phone use by visitors in food areas is:",
+          "q_ar": "استخدام الزوار للهاتف في مناطق الغذاء:",
+          "options_en": [
+            "Allowed for photos",
+            "Not allowed",
+            "Allowed"
+          ],
+          "options_ar": [
+            "مسموح للتصوير",
+            "غير مسموح",
+            "مسموح"
+          ],
+          "correct": 1
+        },
+        {
+          "difficulty": "Medium",
+          "q_en": "A contractor must have ____ before starting work:",
+          "q_ar": "يجب أن يكون لدى المقاول ____ قبل بدء العمل:",
+          "options_en": [
+            "A lunch break",
+            "Nothing",
+            "A work permit"
+          ],
+          "options_ar": [
+            "استراحة غداء",
+            "لا شيء",
+            "تصريح عمل"
+          ],
+          "correct": 2
+        },
+        {
+          "difficulty": "Medium",
+          "q_en": "Why count a contractor's tools in and out?",
+          "q_ar": "لماذا تُعد أدوات المقاول عند الدخول والخروج؟",
+          "options_en": [
+            "So nothing is left behind in food areas",
+            "To charge rent",
+            "No reason"
+          ],
+          "options_ar": [
+            "حتى لا يُترك شيء في مناطق الغذاء",
+            "لتحصيل إيجار",
+            "لا سبب"
+          ],
+          "correct": 0
+        },
+        {
+          "difficulty": "Medium",
+          "q_en": "Who places delivered product in our cold rooms?",
+          "q_ar": "من يضع المنتج المستلم في غرفنا الباردة؟",
+          "options_en": [
+            "Anyone",
+            "Our receiving staff",
+            "The driver"
+          ],
+          "options_ar": [
+            "أي شخص",
+            "موظفو الاستلام لدينا",
+            "السائق"
+          ],
+          "correct": 1
+        },
+        {
+          "difficulty": "Hard",
+          "q_en": "After maintenance in the production area, production restarts when:",
+          "q_ar": "بعد صيانة في منطقة الإنتاج، يُستأنف الإنتاج عندما:",
+          "options_en": [
+            "The contractor leaves",
+            "Immediately",
+            "The area is cleaned and checked by supervisor/QA"
+          ],
+          "options_ar": [
+            "يغادر المقاول",
+            "فوراً",
+            "تُنظف المنطقة ويفحصها المشرف/الجودة"
+          ],
+          "correct": 2
+        },
+        {
+          "difficulty": "Hard",
+          "q_en": "Health questionnaire covers symptoms in the last:",
+          "q_ar": "استبيان الصحة يغطي الأعراض خلال آخر:",
+          "options_en": [
+            "48 hours",
+            "1 year",
+            "1 hour"
+          ],
+          "options_ar": [
+            "48 ساعة",
+            "سنة",
+            "ساعة"
+          ],
+          "correct": 0
+        },
+        {
+          "difficulty": "Hard",
+          "q_en": "A visitor wants to film the cutting line. The rule is:",
+          "q_ar": "زائر يريد تصوير خط التقطيع. القاعدة:",
+          "options_en": [
+            "Allowed if quick",
+            "Only with management permission",
+            "Always allowed"
+          ],
+          "options_ar": [
+            "مسموح إذا كان سريعاً",
+            "بإذن الإدارة فقط",
+            "مسموح دائماً"
+          ],
+          "correct": 1
+        },
+        {
+          "difficulty": "Hard",
+          "q_en": "During contractor work, exposed product should be:",
+          "q_ar": "أثناء عمل المقاول، المنتج المكشوف يجب أن:",
+          "options_en": [
+            "Left open",
+            "Moved next to the work",
+            "Removed or covered"
+          ],
+          "options_ar": [
+            "يُترك مكشوفاً",
+            "يُنقل بجانب العمل",
+            "يُزال أو يُغطى"
+          ],
+          "correct": 2
+        }
+      ]
+    },
+    {
+      "module": "Maintenance & Hygienic Equipment",
+      "questions": [
+        {
+          "difficulty": "Easy",
+          "q_en": "A torn chiller door seal should be:",
+          "q_ar": "مطاط باب مبرد ممزق يجب:",
+          "options_en": [
+            "Ignored",
+            "Fixed with tape",
+            "Reported and repaired"
+          ],
+          "options_ar": [
+            "تجاهله",
+            "إصلاحه بالشريط اللاصق",
+            "الإبلاغ عنه وإصلاحه"
+          ],
+          "correct": 2
+        },
+        {
+          "difficulty": "Easy",
+          "q_en": "Lubricants near food must be:",
+          "q_ar": "زيوت التشحيم قرب الغذاء يجب أن تكون:",
+          "options_en": [
+            "Food-grade (H1)",
+            "Car oil",
+            "Any oil"
+          ],
+          "options_ar": [
+            "غذائية (H1)",
+            "زيت سيارات",
+            "أي زيت"
+          ],
+          "correct": 0
+        },
+        {
+          "difficulty": "Easy",
+          "q_en": "Using cardboard to fix a broken panel in a food area is:",
+          "q_ar": "استخدام الكرتون لإصلاح لوح مكسور في منطقة غذاء:",
+          "options_en": [
+            "Recommended",
+            "Not allowed",
+            "Allowed"
+          ],
+          "options_ar": [
+            "موصى به",
+            "غير مسموح",
+            "مسموح"
+          ],
+          "correct": 1
+        },
+        {
+          "difficulty": "Easy",
+          "q_en": "Food-contact parts of equipment should be:",
+          "q_ar": "الأجزاء الملامسة للغذاء في المعدات يجب أن تكون:",
+          "options_en": [
+            "Wood",
+            "Rusty metal",
+            "Stainless steel or food-grade plastic"
+          ],
+          "options_ar": [
+            "خشب",
+            "معدن صدئ",
+            "ستانلس ستيل أو بلاستيك غذائي"
+          ],
+          "correct": 2
+        },
+        {
+          "difficulty": "Medium",
+          "q_en": "After a repair, equipment is used again when:",
+          "q_ar": "بعد الإصلاح تُستخدم المعدات مجدداً عندما:",
+          "options_en": [
+            "It is cleaned, checked and released",
+            "The engineer leaves",
+            "Immediately"
+          ],
+          "options_ar": [
+            "تُنظف وتُفحص ويُفرج عنها",
+            "يغادر الفني",
+            "فوراً"
+          ],
+          "correct": 0
+        },
+        {
+          "difficulty": "Medium",
+          "q_en": "Condensation dripping onto product is:",
+          "q_ar": "التكثف الذي يقطر على المنتج:",
+          "options_en": [
+            "Good for freshness",
+            "A hazard to report",
+            "Normal"
+          ],
+          "options_ar": [
+            "مفيد للطزاجة",
+            "خطر يجب الإبلاغ عنه",
+            "طبيعي"
+          ],
+          "correct": 1
+        },
+        {
+          "difficulty": "Medium",
+          "q_en": "Who reviews the specification before buying new food equipment?",
+          "q_ar": "من يراجع المواصفات قبل شراء معدات غذائية جديدة؟",
+          "options_en": [
+            "Nobody",
+            "The driver",
+            "QA"
+          ],
+          "options_ar": [
+            "لا أحد",
+            "السائق",
+            "الجودة"
+          ],
+          "correct": 2
+        },
+        {
+          "difficulty": "Medium",
+          "q_en": "Every thermometer in use should have:",
+          "q_ar": "كل ميزان حرارة مستخدم يجب أن يحمل:",
+          "options_en": [
+            "A calibration label",
+            "A sticker of a brand",
+            "Nothing"
+          ],
+          "options_ar": [
+            "ملصق معايرة",
+            "ملصق علامة تجارية",
+            "لا شيء"
+          ],
+          "correct": 0
+        },
+        {
+          "difficulty": "Hard",
+          "q_en": "A thermometer fails calibration. What else must be done?",
+          "q_ar": "ميزان حرارة فشل في المعايرة. ماذا يجب أيضاً؟",
+          "options_en": [
+            "Keep using it",
+            "Review readings taken with it",
+            "Nothing"
+          ],
+          "options_ar": [
+            "الاستمرار باستخدامه",
+            "مراجعة القراءات المأخوذة به",
+            "لا شيء"
+          ],
+          "correct": 1
+        },
+        {
+          "difficulty": "Hard",
+          "q_en": "Why are tools counted after maintenance?",
+          "q_ar": "لماذا تُعد الأدوات بعد الصيانة؟",
+          "options_en": [
+            "For payroll",
+            "No reason",
+            "To make sure none is left inside equipment or food areas"
+          ],
+          "options_ar": [
+            "للرواتب",
+            "لا سبب",
+            "للتأكد من عدم ترك أي منها داخل المعدات أو مناطق الغذاء"
+          ],
+          "correct": 2
+        },
+        {
+          "difficulty": "Hard",
+          "q_en": "Dead corners in equipment are a problem because:",
+          "q_ar": "الزوايا الميتة في المعدات مشكلة لأن:",
+          "options_en": [
+            "Food residue and bacteria collect there",
+            "They look old",
+            "They are heavy"
+          ],
+          "options_ar": [
+            "تتجمع فيها بقايا الطعام والبكتيريا",
+            "تبدو قديمة",
+            "ثقيلة"
+          ],
+          "correct": 0
+        },
+        {
+          "difficulty": "Hard",
+          "q_en": "Engineers working in food areas must:",
+          "q_ar": "الفنيون العاملون في مناطق الغذاء يجب أن:",
+          "options_en": [
+            "Skip hand washing",
+            "Wear clean PPE and wash hands like food handlers",
+            "Wear street clothes"
+          ],
+          "options_ar": [
+            "يتجاوزوا غسل اليدين",
+            "يرتدوا معدات وقاية نظيفة ويغسلوا أيديهم كمتداولي الغذاء",
+            "يرتدوا ملابس الشارع"
+          ],
+          "correct": 1
+        }
+      ]
+    }
+  ],
+  "references": [
+    {
+      "title": "Traceability, Recall & Withdrawal — Reference",
+      "module": "Traceability, Recall & Withdrawal",
+      "refType": "Document",
+      "url": "",
+      "description": "A) Why Traceability Matters — If we cannot find a product fast, we cannot protect the customer.",
+      "content": "A) Why Traceability Matters — If we cannot find a product fast, we cannot protect the customer.\n   Traceability = knowing where every batch came FROM (supplier, slaughter date, shipment) and where it WENT (branch, customer).\n   Rule: one step back and one step forward for every product, at every site.\n   أ) لماذا التتبع مهم — إذا لم نجد المنتج بسرعة فلن نستطيع حماية العميل.\n   التتبع = معرفة من أين جاءت كل دفعة (المورد، تاريخ الذبح، الشحنة) وإلى أين ذهبت (الفرع، العميل).\n   القاعدة: خطوة للخلف وخطوة للأمام لكل منتج في كل موقع.\nB) Records That Make Traceability Work — No record = no trace.\n   Receiving record with supplier, batch/lot, slaughter and expiry dates • Transfer notes between sites • Production/cutting records linking input batch to output products • Labels with item code + batch.\n   Keep the supplier label or a photo until the batch is fully used.\n   ب) السجلات التي يقوم عليها التتبع — لا سجل = لا تتبع.\n   سجل الاستلام مع المورد ورقم الدفعة وتاريخي الذبح والانتهاء • مذكرات التحويل بين المواقع • سجلات الإنتاج/التقطيع التي تربط دفعة الإدخال بالمنتجات الناتجة • ملصقات تحمل رمز الصنف والدفعة.\n   الاحتفاظ بملصق المورد أو صورته حتى تُستهلك الدفعة بالكامل.\nC) Recall vs Withdrawal — Know the difference.\n   WITHDRAWAL: product removed from the supply chain BEFORE it reaches consumers (still in our stores or customers' stores).\n   RECALL: product already with consumers — public notice and the authority (Dubai Municipality) are involved.\n   ج) الاسترجاع مقابل السحب — اعرف الفرق.\n   السحب: إزالة المنتج من سلسلة التوريد قبل وصوله إلى المستهلك (ما زال في مخازننا أو مخازن العملاء).\n   الاسترجاع: المنتج وصل إلى المستهلكين — يتطلب إعلاناً عاماً وإشراك الجهة الرقابية (بلدية دبي).\nD) The First Hour — What every employee does.\n   STOP selling/using the named product → move it to HOLD with a clear label → count and record quantities → inform supervisor and QA → do NOT throw anything away until QA decides.\n   QA leads the recall team, informs management and the authority, and tracks every unit until 100 % is accounted for.\n   د) الساعة الأولى — ما يفعله كل موظف.\n   إيقاف بيع/استخدام المنتج المحدد ← نقله إلى «حجز» بملصق واضح ← عدّ الكميات وتسجيلها ← إبلاغ المشرف والجودة ← لا يُتلف شيء حتى تقرر الجودة.\n   تقود الجودة فريق الاسترجاع وتبلغ الإدارة والجهة الرقابية وتتابع كل وحدة حتى حصر 100 %.\nE) Mock Recall — We practise before it is real.\n   At least once a year QA picks a batch and traces it back and forward; target: 100 % of quantity found within 4 hours.\n   Gaps found in the mock recall become corrective actions.\n   هـ) الاسترجاع التجريبي — نتدرب قبل أن يكون حقيقياً.\n   مرة سنوياً على الأقل تختار الجودة دفعة وتتتبعها للخلف وللأمام؛ الهدف: إيجاد 100 % من الكمية خلال 4 ساعات.\n   الثغرات التي تظهر في الاسترجاع التجريبي تصبح إجراءات تصحيحية.",
+      "tags": [
+        "SOP-linked",
+        "SOP 9",
+        "SOP 10",
+        "SOP 30"
+      ],
+      "isBuiltIn": false,
+      "isMain": true,
+      "addedAt": "2026-12-04"
+    },
+    {
+      "title": "Food Defense & Food Fraud — Reference",
+      "module": "Food Defense & Food Fraud",
+      "refType": "Document",
+      "url": "",
+      "description": "A) Food Defense vs Food Fraud — Two deliberate threats.",
+      "content": "A) Food Defense vs Food Fraud — Two deliberate threats.\n   FOOD DEFENSE: protecting food from deliberate contamination meant to harm people or the business (sabotage, tampering).\n   FOOD FRAUD: deliberate cheating for money — substitution (wrong species/origin), dilution, false labels or certificates, expired product relabelled.\n   أ) الدفاع الغذائي مقابل الغش الغذائي — تهديدان متعمدان.\n   الدفاع الغذائي: حماية الغذاء من التلوث المتعمد بقصد إيذاء الناس أو الشركة (تخريب، عبث).\n   الغش الغذائي: خداع متعمد لأجل المال — استبدال (نوع/منشأ خاطئ)، تخفيف، ملصقات أو شهادات مزورة، إعادة تغليف منتج منتهي.\nB) Access Control — Only the right people in the right places.\n   Visitors and contractors sign in, wear a visitor badge and are escorted • Cold rooms, chemical stores and loading bays are locked when not in use • Staff wear ID.\n   Challenge politely anyone you do not recognise: 'Can I help you? Who are you visiting?' — then inform the supervisor.\n   ب) ضبط الدخول — الشخص المناسب فقط في المكان المناسب.\n   الزوار والمقاولون يسجلون دخولهم ويرتدون بطاقة زائر ويرافقهم موظف • الغرف الباردة ومخازن الكيماويات وأرصفة التحميل مغلقة عند عدم الاستخدام • الموظفون يضعون بطاقة التعريف.\n   اسأل بأدب أي شخص لا تعرفه: «هل أستطيع مساعدتك؟ من تزور؟» — ثم أبلغ المشرف.\nC) Tamper Signs — Look before you accept or use.\n   Broken or re-taped seals • Torn or re-glued cartons • Labels stuck over other labels • Unusual smell, colour or powder • Truck seal number different from the delivery note.\n   Any sign = do NOT use, put on HOLD, inform QA.\n   ج) علامات العبث — افحص قبل الاستلام أو الاستخدام.\n   أختام مكسورة أو مُعاد لصقها • كراتين ممزقة أو مُعاد إلصاقها • ملصقات فوق ملصقات أخرى • رائحة أو لون أو مسحوق غير عادي • رقم ختم الشاحنة مختلف عن مذكرة التسليم.\n   أي علامة = لا تستخدمه، ضعه على الحجز، أبلغ الجودة.\nD) Food Fraud Red Flags — When a deal looks too good.\n   Price far below the market • New supplier without documents • Halal or health certificate that looks altered or cannot be verified • Species, origin or weight not matching the label.\n   Buy only from approved suppliers; QA verifies certificates and may test samples.\n   د) مؤشرات الغش الغذائي — عندما يبدو العرض أفضل من الحقيقي.\n   سعر أقل بكثير من السوق • مورد جديد بلا وثائق • شهادة حلال أو صحية تبدو معدّلة أو لا يمكن التحقق منها • نوع أو منشأ أو وزن لا يطابق الملصق.\n   الشراء من الموردين المعتمدين فقط؛ وتتحقق الجودة من الشهادات وقد تفحص عينات.\nE) Reporting — Speaking up protects everyone.\n   Report suspicious people, tampering, threats or fraud signs to the supervisor or QA immediately — reports can be confidential.\n   Never try to deal with a threat alone; never move or taste a suspected product.\n   هـ) الإبلاغ — التحدث يحمي الجميع.\n   أبلغ عن الأشخاص المريبين أو العبث أو التهديدات أو علامات الغش للمشرف أو الجودة فوراً — يمكن أن يكون البلاغ سرياً.\n   لا تحاول التعامل مع تهديد وحدك؛ ولا تحرّك أو تتذوق منتجاً مشتبهاً به.",
+      "tags": [
+        "SOP-linked",
+        "SOP 22",
+        "SOP 23"
+      ],
+      "isBuiltIn": false,
+      "isMain": true,
+      "addedAt": "2026-12-04"
+    },
+    {
+      "title": "Supplier & Service Provider Control — Reference",
+      "module": "Supplier & Service Provider Control",
+      "refType": "Document",
+      "url": "",
+      "description": "A) Approved Suppliers Only — The approved list is the gate.",
+      "content": "A) Approved Suppliers Only — The approved list is the gate.\n   Raw materials, packaging and chemicals are bought only from suppliers on the Approved Supplier List.\n   Buying from an unapproved supplier needs QA approval BEFORE the order — never after delivery.\n   أ) الموردون المعتمدون فقط — القائمة المعتمدة هي البوابة.\n   تُشترى المواد الخام والتغليف والكيماويات من الموردين الواردين في قائمة الموردين المعتمدين فقط.\n   الشراء من مورد غير معتمد يحتاج موافقة الجودة قبل الطلب — وليس بعد التسليم.\nB) How a Supplier Is Approved — Documents + evaluation.\n   Trade licence • Food safety certificate (ISO 22000 / FSSC / HACCP) • Halal certificate from a UAE-approved body • Health/veterinary certificates for meat • Completed supplier self-assessment.\n   QA scores the supplier; pass mark 80 %. High-risk suppliers may also be audited on site.\n   ب) كيف يُعتمد المورد — وثائق + تقييم.\n   الرخصة التجارية • شهادة سلامة غذاء (ISO 22000 / FSSC / HACCP) • شهادة حلال من جهة معتمدة في الدولة • الشهادات الصحية/البيطرية للحوم • استبيان التقييم الذاتي للمورد مكتملاً.\n   تقيّم الجودة المورد؛ درجة النجاح 80 %. وقد يُدقق على الموردين عالي المخاطر ميدانياً.\nC) Service Providers — They work on our food safety too.\n   Pest control, cleaning-chemical suppliers, laundry, refrigerated transport, calibration and testing labs, maintenance contractors.\n   Each needs: licence, insurance where relevant, technician competence, service reports after every visit, and (labs) accreditation.\n   ج) مزودو الخدمات — هم أيضاً يعملون على سلامة غذائنا.\n   مكافحة الآفات، موردو مواد التنظيف، المغاسل، النقل المبرد، مختبرات المعايرة والفحص، مقاولو الصيانة.\n   كل منهم يحتاج: رخصة، تأمين عند الحاجة، كفاءة الفنيين، تقرير خدمة بعد كل زيارة، و(للمختبرات) اعتماد.\nD) Monitoring Performance — Every delivery is a test.\n   Rejections at receiving, temperature failures, late or wrong documents and complaints are recorded against the supplier.\n   Repeated problems → supplier warning, corrective action request, or removal from the approved list.\n   د) مراقبة الأداء — كل شحنة اختبار.\n   تُسجل حالات الرفض عند الاستلام وفشل الحرارة والوثائق المتأخرة أو الخاطئة والشكاوى على المورد.\n   تكرار المشاكل ← إنذار للمورد، طلب إجراء تصحيحي، أو حذفه من القائمة المعتمدة.\nE) Re-evaluation — Approval is not forever.\n   Suppliers are re-evaluated at least once a year, and immediately after a serious incident.\n   Expired certificates = the supplier is suspended until valid documents are received.\n   هـ) إعادة التقييم — الاعتماد ليس دائماً.\n   يُعاد تقييم الموردين مرة سنوياً على الأقل، وفوراً بعد أي حادث خطير.\n   انتهاء الشهادات = تعليق المورد حتى استلام وثائق سارية.",
+      "tags": [
+        "SOP-linked",
+        "SOP 13",
+        "SOP 27",
+        "SOP 28"
+      ],
+      "isBuiltIn": false,
+      "isMain": true,
+      "addedAt": "2026-12-04"
+    },
+    {
+      "title": "Customer Complaint Handling — Reference",
+      "module": "Customer Complaint Handling",
+      "refType": "Document",
+      "url": "",
+      "description": "A) Every Complaint Is Information — Treat it seriously and politely.",
+      "content": "A) Every Complaint Is Information — Treat it seriously and politely.\n   Listen, thank the customer, do not argue and do not admit fault before investigation.\n   Food safety complaints (foreign object, illness, smell, wrong label/allergen) go to QA the same day.\n   أ) كل شكوى معلومة — تعامل معها بجدية وأدب.\n   استمع، اشكر العميل، لا تجادل ولا تعترف بالخطأ قبل التحقيق.\n   شكاوى سلامة الغذاء (جسم غريب، مرض، رائحة، ملصق/مسبب حساسية خاطئ) تُرفع للجودة في نفس اليوم.\nB) What to Record — Facts, not opinions.\n   Customer name and contact • Product, item code, batch/expiry, place and date of purchase • What exactly happened • Photos • Receipt if available.\n   Record the complaint in the quality system immediately — do not rely on memory.\n   ب) ماذا نسجل — حقائق وليس آراء.\n   اسم العميل ووسيلة التواصل • المنتج، رمز الصنف، الدفعة/الانتهاء، مكان وتاريخ الشراء • ماذا حدث بالضبط • صور • الإيصال إن وُجد.\n   سجّل الشكوى في نظام الجودة فوراً — لا تعتمد على الذاكرة.\nC) Keep the Evidence — The sample is the proof.\n   Keep the complaint sample (and any foreign object) in a sealed, labelled bag, chilled or frozen as needed.\n   Keep remaining stock of the same batch on HOLD until QA checks it.\n   ج) احتفظ بالدليل — العينة هي البرهان.\n   احتفظ بعينة الشكوى (وأي جسم غريب) في كيس مغلق ومعلَّم، مبرداً أو مجمداً حسب الحاجة.\n   ضع باقي مخزون نفس الدفعة على الحجز حتى تفحصه الجودة.\nD) Investigation — Find the root cause.\n   QA checks records (receiving, temperature, production, cleaning), the batch and the supplier; decides if other products are affected (possible withdrawal).\n   Root cause → corrective action so it does not happen again.\n   د) التحقيق — إيجاد السبب الجذري.\n   تفحص الجودة السجلات (الاستلام، الحرارة، الإنتاج، التنظيف) والدفعة والمورد؛ وتقرر إن كانت منتجات أخرى متأثرة (احتمال سحب).\n   السبب الجذري ← إجراء تصحيحي حتى لا يتكرر.\nE) Response and Closure — The customer hears back.\n   The customer receives a reply within the agreed time; serious cases are reported to management (and the authority when required).\n   Complaints are trended monthly — repeated issues are reviewed in management review.\n   هـ) الرد والإغلاق — العميل يتلقى رداً.\n   يتلقى العميل رداً خلال المدة المتفق عليها؛ وتُرفع الحالات الخطيرة للإدارة (وللجهة الرقابية عند الحاجة).\n   تُحلل الشكاوى شهرياً — والمشاكل المتكررة تُراجع في مراجعة الإدارة.",
+      "tags": [
+        "SOP-linked",
+        "SOP 26"
+      ],
+      "isBuiltIn": false,
+      "isMain": true,
+      "addedAt": "2026-12-04"
+    },
+    {
+      "title": "Rework & New Product Approval — Reference",
+      "module": "Rework & New Product Approval",
+      "refType": "Document",
+      "url": "",
+      "description": "A) What Rework Is — A second chance only under control.",
+      "content": "A) What Rework Is — A second chance only under control.\n   Rework = safe product that does not meet a quality requirement (e.g. wrong cut, wrong pack weight) and is re-processed into a saleable product.\n   Never rework product that is unsafe: temperature-abused, contaminated, expired, from the floor, or returned from a customer.\n   أ) ما هي إعادة التصنيع — فرصة ثانية تحت الضبط فقط.\n   إعادة التصنيع = منتج آمن لا يحقق متطلب جودة (مثل قطعية خاطئة أو وزن عبوة خاطئ) ويُعاد تجهيزه ليصبح قابلاً للبيع.\n   لا يُعاد تصنيع منتج غير آمن أبداً: تعرّض لحرارة خاطئة، ملوث، منتهي، سقط على الأرض، أو مرتجع من عميل.\nB) Rework Rules — Same standards as fresh product.\n   QA approves each rework • Rework keeps its ORIGINAL dates (never extends shelf life) • Same allergen and halal status only • Labelled 'REWORK' while waiting.\n   Record: product, batch, quantity, reason, new product made, who approved.\n   ب) قواعد إعادة التصنيع — نفس معايير المنتج الجديد.\n   توافق الجودة على كل إعادة تصنيع • يحتفظ المنتج المُعاد بتواريخه الأصلية (لا تمديد للصلاحية أبداً) • نفس حالة مسببات الحساسية والحلال فقط • يُعلَّم «إعادة تصنيع» أثناء الانتظار.\n   السجل: المنتج، الدفعة، الكمية، السبب، المنتج الجديد الناتج، من وافق.\nC) New Product Introduction — Approved before it is sold.\n   A new product (new recipe, marinade, cut, supplier item or pack) is reviewed by QA before launch: ingredients, allergens, halal status, shelf life, label and municipality registration.\n   The HACCP plan is updated when the new product adds a hazard or a process step.\n   ج) إدخال المنتجات الجديدة — يُعتمد قبل البيع.\n   المنتج الجديد (وصفة، تتبيلة، قطعية، صنف مورد أو عبوة جديدة) تراجعه الجودة قبل الإطلاق: المكونات، مسببات الحساسية، حالة الحلال، الصلاحية، الملصق وتسجيل البلدية.\n   تُحدَّث خطة HACCP عندما يضيف المنتج الجديد خطراً أو خطوة تجهيز.\nD) Labels and Registration — The label must tell the truth.\n   Product name, ingredients (allergens highlighted), net weight, production and expiry dates, storage conditions, origin, halal mark only if certified.\n   In Dubai, food products are registered (Montaji) before sale where required.\n   د) الملصقات والتسجيل — الملصق يجب أن يقول الحقيقة.\n   اسم المنتج، المكونات (مسببات الحساسية مميزة)، الوزن الصافي، تاريخا الإنتاج والانتهاء، شروط التخزين، المنشأ، وعلامة الحلال فقط إذا كان معتمداً.\n   في دبي تُسجل المنتجات الغذائية (منتجي) قبل البيع عند الاشتراط.\nE) Trial and Shelf-Life Validation — Test, then sell.\n   Small trial batch → sensory check → shelf-life test (micro + sensory to the end date) → QA sign-off → staff briefed → launch.\n   Until approval, the product is not sold.\n   هـ) التجربة والتحقق من الصلاحية — اختبر ثم بِع.\n   دفعة تجريبية صغيرة ← فحص حسي ← اختبار صلاحية (ميكروبي + حسي حتى تاريخ الانتهاء) ← موافقة الجودة ← إبلاغ الموظفين ← الإطلاق.\n   حتى الاعتماد لا يُباع المنتج.",
+      "tags": [
+        "SOP-linked",
+        "SOP 19",
+        "SOP 25"
+      ],
+      "isBuiltIn": false,
+      "isMain": true,
+      "addedAt": "2026-12-04"
+    },
+    {
+      "title": "Glass, Brittle Plastic & Foreign Bodies — Reference",
+      "module": "Glass, Brittle Plastic & Foreign Bodies",
+      "refType": "Document",
+      "url": "",
+      "description": "A) Why Foreign Bodies Matter — One fragment can injure a customer.",
+      "content": "A) Why Foreign Bodies Matter — One fragment can injure a customer.\n   Physical hazards: glass, hard plastic, metal (knife tips, wire, staples), wood, stones, bone fragments, jewellery, plasters.\n   No glass or brittle plastic is allowed in food areas unless it is listed in the register and protected.\n   أ) لماذا الأجسام الغريبة مهمة — شظية واحدة قد تصيب عميلاً.\n   المخاطر الفيزيائية: زجاج، بلاستيك صلب، معادن (أطراف السكاكين، أسلاك، دبابيس)، خشب، حجارة، شظايا عظم، مجوهرات، لاصقات جروح.\n   لا يُسمح بالزجاج أو البلاستيك القابل للكسر في مناطق الغذاء إلا إذا كان مسجلاً ومحمياً.\nB) Glass & Brittle Plastic Register — Know every item.\n   Lights (with shatter-proof covers), clocks, gauges, scale screens, windows, insect-killer tubes — each listed with location and condition.\n   Checked at the frequency in the register; any crack or damage is reported and repaired.\n   ب) سجل الزجاج والبلاستيك القابل للكسر — اعرف كل قطعة.\n   الإنارة (بأغطية مقاومة للكسر)، الساعات، العدادات، شاشات الموازين، النوافذ، أنابيب صاعق الحشرات — كل منها مسجل بموقعه وحالته.\n   تُفحص حسب التكرار في السجل؛ وأي شرخ أو تلف يُبلغ عنه ويُصلح.\nC) Breakage Procedure — Stop, protect, clean, check.\n   STOP work in the area → keep people away → cover/HOLD all exposed product within the area (at least 3 m) → supervisor informed.\n   Collect pieces with dedicated tools (not bare hands), clean the area, discard exposed product as QA decides, check the tools, record the incident and get QA release before restarting.\n   ج) إجراء الكسر — أوقف، احمِ، نظّف، افحص.\n   أوقف العمل في المنطقة ← أبعد الناس ← غطِّ/احجز كل منتج مكشوف في المنطقة (3 م على الأقل) ← أبلغ المشرف.\n   اجمع القطع بأدوات مخصصة (ليس باليد العارية)، نظّف المنطقة، أتلف المنتج المكشوف حسب قرار الجودة، افحص الأدوات، سجّل الحادث واحصل على إذن الجودة قبل الاستئناف.\nD) Metal and Bone — Tools and cutting.\n   Knives and blades checked at start and end of shift — a broken tip is searched for until found.\n   Band-saw and mincer blades inspected; bone dust and fragments removed; trim carefully near bones.\n   د) المعادن والعظم — الأدوات والتقطيع.\n   تُفحص السكاكين والشفرات في بداية الوردية ونهايتها — والطرف المكسور يُبحث عنه حتى يُوجد.\n   تُفحص شفرات المنشار والفرامة؛ يُزال غبار وشظايا العظم؛ التشذيب بحذر قرب العظام.\nE) People Controls — We can be a source too.\n   No jewellery, no pens behind the ear, no loose items in top pockets; blue detectable plasters; hairnets on.\n   Packaging opened away from open product; no staples or pins in food areas.\n   هـ) ضوابط الأشخاص — قد نكون نحن المصدر أيضاً.\n   ممنوع المجوهرات والأقلام خلف الأذن والأغراض في الجيب العلوي؛ لاصقات زرقاء قابلة للكشف؛ شبكة الشعر إلزامية.\n   تُفتح العبوات بعيداً عن المنتج المكشوف؛ ممنوع الدبابيس والمشابك في مناطق الغذاء.",
+      "tags": [
+        "SOP-linked",
+        "Policy 2"
+      ],
+      "isBuiltIn": false,
+      "isMain": true,
+      "addedAt": "2026-12-04"
+    },
+    {
+      "title": "Visitors & Contractors Rules — Reference",
+      "module": "Visitors & Contractors Rules",
+      "refType": "Document",
+      "url": "",
+      "description": "A) Before Entry — Health first.",
+      "content": "A) Before Entry — Health first.\n   Every visitor and contractor signs in and completes the health questionnaire: no diarrhoea, vomiting, fever or infected wounds in the last 48 hours.\n   Anyone who answers 'yes' does NOT enter food areas.\n   أ) قبل الدخول — الصحة أولاً.\n   كل زائر ومقاول يسجل دخوله ويعبئ استبيان الصحة: لا إسهال أو قيء أو حمى أو جروح ملتهبة خلال آخر 48 ساعة.\n   من يجيب «نعم» لا يدخل مناطق الغذاء.\nB) PPE and Hygiene — Same rules as staff.\n   Clean coat, hairnet (and beard net), shoe covers or safety shoes • Remove jewellery and watches • Wash hands before entering and after leaving.\n   No eating, drinking, smoking or phone use in food areas.\n   ب) معدات الوقاية والنظافة — نفس قواعد الموظفين.\n   معطف نظيف، شبكة شعر (وشبكة لحية)، أغطية أحذية أو حذاء سلامة • خلع المجوهرات والساعات • غسل اليدين قبل الدخول وبعد الخروج.\n   ممنوع الأكل والشرب والتدخين واستخدام الهاتف في مناطق الغذاء.\nC) Escort — Never alone.\n   Visitors are escorted at all times by a trained employee and stay on the agreed route.\n   Photos and videos only with management permission.\n   ج) المرافقة — لا أحد بمفرده.\n   يُرافَق الزوار طوال الوقت بموظف مدرَّب ويبقون على المسار المتفق عليه.\n   التصوير بالصور أو الفيديو بإذن الإدارة فقط.\nD) Contractors and Maintenance — Work without contaminating.\n   Work permit before starting • Tools counted in and out • Area protected (product removed or covered) • No loose screws, wires or swarf left behind.\n   After the job: area cleaned and checked by the supervisor/QA before production restarts.\n   د) المقاولون والصيانة — العمل دون تلويث.\n   تصريح عمل قبل البدء • عدّ الأدوات عند الدخول والخروج • حماية المنطقة (إزالة المنتج أو تغطيته) • عدم ترك براغٍ أو أسلاك أو برادة.\n   بعد العمل: تنظيف المنطقة وفحصها من المشرف/الجودة قبل استئناف الإنتاج.\nE) Drivers and Delivery Staff — Stay in the delivery area.\n   Drivers stay at the loading bay unless they wear PPE and are escorted.\n   The receiving staff, not the driver, place product into our cold rooms.\n   هـ) السائقون وموظفو التوصيل — البقاء في منطقة التسليم.\n   يبقى السائقون عند رصيف التحميل إلا إذا ارتدوا معدات الوقاية ورافقهم موظف.\n   موظفو الاستلام — وليس السائق — هم من يضعون المنتج في غرفنا الباردة.",
+      "tags": [
+        "SOP-linked",
+        "Policy 1"
+      ],
+      "isBuiltIn": false,
+      "isMain": true,
+      "addedAt": "2026-12-04"
+    },
+    {
+      "title": "Maintenance & Hygienic Equipment — Reference",
+      "module": "Maintenance & Hygienic Equipment",
+      "refType": "Document",
+      "url": "",
+      "description": "A) Planned Maintenance — Fix before it fails.",
+      "content": "A) Planned Maintenance — Fix before it fails.\n   Chillers, freezers, saws, mincers, scales and vehicles follow a planned maintenance schedule.\n   Report damage early: torn door seals, rust, peeling paint, leaking pipes, broken tiles, condensation dripping on product.\n   أ) الصيانة المخططة — أصلح قبل أن يتعطل.\n   المبردات والمجمدات والمناشير والفرامات والموازين والمركبات تتبع جدول صيانة مخططاً.\n   أبلغ عن التلف مبكراً: مطاط أبواب ممزق، صدأ، دهان متقشر، أنابيب تسرب، بلاط مكسور، تكثف يقطر على المنتج.\nB) Hygienic Repairs — No temporary fixes in food areas.\n   No tape, cardboard, wire or wood used as repairs • Use food-grade lubricants (H1) on anything near food • Remove swarf, screws and old parts.\n   Engineers wear clean PPE and wash hands like food handlers.\n   ب) الإصلاحات الصحية — لا إصلاحات مؤقتة في مناطق الغذاء.\n   ممنوع استخدام الشريط اللاصق أو الكرتون أو الأسلاك أو الخشب كإصلاح • استخدام زيوت تشحيم غذائية (H1) لكل ما هو قرب الغذاء • إزالة البرادة والبراغي والقطع القديمة.\n   يرتدي الفنيون معدات وقاية نظيفة ويغسلون أيديهم مثل متداولي الغذاء.\nC) Release After Maintenance — Clean, check, sign.\n   After any repair in a food area: tools counted, parts removed, equipment cleaned and sanitised, guards refitted.\n   Supervisor/QA checks and signs the hygiene release before use.\n   ج) الإفراج بعد الصيانة — نظّف، افحص، وقّع.\n   بعد أي إصلاح في منطقة غذاء: عدّ الأدوات، إزالة القطع، تنظيف المعدات وتعقيمها، إعادة تركيب الواقيات.\n   يفحص المشرف/الجودة ويوقّع الإفراج الصحي قبل الاستخدام.\nD) Hygienic Design — Buy equipment that can be cleaned.\n   Food-contact parts: stainless steel or food-grade plastic, smooth, no cracks or dead corners, easy to dismantle for cleaning.\n   QA reviews the specification before any new food equipment is purchased.\n   د) التصميم الصحي — اشترِ معدات يمكن تنظيفها.\n   الأجزاء الملامسة للغذاء: ستانلس ستيل أو بلاستيك غذائي، ناعمة، بلا شقوق أو زوايا ميتة، سهلة الفك للتنظيف.\n   تراجع الجودة المواصفات قبل شراء أي معدات غذائية جديدة.\nE) Calibration — Measuring tools must be right.\n   Thermometers, data loggers and scales are calibrated on schedule; each has a calibration label.\n   A tool out of calibration is taken out of use and anything measured with it is reviewed.\n   هـ) المعايرة — أدوات القياس يجب أن تكون صحيحة.\n   تُعاير موازين الحرارة ومسجلات البيانات والموازين حسب الجدول؛ ولكل منها ملصق معايرة.\n   الأداة غير المعايرة تُسحب من الاستخدام ويُراجع كل ما قيس بها.",
+      "tags": [
+        "SOP-linked",
+        "sSOP 3",
+        "sSOP 7"
+      ],
+      "isBuiltIn": false,
+      "isMain": true,
+      "addedAt": "2026-12-04"
+    }
+  ]
+}

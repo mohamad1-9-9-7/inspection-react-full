@@ -1,23 +1,17 @@
 // src/pages/haccp and iso/SOP/SopSsopPage.jsx
 import React, { useState, useMemo, useEffect, useCallback, useRef } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import html2canvas from "html2canvas";
 import jsPDF from "jspdf";
 import mawashiLogo from "../../../assets/almawashi-logo.jpg";
-import { sopsData, ssopsData, policiesData } from "./sopData";
+import { sopsData, ssopsData, policiesData, findDoc } from "./sopRegistry";
 import HaccpLinkBadge from "../FSMSManual/HaccpLinkBadge";
 import API_BASE from "../../../config/api";
 import { useLangState, hideSectionLangToggle } from "../../../utils/appLang";
-
-// خط انسيابي مموّج يُحاكي شكل التوقيع اليدوي — التوقيع يُحفظ كنص عادي.
-const SIGNATURE_FONT = "'Segoe Script', 'Brush Script MT', 'Lucida Handwriting', 'Comic Sans MS', cursive";
+import SopRevisionLog, { RevisionLogButton } from "./SopRevisionLog";
+import SopTrainingPanel, { trainingSection } from "./SopTrainingPanel";
 
 const TYPE_DOC_META = "document_metadata";
-const TYPE_CHANGE_LOG = "fsms_change_management_log_item";
-const TYPE_ACK = "sop_employee_acknowledgement";
-const TYPE_TRAINING = "sop_training_evidence";
-const TYPE_IMPLEMENTATION = "sop_implementation_evidence";
-
 function toISODate(value) {
   if (!value) return "";
   if (/^\d{4}-\d{2}-\d{2}$/.test(String(value))) return value;
@@ -48,7 +42,9 @@ function daysTo(value) {
 }
 
 function reviewInfoFor(sop, meta) {
-  const nextReview = meta?.nextReviewDate || addYearsISO(meta?.issueDate || sop.issueDate, 1);
+  const fromRevision = addYearsISO(sop.issueDate, 1);
+  const fromRegister = meta?.nextReviewDate ? toISODate(meta.nextReviewDate) : "";
+  const nextReview = fromRegister > fromRevision ? fromRegister : fromRevision;
   const diff = daysTo(nextReview);
   if (diff == null) return { nextReview, status: "active", label: "Review date not set" };
   if (diff < 0) return { nextReview, status: "overdue", label: `Overdue ${Math.abs(diff)} days` };
@@ -65,69 +61,6 @@ async function fetchReportsByType(type) {
   } catch {
     return [];
   }
-}
-
-function reportId(rec) {
-  return rec?.id || rec?._id || rec?.recordId || rec?.payload?._recordId || "";
-}
-
-async function deleteReportById(id) {
-  const res = await fetch(`${API_BASE}/api/reports/${encodeURIComponent(id)}`, { method: "DELETE" });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return res;
-}
-
-async function postReport(type, payload, reporter = "admin") {
-  const res = await fetch(`${API_BASE}/api/reports`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ reporter, type, payload: { ...payload, savedAt: Date.now() } }),
-  });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return res;
-}
-
-async function putOrPostMetadata(existingId, payload, reporter = "admin") {
-  const url = existingId ? `${API_BASE}/api/reports/${encodeURIComponent(existingId)}` : `${API_BASE}/api/reports`;
-  const method = existingId ? "PUT" : "POST";
-  const res = await fetch(url, {
-    method,
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ reporter, type: TYPE_DOC_META, payload: { ...payload, savedAt: Date.now() } }),
-  });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return res;
-}
-
-async function nextChangeLogNo() {
-  const arr = await fetchReportsByType(TYPE_CHANGE_LOG);
-  return arr.reduce((max, rec) => Math.max(max, Number(rec?.payload?.logNo) || 0), 0) + 1;
-}
-
-function evidenceLinksFor(sop) {
-  const links = [];
-  const cat = sop.category;
-  const title = `${sop.title} ${sop.number}`.toLowerCase();
-  if (cat === "Hygiene" || cat === "Sanitation" || cat === "Pest Control" || cat === "Quality") {
-    links.push(["Internal audit evidence", "/haccp-iso/internal-audit/view"]);
-  }
-  if (cat === "Temperature") links.push(["CCP monitoring", "/haccp-iso/ccp-monitoring/view"]);
-  if (cat === "Recall" || cat === "Withdrawal" || cat === "Traceability" || title.includes("trace")) {
-    links.push(["Mock recall / traceability", "/haccp-iso/mock-recall/view"]);
-    links.push(["Real recall records", "/haccp-iso/real-recall/view"]);
-    links.push(["Product withdrawal records", "/haccp-iso/product-withdrawal/view"]);
-  }
-  if (cat === "Suppliers") links.push(["Supplier evaluation", "/haccp-iso/supplier-evaluation/results"]);
-  if (cat === "Maintenance") {
-    links.push(["Calibration records", "/haccp-iso/calibration/view"]);
-    links.push(["Internal calibration", "/haccp-iso/internal-calibration/view"]);
-  }
-  if (cat === "Allergens" || title.includes("complaint")) links.push(["Customer complaints / CAPA", "/haccp-iso/customer-complaints/view"]);
-  if (!links.some(([, route]) => route === "/haccp-iso/internal-audit/view")) {
-    links.push(["Internal audit evidence", "/haccp-iso/internal-audit/view"]);
-  }
-  links.push(["Document register", "/haccp-iso/document-register/view"]);
-  return links;
 }
 
 // ─── Category colours ─────────────────────────────────────────────────────────
@@ -154,7 +87,7 @@ const UI = {
     backToHub: "Back to Hub",
     badgeLabel: "📋 SOP & sSOP",
     pageTitle: "SOP & sSOP Documents",
-    pageSubtitle: "Standard Operating Procedures — Document Set SOP 1–SOP 30 · Click any card to view full details",
+    pageSubtitle: "Standard Operating Procedures — Document Set SOP 1–SOP 35 · Click any card to view full details",
     tagline: "Al Mawashi Food Safety Management System · ISO 22000:2018 & HACCP aligned",
     totalSOPs: "Total SOPs",
     showing: "Showing",
@@ -163,7 +96,7 @@ const UI = {
     searchPlaceholder: "Search SOPs…",
     viewFullDetails: "View Full Details",
     noMatch: "No SOPs match your search.",
-    footer: "© Al Mawashi — Quality & Food Safety System · Document Set SOP 1–SOP 30",
+    footer: "© Al Mawashi — Quality & Food Safety System · Document Set SOP 1–SOP 35",
     closeBtn: "Close",
     docNo: "Doc No.",
     facility: "Facility",
@@ -183,12 +116,13 @@ const UI = {
     stepsLbl: "steps",
     revShort: "Rev",
     openDoc: "Open",
+    trainingsLbl: "training",
   },
   ar: {
     backToHub: "العودة للرئيسية",
     badgeLabel: "📋 SOP & sSOP",
     pageTitle: "وثائق SOP & sSOP",
-    pageSubtitle: "إجراءات التشغيل الموحدة — مجموعة وثائق SOP 1–SOP 30 · اضغط على أي بطاقة لعرض التفاصيل الكاملة",
+    pageSubtitle: "إجراءات التشغيل الموحدة — مجموعة وثائق SOP 1–SOP 35 · اضغط على أي بطاقة لعرض التفاصيل الكاملة",
     tagline: "نظام إدارة سلامة الأغذية لشركة المواشي · متوافق مع ISO 22000:2018 وHACCP",
     totalSOPs: "إجمالي SOPs",
     showing: "يعرض",
@@ -197,7 +131,7 @@ const UI = {
     searchPlaceholder: "ابحث عن SOPs…",
     viewFullDetails: "عرض التفاصيل الكاملة",
     noMatch: "لا توجد SOPs تطابق بحثك.",
-    footer: "© المواشي — نظام الجودة وسلامة الأغذية · مجموعة وثائق SOP 1–SOP 30",
+    footer: "© المواشي — نظام الجودة وسلامة الأغذية · مجموعة وثائق SOP 1–SOP 35",
     closeBtn: "إغلاق",
     docNo: "رقم الوثيقة",
     facility: "المنشأة",
@@ -217,6 +151,7 @@ const UI = {
     stepsLbl: "خطوة",
     revShort: "إصدار",
     openDoc: "فتح",
+    trainingsLbl: "تدريب",
   },
 };
 
@@ -254,348 +189,15 @@ function IconClose() {
 }
 
 // ─── Modal ────────────────────────────────────────────────────────────────────
-const auditInput = {
-  width: "100%",
-  padding: "9px 11px",
-  borderRadius: 8,
-  border: "1px solid #cbd5e1",
-  fontSize: 13,
-  fontWeight: 700,
-  fontFamily: "inherit",
-  boxSizing: "border-box",
-};
-
-const auditTextarea = {
-  ...auditInput,
-  minHeight: 76,
-  resize: "vertical",
-  lineHeight: 1.5,
-};
-
-function auditButton(kind = "primary") {
-  const secondary = kind === "secondary";
-  const danger = kind === "danger";
-  return {
-    padding: "8px 12px",
-    borderRadius: 8,
-    border: danger ? "1px solid #ef4444" : secondary ? "1px solid #cbd5e1" : "1px solid #0f766e",
-    background: danger ? "#fff" : secondary ? "#fff" : "#0f766e",
-    color: danger ? "#b91c1c" : secondary ? "#334155" : "#fff",
-    fontSize: 12,
-    fontWeight: 900,
-    cursor: "pointer",
-  };
-}
-
-function AuditPanel({ title, children, actionLabel, onAction }) {
-  return (
-    <section style={{ border: "1px solid #dbe4e2", borderRadius: 10, padding: 14, marginTop: 18, background: "#ffffff" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, marginBottom: 12, flexWrap: "wrap" }}>
-        <h3 style={{ margin: 0, fontSize: 16, fontWeight: 950, color: "#0f766e" }}>{title}</h3>
-        <button type="button" onClick={onAction} style={auditButton("primary")}>{actionLabel}</button>
-      </div>
-      {children}
-    </section>
-  );
-}
-
-function AuditGrid({ children }) {
-  return (
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: 10 }}>
-      {children}
-    </div>
-  );
-}
-
-function AuditField({ label, children, wide }) {
-  return (
-    <label style={{ display: "block", gridColumn: wide ? "1 / -1" : "auto" }}>
-      <div style={{ fontSize: 11, fontWeight: 950, color: "#475569", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 4 }}>
-        {label}
-      </div>
-      {children}
-    </label>
-  );
-}
-
-function AuditInput({ label, value, onChange, type = "text" }) {
-  return (
-    <AuditField label={label}>
-      <input
-        type={type}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        lang={type === "date" ? "en-CA" : undefined}
-        dir={type === "date" ? "ltr" : undefined}
-        style={auditInput}
-      />
-    </AuditField>
-  );
-}
-
-function MiniList({ records, render, onDelete, deletingId, emptyText = "No saved records yet." }) {
-  if (!records.length) {
-    return <div style={{ marginTop: 10, fontSize: 12, color: "#64748b", fontWeight: 800 }}>{emptyText}</div>;
-  }
-  return (
-    <div style={{ display: "grid", gap: 6, marginTop: 10 }}>
-      {records.slice(0, 8).map((rec) => {
-        const rid = reportId(rec);
-        const isDeleting = deletingId && deletingId === rid;
-        return (
-          <div key={rid || rec?.payload?.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, padding: "7px 9px", borderRadius: 8, background: "#f8fafc", border: "1px solid #e2e8f0", fontSize: 12, fontWeight: 800, color: "#334155" }}>
-            <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>{render(rec.payload || {})}</span>
-            {onDelete && rid && (
-              <button
-                type="button"
-                disabled={isDeleting}
-                onClick={() => onDelete(rec)}
-                style={{ ...auditButton("danger"), padding: "5px 9px", flexShrink: 0, opacity: isDeleting ? 0.55 : 1 }}
-              >
-                {isDeleting ? "Deleting..." : "Delete"}
-              </button>
-            )}
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-function SopModal({ sop, onClose, lang, navigate, onAuditChanged }) {
+function SopModal({ sop, onClose, lang, navigate }) {
   const t = UI[lang];
   const isAr = lang === "ar";
   const catColor = categoryColors[sop.category] || categoryColors.Hygiene;
-  const [loadingAudit, setLoadingAudit] = useState(true);
-  const [metaRecord, setMetaRecord] = useState(null);
-  const [ackRecords, setAckRecords] = useState([]);
-  const [trainingRecords, setTrainingRecords] = useState([]);
-  const [implementationRecords, setImplementationRecords] = useState([]);
-  const [changeRecords, setChangeRecords] = useState([]);
   const [saving, setSaving] = useState("");
-  const [deletingId, setDeletingId] = useState("");
+  const [showLog, setShowLog] = useState(false);
   const modalBodyRef = useRef(null);
-  const [revisionForm, setRevisionForm] = useState({
-    reason: "",
-    revisionBefore: sop.revision || "",
-    revisionAfter: "",
-    preparedBy: sop.preparedBy || "QA",
-    reviewedBy: "Food Safety Team Leader",
-    approvedBy: "Top Management",
-    effectiveDate: new Date().toISOString().slice(0, 10),
-    nextReviewDate: addYearsISO(new Date().toISOString().slice(0, 10), 1),
-  });
-  const [ackForm, setAckForm] = useState({
-    employeeName: "",
-    position: "",
-    date: new Date().toISOString().slice(0, 10),
-    signature: "",
-  });
-  const [trainingForm, setTrainingForm] = useState({
-    trainingTitle: sop.title,
-    trainer: "",
-    date: new Date().toISOString().slice(0, 10),
-    participants: "",
-    result: "Completed",
-    nextRefreshDate: addYearsISO(new Date().toISOString().slice(0, 10), 1),
-  });
-  const [implementationForm, setImplementationForm] = useState({
-    evidenceType: "Internal audit / record review",
-    evidenceRef: "",
-    verifiedBy: "",
-    date: new Date().toISOString().slice(0, 10),
-    result: "Effective",
-    notes: "",
-  });
-
-  async function loadAuditData() {
-    setLoadingAudit(true);
-    try {
-      const [meta, ack, training, implementation, changes] = await Promise.all([
-        fetchReportsByType(TYPE_DOC_META),
-        fetchReportsByType(TYPE_ACK),
-        fetchReportsByType(TYPE_TRAINING),
-        fetchReportsByType(TYPE_IMPLEMENTATION),
-        fetchReportsByType(TYPE_CHANGE_LOG),
-      ]);
-      const metaHit = meta.find((r) => r?.payload?.docNo === sop.docNo) || null;
-      setMetaRecord(metaHit);
-      setAckRecords(ack.filter((r) => r?.payload?.docNo === sop.docNo));
-      setTrainingRecords(training.filter((r) => r?.payload?.docNo === sop.docNo));
-      setImplementationRecords(implementation.filter((r) => r?.payload?.docNo === sop.docNo));
-      setChangeRecords(changes.filter((r) => (
-        r?.payload?.documentNo === sop.docNo ||
-        r?.payload?.docNo === sop.docNo ||
-        (r?.payload?.sourceModule === "SOP & sSOP" && String(r?.payload?.description || "").includes(sop.number))
-      )));
-      if (metaHit?.payload) {
-        setRevisionForm((prev) => ({
-          ...prev,
-          revisionBefore: metaHit.payload.revision || sop.revision || prev.revisionBefore,
-          nextReviewDate: metaHit.payload.nextReviewDate || prev.nextReviewDate,
-          approvedBy: metaHit.payload.approvedBy || prev.approvedBy,
-        }));
-      }
-    } catch {
-      setMetaRecord(null);
-      setAckRecords([]);
-      setTrainingRecords([]);
-      setImplementationRecords([]);
-      setChangeRecords([]);
-    } finally {
-      setLoadingAudit(false);
-    }
-  }
-
-  useEffect(() => { loadAuditData(); }, [sop.docNo]); // eslint-disable-line
-
-  async function deleteAuditRecord(rec, label) {
-    const id = reportId(rec);
-    if (!id) {
-      alert("Cannot delete this record because its server id is missing.");
-      return;
-    }
-    if (!window.confirm(`Delete this ${label}?`)) return;
-    setDeletingId(id);
-    try {
-      await deleteReportById(id);
-      await loadAuditData();
-      onAuditChanged?.();
-    } catch (e) {
-      alert("Delete error: " + (e?.message || e));
-    } finally {
-      setDeletingId("");
-    }
-  }
-
-  async function saveRevisionTrail() {
-    if (!revisionForm.reason.trim() || !revisionForm.revisionAfter.trim() || !revisionForm.approvedBy.trim()) {
-      alert("Reason, revision after, and approved by are required.");
-      return;
-    }
-    setSaving("revision");
-    try {
-      const metadataPayload = {
-        ...(metaRecord?.payload || {}),
-        docNo: sop.docNo,
-        title: sop.title,
-        titleAr: sop.titleAr,
-        type: sop.id?.startsWith("ssop") ? "sSOP" : sop.category === "Policy" ? "Policy" : "SOP",
-        category: sop.category,
-        owner: sop.preparedBy,
-        issueDate: revisionForm.effectiveDate,
-        revision: revisionForm.revisionAfter,
-        facility: sop.facility,
-        status: "Active",
-        nextReviewDate: revisionForm.nextReviewDate,
-        approvedBy: revisionForm.approvedBy,
-        storage: "FSMS portal / SOP & sSOP module / controlled PDF export",
-        distribution: "QA / HACCP Team / Relevant Department Owners",
-        retentionYears: 2,
-        notes: `Revision updated from ${revisionForm.revisionBefore} to ${revisionForm.revisionAfter}. Reason: ${revisionForm.reason}`,
-      };
-      await putOrPostMetadata(reportId(metaRecord), metadataPayload, revisionForm.approvedBy);
-      await postReport(TYPE_CHANGE_LOG, {
-        id: `chg_sop_${Date.now()}`,
-        logNo: await nextChangeLogNo(),
-        date: revisionForm.effectiveDate,
-        description: `${sop.number} ${sop.title} revision updated`,
-        reason: revisionForm.reason,
-        impact: `Controlled SOP/sSOP document update. Document ${sop.docNo}; revision ${revisionForm.revisionBefore} to ${revisionForm.revisionAfter}. Training/acknowledgement evidence to be retained where applicable.`,
-        approvedBy: revisionForm.approvedBy,
-        implementationDate: revisionForm.effectiveDate,
-        verification: `Revision trail saved in SOP & sSOP module. Next review date: ${revisionForm.nextReviewDate}.`,
-        status: "verified",
-        sourceModule: "SOP & sSOP",
-        documentNo: sop.docNo,
-        revisionBefore: revisionForm.revisionBefore,
-        revisionAfter: revisionForm.revisionAfter,
-      }, revisionForm.approvedBy);
-      await loadAuditData();
-      onAuditChanged?.();
-      alert("Revision trail saved and linked to Change Management Log.");
-    } catch (e) {
-      alert("Save error: " + (e?.message || e));
-    } finally {
-      setSaving("");
-    }
-  }
-
-  async function saveAcknowledgement() {
-    if (!ackForm.employeeName.trim() || !ackForm.position.trim() || !ackForm.date || !ackForm.signature.trim()) {
-      alert("Employee name, position, date, and signature are required.");
-      return;
-    }
-    setSaving("ack");
-    try {
-      await postReport(TYPE_ACK, {
-        id: `sop_ack_${Date.now()}`,
-        sopId: sop.id,
-        docNo: sop.docNo,
-        sopTitle: sop.title,
-        revision: metaRecord?.payload?.revision || sop.revision,
-        employeeName: ackForm.employeeName.trim(),
-        position: ackForm.position.trim(),
-        date: ackForm.date,
-        signature: ackForm.signature.trim(),
-        statement: "Employee read and understood this SOP/sSOP and acknowledges responsibility to follow it.",
-      }, ackForm.employeeName);
-      setAckForm({ employeeName: "", position: "", date: new Date().toISOString().slice(0, 10), signature: "" });
-      await loadAuditData();
-    } catch (e) {
-      alert("Save error: " + (e?.message || e));
-    } finally {
-      setSaving("");
-    }
-  }
-
-  async function saveTrainingEvidence() {
-    if (!trainingForm.trainingTitle.trim() || !trainingForm.trainer.trim() || !trainingForm.date) {
-      alert("Training title, trainer, and date are required.");
-      return;
-    }
-    setSaving("training");
-    try {
-      await postReport(TYPE_TRAINING, {
-        id: `sop_training_${Date.now()}`,
-        sopId: sop.id,
-        docNo: sop.docNo,
-        sopTitle: sop.title,
-        revision: metaRecord?.payload?.revision || sop.revision,
-        ...trainingForm,
-      }, trainingForm.trainer);
-      setTrainingForm((prev) => ({ ...prev, trainer: "", participants: "" }));
-      await loadAuditData();
-    } catch (e) {
-      alert("Save error: " + (e?.message || e));
-    } finally {
-      setSaving("");
-    }
-  }
-
-  async function saveImplementationEvidence() {
-    if (!implementationForm.evidenceRef.trim() || !implementationForm.verifiedBy.trim() || !implementationForm.date) {
-      alert("Evidence reference, verified by, and date are required.");
-      return;
-    }
-    setSaving("implementation");
-    try {
-      await postReport(TYPE_IMPLEMENTATION, {
-        id: `sop_impl_${Date.now()}`,
-        sopId: sop.id,
-        docNo: sop.docNo,
-        sopTitle: sop.title,
-        revision: metaRecord?.payload?.revision || sop.revision,
-        ...implementationForm,
-      }, implementationForm.verifiedBy);
-      setImplementationForm((prev) => ({ ...prev, evidenceRef: "", notes: "" }));
-      await loadAuditData();
-    } catch (e) {
-      alert("Save error: " + (e?.message || e));
-    } finally {
-      setSaving("");
-    }
-  }
+  const extraSection = trainingSection(sop, isAr);
+  const go = (route) => { onClose(); navigate(route); };
 
   async function exportControlledPdf() {
     setSaving("pdf");
@@ -626,7 +228,7 @@ function SopModal({ sop, onClose, lang, navigate, onAuditChanged }) {
         first = false;
         y += h;
       }
-      pdf.save(`${sop.docNo.replace(/[^\w-]+/g, "_")}_Rev_${metaRecord?.payload?.revision || sop.revision}.pdf`);
+      pdf.save(`${sop.docNo.replace(/[^\w-]+/g, "_")}_Rev_${sop.revision}.pdf`);
     } catch (e) {
       alert("PDF export error: " + (e?.message || e));
     } finally {
@@ -635,10 +237,10 @@ function SopModal({ sop, onClose, lang, navigate, onAuditChanged }) {
   }
 
   useEffect(() => {
-    const handler = (e) => { if (e.key === "Escape") onClose(); };
+    const handler = (e) => { if (e.key === "Escape" && !showLog) onClose(); };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [onClose]);
+  }, [onClose, showLog]);
 
   useEffect(() => {
     document.body.style.overflow = "hidden";
@@ -652,6 +254,30 @@ function SopModal({ sop, onClose, lang, navigate, onAuditChanged }) {
     { label: t.issueDate,   value: sop.issueDate },
     { label: t.revision,    value: sop.revision },
   ];
+
+  const renderSection = (sec, key) => (
+    <div key={key} style={{ marginBottom: "24px" }}>
+      <div style={{
+        fontSize: "24px", fontWeight: 950, color: "#0369a1",
+        marginBottom: "10px", paddingBottom: "8px",
+        borderBottom: "1px solid rgba(34,211,238,0.22)",
+        display: "flex", alignItems: "center", gap: "10px",
+      }}>
+        <span style={{
+          width: "8px", height: "8px", borderRadius: "50%",
+          background: "linear-gradient(135deg,#22d3ee,#22c55e)",
+          display: "inline-block", flexShrink: 0,
+        }} />
+        {sec.heading}
+      </div>
+      <div style={{
+        fontSize: "20px", color: "#1e293b", lineHeight: 1.8,
+        whiteSpace: "pre-line", paddingInlineStart: "18px",
+      }}>
+        {sec.content}
+      </div>
+    </div>
+  );
 
   return (
     <div
@@ -703,13 +329,16 @@ function SopModal({ sop, onClose, lang, navigate, onAuditChanged }) {
                 </div>
               </div>
             </div>
-            <button onClick={onClose} style={{
-              flexShrink: 0, width: "36px", height: "36px", borderRadius: "10px",
-              background: "rgba(15,23,42,0.06)", border: "1px solid rgba(15,23,42,0.12)",
-              cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", color: "#334155",
-            }} title="Close">
-              <IconClose />
-            </button>
+            <div style={{ display: "flex", gap: 8, alignItems: "center", flexShrink: 0 }}>
+              <RevisionLogButton sop={sop} isAr={isAr} onOpen={() => setShowLog(true)} />
+              <button onClick={onClose} style={{
+                flexShrink: 0, width: "36px", height: "36px", borderRadius: "10px",
+                background: "rgba(15,23,42,0.06)", border: "1px solid rgba(15,23,42,0.12)",
+                cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", color: "#334155",
+              }} title="Close">
+                <IconClose />
+              </button>
+            </div>
           </div>
 
           {/* Meta pills */}
@@ -728,196 +357,17 @@ function SopModal({ sop, onClose, lang, navigate, onAuditChanged }) {
         </div>
 
         {/* Body */}
-        <div ref={modalBodyRef} data-sop-modal-body={sop.id} style={{
-          overflowY: "auto", padding: "28px 40px 40px", flex: 1,
-          width: "100%", boxSizing: "border-box",
-        }}>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 10, marginBottom: 18 }}>
-            {[
-              ["Review status", reviewInfoFor(sop, metaRecord?.payload).label],
-              ["Acknowledgements", ackRecords.length],
-              ["Training evidence", trainingRecords.length],
-              ["Implementation evidence", implementationRecords.length],
-            ].map(([label, value]) => (
-              <div key={label} style={{ border: "1px solid #dbeafe", borderRadius: 8, padding: 10, background: "#f8fafc" }}>
-                <div style={{ fontSize: 11, color: "#64748b", fontWeight: 900, textTransform: "uppercase" }}>{label}</div>
-                <div style={{ fontSize: 18, color: "#0f172a", fontWeight: 950 }}>{loadingAudit ? "..." : value}</div>
-              </div>
-            ))}
+        <div style={{ overflowY: "auto", flex: 1, width: "100%", boxSizing: "border-box", padding: "24px 40px 40px" }}>
+          <SopTrainingPanel sop={sop} isAr={isAr} go={go} />
+
+          {/* The controlled document itself (this part goes into the PDF) */}
+          <div ref={modalBodyRef} data-sop-modal-body={sop.id} style={{ background: "#fff" }}>
+            {sop.sections.map((sec, i) => renderSection({
+              heading: isAr ? (sec.headingAr || sec.heading) : sec.heading,
+              content: isAr ? (sec.contentAr || sec.content) : sec.content,
+            }, i))}
+            {extraSection && renderSection(extraSection, "training")}
           </div>
-
-          {sop.sections.map((sec, i) => (
-            <div key={i} style={{ marginBottom: "24px" }}>
-              <div style={{
-                fontSize: "24px", fontWeight: 950, color: "#0369a1",
-                marginBottom: "10px", paddingBottom: "8px",
-                borderBottom: "1px solid rgba(34,211,238,0.22)",
-                display: "flex", alignItems: "center", gap: "10px",
-              }}>
-                <span style={{
-                  width: "8px", height: "8px", borderRadius: "50%",
-                  background: "linear-gradient(135deg,#22d3ee,#22c55e)",
-                  display: "inline-block", flexShrink: 0,
-                }} />
-                {isAr ? (sec.headingAr || sec.heading) : sec.heading}
-              </div>
-              <div style={{
-                fontSize: "20px", color: "#1e293b", lineHeight: 1.8,
-                whiteSpace: "pre-line", paddingInlineStart: "18px",
-              }}>
-                {isAr ? (sec.contentAr || sec.content) : sec.content}
-              </div>
-            </div>
-          ))}
-
-          <AuditPanel
-            title="Approval & Revision Trail"
-            actionLabel={saving === "revision" ? "Saving..." : "Save revision trail"}
-            onAction={saveRevisionTrail}
-          >
-            <AuditGrid>
-              <AuditField label="Reason for amendment" wide>
-                <textarea value={revisionForm.reason} onChange={(e) => setRevisionForm((p) => ({ ...p, reason: e.target.value }))} style={auditTextarea} />
-              </AuditField>
-              <AuditInput label="Revision before" value={revisionForm.revisionBefore} onChange={(v) => setRevisionForm((p) => ({ ...p, revisionBefore: v }))} />
-              <AuditInput label="Revision after" value={revisionForm.revisionAfter} onChange={(v) => setRevisionForm((p) => ({ ...p, revisionAfter: v }))} />
-              <AuditInput label="Prepared by" value={revisionForm.preparedBy} onChange={(v) => setRevisionForm((p) => ({ ...p, preparedBy: v }))} />
-              <AuditInput label="Reviewed by" value={revisionForm.reviewedBy} onChange={(v) => setRevisionForm((p) => ({ ...p, reviewedBy: v }))} />
-              <AuditInput label="Approved by" value={revisionForm.approvedBy} onChange={(v) => setRevisionForm((p) => ({ ...p, approvedBy: v }))} />
-              <AuditInput label="Effective date" type="date" value={revisionForm.effectiveDate} onChange={(v) => setRevisionForm((p) => ({ ...p, effectiveDate: v }))} />
-              <AuditInput label="Next review date" type="date" value={revisionForm.nextReviewDate} onChange={(v) => setRevisionForm((p) => ({ ...p, nextReviewDate: v }))} />
-            </AuditGrid>
-            <div style={{ marginTop: 12, fontSize: 11, fontWeight: 950, color: "#475569", textTransform: "uppercase" }}>Saved Document Register metadata</div>
-            <MiniList
-              records={metaRecord ? [metaRecord] : []}
-              render={(p) => `Document Register - Rev ${p.revision || "-"} - Next review ${p.nextReviewDate || "-"}`}
-              onDelete={(rec) => deleteAuditRecord(rec, "Document Register metadata record")}
-              deletingId={deletingId}
-              emptyText="No saved Document Register metadata for this SOP."
-            />
-            <div style={{ marginTop: 12, fontSize: 11, fontWeight: 950, color: "#475569", textTransform: "uppercase" }}>Saved Change Management entries</div>
-            <MiniList
-              records={changeRecords}
-              render={(p) => `Change #${p.logNo || "-"} - ${p.date || "-"} - ${p.revisionBefore || "-"} to ${p.revisionAfter || "-"}`}
-              onDelete={(rec) => deleteAuditRecord(rec, "Change Management entry")}
-              deletingId={deletingId}
-              emptyText="No saved Change Management entry for this SOP."
-            />
-          </AuditPanel>
-
-          <AuditPanel
-            title="Employee Acknowledgment"
-            actionLabel={saving === "ack" ? "Saving..." : "Save acknowledgment"}
-            onAction={saveAcknowledgement}
-          >
-            <AuditGrid>
-              <AuditInput label="Employee name" value={ackForm.employeeName} onChange={(v) => setAckForm((p) => ({ ...p, employeeName: v }))} />
-              <AuditInput label="Position" value={ackForm.position} onChange={(v) => setAckForm((p) => ({ ...p, position: v }))} />
-              <AuditInput label="Date" type="date" value={ackForm.date} onChange={(v) => setAckForm((p) => ({ ...p, date: v }))} />
-              <AuditField label="Signature" wide>
-                <input
-                  type="text"
-                  value={ackForm.signature}
-                  onChange={(e) => setAckForm((p) => ({ ...p, signature: e.target.value }))}
-                  placeholder="Type signature here"
-                  style={{
-                    ...auditInput,
-                    fontFamily: SIGNATURE_FONT,
-                    fontSize: 26,
-                    fontWeight: 400,
-                    letterSpacing: "0.5px",
-                    color: "#0b1f4d",
-                    padding: "8px 14px",
-                  }}
-                />
-              </AuditField>
-            </AuditGrid>
-            <MiniList
-              records={ackRecords}
-              render={(p) => (
-                <span style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-                  <span>{p.employeeName} - {p.position} - {p.date}</span>
-                  {p.signature && !String(p.signature).startsWith("data:") && !String(p.signature).startsWith("http") && (
-                    <span style={{ fontFamily: SIGNATURE_FONT, fontSize: 20, fontWeight: 400, color: "#0b1f4d" }}>
-                      {p.signature}
-                    </span>
-                  )}
-                  {p.signature && (String(p.signature).startsWith("data:") || String(p.signature).startsWith("http")) && (
-                    <img
-                      src={p.signature}
-                      alt="Employee signature"
-                      crossOrigin="anonymous"
-                      style={{ height: 36, maxWidth: 180, objectFit: "contain", background: "#fff", border: "1px solid #e2e8f0", borderRadius: 6, padding: 2 }}
-                    />
-                  )}
-                </span>
-              )}
-              onDelete={(rec) => deleteAuditRecord(rec, "employee acknowledgment")}
-              deletingId={deletingId}
-              emptyText="No employee acknowledgments saved yet."
-            />
-          </AuditPanel>
-
-          <AuditPanel
-            title="Training Evidence Link"
-            actionLabel={saving === "training" ? "Saving..." : "Save training evidence"}
-            onAction={saveTrainingEvidence}
-          >
-            <AuditGrid>
-              <AuditInput label="Training title" value={trainingForm.trainingTitle} onChange={(v) => setTrainingForm((p) => ({ ...p, trainingTitle: v }))} />
-              <AuditInput label="Trainer" value={trainingForm.trainer} onChange={(v) => setTrainingForm((p) => ({ ...p, trainer: v }))} />
-              <AuditInput label="Date" type="date" value={trainingForm.date} onChange={(v) => setTrainingForm((p) => ({ ...p, date: v }))} />
-              <AuditInput label="Participants / count" value={trainingForm.participants} onChange={(v) => setTrainingForm((p) => ({ ...p, participants: v }))} />
-              <AuditInput label="Result" value={trainingForm.result} onChange={(v) => setTrainingForm((p) => ({ ...p, result: v }))} />
-              <AuditInput label="Next refresh date" type="date" value={trainingForm.nextRefreshDate} onChange={(v) => setTrainingForm((p) => ({ ...p, nextRefreshDate: v }))} />
-            </AuditGrid>
-            <MiniList
-              records={trainingRecords}
-              render={(p) => `${p.trainingTitle} - ${p.trainer} - ${p.date} - ${p.result}`}
-              onDelete={(rec) => deleteAuditRecord(rec, "training evidence")}
-              deletingId={deletingId}
-              emptyText="No training evidence saved yet."
-            />
-          </AuditPanel>
-
-          <AuditPanel
-            title="Implementation Evidence"
-            actionLabel={saving === "implementation" ? "Saving..." : "Save implementation evidence"}
-            onAction={saveImplementationEvidence}
-          >
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
-              {evidenceLinksFor(sop).map(([label, route]) => (
-                <button
-                  key={route}
-                  type="button"
-                  onClick={() => {
-                    onClose();
-                    navigate(route);
-                  }}
-                  style={auditButton("secondary")}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            <AuditGrid>
-              <AuditInput label="Evidence type" value={implementationForm.evidenceType} onChange={(v) => setImplementationForm((p) => ({ ...p, evidenceType: v }))} />
-              <AuditInput label="Evidence reference" value={implementationForm.evidenceRef} onChange={(v) => setImplementationForm((p) => ({ ...p, evidenceRef: v }))} />
-              <AuditInput label="Verified by" value={implementationForm.verifiedBy} onChange={(v) => setImplementationForm((p) => ({ ...p, verifiedBy: v }))} />
-              <AuditInput label="Date" type="date" value={implementationForm.date} onChange={(v) => setImplementationForm((p) => ({ ...p, date: v }))} />
-              <AuditInput label="Result" value={implementationForm.result} onChange={(v) => setImplementationForm((p) => ({ ...p, result: v }))} />
-              <AuditField label="Notes" wide>
-                <textarea value={implementationForm.notes} onChange={(e) => setImplementationForm((p) => ({ ...p, notes: e.target.value }))} style={auditTextarea} />
-              </AuditField>
-            </AuditGrid>
-            <MiniList
-              records={implementationRecords}
-              render={(p) => `${p.evidenceType} - ${p.evidenceRef} - ${p.result} - ${p.date}`}
-              onDelete={(rec) => deleteAuditRecord(rec, "implementation evidence")}
-              deletingId={deletingId}
-              emptyText="No implementation evidence saved yet."
-            />
-          </AuditPanel>
         </div>
 
         {/* Footer */}
@@ -940,6 +390,7 @@ function SopModal({ sop, onClose, lang, navigate, onAuditChanged }) {
           </button>
         </div>
       </div>
+      {showLog && <SopRevisionLog sop={sop} isAr={isAr} onClose={() => setShowLog(false)} />}
     </div>
   );
 }
@@ -985,6 +436,8 @@ function SopCard({ sop, isAr, t, hoverId, setHoverId, setSelectedSop, accent = "
   const shown = steps.slice(0, 3);
   const more = steps.length - shown.length;
   const open = () => setSelectedSop(sop);
+  const [showLog, setShowLog] = useState(false);
+  const nTrain = (sop.trainings || []).length;
 
   return (
     <div
@@ -1042,6 +495,11 @@ function SopCard({ sop, isAr, t, hoverId, setHoverId, setSelectedSop, accent = "
           <span style={{ fontSize: 10, fontWeight: 900, padding: "3px 9px", borderRadius: 999, background: rs.bg, color: rs.color }}>
             {review.label}
           </span>
+          {nTrain > 0 && (
+            <span title={sop.trainings.join(" · ")} style={{ fontSize: 10, fontWeight: 900, padding: "3px 9px", borderRadius: 999, background: "#e0f2fe", color: "#075985" }}>
+              🎓 {nTrain} {t.trainingsLbl}
+            </span>
+          )}
         </div>
 
         <div style={{ fontSize: 17, fontWeight: 950, color: "#071b2d", lineHeight: 1.25 }}>
@@ -1078,7 +536,7 @@ function SopCard({ sop, isAr, t, hoverId, setHoverId, setSelectedSop, accent = "
           fontSize: 11, fontWeight: 800, color: "#475569",
         }}>
           <span style={{ fontFamily: "ui-monospace,Consolas,monospace", color: "#0f172a" }}>{sop.docNo}</span>
-          <span>{t.revShort} {sop.revision}</span>
+          <RevisionLogButton sop={sop} isAr={isAr} compact onOpen={() => setShowLog(true)} />
           <span>{sop.issueDate}</span>
           <span style={{
             marginInlineStart: "auto", color: ac.ink, fontWeight: 900,
@@ -1093,6 +551,7 @@ function SopCard({ sop, isAr, t, hoverId, setHoverId, setSelectedSop, accent = "
           </span>
         </div>
       </div>
+      {showLog && <SopRevisionLog sop={sop} isAr={isAr} onClose={() => setShowLog(false)} />}
     </div>
   );
 }
@@ -1191,6 +650,13 @@ export default function SopSsopPage() {
     refreshDocMeta();
   }, [refreshDocMeta]);
 
+  const location = useLocation();
+  useEffect(() => {
+    const focus = new URLSearchParams(location.search).get("focus");
+    const doc = focus && findDoc(focus);
+    if (doc) setSelectedSop(doc);
+  }, [location.search]);
+
   const [view, setView] = useState(() => {
     try { return localStorage.getItem("sop_view_mode") === "index" ? "index" : "sheets"; } catch { return "sheets"; }
   });
@@ -1228,7 +694,7 @@ export default function SopSsopPage() {
       fontFamily: 'system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif',
       color: "#071b2d", direction: t.dir,
     }}>
-      {selectedSop && <SopModal sop={selectedSop} onClose={() => setSelectedSop(null)} lang={lang} navigate={navigate} onAuditChanged={refreshDocMeta} />}
+      {selectedSop && <SopModal sop={selectedSop} onClose={() => setSelectedSop(null)} lang={lang} navigate={navigate} />}
 
       <div style={{ width: "100%", margin: "0 auto" }}>
         {/* Top Bar */}

@@ -2,7 +2,7 @@
 // Aggregates all controlled documents from existing data sources
 // + merges in user-provided metadata stored as `document_metadata` reports.
 
-import { sopsData, ssopsData, policiesData } from "../SOP/sopData";
+import { sopsData, ssopsData, policiesData } from "../SOP/sopRegistry";
 
 /* ─────────────────────────────────────────────────────────────
    ISO Clause auto-mapping per category (per ISO 22000:2018)
@@ -273,6 +273,9 @@ export function mergeDocs(autoDocs, metaRecords) {
   const merged = autoDocs.map((d) => {
     const m = metaByDocNo.get(d.docNo);
     if (!m) return { ...d, _hasMeta: false };
+    // SOP / sSOP / Policy revisions come from the SOP revision log
+    // (SOP/sopRevisions.js) — saved metadata never overrides them.
+    const fromRevisionLog = d._src === "auto-sop" || d._src === "auto-ssop" || d._src === "auto-policy";
     return {
       ...d,
       ...m,
@@ -280,8 +283,8 @@ export function mergeDocs(autoDocs, metaRecords) {
       title: m.title || d.title,
       titleAr: m.titleAr || d.titleAr,
       owner: m.owner || d.owner,
-      issueDate: m.issueDate || d.issueDate,
-      revision: m.revision || d.revision,
+      issueDate: fromRevisionLog ? d.issueDate : (m.issueDate || d.issueDate),
+      revision: fromRevisionLog ? d.revision : (m.revision || d.revision),
       isoClause: m.isoClause || d.isoClause,
       _hasMeta: true,
       _src: d._src,

@@ -17,7 +17,7 @@ import {
 } from "./fsmsContent";
 import { FSMS_HACCP_SECTIONS } from "./fsmsHaccp";
 import ProcessFlowGallery from "./ProcessFlowDiagram";
-import { sopsData } from "../SOP/sopData";
+import { sopsData } from "../SOP/sopRegistry";
 import { useLang, LangToggle } from "./i18n";
 import { HaccpPage, Btn } from "../_shared/pageKit";
 
