@@ -177,6 +177,12 @@ const UI = {
     ssopCount: "sSOP Documents",
     policySectionTitle: "Policies",
     policyCount: "Policy Documents",
+    viewSheets: "Sheets",
+    viewIndex: "Index",
+    insideLbl: "Inside",
+    stepsLbl: "steps",
+    revShort: "Rev",
+    openDoc: "Open",
   },
   ar: {
     backToHub: "العودة للرئيسية",
@@ -205,6 +211,12 @@ const UI = {
     ssopCount: "وثائق sSOP",
     policySectionTitle: "السياسات",
     policyCount: "وثائق السياسات",
+    viewSheets: "أوراق",
+    viewIndex: "فهرس",
+    insideLbl: "بداخله",
+    stepsLbl: "خطوة",
+    revShort: "إصدار",
+    openDoc: "فتح",
   },
 };
 
@@ -932,142 +944,223 @@ function SopModal({ sop, onClose, lang, navigate, onAuditChanged }) {
   );
 }
 
-// ─── Reusable Card ────────────────────────────────────────────────────────────
-function SopCard({ sop, isAr, t, hoverId, setHoverId, setSelectedSop, accent, meta }) {
+// ─── Document cards ───────────────────────────────────────────────────────────
+// Each document is drawn as a controlled sheet: a coloured spine carrying its
+// number, a folded corner, and the procedure steps it contains ("Inside").
+const ACCENTS = {
+  blue:   { spine: "linear-gradient(180deg,#0ea5e9,#0369a1)", ink: "#0369a1", soft: "rgba(14,165,233,0.10)", line: "rgba(14,165,233,0.45)" },
+  green:  { spine: "linear-gradient(180deg,#22c55e,#0f766e)", ink: "#0f766e", soft: "rgba(34,197,94,0.10)",  line: "rgba(34,197,94,0.45)" },
+  purple: { spine: "linear-gradient(180deg,#a855f7,#5b21b6)", ink: "#5b21b6", soft: "rgba(124,58,237,0.09)", line: "rgba(124,58,237,0.45)" },
+};
+const REVIEW_STYLE = {
+  overdue: { dot: "#dc2626", color: "#991b1b", bg: "#fee2e2" },
+  due:     { dot: "#f59e0b", color: "#92400e", bg: "#fef3c7" },
+  active:  { dot: "#16a34a", color: "#166534", bg: "#dcfce7" },
+};
+const FRAME_RE = /^(purpose|scope|responsibilit|frequency|materials|definitions|references|records|acceptance|actions if|verification)/i;
+
+function splitNumber(number) {
+  const m = String(number || "").match(/^(.*?)\s*(\d+)\s*$/);
+  if (!m) return { prefix: number, num: "" };
+  return { prefix: m[1].toUpperCase(), num: m[2].padStart(2, "0") };
+}
+
+/** The procedure steps of a document, without the frame sections. */
+function insideSteps(sop, isAr) {
+  const secs = Array.isArray(sop.sections) ? sop.sections : [];
+  const strip = (h) => String(h || "").replace(/^[\d.٠-٩]+\s*/, "").trim();
+  let steps = secs.filter((x) => /^\d+\.\d/.test(String(x.heading || "")));
+  if (!steps.length) steps = secs.filter((x) => !FRAME_RE.test(strip(x.heading)));
+  return steps.map((x) => strip(isAr ? (x.headingAr || x.heading) : x.heading)).filter(Boolean);
+}
+
+function SopCard({ sop, isAr, t, hoverId, setHoverId, setSelectedSop, accent = "blue", meta }) {
   const isHover = hoverId === sop.id;
+  const ac = ACCENTS[accent] || ACCENTS.blue;
   const catColor = categoryColors[sop.category] || categoryColors.Hygiene;
   const review = reviewInfoFor(sop, meta);
-  const reviewStyle = review.status === "overdue"
-    ? { bg: "#fee2e2", color: "#991b1b", border: "#fecaca" }
-    : review.status === "due"
-    ? { bg: "#fef3c7", color: "#92400e", border: "#fde68a" }
-    : { bg: "#dcfce7", color: "#166534", border: "#bbf7d0" };
-  const hoverGlow = accent === "green"
-    ? "0 20px 50px rgba(34,197,94,0.22)"
-    : accent === "purple"
-    ? "0 20px 50px rgba(124,58,237,0.22)"
-    : "0 20px 50px rgba(34,211,238,0.20)";
-  const hoverBorder = accent === "green"
-    ? "rgba(34,197,94,0.55)"
-    : accent === "purple"
-    ? "rgba(124,58,237,0.55)"
-    : "rgba(34,211,238,0.55)";
-  const iconBg = accent === "green"
-    ? "linear-gradient(135deg,rgba(34,197,94,0.20),rgba(20,184,166,0.14))"
-    : accent === "purple"
-    ? "linear-gradient(135deg,rgba(124,58,237,0.18),rgba(168,85,247,0.12))"
-    : "linear-gradient(135deg,rgba(34,211,238,0.18),rgba(34,197,94,0.12))";
-  const iconBorder = accent === "green"
-    ? "1px solid rgba(34,197,94,0.38)"
-    : accent === "purple"
-    ? "1px solid rgba(124,58,237,0.38)"
-    : "1px solid rgba(34,211,238,0.34)";
-  const iconColor = accent === "green" ? "#15803d" : accent === "purple" ? "#4c1d95" : "#0369a1";
-  const hintColor = accent === "green" ? "#15803d" : accent === "purple" ? "#4c1d95" : "#0369a1";
+  const rs = REVIEW_STYLE[review.status] || REVIEW_STYLE.active;
+  const { prefix, num } = splitNumber(sop.number);
+  const steps = insideSteps(sop, isAr);
+  const shown = steps.slice(0, 3);
+  const more = steps.length - shown.length;
+  const open = () => setSelectedSop(sop);
 
   return (
     <div
-      style={{
-        position: "relative", borderRadius: "18px",
-        background: "rgba(255,255,255,0.92)", border: "1px solid rgba(15,23,42,0.14)",
-        boxShadow: isHover ? hoverGlow : "0 10px 28px rgba(2,132,199,0.09)",
-        borderColor: isHover ? hoverBorder : "rgba(15,23,42,0.14)",
-        transition: "transform .18s ease, box-shadow .18s ease, border-color .18s ease",
-        overflow: "hidden", padding: "16px 18px",
-        cursor: "pointer", textAlign: isAr ? "right" : "left",
-        transform: isHover ? "translateY(-4px)" : "translateY(0)",
-      }}
+      role="button" tabIndex={0}
+      onClick={open}
+      onKeyDown={(e) => { if (e.key === "Enter") open(); }}
       onMouseEnter={() => setHoverId(sop.id)}
       onMouseLeave={() => setHoverId(null)}
-      onClick={() => setSelectedSop(sop)}
-      role="button" tabIndex={0}
-      onKeyDown={(e) => { if (e.key === "Enter") setSelectedSop(sop); }}
+      style={{
+        position: "relative", display: "flex", minHeight: 210, cursor: "pointer",
+        borderRadius: 14, background: "#fff",
+        border: `1px solid ${isHover ? ac.line : "rgba(15,23,42,0.12)"}`,
+        boxShadow: isHover
+          ? `0 22px 44px rgba(15,23,42,0.14), 6px 6px 0 -1px #fff, 6px 6px 0 0 ${ac.line}`
+          : "0 8px 22px rgba(15,23,42,0.07), 5px 5px 0 -1px #fff, 5px 5px 0 0 rgba(15,23,42,0.10)",
+        transform: isHover ? "translateY(-4px) rotate(-0.3deg)" : "none",
+        transition: "transform .2s ease, box-shadow .2s ease, border-color .2s ease",
+        textAlign: isAr ? "right" : "left",
+      }}
     >
+      {/* Spine */}
+      <div style={{
+        width: 64, flexShrink: 0, background: ac.spine, color: "#fff",
+        borderStartStartRadius: 13, borderEndStartRadius: 13,
+        display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "space-between",
+        padding: "14px 0 12px",
+      }}>
+        <div style={{ textAlign: "center", lineHeight: 1 }}>
+          <div style={{ fontSize: 10, fontWeight: 900, letterSpacing: "0.14em", opacity: 0.85 }}>{prefix}</div>
+          <div style={{ fontSize: 30, fontWeight: 990, marginTop: 4, fontVariantNumeric: "tabular-nums" }}>{num}</div>
+        </div>
+        <div title={review.label} style={{
+          width: 12, height: 12, borderRadius: "50%", background: rs.dot,
+          border: "2px solid rgba(255,255,255,0.9)", boxShadow: `0 0 0 3px ${rs.dot}33`,
+        }} />
+      </div>
+
+      {/* Folded corner */}
       <div aria-hidden="true" style={{
-        position: "absolute", inset: 0, pointerEvents: "none",
-        background: accent === "green"
-          ? "radial-gradient(260px 180px at 0% 0%,rgba(34,197,94,0.12),transparent 60%),radial-gradient(220px 150px at 100% 100%,rgba(20,184,166,0.10),transparent 55%)"
-          : accent === "purple"
-          ? "radial-gradient(260px 180px at 0% 0%,rgba(124,58,237,0.10),transparent 60%),radial-gradient(220px 150px at 100% 100%,rgba(168,85,247,0.08),transparent 55%)"
-          : "radial-gradient(260px 180px at 0% 0%,rgba(34,211,238,0.12),transparent 60%),radial-gradient(220px 150px at 100% 100%,rgba(34,197,94,0.10),transparent 55%)",
-        opacity: isHover ? 1 : 0.7, transition: "opacity .18s ease",
+        position: "absolute", top: -1, insetInlineEnd: -1, width: 26, height: 26,
+        background: `linear-gradient(${isAr ? "135deg" : "225deg"}, #f1f5f9 50%, ${ac.soft} 50%)`,
+        borderEndStartRadius: 6, borderStartEndRadius: 14,
+        boxShadow: "-2px 2px 4px rgba(15,23,42,0.08)",
       }} />
 
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "10px", position: "relative" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-          <div style={{
-            width: "42px", height: "42px", borderRadius: "12px", flexShrink: 0,
-            background: iconBg, border: iconBorder,
-            display: "flex", alignItems: "center", justifyContent: "center", color: iconColor,
+      {/* Sheet */}
+      <div style={{ flex: 1, minWidth: 0, padding: "14px 18px 12px", display: "flex", flexDirection: "column", gap: 8 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", paddingInlineEnd: 18 }}>
+          <span style={{
+            fontSize: 10, fontWeight: 900, padding: "3px 9px", borderRadius: 999,
+            background: catColor.bg, border: `1px solid ${catColor.border}`, color: catColor.text,
           }}>
-            <IconDoc />
-          </div>
-          <div>
-            <div style={{ fontSize: "11px", fontWeight: 900, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.10em" }}>{sop.number}</div>
-            <div style={{ fontSize: "15px", fontWeight: 950, color: "#071b2d", lineHeight: 1.25 }}>
-              {isAr ? (sop.titleAr || sop.title) : sop.title}
-            </div>
-          </div>
+            {isAr ? (sop.categoryAr || sop.category) : sop.category}
+          </span>
+          <span style={{ fontSize: 10, fontWeight: 900, padding: "3px 9px", borderRadius: 999, background: rs.bg, color: rs.color }}>
+            {review.label}
+          </span>
         </div>
-        <span style={{
-          fontSize: "10px", fontWeight: 900, padding: "4px 10px", borderRadius: "999px",
-          whiteSpace: "nowrap", flexShrink: 0,
-          background: catColor.bg, border: `1px solid ${catColor.border}`, color: catColor.text,
+
+        <div style={{ fontSize: 17, fontWeight: 950, color: "#071b2d", lineHeight: 1.25 }}>
+          {isAr ? (sop.titleAr || sop.title) : sop.title}
+        </div>
+        <div style={{
+          fontSize: 12, color: "#64748b", lineHeight: 1.5,
+          display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden",
         }}>
-          {isAr ? (sop.categoryAr || sop.category) : sop.category}
-        </span>
-      </div>
+          {isAr ? (sop.subtitleAr || sop.subtitle) : sop.subtitle}
+        </div>
 
-      <div style={{
-        display: "inline-flex",
-        alignItems: "center",
-        padding: "4px 9px",
-        borderRadius: 999,
-        background: reviewStyle.bg,
-        color: reviewStyle.color,
-        border: `1px solid ${reviewStyle.border}`,
-        fontSize: 10,
-        fontWeight: 950,
-        marginBottom: 10,
-        position: "relative",
-      }}>
-        {review.label}
-      </div>
-
-      <div style={{ fontSize: "12px", color: "#475569", lineHeight: 1.5, marginBottom: "12px", position: "relative" }}>
-        {isAr ? (sop.subtitleAr || sop.subtitle) : sop.subtitle}
-      </div>
-
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "6px 10px", position: "relative" }}>
-        {[
-          { label: t.docNo,      value: sop.docNo },
-          { label: t.facility,   value: isAr ? (sop.facilityAr || sop.facility) : sop.facility },
-          { label: t.preparedBy, value: sop.preparedBy },
-          { label: t.issueDate,  value: sop.issueDate },
-          { label: t.revision,   value: sop.revision },
-        ].map((m) => (
-          <div key={m.label} style={{
-            padding: "6px 10px", borderRadius: "10px",
-            background: "rgba(241,245,249,0.80)", border: "1px solid rgba(15,23,42,0.07)",
+        {shown.length > 0 && (
+          <div style={{
+            borderInlineStart: `3px solid ${ac.line}`, background: ac.soft,
+            borderRadius: 8, padding: "7px 10px", display: "flex", flexDirection: "column", gap: 3,
           }}>
-            <div style={{ fontSize: "10px", fontWeight: 800, color: "#94a3b8", textTransform: "uppercase", letterSpacing: "0.08em" }}>{m.label}</div>
-            <div style={{ fontSize: "12px", fontWeight: 900, color: "#1e293b", marginTop: "2px" }}>{m.value}</div>
+            <div style={{ fontSize: 10, fontWeight: 900, color: ac.ink, letterSpacing: "0.08em", textTransform: "uppercase" }}>
+              {t.insideLbl} · {steps.length} {t.stepsLbl}
+            </div>
+            {shown.map((h, i) => (
+              <div key={i} style={{ fontSize: 12, fontWeight: 750, color: "#1e293b", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                <span style={{ color: ac.ink, fontWeight: 900 }}>{i + 1}.</span> {h}
+              </div>
+            ))}
+            {more > 0 && <div style={{ fontSize: 11, fontWeight: 800, color: "#64748b" }}>+{more}</div>}
           </div>
-        ))}
-      </div>
+        )}
 
-      <div style={{
-        marginTop: "12px", fontSize: "11px", fontWeight: 900, color: hintColor,
-        textTransform: "uppercase", letterSpacing: "0.10em",
-        display: "flex", alignItems: "center", gap: "4px", position: "relative",
-        opacity: isHover ? 1 : 0.45, transition: "opacity .18s ease",
-      }}>
-        <span>{t.viewFullDetails}</span>
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"
-          style={{ transform: isAr ? "scaleX(-1)" : "none" }}>
-          <path d="M5 12h14M12 5l7 7-7 7" />
-        </svg>
+        {/* Document-control footer */}
+        <div style={{
+          marginTop: "auto", paddingTop: 8, borderTop: "1px dashed rgba(15,23,42,0.18)",
+          display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap",
+          fontSize: 11, fontWeight: 800, color: "#475569",
+        }}>
+          <span style={{ fontFamily: "ui-monospace,Consolas,monospace", color: "#0f172a" }}>{sop.docNo}</span>
+          <span>{t.revShort} {sop.revision}</span>
+          <span>{sop.issueDate}</span>
+          <span style={{
+            marginInlineStart: "auto", color: ac.ink, fontWeight: 900,
+            display: "inline-flex", alignItems: "center", gap: 4,
+            opacity: isHover ? 1 : 0.55, transition: "opacity .18s ease",
+          }}>
+            {t.openDoc}
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"
+              style={{ transform: isAr ? "scaleX(-1)" : "none" }}>
+              <path d="M5 12h14M12 5l7 7-7 7" />
+            </svg>
+          </span>
+        </div>
       </div>
+    </div>
+  );
+}
+
+/** Compact index row: the whole document set on one screen. */
+function SopIndexRow({ sop, isAr, t, setSelectedSop, accent = "blue", meta }) {
+  const ac = ACCENTS[accent] || ACCENTS.blue;
+  const catColor = categoryColors[sop.category] || categoryColors.Hygiene;
+  const review = reviewInfoFor(sop, meta);
+  const rs = REVIEW_STYLE[review.status] || REVIEW_STYLE.active;
+  const { prefix, num } = splitNumber(sop.number);
+  const steps = insideSteps(sop, isAr).length;
+  return (
+    <div
+      role="button" tabIndex={0}
+      onClick={() => setSelectedSop(sop)}
+      onKeyDown={(e) => { if (e.key === "Enter") setSelectedSop(sop); }}
+      className="sop-index-row"
+      style={{
+        display: "grid", gridTemplateColumns: "70px minmax(0,1fr) 130px 170px 70px 190px",
+        alignItems: "center", gap: 12, padding: "9px 14px", cursor: "pointer",
+        background: "#fff", borderBottom: "1px solid rgba(15,23,42,0.07)",
+        textAlign: isAr ? "right" : "left",
+      }}
+    >
+      <div style={{
+        background: ac.spine, color: "#fff", borderRadius: 8, padding: "4px 0",
+        textAlign: "center", lineHeight: 1.05,
+      }}>
+        <div style={{ fontSize: 9, fontWeight: 900, letterSpacing: "0.1em", opacity: 0.85 }}>{prefix}</div>
+        <div style={{ fontSize: 16, fontWeight: 990 }}>{num}</div>
+      </div>
+      <div style={{ minWidth: 0 }}>
+        <div style={{ fontSize: 14, fontWeight: 900, color: "#071b2d", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+          {isAr ? (sop.titleAr || sop.title) : sop.title}
+        </div>
+        <div style={{ fontSize: 11, color: "#64748b", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+          {steps ? `${steps} ${t.stepsLbl} · ` : ""}{isAr ? (sop.subtitleAr || sop.subtitle) : sop.subtitle}
+        </div>
+      </div>
+      <span style={{
+        justifySelf: "start", fontSize: 10, fontWeight: 900, padding: "3px 9px", borderRadius: 999,
+        background: catColor.bg, border: `1px solid ${catColor.border}`, color: catColor.text,
+      }}>
+        {isAr ? (sop.categoryAr || sop.category) : sop.category}
+      </span>
+      <span style={{ fontSize: 11, fontWeight: 800, fontFamily: "ui-monospace,Consolas,monospace", color: "#0f172a", overflow: "hidden", textOverflow: "ellipsis" }}>{sop.docNo}</span>
+      <span style={{ fontSize: 11, fontWeight: 800, color: "#475569" }}>{t.revShort} {sop.revision}</span>
+      <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 11, fontWeight: 900, color: rs.color }}>
+        <span style={{ width: 9, height: 9, borderRadius: "50%", background: rs.dot, flexShrink: 0 }} />
+        {review.label}
+      </span>
+    </div>
+  );
+}
+
+/** One document group (SOP / sSOP / Policy) in the chosen view. */
+function SopGroup({ docs, view, accent, ...rest }) {
+  if (view === "index") {
+    return (
+      <div style={{ borderRadius: 14, overflow: "hidden", border: "1px solid rgba(15,23,42,0.12)", boxShadow: "0 8px 22px rgba(15,23,42,0.06)", marginBottom: 30 }}>
+        {docs.map((sop) => <SopIndexRow key={sop.id} sop={sop} accent={accent} meta={rest.docMeta[sop.docNo]} {...rest} />)}
+      </div>
+    );
+  }
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(340px, 1fr))", gap: 20, marginBottom: 34, paddingInlineEnd: 6 }}>
+      {docs.map((sop) => <SopCard key={sop.id} sop={sop} accent={accent} meta={rest.docMeta[sop.docNo]} {...rest} />)}
     </div>
   );
 }
@@ -1098,21 +1191,32 @@ export default function SopSsopPage() {
     refreshDocMeta();
   }, [refreshDocMeta]);
 
-  const filtered = useMemo(() => {
-    return sopsData.filter((s) => {
-      const matchCat = activeCategory === "All" || s.category === activeCategory;
-      const q = search.toLowerCase();
-      const matchSearch =
-        !q ||
-        s.title.toLowerCase().includes(q) ||
-        s.titleAr?.toLowerCase().includes(q) ||
-        s.number.toLowerCase().includes(q) ||
-        s.docNo.toLowerCase().includes(q) ||
-        s.facility.toLowerCase().includes(q) ||
-        s.category.toLowerCase().includes(q);
-      return matchCat && matchSearch;
-    });
+  const [view, setView] = useState(() => {
+    try { return localStorage.getItem("sop_view_mode") === "index" ? "index" : "sheets"; } catch { return "sheets"; }
+  });
+  const changeView = (v) => {
+    setView(v);
+    try { localStorage.setItem("sop_view_mode", v); } catch { /* UI preference only */ }
+  };
+
+  const matches = useCallback((s) => {
+    const matchCat = activeCategory === "All" || s.category === activeCategory;
+    const q = search.toLowerCase();
+    const matchSearch =
+      !q ||
+      s.title.toLowerCase().includes(q) ||
+      s.titleAr?.toLowerCase().includes(q) ||
+      s.number.toLowerCase().includes(q) ||
+      s.docNo.toLowerCase().includes(q) ||
+      s.facility.toLowerCase().includes(q) ||
+      s.category.toLowerCase().includes(q);
+    return matchCat && matchSearch;
   }, [search, activeCategory]);
+
+  const filtered = useMemo(() => sopsData.filter(matches), [matches]);
+  const filteredSsop = useMemo(() => ssopsData.filter(matches), [matches]);
+  const filteredPolicy = useMemo(() => policiesData.filter(matches), [matches]);
+  const groupProps = { view, isAr, t, hoverId, setHoverId, setSelectedSop, docMeta };
 
   return (
     <main style={{
@@ -1214,7 +1318,7 @@ export default function SopSsopPage() {
           {[
             { label: t.totalSOPs, value: sopsData.length, color: "#0369a1" },
             { label: t.ssopCount, value: ssopsData.length, color: "#0e7490" },
-            { label: t.showing,   value: filtered.length,  color: "#15803d" },
+            { label: t.showing,   value: filtered.length + filteredSsop.length + filteredPolicy.length, color: "#15803d" },
             { label: t.policyCount, value: policiesData.length, color: "#4c1d95" },
           ].map((s) => (
             <div key={s.label} style={{
@@ -1262,7 +1366,25 @@ export default function SopSsopPage() {
               </button>
             );
           })}
+
+          {/* View switch */}
+          <div style={{
+            marginInlineStart: "auto", display: "inline-flex", padding: 3, borderRadius: 12,
+            background: "rgba(255,255,255,0.92)", border: "1px solid rgba(15,23,42,0.16)",
+          }}>
+            {[["sheets", t.viewSheets, "▦"], ["index", t.viewIndex, "☰"]].map(([v, label, ic]) => (
+              <button key={v} onClick={() => changeView(v)} style={{
+                padding: "6px 14px", borderRadius: 9, border: "none", cursor: "pointer",
+                fontSize: 12, fontWeight: 900,
+                background: view === v ? "linear-gradient(135deg,#0ea5e9,#0369a1)" : "transparent",
+                color: view === v ? "#fff" : "#334155",
+              }}>
+                {ic} {label}
+              </button>
+            ))}
+          </div>
         </div>
+        <style>{`.sop-index-row:hover{background:#f0f9ff !important}`}</style>
 
         {/* ── SOP Grid ── */}
         <section aria-label="SOP documents">
@@ -1290,9 +1412,7 @@ export default function SopSsopPage() {
           {filtered.length === 0 ? (
             <div style={{ textAlign: "center", padding: "40px 0", color: "#64748b", fontWeight: 800 }}>{t.noMatch}</div>
           ) : (
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))", gap: "14px", marginBottom: "36px" }}>
-              {filtered.map((sop) => <SopCard key={sop.id} sop={sop} isAr={isAr} t={t} hoverId={hoverId} setHoverId={setHoverId} setSelectedSop={setSelectedSop} meta={docMeta[sop.docNo]} />)}
-            </div>
+            <SopGroup docs={filtered} accent="blue" {...groupProps} />
           )}
         </section>
 
@@ -1314,12 +1434,12 @@ export default function SopSsopPage() {
               {t.ssopSectionTitle}
             </div>
             <div style={{ fontSize: "12px", color: "#64748b", fontWeight: 800 }}>
-              ({ssopsData.length})
+              ({filteredSsop.length} / {ssopsData.length})
             </div>
           </div>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))", gap: "14px", marginBottom: "12px" }}>
-            {ssopsData.map((sop) => <SopCard key={sop.id} sop={sop} isAr={isAr} t={t} hoverId={hoverId} setHoverId={setHoverId} setSelectedSop={setSelectedSop} accent="green" meta={docMeta[sop.docNo]} />)}
-          </div>
+          {filteredSsop.length === 0
+            ? <div style={{ textAlign: "center", padding: "24px 0", color: "#64748b", fontWeight: 800 }}>{t.noMatch}</div>
+            : <SopGroup docs={filteredSsop} accent="green" {...groupProps} />}
         </section>
 
         {/* ── Policy Grid ── */}
@@ -1340,12 +1460,12 @@ export default function SopSsopPage() {
               {t.policySectionTitle}
             </div>
             <div style={{ fontSize: "12px", color: "#64748b", fontWeight: 800 }}>
-              ({policiesData.length})
+              ({filteredPolicy.length} / {policiesData.length})
             </div>
           </div>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))", gap: "14px", marginBottom: "12px" }}>
-            {policiesData.map((sop) => <SopCard key={sop.id} sop={sop} isAr={isAr} t={t} hoverId={hoverId} setHoverId={setHoverId} setSelectedSop={setSelectedSop} accent="purple" meta={docMeta[sop.docNo]} />)}
-          </div>
+          {filteredPolicy.length === 0
+            ? <div style={{ textAlign: "center", padding: "24px 0", color: "#64748b", fontWeight: 800 }}>{t.noMatch}</div>
+            : <SopGroup docs={filteredPolicy} accent="purple" {...groupProps} />}
         </section>
 
         <div style={{ marginTop: 24, fontSize: 12, color: "#64748b", fontWeight: 800, textAlign: "center", opacity: 0.95 }}>
