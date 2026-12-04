@@ -96,7 +96,8 @@ export const SECTION_ITEMS = {
     kind: "pages",
     items: [
       { id: "haccp-manual",          icon: "📕", label: "HACCP Manual" },
-      { id: "food-safety-policy",    icon: "📜", label: "Food Safety Policy" },
+      { id: "food-safety-policy",    icon: "📜", label: "Food Safety & Halal Policy" },
+      { id: "halal-assurance",       icon: "🕌", label: "Halal Assurance (HAMS)" },
       { id: "risk-register",         icon: "🎯", label: "FSMS Risk Register" },
       { id: "opportunity-register",  icon: "💡", label: "Opportunity Register" },
       { id: "change-management",     icon: "🔄", label: "Change Management Log" },

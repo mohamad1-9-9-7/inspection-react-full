@@ -358,6 +358,8 @@ const ExternalDocumentsView = lazy(() => import("./pages/haccp and iso/ExternalD
 const FoodSafetyPolicyView = lazy(() => import("./pages/haccp and iso/FoodSafetyPolicy/FoodSafetyPolicyView"));
 // 📜 Site Certificates (ISO 22000 / HACCP per certified site)
 const SiteCertificates = lazy(() => import("./pages/haccp and iso/SiteCertificates"));
+// 🕌 Halal Assurance (HAMS) — manual, team, meetings, halal records
+const HalalAssuranceView = lazy(() => import("./pages/haccp and iso/HalalAssurance/HalalAssuranceView"));
 
 // 🚨 Real Product Recall (ISO 8.9.5)
 const RealRecallInput = lazy(() => import("./pages/haccp and iso/RealRecall/RealRecallInput"));
@@ -1838,6 +1840,16 @@ export default function App() {
           }
         />
         <Route path="/iso-haccp" element={<Navigate to="/haccp-iso" replace />} />
+
+        {/* 🕌 Halal Assurance (HAMS) */}
+        <Route
+          path="/haccp-iso/halal-assurance"
+          element={
+            <SectionRoute section="iso" item="halal-assurance">
+              <HalalAssuranceView />
+            </SectionRoute>
+          }
+        />
 
         {/* 📜 Site Certificates — attach / replace per site (edit needs iso write) */}
         <Route

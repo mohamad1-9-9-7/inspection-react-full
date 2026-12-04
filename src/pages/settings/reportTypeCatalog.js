@@ -340,6 +340,7 @@ export const BRANCHES = [
       ["haccp_manual_overrides",          "FSMS Manual Overrides",              "Manual & Policy"],
       ["haccp_manual_bookmarks",          "FSMS Manual Bookmarks",              "Manual & Policy"],
       ["policy_acknowledgment",           "Food Safety Policy Acknowledgments", "Manual & Policy"],
+      ["halal_assurance_team",            "Halal Assurance Team & Meetings",    "Manual & Policy"],
       ["fsms_risk_register_item",         "FSMS Risk Register",                 "Risk & Opportunity"],
       ["fsms_opportunity_register_item",  "FSMS Opportunity Register",          "Risk & Opportunity"],
       ["fsms_change_management_log_item", "Change Management Log",              "Risk & Opportunity"],

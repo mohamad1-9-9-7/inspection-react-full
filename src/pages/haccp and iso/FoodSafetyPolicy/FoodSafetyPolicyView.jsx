@@ -319,7 +319,7 @@ export default function FoodSafetyPolicyView() {
           <div style={{ minWidth: 0, flex: 1 }}>
             <div style={S.title}>{t("fspTitle")}</div>
             <div style={S.subtitle}>{t("fspSubtitle")}</div>
-            <HaccpLinkBadge clauses={["5.2"]} label={isAr ? "سياسة سلامة الغذاء" : "Food Safety Policy"} />
+            <HaccpLinkBadge clauses={["5.2"]} label={isAr ? "سياسة سلامة الغذاء والحلال" : "Food Safety & Halal Policy"} />
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <HaccpLangToggle lang={lang} toggle={toggle} />
@@ -355,10 +355,10 @@ export default function FoodSafetyPolicyView() {
 
           {/* Document title */}
           <h1 style={S.docTitle}>
-            {isAr ? "سياسة سلامة الغذاء" : "Food Safety Policy"}
+            {isAr ? "سياسة سلامة الغذاء والحلال" : "Food Safety & Halal Policy"}
           </h1>
           <div style={S.docSubtitle}>
-            {isAr ? "نظام إدارة سلامة الغذاء — ISO 22000:2018 + HACCP" : "Food Safety Management System — ISO 22000:2018 + HACCP"}
+            {isAr ? "نظام إدارة سلامة الغذاء وضمان الحلال — ISO 22000:2018 + HACCP + UAE.S 2055-1" : "Food Safety & Halal Assurance — ISO 22000:2018 + HACCP + UAE.S 2055-1"}
           </div>
 
           {/* Document body */}

@@ -92,6 +92,7 @@ export const T = {
     mrmInput8: "8. كفاية الموارد",
     mrmInput9: "9. حالات/حوادث الطوارئ",
     mrmInput10: "10. التغييرات التي قد تؤثر على FSMS",
+    mrmInput11: "11. نظام ضمان الحلال (التدقيقات، شهادات الموردين، المخاطر، الفريق، عدم المطابقة)",
     mrmOutputs: "المخرجات (البند 9.3.3)",
     mrmDecisions: "القرارات",
     mrmActions: "بنود الإجراءات (مع المسؤولين والمواعيد)",
@@ -429,8 +430,8 @@ export const T = {
     drClickRowHint: "اضغط على أي صف لعرض التفاصيل",
 
     /* ===== Food Safety Policy (ISO 5.2) ===== */
-    fspTitle: "📜 سياسة سلامة الغذاء",
-    fspSubtitle: "البند 5.2 من ISO 22000 — السياسة المضبوطة + إثبات الاطلاع",
+    fspTitle: "📜 سياسة سلامة الغذاء والحلال",
+    fspSubtitle: "البند 5.2 من ISO 22000 وUAE.S 2055-1 — السياسة المضبوطة + إثبات الاطلاع",
     fspDocNo: "FS-QM/ANX-01",
     fspIssueDate: "تاريخ الإصدار",
     fspRevision: "الإصدار",
@@ -1134,6 +1135,7 @@ export const T = {
     mrmInput8: "8. Adequacy of resources",
     mrmInput9: "9. Emergency situations / incidents",
     mrmInput10: "10. Changes that could affect the FSMS",
+    mrmInput11: "11. Halal Assurance System (audits, supplier certificates, risks, team, non-conformities)",
     mrmOutputs: "Outputs (Clause 9.3.3)",
     mrmDecisions: "Decisions",
     mrmActions: "Action items (with owners & deadlines)",
@@ -1469,8 +1471,8 @@ export const T = {
     drClickRowHint: "Click any row to view details",
 
     /* ===== Food Safety Policy (ISO 5.2) ===== */
-    fspTitle: "📜 Food Safety Policy",
-    fspSubtitle: "ISO 22000 Clause 5.2 — Controlled Policy + Acknowledgment Evidence",
+    fspTitle: "📜 Food Safety & Halal Policy",
+    fspSubtitle: "ISO 22000 Clause 5.2 + UAE.S 2055-1 — Controlled Policy + Acknowledgment Evidence",
     fspDocNo: "FS-QM/ANX-01",
     fspIssueDate: "Issue Date",
     fspRevision: "Revision",

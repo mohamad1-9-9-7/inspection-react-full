@@ -4,11 +4,12 @@
 // Based on the HSE Risk Register pattern but scoped to FSMS organizational risks (not BPC food hazards — those are in HACCP Plan 8.5).
 
 import React, { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import API_BASE from "../../../config/api";
 import { useHaccpLang, HaccpLangToggle } from "../_shared/haccpI18n";
 import { HaccpPage, Btn } from "../_shared/pageKit";
 import { calcRiskScore, riskLevelLabel } from "../../hse/hseShared";
+import { HALAL_RISKS } from "../HalalAssurance/halalData";
 
 const TYPE = "fsms_risk_register_item";
 
@@ -426,8 +427,10 @@ const T = {
   noResults:   { ar: "لا توجد مخاطر مطابقة", en: "No risks match" },
   enterHazard: { ar: "اكتب وصف الخطر أولاً", en: "Enter the hazard description first" },
   confirmDel:  { ar: "حذف هذا الخطر؟", en: "Delete this risk?" },
-  resetSeed:   { ar: "🔄 استعادة المخاطر الافتراضية (35)", en: "🔄 Reset to 35 seed risks" },
-  resetConfirm:{ ar: "سيتم استبدال السجل الحالي بـ35 خطراً افتراضياً (20 استراتيجي + 15 تشغيلي). متابعة؟", en: "This will replace the current register with 35 seed risks (20 strategic + 15 operational). Continue?" },
+  resetSeed:   { ar: "🔄 استعادة المخاطر الافتراضية (57)", en: "🔄 Reset to 57 seed risks" },
+  resetConfirm:{ ar: "سيتم استبدال السجل الحالي بـ57 خطراً افتراضياً (20 استراتيجي + 15 تشغيلي + 22 حلال). متابعة؟", en: "This will replace the current register with 57 seed risks (20 strategic + 15 operational + 22 halal). Continue?" },
+  addHalal:    { ar: "🕌 إضافة مخاطر الحلال", en: "🕌 Add halal risks" },
+  addHalalConfirm: { ar: "ستُضاف {n} من مخاطر الحلال (من تقييم مخاطر نظام ضمان الحلال) إلى السجل. متابعة؟", en: "{n} halal risks (from the Halal Assurance risk assessment) will be added to the register. Continue?" },
   /* Filter & sort labels */
   fAllAreas:    { ar: "كل المجالات", en: "All areas" },
   fAllCats:     { ar: "كل الفئات",   en: "All categories" },
@@ -542,7 +545,12 @@ export default function RiskRegisterView() {
   const [filter, setFilter] = useState("all");
   const [search, setSearch] = useState("");
   const [areaFilter, setAreaFilter] = useState("all");
-  const [categoryFilter, setCategoryFilter] = useState("all");
+  const [params] = useSearchParams();
+  // ?cat=halal opens the register filtered to one category (links from Halal Assurance)
+  const [categoryFilter, setCategoryFilter] = useState(() => {
+    const c = params.get("cat");
+    return c && FSMS_RISK_CATEGORIES.some((x) => x.v === c) ? c : "all";
+  });
   const [ownerQuery, setOwnerQuery] = useState("");
   const [sortBy, setSortBy] = useState("score");   // score | likelihood | severity | area | owner | category
   const [sortDir, setSortDir] = useState("desc");  // desc | asc
@@ -576,12 +584,12 @@ export default function RiskRegisterView() {
       setDupCount(allItems.length - items.length);
 
       if (items.length === 0) {
-        setRisks(SEED_RISKS);
+        setRisks([...SEED_RISKS, ...HALAL_RISKS]);
       } else {
         setRisks(items);
       }
     } catch {
-      setRisks(SEED_RISKS);
+      setRisks([...SEED_RISKS, ...HALAL_RISKS]);
       setDupCount(0);
     } finally {
       setLoading(false);
@@ -702,12 +710,34 @@ export default function RiskRegisterView() {
         if (r._recordId) await deleteRisk(r._recordId);
       }
       // Persist all seeds
-      for (const seed of SEED_RISKS) {
+      for (const seed of [...SEED_RISKS, ...HALAL_RISKS]) {
         await persistRisk({ ...seed });
       }
       await load();
     } catch (e) {
       alert("Reset error: " + (e?.message || e));
+    }
+  }
+
+  /* Halal risks not yet saved on the server. When nothing is saved at all the
+     page is only SHOWING the seeds, so saving the halal ones alone would make the
+     other seeds disappear on the next load — save those too in that case. */
+  const halalMissing = useMemo(() => {
+    const saved = new Set(risks.filter((r) => r._recordId).map((r) => r.id));
+    return HALAL_RISKS.filter((h) => !saved.has(h.id));
+  }, [risks]);
+
+  async function addHalalRisks() {
+    if (!halalMissing.length) return;
+    if (!window.confirm(pick(T.addHalalConfirm).replace("{n}", halalMissing.length))) return;
+    try {
+      const nothingSaved = !risks.some((r) => r._recordId);
+      const toSave = nothingSaved ? [...SEED_RISKS, ...halalMissing] : halalMissing;
+      for (const r of toSave) await persistRisk({ ...r });
+      await load();
+      setCategoryFilter("halal");
+    } catch (e) {
+      alert("Save error: " + (e?.message || e));
     }
   }
 
@@ -847,6 +877,9 @@ export default function RiskRegisterView() {
             </Btn>
           )}
           <Btn onClick={() => navigate("/haccp-iso/opportunity-register/view")}>💡 {isAr ? "سجل الفرص" : "Opportunities"}</Btn>
+          {halalMissing.length > 0 && (
+            <Btn kind="ok" onClick={addHalalRisks}>{pick(T.addHalal)} ({halalMissing.length})</Btn>
+          )}
           <Btn onClick={resetToSeed} title={pick(T.resetSeed)}>{pick(T.resetSeed)}</Btn>
           <Btn kind="primary" onClick={startNew}>{pick(T.add)}</Btn>
         </>

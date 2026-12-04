@@ -6,17 +6,44 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import API_BASE from "../../../config/api";
 import HaccpLinkBadge from "../FSMSManual/HaccpLinkBadge";
 import { useHaccpLang, HaccpLangToggle } from "../_shared/haccpI18n";
+import {
+  HALAL_AUDIT_CHECKLIST, HALAL_AUDIT_SECTIONS, HALAL_AUDIT_CRITERIA, blankHalalChecklist,
+} from "../HalalAssurance/halalData";
 
 const TYPE = "internal_audit_record";
 
+const FSMS_CRITERIA = "ISO 22000:2018 + HACCP Plan + DM Food Code";
+
+/* Halal checklist strings (one language at a time). */
+const HC = {
+  en: {
+    type: "Audit type", fsms: "FSMS / HACCP", halal: "Halal (HAMS)", checklist: "Halal checklist — FS-QA/INA-QCS-W/01",
+    item: "Item", result: "Result", comment: "Comments / evidence", c: "C — Conforms", nc: "NC — Non-conformity", na: "N/A",
+    pick: "—", ncAdded: "A finding was added for this NC — complete it below.",
+    unanswered: (n) => `${n} checklist item(s) have no result yet. Save anyway?`,
+    allClear: "Every item conforms and no finding is recorded. Auditors rarely accept a zero-finding audit — record at least one observation or opportunity for improvement (OFI).",
+    summary: (c, nc, na, open) => `C ${c} · NC ${nc} · N/A ${na} · unanswered ${open}`,
+  },
+  ar: {
+    type: "نوع التدقيق", fsms: "نظام سلامة الغذاء / الهاسب", halal: "الحلال (HAMS)", checklist: "قائمة فحص الحلال — FS-QA/INA-QCS-W/01",
+    item: "البند", result: "النتيجة", comment: "التعليق / الدليل", c: "C — مطابق", nc: "NC — غير مطابق", na: "لا ينطبق",
+    pick: "—", ncAdded: "أُضيفت ملاحظة لعدم المطابقة هذه — أكملها في الأسفل.",
+    unanswered: (n) => `${n} بند في القائمة بلا نتيجة بعد. الحفظ على أي حال؟`,
+    allClear: "جميع البنود مطابقة ولا توجد أي ملاحظة. نادراً ما يقبل المدققون تدقيقاً بلا ملاحظات — سجّل ملاحظة أو فرصة تحسين (OFI) واحدة على الأقل.",
+    summary: (c, nc, na, open) => `مطابق ${c} · غير مطابق ${nc} · لا ينطبق ${na} · بلا نتيجة ${open}`,
+  },
+};
+
 const empty = {
+  auditType: "fsms",
+  checklist: [],
   auditDate: new Date().toISOString().slice(0, 10),
   auditNumber: "",
   scope: "",
   auditedDept: "",
   auditor: "",
   auditeeManager: "",
-  criteria: "ISO 22000:2018 + HACCP Plan + DM Food Code",
+  criteria: FSMS_CRITERIA,
   findings: [],
   conclusion: "",
 };
@@ -64,7 +91,13 @@ export default function InternalAuditInput() {
   const [params] = useSearchParams();
   const editId = params.get("edit");
   const { t, lang, toggle, dir } = useHaccpLang();
-  const [form, setForm] = useState(empty);
+  const hc = HC[lang] || HC.en;
+  // ?type=halal (from Halal Assurance) opens a new audit with the halal checklist loaded
+  const [form, setForm] = useState(() => (
+    !editId && params.get("type") === "halal"
+      ? { ...empty, auditType: "halal", checklist: blankHalalChecklist(), criteria: HALAL_AUDIT_CRITERIA, scope: "Halal Assurance Management System (HAMS)" }
+      : empty
+  ));
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -73,7 +106,11 @@ export default function InternalAuditInput() {
       .then((r) => r.json())
       .then((j) => {
         const p = j?.report?.payload || j?.payload || j?.data?.payload || {};
-        setForm({ ...empty, ...p, findings: Array.isArray(p.findings) ? p.findings : [] });
+        setForm({
+          ...empty, ...p,
+          findings: Array.isArray(p.findings) ? p.findings : [],
+          checklist: Array.isArray(p.checklist) ? p.checklist : [],
+        });
       })
       .catch(() => {});
   }, [editId]);
@@ -84,6 +121,33 @@ export default function InternalAuditInput() {
   }
   function setFinding(idx, k, v) {
     setForm((f) => ({ ...f, findings: f.findings.map((x, i) => i === idx ? { ...x, [k]: v } : x) }));
+  }
+  function setAuditType(v) {
+    setForm((f) => {
+      if (v === "halal") {
+        return {
+          ...f, auditType: "halal",
+          checklist: f.checklist && f.checklist.length ? f.checklist : blankHalalChecklist(),
+          criteria: !f.criteria || f.criteria === FSMS_CRITERIA ? HALAL_AUDIT_CRITERIA : f.criteria,
+        };
+      }
+      return { ...f, auditType: "fsms", criteria: f.criteria === HALAL_AUDIT_CRITERIA ? FSMS_CRITERIA : f.criteria };
+    });
+  }
+  /* A checklist NC opens a finding for it (once) so it gets a root cause and a corrective action. */
+  function setCheck(id, k, v) {
+    setForm((f) => {
+      const checklist = f.checklist.map((c) => (c.id === id ? { ...c, [k]: v } : c));
+      let findings = f.findings;
+      if (k === "result" && v === "NC" && !findings.some((x) => x.checklistId === id)) {
+        const q = HALAL_AUDIT_CHECKLIST.find((x) => x.id === id);
+        findings = [...findings, {
+          ...emptyFinding, id: `F-${Date.now()}`, type: "MINOR", clause: `Halal ${id}`,
+          checklistId: id, description: q ? q[lang] || q.en : "",
+        }];
+      }
+      return { ...f, checklist, findings };
+    });
   }
   function removeFinding(idx) {
     setForm((f) => ({ ...f, findings: f.findings.filter((_, i) => i !== idx) }));
@@ -97,6 +161,10 @@ export default function InternalAuditInput() {
         alert(`(${i + 1}): ${t("dateEndAfterAudit")}`);
         return;
       }
+    }
+    if (form.auditType === "halal") {
+      const open = form.checklist.filter((c) => !c.result).length;
+      if (open && !window.confirm(hc.unanswered(open))) return;
     }
     setSaving(true);
     try {
@@ -134,6 +202,13 @@ export default function InternalAuditInput() {
 
         <div style={S.card}>
           <div style={S.sectionTitle}>{t("auditPlan")}</div>
+          <label style={S.label}>{hc.type}</label>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            {[["fsms", hc.fsms], ["halal", "🕌 " + hc.halal]].map(([v, label]) => (
+              <button key={v} type="button" onClick={() => setAuditType(v)}
+                style={{ ...S.btn(form.auditType === v ? "primary" : "secondary") }}>{label}</button>
+            ))}
+          </div>
           <div style={S.row3}>
             <div>
               <label style={S.label}>{t("auditDate")}</label>
@@ -164,8 +239,48 @@ export default function InternalAuditInput() {
           <input style={S.input} value={form.criteria} onChange={(e) => setField("criteria", e.target.value)} />
         </div>
 
+        {form.auditType === "halal" && (() => {
+          const cnt = (r) => form.checklist.filter((c) => c.result === r).length;
+          const byId = Object.fromEntries(form.checklist.map((c) => [c.id, c]));
+          return (
+            <div style={S.card}>
+              <div style={S.sectionTitle}>🕌 {hc.checklist}</div>
+              <div style={{ fontSize: 12, fontWeight: 800, color: "#854d0e", marginBottom: 8 }}>
+                {hc.summary(cnt("C"), cnt("NC"), cnt("NA"), form.checklist.filter((c) => !c.result).length)}
+              </div>
+              {HALAL_AUDIT_SECTIONS.map((sec) => (
+                <div key={sec.id} style={{ marginBottom: 12 }}>
+                  <div style={{ fontWeight: 950, color: "#854d0e", margin: "8px 0 4px" }}>{sec.id}. {sec[lang] || sec.en}</div>
+                  {HALAL_AUDIT_CHECKLIST.filter((q) => q.sec === sec.id).map((q) => {
+                    const c = byId[q.id] || { result: "", comment: "" };
+                    const bg = c.result === "NC" ? "#fef2f2" : c.result === "C" ? "#f0fdf4" : "#fff";
+                    return (
+                      <div key={q.id} style={{ display: "grid", gridTemplateColumns: "minmax(0,2fr) 170px minmax(0,2fr)", gap: 8, alignItems: "center", padding: "6px 8px", borderBottom: "1px solid #fde68a", background: bg }}>
+                        <div style={{ fontSize: 13, fontWeight: 700 }}><b>{q.id}</b> {q[lang] || q.en}</div>
+                        <select style={S.input} value={c.result} onChange={(e) => setCheck(q.id, "result", e.target.value)} aria-label={`${hc.result} ${q.id}`}>
+                          <option value="">{hc.pick}</option>
+                          <option value="C">{hc.c}</option>
+                          <option value="NC">{hc.nc}</option>
+                          <option value="NA">{hc.na}</option>
+                        </select>
+                        <input style={S.input} value={c.comment} placeholder={hc.comment} onChange={(e) => setCheck(q.id, "comment", e.target.value)} />
+                      </div>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
+          );
+        })()}
+
         <div style={S.card}>
           <div style={S.sectionTitle}>{t("findingsCount", { n: form.findings.length })}</div>
+          {form.auditType === "halal" && form.findings.length === 0 && form.checklist.length > 0
+            && form.checklist.every((c) => c.result === "C" || c.result === "NA") && (
+            <div style={{ padding: 12, marginBottom: 8, background: "#fffbeb", border: "1.5px solid #f59e0b", borderRadius: 8, color: "#92400e", fontSize: 13, fontWeight: 800 }}>
+              ⚠️ {hc.allClear}
+            </div>
+          )}
           {form.findings.length === 0 && (
             <div style={{ padding: 16, background: "#f8fafc", borderRadius: 8, color: "#64748b", fontSize: 13, fontWeight: 700, textAlign: "center" }}>
               {t("noFindings")}

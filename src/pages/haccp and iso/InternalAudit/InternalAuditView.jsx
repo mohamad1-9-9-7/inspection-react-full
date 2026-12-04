@@ -1,10 +1,17 @@
 // src/pages/haccp and iso/InternalAudit/InternalAuditView.jsx
 
 import React, { useEffect, useState, useMemo } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import API_BASE from "../../../config/api";
 import HaccpLinkBadge from "../FSMSManual/HaccpLinkBadge";
 import { useHaccpLang, HaccpLangToggle } from "../_shared/haccpI18n";
+import { HALAL_AUDIT_CHECKLIST } from "../HalalAssurance/halalData";
+
+const AT = {
+  en: { all: "All audits", fsms: "FSMS / HACCP", halal: "🕌 Halal", checklist: "Halal checklist", newHalal: "+ Halal audit" },
+  ar: { all: "كل التدقيقات", fsms: "نظام سلامة الغذاء / الهاسب", halal: "🕌 الحلال", checklist: "قائمة فحص الحلال", newHalal: "+ تدقيق حلال" },
+};
+const auditTypeOf = (p) => (p?.auditType === "halal" ? "halal" : "fsms");
 
 const TYPE = "internal_audit_record";
 
@@ -42,7 +49,15 @@ function findingTypeColor(t) {
 export default function InternalAuditView() {
   const navigate = useNavigate();
   const { t, lang, toggle, dir } = useHaccpLang();
-  const [items, setItems] = useState([]);
+  const [params, setParams] = useSearchParams();
+  const at = AT[lang] || AT.en;
+  // ?type=halal|fsms filters the list (links from Halal Assurance)
+  const typeFilter = ["halal", "fsms"].includes(params.get("type")) ? params.get("type") : "all";
+  const [allItems, setItems] = useState([]);
+  const items = useMemo(
+    () => (typeFilter === "all" ? allItems : allItems.filter((r) => auditTypeOf(r?.payload) === typeFilter)),
+    [allItems, typeFilter]
+  );
   const [loading, setLoading] = useState(true);
   const [openId, setOpenId] = useState(null);
 
@@ -93,8 +108,16 @@ export default function InternalAuditView() {
             <HaccpLangToggle lang={lang} toggle={toggle} />
             <button style={S.btn("secondary")} onClick={load} disabled={loading}>{loading ? "⏳" : t("refresh")}</button>
             <button style={S.btn("primary")} onClick={() => navigate("/haccp-iso/internal-audit")}>{t("new")}</button>
+            <button style={S.btn("primary")} onClick={() => navigate("/haccp-iso/internal-audit?type=halal")}>{at.newHalal}</button>
             <button style={S.btn("secondary")} onClick={() => navigate("/haccp-iso")}>{t("backToHub")}</button>
           </div>
+        </div>
+
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
+          {[["all", at.all], ["fsms", at.fsms], ["halal", at.halal]].map(([v, label]) => (
+            <button key={v} type="button" style={S.btn(typeFilter === v ? "primary" : "secondary")}
+              onClick={() => setParams(v === "all" ? {} : { type: v })}>{label}</button>
+          ))}
         </div>
 
         <div style={S.kpi}>
@@ -129,6 +152,7 @@ export default function InternalAuditView() {
                 <div>
                   <div style={{ fontSize: 15, fontWeight: 950, color: "#854d0e" }}>
                     {p.auditNumber || "AUDIT"} — {p.auditDate}
+                    {auditTypeOf(p) === "halal" && <span style={{ ...S.pill("#047857"), marginInlineStart: 8 }}>{at.halal}</span>}
                   </div>
                   <div style={S.meta}>
                     🏢 {p.auditedDept || "—"} • 👤 {p.auditor || "—"} • {t("findings")}: {(p.findings || []).length} ({open} {lang === "ar" ? "مفتوح" : "open"})
@@ -146,6 +170,27 @@ export default function InternalAuditView() {
               {isOpen && (
                 <div style={{ marginTop: 10, paddingTop: 10, borderTop: "1px dashed #fde68a" }}>
                   {p.scope && <div style={{ fontSize: 13, marginBottom: 8 }}><b>{t("auditScope")}:</b> {p.scope}</div>}
+                  {auditTypeOf(p) === "halal" && Array.isArray(p.checklist) && p.checklist.length > 0 && (
+                    <div style={{ marginBottom: 10 }}>
+                      <div style={{ fontSize: 13, fontWeight: 950, color: "#047857", marginBottom: 4 }}>🕌 {at.checklist}</div>
+                      <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
+                        <tbody>
+                          {p.checklist.map((c) => {
+                            const q = HALAL_AUDIT_CHECKLIST.find((x) => x.id === c.id);
+                            const color = c.result === "NC" ? "#dc2626" : c.result === "C" ? "#16a34a" : "#64748b";
+                            return (
+                              <tr key={c.id} style={{ borderBottom: "1px solid #fde68a" }}>
+                                <td style={{ padding: "4px 6px", fontWeight: 800, whiteSpace: "nowrap" }}>{c.id}</td>
+                                <td style={{ padding: "4px 6px" }}>{q ? q[lang] || q.en : ""}</td>
+                                <td style={{ padding: "4px 6px", fontWeight: 950, color, whiteSpace: "nowrap" }}>{c.result || "—"}</td>
+                                <td style={{ padding: "4px 6px", color: "#475569" }}>{c.comment}</td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
                   {(p.findings || []).map((f, i) => (
                     <div key={i} style={S.finding}>
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 6 }}>

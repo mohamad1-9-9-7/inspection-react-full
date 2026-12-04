@@ -26,6 +26,7 @@ const empty = {
     resourcesAdequacy: "",
     emergencyIncidents: "",
     changesAffectingFSMS: "",
+    halalReview: "",
   },
   outputs: {
     decisions: "",
@@ -226,6 +227,60 @@ export default function MRMInput() {
     }
   }
 
+  /* ─── 🕌 Auto-pull the Halal Assurance summary (MRM input 11) ─── */
+  async function pullHalal() {
+    try {
+      const get = async (type) => {
+        const res = await fetch(`${API_BASE}/api/reports?type=${encodeURIComponent(type)}`, { cache: "no-store" });
+        const json = await res.json().catch(() => null);
+        return Array.isArray(json) ? json : json?.data || json?.items || [];
+      };
+      const [risks, audits, teams] = await Promise.all([
+        get("fsms_risk_register_item"), get("internal_audit_record"), get("halal_assurance_team"),
+      ]);
+      const byId = new Map();
+      risks.map((r) => r?.payload || {}).filter((p) => p.category === "halal").forEach((p) => byId.set(p.id, p));
+      const hr = [...byId.values()];
+      const score = (p) => (Number(p.likelihood) || 0) * (Number(p.severity) || 0);
+      const high = hr.filter((p) => score(p) >= 13);
+      const yearAgo = new Date(); yearAgo.setFullYear(yearAgo.getFullYear() - 1);
+      const ha = audits.map((r) => r?.payload || {}).filter((p) => p.auditType === "halal" && new Date(p.auditDate || 0) >= yearAgo);
+      const findings = ha.flatMap((p) => p.findings || []);
+      const openF = findings.filter((f) => !f.closed);
+      const team = [...teams].sort((a, b) => (Number(b?.payload?.savedAt) || 0) - (Number(a?.payload?.savedAt) || 0))[0]?.payload || null;
+      const mtgs = (team?.meetings || []).filter((m) => new Date(m.date || 0) >= yearAgo);
+      const leader = (team?.members || []).find((m) => m.leader);
+      const ar = lang === "ar";
+      const hz = (p) => (p.hazard && typeof p.hazard === "object" ? (p.hazard[lang] || p.hazard.en || p.hazard.ar) : p.hazard) || "—";
+      const lines = ar ? [
+        "🕌 ملخص نظام ضمان الحلال — آخر 12 شهر (تلقائي):",
+        `• التدقيقات الداخلية للحلال: ${ha.length} — الملاحظات: ${findings.length} (مفتوحة ${openF.length})`,
+        `• مخاطر الحلال في السجل: ${hr.length} — عالية/حرجة: ${high.length}`,
+        `• فريق ضمان الحلال: ${team ? (team.members || []).length : "—"} أعضاء — القائد: ${leader?.name || "—"}`,
+        `• اجتماعات الفريق: ${mtgs.length} (المستهدف 2 سنوياً)`,
+      ] : [
+        "🕌 Halal Assurance summary — last 12 months (auto-pulled):",
+        `• Halal internal audits: ${ha.length} — findings: ${findings.length} (${openF.length} open)`,
+        `• Halal risks in the register: ${hr.length} — high/critical: ${high.length}`,
+        `• Halal Assurance Team: ${team ? (team.members || []).length : "—"} members — leader: ${leader?.name || "—"}`,
+        `• Team meetings: ${mtgs.length} (target 2 per year)`,
+      ];
+      if (openF.length) {
+        lines.push("", ar ? "الملاحظات المفتوحة:" : "Open findings:");
+        openF.forEach((f) => lines.push(`  - [${f.type}] ${f.description || "—"} — ${f.responsiblePerson || "—"} ${f.dueDate || ""}`));
+      }
+      if (high.length) {
+        lines.push("", ar ? "المخاطر العالية:" : "High risks:");
+        high.forEach((p) => lines.push(`  - ${hz(p)} (${score(p)})`));
+      }
+      const summary = lines.join("\n");
+      const existing = form.inputs.halalReview || "";
+      setField("inputs.halalReview", existing ? `${existing}\n\n${summary}` : summary);
+    } catch (e) {
+      alert(t("saveError") + ": " + (e?.message || e));
+    }
+  }
+
   async function save() {
     if (!form.meetingDate) { alert(t("requiredField")); return; }
     setSaving(true);
@@ -352,6 +407,19 @@ export default function MRMInput() {
             </button>
           </div>
           <textarea style={S.textarea} value={form.inputs.changesAffectingFSMS} onChange={(e) => setField("inputs.changesAffectingFSMS", e.target.value)} />
+
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 8, marginTop: 8 }}>
+            <label style={{ ...S.label, marginTop: 0 }}>{t("mrmInput11")}</label>
+            <button
+              type="button"
+              onClick={pullHalal}
+              style={{ ...S.btn("primary"), padding: "5px 12px", fontSize: 11 }}
+              title={lang === "ar" ? "سحب ملخص نظام ضمان الحلال" : "Pull the Halal Assurance summary"}
+            >
+              🕌 {lang === "ar" ? "سحب من ضمان الحلال" : "Pull from Halal Assurance"}
+            </button>
+          </div>
+          <textarea style={S.textarea} value={form.inputs.halalReview} onChange={(e) => setField("inputs.halalReview", e.target.value)} />
         </div>
 
         <div style={S.card}>

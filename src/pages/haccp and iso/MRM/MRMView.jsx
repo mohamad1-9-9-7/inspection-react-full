@@ -117,7 +117,7 @@ export default function MRMView() {
                   {Object.entries(p.inputs || {}).map(([k, v]) =>
                     v ? (
                       <div key={k} style={{ marginTop: 6 }}>
-                        <div style={{ fontSize: 11, fontWeight: 800, color: "#475569", textTransform: "capitalize" }}>{k.replace(/([A-Z])/g, ' $1').trim()}</div>
+                        <div style={{ fontSize: 11, fontWeight: 800, color: "#475569", textTransform: k === "halalReview" ? "none" : "capitalize" }}>{k === "halalReview" ? t("mrmInput11") : k.replace(/([A-Z])/g, ' $1').trim()}</div>
                         <div style={S.miniText}>{v}</div>
                       </div>
                     ) : null

@@ -77,9 +77,15 @@ const MODULES = [
     ar: { t: "دليل الهاسب ونظام سلامة الغذاء", d: "تحليل المخاطر ونقاط التحكم الحرجة وخطة الهاسب ووصف المنتجات وبنود الأيزو 22000 كاملة — موقّع وجاهز للتدقيق." },
   },
   {
+    id: "halal-assurance", cat: "governance", icon: "🕌", route: "/haccp-iso/halal-assurance",
+    tags: ["UAE.S 2055-1", "HAMS", "Halal"],
+    en: { t: "Halal Assurance (HAMS)", d: "Halal manual, team and leader appointment, team meetings, halal risks and halal audits — one place for the halal system." },
+    ar: { t: "ضمان الحلال (HAMS)", d: "دليل الحلال والفريق وتعيين القائد واجتماعات الفريق ومخاطر الحلال وتدقيقاته — مكان واحد لنظام الحلال." },
+  },
+  {
     id: "food-safety-policy", cat: "governance", icon: "📜", route: "/haccp-iso/food-safety-policy",
-    en: { t: "Food Safety Policy", d: "ISO 5.2 — the controlled policy, staff acknowledgements and a printable copy for posting." },
-    ar: { t: "سياسة سلامة الغذاء", d: "البند 5.2 — السياسة المعتمدة وإقرارات الموظفين ونسخة للطباعة والتعليق." },
+    en: { t: "Food Safety & Halal Policy", d: "ISO 5.2 + UAE.S 2055-1 — the controlled policy, staff acknowledgements and a printable copy for posting." },
+    ar: { t: "سياسة سلامة الغذاء والحلال", d: "البند 5.2 وUAE.S 2055-1 — السياسة المعتمدة وإقرارات الموظفين ونسخة للطباعة والتعليق." },
   },
   {
     id: "risk-register", cat: "governance", icon: "🎯", route: "/haccp-iso/risk-register/view", add: "/haccp-iso/risk-register",
