@@ -58,13 +58,20 @@ function readUser() {
 }
 
 /** The company the screen is working in: the account's own, or the
- *  super-admin's picked one. */
+ *  super-admin's picked one.
+ *  No company recorded = Al Mawashi (1): a super-admin who has not picked a
+ *  company works unscoped in Al Mawashi's own app, and a session from before
+ *  logins carried `companyId` belongs to Al Mawashi too. Without this the
+ *  language switch vanished for both, and pages on the unified hooks were
+ *  stuck in whatever language they opened in. */
 function activeCompanyId() {
   const cu = readUser();
   if (cu.isSuperAdmin) {
-    try { return Number(JSON.parse(localStorage.getItem("activeCompany") || "null")?.id) || null; } catch { return null; }
+    let picked = null;
+    try { picked = Number(JSON.parse(localStorage.getItem("activeCompany") || "null")?.id) || null; } catch { /* none */ }
+    return picked || UNIFIED_COMPANY_IDS[0];
   }
-  return Number(cu.companyId) || null;
+  return Number(cu.companyId) || UNIFIED_COMPANY_IDS[0];
 }
 
 /** True when the signed-in session runs the one-language mode (Al Mawashi). */
