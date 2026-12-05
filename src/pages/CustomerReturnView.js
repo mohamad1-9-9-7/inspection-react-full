@@ -5,6 +5,7 @@ import { normalizeCode, useProductCatalog } from "./monitor/branches/_shared/Pro
 import { mergeCustomerOptions } from "./shared/customerReturnsCustomers";
 import { uploadImage } from "../utils/imageUpload";
 import { getRefNo } from "../utils/reportRef";
+import { DEFAULT_ORIGIN, OriginSelect, buildOriginOptions } from "./shared/customerReturnsOrigins";
 
 /* Left date-tree panel: remember whether the user folded it away (UI preference only). */
 const TREE_HIDDEN_KEY = "customerReturnView.treeHidden";
@@ -431,6 +432,8 @@ export default function CustomerReturnView() {
       .filter(({ row }) => !q || lineText(row).includes(q));
   }, [selectedReport, q]);
 
+  const originOptions = useMemo(() => buildOriginOptions(reports.flatMap((r) => r.items || [])), [reports]);
+
   const customerOptions = useMemo(() => {
     const names = reports.flatMap((rep) =>
       (rep.items || []).map((item) => item?.customerName || "")
@@ -523,7 +526,7 @@ export default function CustomerReturnView() {
   const blankRow = {
     itemCode: "",
     productName: "",
-    origin: "",
+    origin: DEFAULT_ORIGIN,
     customerName: "",
     carNumber: "",
     driverName: "",
@@ -1249,7 +1252,7 @@ export default function CustomerReturnView() {
                   <div style={formGrid}>
                     <input style={inp} placeholder="ITEM CODE" value={editRowData.itemCode || ""} onChange={e=>handleEditItemCodeChange(e.target.value)}/>
                     <input style={inp} list="customer-return-view-product-list" placeholder="PRODUCT NAME" value={editRowData.productName} onChange={e=>handleEditProductNameChange(e.target.value)}/>
-                    <input style={inp} placeholder="ORIGIN" value={editRowData.origin} onChange={e=>setEditRowData(d=>({...d, origin:e.target.value}))}/>
+                    <OriginSelect style={inp} options={originOptions} value={editRowData.origin} onChange={(v)=>setEditRowData(d=>({...d, origin:v}))}/>
                     <input style={inp} list="customer-return-view-customer-list" placeholder="CUSTOMER" value={editRowData.customerName} onChange={e=>setEditRowData(d=>({...d, customerName:e.target.value}))}/>
                     <input style={inp} placeholder="CAR NUMBER" value={editRowData.carNumber || ""} onChange={e=>setEditRowData(d=>({...d, carNumber:e.target.value}))}/>
                     <input style={inp} placeholder="DRIVER NAME" value={editRowData.driverName || ""} onChange={e=>setEditRowData(d=>({...d, driverName:e.target.value}))}/>

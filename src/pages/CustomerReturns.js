@@ -7,6 +7,7 @@ import {
   ItemNameInput,
 } from "./monitor/branches/_shared/CodedProductField";
 import { mergeCustomerOptions } from "./shared/customerReturnsCustomers";
+import { DEFAULT_ORIGIN, OriginSelect, buildOriginOptions } from "./shared/customerReturnsOrigins";
 
 // Actions (English only, for storage/consistency)
 const ACTIONS = [
@@ -33,7 +34,7 @@ function getToday() {
 
 function makeEmptyRow() {
   return {
-    itemCode: "", productName: "", origin: "", customerName: "",
+    itemCode: "", productName: "", origin: DEFAULT_ORIGIN, customerName: "",
     carNumber: "", driverName: "",
     quantity: "",
     qtyType: "KG", customQtyType: "", expiry: "", remarks: "",
@@ -312,6 +313,8 @@ export default function CustomerReturns() {
 
   //  Existing customer names (auto-suggest from past records)
   const [existingCustomers, setExistingCustomers] = useState(() => mergeCustomerOptions());
+  /* ORIGIN drop-down: LOCAL, then the most used origins of past records */
+  const [originOptions, setOriginOptions] = useState(() => buildOriginOptions());
   useEffect(() => {
     let cancelled = false;
     async function loadCustomers() {
@@ -341,6 +344,7 @@ export default function CustomerReturns() {
           return best;
         }).sort((a, b) => a.localeCompare(b));
         if (!cancelled) setExistingCustomers(mergeCustomerOptions(canonical));
+        if (!cancelled) setOriginOptions(buildOriginOptions(arr.flatMap((rec) => rec?.payload?.items || [])));
       } catch {
         // ignore - autocomplete is optional
       }
@@ -362,7 +366,7 @@ export default function CustomerReturns() {
     } else {
       // If we restored a draft on first mount, mark as dirty so user knows
       const hasContent = rows.some((r) =>
-        r.itemCode || r.productName || r.origin || r.customerName || r.carNumber || r.driverName ||
+        r.itemCode || r.productName || r.customerName || r.carNumber || r.driverName ||
         r.quantity || r.expiry || r.remarks || r.action || r.customAction || (r.images && r.images.length)
       );
       if (hasContent) setIsDirty(true);
@@ -543,7 +547,7 @@ export default function CustomerReturns() {
       }))
       .filter(
         r =>
-          r.itemCode || r.productName || r.origin || r.customerName || r.carNumber || r.driverName || r.quantity ||
+          r.itemCode || r.productName || r.customerName || r.carNumber || r.driverName || r.quantity ||
           r.expiry || r.remarks || r.action || r.customAction || (r.images && r.images.length)
       );
 
@@ -848,10 +852,11 @@ export default function CustomerReturns() {
                   />
                 </td>
                 <td style={td}>
-                  <input style={input}
-                    placeholder="Origin"
+                  <OriginSelect
+                    style={input}
+                    options={originOptions}
                     value={row.origin}
-                    onChange={e => handleChange(idx, "origin", e.target.value)} />
+                    onChange={(v) => handleChange(idx, "origin", v)} />
                 </td>
                 <td style={td}>
                   <input style={input}
