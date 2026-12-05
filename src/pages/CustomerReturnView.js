@@ -645,6 +645,11 @@ export default function CustomerReturnView() {
       setTimeout(() => setOpMsg(""), 3500);
       return;
     }
+    if (!String(editRowData.remarks || "").trim()) {
+      setOpMsg("Enter the reference (Odoo voucher no.).");
+      setTimeout(() => setOpMsg(""), 3500);
+      return;
+    }
 
     const currentItems = selectedReport.items || [];
     const existingImages = !addingRow && currentItems[editRowIdx] ? (currentItems[editRowIdx].images || []) : [];
@@ -833,7 +838,7 @@ export default function CustomerReturnView() {
         "QTY",
         "QTY TYPE",
         "EXPIRY",
-        "REMARKS",
+        "REFERENCE",
         "ACTION",
       ];
       const colWidths = [18, 34, 62, 34, 58, 42, 50, 26, 38, 42, 65, 46];
@@ -1019,7 +1024,7 @@ export default function CustomerReturnView() {
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search code, product, customer, car, driver, remarks / voucher no., action, ref…"
+            placeholder="Search code, product, customer, car, driver, reference, action…"
             style={searchInp}
           />
           {query && <button type="button" style={treeToolBtn} onClick={() => setQuery("")}>Clear</button>}
@@ -1166,7 +1171,7 @@ export default function CustomerReturnView() {
                       <th style={{...th2, ...col.qty}}>QTY</th>
                       <th style={{...th2, ...col.qtyType}}>QTY TYPE</th>
                       <th style={{...th2, ...col.expiry}}>EXPIRY</th>
-                      <th style={{...th2, ...col.remarks}}>REMARKS</th>
+                      <th style={{...th2, ...col.remarks}}>REFERENCE</th>
                       <th style={{...th2, ...col.action}}>ACTION</th>
                       <th style={{...th2, ...col.images}}>IMAGES</th>
                       <th style={{...th2, ...col.ops, borderRight: "none"}}></th>
@@ -1251,7 +1256,7 @@ export default function CustomerReturnView() {
                     <input style={inp} placeholder="QUANTITY" inputMode="decimal" value={editRowData.quantity} onChange={e=>setEditRowData(d=>({...d, quantity:e.target.value.replace(/[^0-9.]/g,"")}))}/>
                     <input style={inp} placeholder="QTY TYPE (e.g., KG/PCS)" value={editRowData.qtyType} onChange={e=>setEditRowData(d=>({...d, qtyType:e.target.value}))}/>
                     <input style={inp} type="date" placeholder="EXPIRY" value={editRowData.expiry} onChange={e=>setEditRowData(d=>({...d, expiry:e.target.value}))}/>
-                    <input style={inp} placeholder="REMARKS" value={editRowData.remarks} onChange={e=>setEditRowData(d=>({...d, remarks:e.target.value}))}/>
+                    <input style={{ ...inp, ...(!String(editRowData.remarks || "").trim() ? { borderColor: "#dc2626" } : null) }} placeholder="REFERENCE *" required value={editRowData.remarks} onChange={e=>setEditRowData(d=>({...d, remarks:e.target.value}))}/>
                     <input style={inp} placeholder="ACTION" value={editRowData.action} onChange={e=>setEditRowData(d=>({...d, action:e.target.value}))}/>
                     {editRowData.action === "Other..." && (
                       <input style={inp} placeholder="Custom action" value={editRowData.customAction} onChange={e=>setEditRowData(d=>({...d, customAction:e.target.value}))}/>

@@ -303,6 +303,8 @@ export default function CustomerReturns() {
   });
 
   const [saveMsg, setSaveMsg] = useState("");
+  /* rows whose REFERENCE is missing at the last save attempt (red border) */
+  const [refMissing, setRefMissing] = useState(() => new Set());
 
   //  Track whether there are unsaved changes
   const [isDirty, setIsDirty] = useState(false);
@@ -551,6 +553,20 @@ export default function CustomerReturns() {
       return;
     }
 
+    /* REFERENCE (stored as remarks) is required: it is the Odoo voucher no.
+       the disposal reconciliation pairs the line with. */
+    const missing = new Set();
+    rows.forEach((r, i) => {
+      const used = r.itemCode || r.productName || r.customerName || r.quantity;
+      if (used && !String(r.remarks || "").trim()) missing.add(i);
+    });
+    setRefMissing(missing);
+    if (missing.size) {
+      setSaveMsg(`Reference is required — missing on row(s) ${[...missing].map((i) => i + 1).join(", ")}.`);
+      setTimeout(() => setSaveMsg(""), 4000);
+      return;
+    }
+
     try {
       setSaveMsg("Saving to server...");
       await sendOneToServer({ reportDate, items: filtered });
@@ -796,7 +812,7 @@ export default function CustomerReturns() {
               <th style={th}>QUANTITY</th>
               <th style={th}>QTY TYPE</th>
               <th style={th}>EXPIRY DATE</th>
-              <th style={th}>REMARKS</th>
+              <th style={th} title="The Odoo voucher no. (e.g. 00711) — required">REFERENCE <span style={{ color: "#dc2626" }}>*</span></th>
               <th style={th}>ACTION</th>
               <th style={th}>IMAGES</th>
               <th style={th}></th>
@@ -886,10 +902,12 @@ export default function CustomerReturns() {
                     onChange={e => handleChange(idx, "expiry", e.target.value)} />
                 </td>
                 <td style={td}>
-                  <input style={input}
-                    placeholder="Remarks"
+                  <input
+                    style={{ ...input, ...(refMissing.has(idx) ? { borderColor: "#dc2626", background: "#fef2f2" } : null) }}
+                    placeholder="Reference *"
+                    required
                     value={row.remarks}
-                    onChange={e => handleChange(idx, "remarks", e.target.value)} />
+                    onChange={e => { handleChange(idx, "remarks", e.target.value); if (refMissing.has(idx)) setRefMissing((m) => { const n = new Set(m); n.delete(idx); return n; }); }} />
                 </td>
                 <td style={td}>
                   <select style={input}

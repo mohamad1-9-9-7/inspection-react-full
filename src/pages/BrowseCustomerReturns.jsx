@@ -1558,7 +1558,7 @@ function ProductInsightsModalInner({ open, onClose, returnsData, changeMapByDate
 
   function exportProductCSV() {
     if (!insights || !selected) return;
-    const head = ["DATE", "ITEM CODE", "PRODUCT", "ORIGIN", "CUSTOMER", "QUANTITY", "QTY TYPE", "EXPIRY", "REMARKS", "CURRENT ACTION"];
+    const head = ["DATE", "ITEM CODE", "PRODUCT", "ORIGIN", "CUSTOMER", "QUANTITY", "QTY TYPE", "EXPIRY", "REFERENCE", "CURRENT ACTION"];
     const rows = insights.occurrences.map((r) => [
       r.date, r.itemCode || "", r.productName || "", r.origin || "", customerOf(r) || "",
       r.quantity ?? "", (r.qtyType === "ط£ط®ط±ظ‰" || r.qtyType === "ط£ط®ط±ظ‰ / Other") ? (r.customQtyType || "") : (r.qtyType || ""),
@@ -2147,7 +2147,7 @@ const ALL_COLUMNS = [
   { key: "quantity",    label: "QTY", sortable: true, width: 80 },
   { key: "qtyType",     label: "QTY TYPE", sortable: true, width: 90 },
   { key: "expiry",      label: "EXPIRY", sortable: true, width: 100 },
-  { key: "remarks",     label: "REMARKS", sortable: true, width: 160 },
+  { key: "remarks",     label: "REFERENCE", sortable: true, width: 160 },
   { key: "action",      label: "ACTION", sortable: true, width: 200 },
 ];
 
@@ -3453,7 +3453,7 @@ export default function BrowseReturns() {
                     <th align="right" style="${thBase}">Qty</th>
                     <th align="left" style="${thBase}">Unit</th>
                     <th align="left" style="${thBase}">Expiry</th>
-                    <th align="left" style="${thBase}">Remarks</th>
+                    <th align="left" style="${thBase}">Reference</th>
                     <th align="center" style="${thBase}border-right:none;">Action</th>
                   </tr>
                 </thead>
@@ -3669,7 +3669,7 @@ export default function BrowseReturns() {
                 colSpan: 12,
                 styles: { fillColor: [49, 46, 129], textColor: 255, halign: "left", fontStyle: "bold", fontSize: 11 },
               }],
-              ["SL", "CODE", "PRODUCT", "ORIGIN", "CUSTOMER", "CAR NO.", "DRIVER", "QTY", "QTY TYPE", "EXPIRY", "REMARKS", "ACTION"],
+              ["SL", "CODE", "PRODUCT", "ORIGIN", "CUSTOMER", "CAR NO.", "DRIVER", "QTY", "QTY TYPE", "EXPIRY", "REFERENCE", "ACTION"],
             ],
             body: buildBody(g.items, runningStart),
             startY: gIdx === 0 ? undefined : (doc.lastAutoTable?.finalY || 0) + 8,
@@ -3678,7 +3678,7 @@ export default function BrowseReturns() {
         });
       } else {
       doc.autoTable({
-        head: [["SL", "CODE", "PRODUCT", "ORIGIN", "CUSTOMER", "CAR NO.", "DRIVER", "QTY", "QTY TYPE", "EXPIRY", "REMARKS", "ACTION"]],
+        head: [["SL", "CODE", "PRODUCT", "ORIGIN", "CUSTOMER", "CAR NO.", "DRIVER", "QTY", "QTY TYPE", "EXPIRY", "REFERENCE", "ACTION"]],
         body: buildBody(pdfGroups[0]?.items || rowsForPdf), margin: { top: marginTop, left: marginL, right: marginR }, tableWidth: avail,
         styles: { font: "helvetica", fontSize: 10, cellPadding: 4, lineColor: [226, 232, 240], lineWidth: 0.5, halign: "left", valign: "middle", overflow: "linebreak", wordBreak: "break-word", minCellHeight: 16 },
         headStyles: { fillColor: [238, 242, 255], textColor: [15, 23, 42], fontStyle: "bold", halign: "center" },
@@ -3702,7 +3702,7 @@ export default function BrowseReturns() {
     }
   };
 
-  const PDF_XLSX_COLS = ["SL.NO", "ITEM CODE", "PRODUCT NAME", "ORIGIN", "CUSTOMER", "CAR NO.", "DRIVER", "QUANTITY", "QTY TYPE", "EXPIRY DATE", "REMARKS", "ACTION"];
+  const PDF_XLSX_COLS = ["SL.NO", "ITEM CODE", "PRODUCT NAME", "ORIGIN", "CUSTOMER", "CAR NO.", "DRIVER", "QUANTITY", "QTY TYPE", "EXPIRY DATE", "REFERENCE", "ACTION"];
 
   function buildRowsForReport(rep, useFiltered = false) {
     const changeMap = changeMapByDate.get(rep?.reportDate || "") || new Map();
@@ -3795,7 +3795,7 @@ export default function BrowseReturns() {
   };
   const handleExportSearchCSV = () => {
     if (!globalResults.length) { toast("No results to export", "err"); return; }
-    const head = ["SL.NO", "DATE", "ITEM CODE", "PRODUCT NAME", "ORIGIN", "CUSTOMER", "CAR NO.", "DRIVER", "QUANTITY", "QTY TYPE", "EXPIRY", "REMARKS", "ACTION", "SCORE", "MATCH IN"];
+    const head = ["SL.NO", "DATE", "ITEM CODE", "PRODUCT NAME", "ORIGIN", "CUSTOMER", "CAR NO.", "DRIVER", "QUANTITY", "QTY TYPE", "EXPIRY", "REFERENCE", "ACTION", "SCORE", "MATCH IN"];
     const rows = globalResults.map((r, i) => {
       const row = r.row;
       const pos = customerOf(row);
@@ -3813,7 +3813,7 @@ export default function BrowseReturns() {
       try {
         const XLSX = await ensureXLSX();
         const wb = XLSX.utils.book_new();
-        const head = ["SL.NO", "DATE", "ITEM CODE", "PRODUCT NAME", "ORIGIN", "CUSTOMER", "CAR NO.", "DRIVER", "QUANTITY", "QTY TYPE", "EXPIRY", "REMARKS", "ACTION", "SCORE", "MATCH IN"];
+        const head = ["SL.NO", "DATE", "ITEM CODE", "PRODUCT NAME", "ORIGIN", "CUSTOMER", "CAR NO.", "DRIVER", "QUANTITY", "QTY TYPE", "EXPIRY", "REFERENCE", "ACTION", "SCORE", "MATCH IN"];
         const rows = globalResults.map((r, i) => {
           const row = r.row;
           const pos = customerOf(row);
@@ -3880,7 +3880,7 @@ export default function BrowseReturns() {
   actionSel.forEach((p) => activeFilters.push({ label: "Action", value: p, remove: () => setActionSel(actionSel.filter((x) => x !== p)) }));
   if (qtySel !== "any") activeFilters.push({ label: "Qty", value: qtySel.toUpperCase(), remove: () => setQtySel("any") });
   if (hasImages !== "any") activeFilters.push({ label: "Images", value: hasImages, remove: () => setHasImages("any") });
-  if (remarksState !== "any") activeFilters.push({ label: "Remarks", value: remarksState, remove: () => setRemarksState("any") });
+  if (remarksState !== "any") activeFilters.push({ label: "Reference", value: remarksState, remove: () => setRemarksState("any") });
 
   /* ============================================================
      Compare metric helper
@@ -4028,8 +4028,8 @@ export default function BrowseReturns() {
               <option value="no">No images</option>
             </select>
             <select value={remarksState} onChange={(e) => setRemarksState(e.target.value)} style={{ ...sx.input, padding: "8px 10px", fontSize: 13 }}>
-              <option value="any">Remarks: Any</option>
-              <option value="empty">Empty</option>
+              <option value="any">Reference: Any</option>
+              <option value="empty">Reference missing</option>
               <option value="nonempty">Non-empty</option>
             </select>
             <IconBtn icon={FiBookmark} onClick={() => setPresetsModal(true)}>Presets</IconBtn>
