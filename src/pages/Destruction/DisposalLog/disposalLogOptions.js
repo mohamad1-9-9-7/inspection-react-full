@@ -861,6 +861,7 @@ function groupEntries(entries, splitByBranch, side, unitMode) {
           changedAt: e.changedAt || "", source: e.source || "branch", branch: e.branch, customer: e.customer || "",
           qty: num(e.qty), uom: normalizeUom(e.uom), action: e.action, remarks: e.remarks,
           transferNo: e.transferNo, expiry: e.expiry, images: e.images, recordId: e.recordId,
+          refMatch: e.refMatch || "", refFromDate: e.refFromDate || "",
         });
   }
   return map;
@@ -1316,4 +1317,58 @@ export function buildMonthlyComparison(odooRows, mineRows, opts = {}) {
     tolPct,
     unitMode,
   };
+}
+
+
+/* ============================================================
+   pairing by reference number
+   ============================================================
+   The branch / customer writes the Odoo voucher number in the remarks or the
+   transfer no. ("00711" <-> Odoo "WKC/INT/00711"). That pairs the two lines
+   whatever day each side wrote, so our line is moved onto the Odoo day and
+   the days line up. Only pairs within the SAME product: a remark number that
+   happens to equal some other voucher can never pull a line across. */
+
+/** The voucher numbers written in a remark / transfer no. ("00711" -> "711").
+ *  Dates are removed first so 16/11/2026 never reads as a voucher. */
+export function refNumbersOf(text) {
+  const s = String(text ?? "").replace(/\d{1,4}[/.-]\d{1,2}[/.-]\d{1,4}/g, " ");
+  return (s.match(/\d{3,7}/g) || []).map((n) => String(Number(n)));
+}
+
+/** The trailing number of an Odoo reference ("WKC/INT/00711" -> "711"). */
+export function odooRefNo(ref) {
+  const m = String(ref ?? "").match(/(\d{3,7})\s*$/);
+  return m ? String(Number(m[1])) : "";
+}
+
+/** Move each line of ours that names an Odoo voucher of the same product
+ *  onto that voucher's day. Returns { rows, paired, moved }. */
+export function alignByReference(odooRows, mineRows) {
+  const keyOf = (e) => productCodeKey(e.code, e.product) || normKey(e.product) || "";
+  const idx = new Map();
+  for (const o of safeArr(odooRows)) {
+    const no = odooRefNo(o.reference);
+    const k = keyOf(o);
+    if (!no || !k || !o.date) continue;
+    const key = `${k}|${no}`;
+    if (!idx.has(key)) idx.set(key, o);
+  }
+  let paired = 0;
+  let moved = 0;
+  if (!idx.size) return { rows: safeArr(mineRows), paired, moved };
+  const rows = safeArr(mineRows).map((e) => {
+    const k = keyOf(e);
+    if (!k) return e;
+    for (const no of [...refNumbersOf(e.transferNo), ...refNumbersOf(e.remarks)]) {
+      const o = idx.get(`${k}|${no}`);
+      if (!o) continue;
+      paired += 1;
+      if (o.date === e.date) return { ...e, refMatch: o.reference };
+      moved += 1;
+      return { ...e, refMatch: o.reference, refFromDate: e.date, date: o.date, dateFrom: "ref" };
+    }
+    return e;
+  });
+  return { rows, paired, moved };
 }

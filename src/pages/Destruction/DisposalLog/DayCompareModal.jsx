@@ -420,6 +420,7 @@ export default function DayCompareModal({ row, by, period, odooRows, mineRows, t
                                 <b>{fmt3(l.qty)} {l.uom}</b>
                                 {all ? <span> · {branchLabel(l.branch || NO_BRANCH_LABEL)}</span> : null}
                                 {l.reference ? <span className="mono"> · {l.reference}</span> : null}
+                                {l.reference && sel.mineLines.some((x) => x.refMatch === l.reference) ? <span className="dlx-refTag" title={tr("One of our lines names this voucher", "أحد أسطرنا يذكر هذا السند")}>🔗</span> : null}
                                 {l.remarks ? <span className="dlx-muted"> — {l.remarks}</span> : null}
                               </li>
                             ))}
@@ -434,7 +435,14 @@ export default function DayCompareModal({ row, by, period, odooRows, mineRows, t
                               <li key={i}>
                                 <b>{fmt3(l.qty)} {l.uom}</b> · {SOURCE_META[l.source]?.mark} {all ? `${l.customer || l.branch || "—"} · ` : l.customer ? `${l.customer} · ` : ""}{l.action}
                                 {l.transferNo ? <span className="mono"> · {l.transferNo}</span> : null}
-                                {l.dateFrom === "late"
+                                {l.refMatch && (
+                                  <span className="dlx-refTag" title={tr(`Paired with Odoo ${l.refMatch} by the voucher no. in the remarks`, `مطابق مع أودو ${l.refMatch} برقم السند بالملاحظات`)}>
+                                    🔗 {String(l.refMatch).split("/").pop()}{l.refFromDate ? ` · ${tr("written", "مكتوب")} ${short(l.refFromDate)}` : ""}
+                                  </span>
+                                )}
+                                {l.dateFrom === "ref"
+                                  ? null
+                                  : l.dateFrom === "late"
                                   ? <span title={tr("Action changed late — kept on the report date", "تغيّر الإجراء متأخراً — بقي على تاريخ التقرير")}> ✎ {short(l.changedAt)}</span>
                                   : l.dateFrom && l.dateFrom !== "report" && l.reportDate
                                     ? <span title={tr("Dated by the day the action changed", "مؤرّخ بيوم تغيير الإجراء")}> ↻ {tr("report", "التقرير")} {short(l.reportDate)}</span>

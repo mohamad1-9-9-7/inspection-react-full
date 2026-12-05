@@ -132,3 +132,22 @@ test("productDays: whole month of a unit family, exclusions out, one branch", ()
   const wkc = productDays(o, m, { codeKey: "*", famKey: "COUNT" }, { period: "2026-11", branch: "WKC" });
   expect(wkc.totals.diff).toBe(0);
 });
+
+test("alignByReference: remark voucher no. pairs the same product across days", () => {
+  const { alignByReference, refNumbersOf, odooRefNo } = require("./disposalLogOptions");
+  expect(refNumbersOf("00711")).toEqual(["711"]);
+  expect(refNumbersOf("expired 16/11/2026")).toEqual([]);
+  expect(odooRefNo("WKC/INT/00711")).toBe("711");
+  const o = [
+    { date: "2026-11-18", branch: "W K C", code: "97101", product: "Fattoush", uom: "PLATE", qty: 3, reference: "WKC/INT/00711" },
+    { date: "2026-11-18", branch: "W K C", code: "97104", product: "Mutabal", uom: "PLATE", qty: 1, reference: "WKC/INT/00709" },
+  ];
+  const m = [
+    { date: "2026-11-16", code: "97101", product: "Fattoush", uom: "PCS", qty: 3, remarks: "00711" },
+    { date: "2026-11-16", code: "97101", product: "Fattoush", uom: "PCS", qty: 1, remarks: "00709" }, // other product's voucher
+  ];
+  const r = alignByReference(o, m);
+  expect(r).toMatchObject({ paired: 1, moved: 1 });
+  expect(r.rows[0]).toMatchObject({ date: "2026-11-18", refMatch: "WKC/INT/00711", refFromDate: "2026-11-16", dateFrom: "ref" });
+  expect(r.rows[1].date).toBe("2026-11-16");
+});

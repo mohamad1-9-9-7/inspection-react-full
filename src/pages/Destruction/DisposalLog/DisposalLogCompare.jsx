@@ -59,6 +59,7 @@ import {
   recordPeriod,
   resolveOdooBranch,
   safeArr,
+  alignByReference,
 } from "./disposalLogOptions";
 import {
   DLX_CSS,
@@ -452,7 +453,7 @@ export default function DisposalLogCompare() {
   const closure = closures[period] || null;
   const locked = !useHandoff && closure?.status === "approved";
   const effRules = locked && closure?.snapshot?.settings ? normalizeSettings(closure.snapshot.settings) : rules;
-  const { dayWindow, splitByBranch, tolerance, unitMode, useChangeDates, tolPct, actions, sources, maxChangeLag } = effRules;
+  const { dayWindow, splitByBranch, tolerance, unitMode, useChangeDates, tolPct, actions, sources, maxChangeLag, matchByRef } = effRules;
 
   /* ── load that month from all three of our registers ── */
   useEffect(() => {
@@ -512,10 +513,13 @@ export default function DisposalLogCompare() {
     [returns, customerReturns, condemnations, period, actions, changeIndex, useChangeDates, maxChangeLag]
   );
 
-  const mineRows = useMemo(
-    () => SOURCES.filter((k) => sources.includes(k)).flatMap((k) => bySource[k] || []),
-    [bySource, sources]
-  );
+  /* Lines that name an Odoo voucher no. (remarks / transfer no.) sit on that
+     voucher's day, see alignByReference. */
+  const refAlign = useMemo(() => {
+    const raw = SOURCES.filter((k) => sources.includes(k)).flatMap((k) => bySource[k] || []);
+    return matchByRef ? alignByReference(odooRows, raw) : { rows: raw, paired: 0, moved: 0 };
+  }, [bySource, sources, matchByRef, odooRows]);
+  const mineRows = refAlign.rows;
 
   /* ── branch focus — مطابقة الفرع ──
      Reconcile ONE branch: its lines in the Odoo file against its own
@@ -1664,6 +1668,17 @@ export default function DisposalLogCompare() {
                     <Pill tone="violet">↻ {cmp.totals.datedByChange} {tr("line(s) dated by their change", "سطر مؤرّخ بيوم التغيير")}</Pill>
                   )}
                 </div>
+                <div className="dlx-tools" style={{ marginTop: 10 }}>
+                  <Toggle
+                    checked={matchByRef}
+                    onChange={(v) => setRule("matchByRef", v)}
+                    label={tr("Pair by the voucher no. written in the remarks / transfer no.", "المطابقة برقم السند المكتوب بالملاحظات / رقم التحويل")}
+                    title={tr("00711 in our remarks = Odoo reference …/00711 of the same product: our line moves onto the Odoo day", "00711 بملاحظاتنا = مرجع أودو …/00711 لنفس الصنف: سطرنا ينتقل ليوم أودو")}
+                  />
+                  {matchByRef && refAlign.paired > 0 && (
+                    <Pill tone="teal">🔗 {refAlign.paired} {tr("line(s) paired by voucher no.", "سطر مطابق برقم السند")}{refAlign.moved ? ` · ${refAlign.moved} ${tr("moved to the Odoo day", "نُقل ليوم أودو")}` : ""}</Pill>
+                  )}
+                </div>
               </fieldset>
             )}
           </div>
@@ -2209,11 +2224,13 @@ export default function DisposalLogCompare() {
                                               ) : r.mineLines.map((l, i) => (
                                                 <tr key={i}>
                                                   <td title={
-                                                    l.dateFrom === "late"
+                                                    l.refMatch
+                                                      ? tr(`Paired with Odoo ${l.refMatch} by the voucher no. in the remarks${l.refFromDate ? ` — written on ${formatDMY(l.refFromDate)}` : ""}`, `مطابق مع أودو ${l.refMatch} برقم السند بالملاحظات${l.refFromDate ? ` — مكتوب بتاريخ ${formatDMY(l.refFromDate)}` : ""}`)
+                                                      : l.dateFrom === "late"
                                                       ? tr(`Action changed on ${formatDMY(l.changedAt)} — too late to be the decision day, so the report date is kept`, `تغيّر الإجراء بتاريخ ${formatDMY(l.changedAt)} — متأخر جداً ليكون يوم القرار، فبقي تاريخ التقرير`)
                                                       : l.dateFrom === "report" ? "" : `${tr("report dated", "تاريخ التقرير")} ${formatDMY(l.reportDate)}`
                                                   }>
-                                                    {formatDMY(l.date)}{l.dateFrom === "late" ? " ✎" : l.dateFrom !== "report" ? " ↻" : ""}
+                                                    {formatDMY(l.date)}{l.refMatch ? " 🔗" : l.dateFrom === "late" ? " ✎" : l.dateFrom !== "report" ? " ↻" : ""}
                                                   </td>
                                                   <td>{SOURCE_META[l.source]?.mark} {srcLabel(l.source)}</td>
                                                   <td>{l.customer || l.branch || "—"}</td>

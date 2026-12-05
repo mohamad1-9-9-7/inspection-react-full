@@ -599,6 +599,7 @@ export const DLX_CSS = `
 #root .dlx.dlx .dlx-dayTwo{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 @media (max-width:640px){#root .dlx.dlx .dlx-dayTwo{grid-template-columns:1fr}}
 #root .dlx.dlx .dlx-navBtn{padding:2px 10px}
+#root .dlx.dlx .dlx-refTag{display:inline-block;margin-inline-start:6px;padding:0 6px;border-radius:6px;background:#ccfbf1;color:#115e59;font-weight:900}
 #root .dlx.dlx .dlx-dayHead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
 #root .dlx.dlx .dlx-dayHead .dlx-muted{font-size:calc(15px * var(--app-fs,1)) !important;font-weight:800}
 #root .dlx.dlx .dlx-dayPills{display:flex;gap:6px;flex-wrap:wrap}
