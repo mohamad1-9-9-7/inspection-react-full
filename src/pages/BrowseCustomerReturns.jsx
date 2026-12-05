@@ -52,7 +52,7 @@ function toTs(x) {
 }
 function bestTs(rec) {
   return (
-    toTs(rec?.createdAt) || toTs(rec?.updatedAt) || toTs(rec?.timestamp) ||
+    toTs(rec?.created_at) || toTs(rec?.createdAt) || toTs(rec?.updatedAt) || toTs(rec?.timestamp) ||
     toTs(rec?._id) || toTs(rec?.payload?._clientSavedAt) || 0
   );
 }
@@ -73,12 +73,26 @@ function normalizeReturns(raw) {
       };
     })
     .filter((e) => e.reportDate);
+  /* One date can hold several records (the entry page POSTs a new one on
+     every save). Keeping only the newest hid every earlier batch of that day,
+     so a day now lists all of them, oldest first; each line keeps its own
+     record's reference. */
   const byDate = new Map();
   for (const e of entries) {
-    const prev = byDate.get(e.reportDate);
-    if (!prev || e.ts > prev.ts) byDate.set(e.reportDate, e);
+    if (!byDate.has(e.reportDate)) byDate.set(e.reportDate, []);
+    byDate.get(e.reportDate).push(e);
   }
-  return Array.from(byDate.values());
+  return Array.from(byDate, ([reportDate, list]) => {
+    list.sort((a, b) => a.ts - b.ts);
+    const refs = [...new Set(list.map((e) => e.refNo).filter(Boolean))];
+    return {
+      ts: list[list.length - 1].ts,
+      reportDate,
+      refNo: refs.join(" + "),
+      batches: list.length,
+      items: list.flatMap((e) => e.items),
+    };
+  });
 }
 
 /**

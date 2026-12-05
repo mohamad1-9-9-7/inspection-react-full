@@ -4,6 +4,7 @@ import API_BASE from "../config/api";
 import { normalizeCode, useProductCatalog } from "./monitor/branches/_shared/ProductPicker";
 import { mergeCustomerOptions } from "./shared/customerReturnsCustomers";
 import { uploadImage } from "../utils/imageUpload";
+import { getRefNo } from "../utils/reportRef";
 
 /* Left date-tree panel: remember whether the user folded it away (UI preference only). */
 const TREE_HIDDEN_KEY = "customerReturnView.treeHidden";
@@ -56,7 +57,14 @@ async function saveReportToServer(reportDate, items) {
   throw lastErr || new Error("Save failed");
 }
 
-/* ========== Helpers for latest-by-day ========== */
+/* ========== One day = every record saved for that date ==========
+   The entry page POSTs a new record on every save, so one date can hold
+   several records (a morning batch and an afternoon batch, or a late entry
+   for an old date). This page used to keep ONE of them per date — the
+   oldest, as it happened — so a later batch vanished here while the browse
+   page showed it. Now a day lists every record's lines together; each line
+   remembers its record (`_rid`) and an edit is written back to that record
+   only (PUT /api/reports/:id), never over the whole date. */
 function toTs(x) {
   if (!x) return null;
   if (typeof x === "number") return x;
@@ -66,52 +74,71 @@ function toTs(x) {
   const n = Date.parse(x);
   return Number.isFinite(n) ? n : null;
 }
-function newer(a, b) {
-  const ta =
-    toTs(a?.createdAt) ||
-    toTs(a?.updatedAt) ||
-    toTs(a?.timestamp) ||
-    toTs(a?._id) ||
-    toTs(a?.payload?._clientSavedAt) ||
-    0;
-  const tb =
-    toTs(b?.createdAt) ||
-    toTs(b?.updatedAt) ||
-    toTs(b?.timestamp) ||
-    toTs(b?._id) ||
-    toTs(b?.payload?._clientSavedAt) ||
-    0;
-  return tb >= ta ? b : a;
-}
+const createdTs = (rec) =>
+  toTs(rec?.created_at) || toTs(rec?.createdAt) || toTs(rec?._id) || toTs(rec?.payload?._clientSavedAt) || 0;
+const stripLine = (it) => {
+  const { _rid, _ref, ...rest } = it || {};
+  return rest;
+};
+
 function normalize(raw) {
   if (!Array.isArray(raw)) return [];
-  const entries = raw
-    .map((rec, idx) => {
-      const payload = rec?.payload || rec || {};
-      return {
-        _idx: idx,
-        createdAt: rec?.createdAt,
-        updatedAt: rec?.updatedAt,
-        timestamp: rec?.timestamp,
-        _id: rec?._id,
-        payload,
-        reportDate: payload.reportDate || rec?.reportDate || "",
-        items: Array.isArray(payload.items) ? payload.items : [],
-      };
-    })
-    .filter((e) => e.reportDate);
-
-  const latest = new Map();
-  for (const e of entries) {
-    const prev = latest.get(e.reportDate);
-    latest.set(e.reportDate, prev ? newer(prev, e) : e);
-  }
-
-  return Array.from(latest.values())
-    .map((e) => ({ reportDate: e.reportDate, items: e.items }))
-    .sort((a, b) => (b.reportDate || "").localeCompare(a.reportDate || ""));
+  const byDate = new Map();
+  raw.forEach((rec, idx) => {
+    const payload = rec?.payload || rec || {};
+    const reportDate = payload.reportDate || rec?.reportDate || "";
+    if (!reportDate) return;
+    const items = Array.isArray(payload.items) ? payload.items : [];
+    const entry = {
+      id: rec?.id ?? null,
+      payload,
+      refNo: getRefNo(rec, "returns_customers") || "",
+      ts: createdTs(rec),
+      order: idx,
+      items: items.map(stripLine),
+    };
+    if (!byDate.has(reportDate)) byDate.set(reportDate, []);
+    byDate.get(reportDate).push(entry);
+  });
+  return Array.from(byDate, ([reportDate, records]) => {
+    records.sort((a, b) => a.ts - b.ts || (Number(a.id) || 0) - (Number(b.id) || 0) || b.order - a.order);
+    return {
+      reportDate,
+      records,
+      items: records.flatMap((r) => r.items.map((it) => ({ ...it, _rid: r.id, _ref: r.refNo }))),
+    };
+  }).sort((a, b) => (b.reportDate || "").localeCompare(a.reportDate || ""));
 }
 
+/** Write a day's lines back: each record gets its own lines; new lines go to
+ *  the newest record. Only records whose lines changed are written. */
+async function persistDay(report, newItems) {
+  const recs = report?.records || [];
+  if (!recs.length || recs.some((r) => r.id == null)) {
+    // no record ids (very old server) — the old date-wide save
+    return saveReportToServer(report.reportDate, newItems.map(stripLine));
+  }
+  const newest = recs[recs.length - 1].id;
+  for (const rec of recs) {
+    const mine = newItems.filter((it) => (it._rid ?? newest) === rec.id).map(stripLine);
+    if (JSON.stringify(mine) === JSON.stringify(rec.items)) continue;
+    const res = await fetch(`${API_BASE}/api/reports/${rec.id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        type: "returns_customers",
+        payload: { ...rec.payload, reportDate: report.reportDate, items: mine, _clientSavedAt: Date.now() },
+      }),
+    });
+    if (!res.ok) throw new Error(`PUT /api/reports/${rec.id} -> ${res.status}`);
+  }
+  return { ok: true };
+}
+
+const lineText = (it) =>
+  [it.itemCode, it.productName, it.origin, it.customerName, it.carNumber, it.driverName, it.remarks,
+   it.action === "Other..." ? it.customAction : it.action, it.expiry, it.qtyType, it.customQtyType, it._ref]
+    .map((v) => String(v ?? "").toLowerCase()).join(" | ");
 
 /* ========== The day a line became a destruction ==========
    A return is written on the day the product came back; what happens to it
@@ -276,6 +303,10 @@ export default function CustomerReturnView() {
   // Selected date
   const [selectedDate, setSelectedDate] = useState("");
 
+  // Search (this day's lines; the tree keeps only days that match)
+  const [query, setQuery] = useState("");
+  const q = query.trim().toLowerCase();
+
   // Tree open states
   const [openYears, setOpenYears] = useState({});
   const [openMonths, setOpenMonths] = useState({});
@@ -340,9 +371,19 @@ export default function CustomerReturnView() {
       const d = r.reportDate || "";
       if (filterFrom && d < filterFrom) return false;
       if (filterTo && d > filterTo) return false;
+      if (q && !(r.items || []).some((it) => lineText(it).includes(q)) && !d.includes(q)) return false;
       return true;
     });
-  }, [reports, filterFrom, filterTo]);
+  }, [reports, filterFrom, filterTo, q]);
+
+  /* matches per day (for the tree badges while searching) */
+  const matchCount = useMemo(() => {
+    const m = {};
+    filteredReports.forEach((r) => {
+      m[r.reportDate] = q ? (r.items || []).filter((it) => lineText(it).includes(q)).length : (r.items || []).length;
+    });
+    return m;
+  }, [filteredReports, q]);
 
   // Keep selected date valid
   useEffect(() => {
@@ -361,6 +402,18 @@ export default function CustomerReturnView() {
   );
   const selectedReport =
     selectedReportIndex >= 0 ? filteredReports[selectedReportIndex] : null;
+
+  const visibleRows = useMemo(() => {
+    const items = selectedReport?.items || [];
+    let prevRid;
+    return items
+      .map((row, i) => {
+        const first = row._rid !== prevRid;
+        prevRid = row._rid;
+        return { row, i, first };
+      })
+      .filter(({ row }) => !q || lineText(row).includes(q));
+  }, [selectedReport, q]);
 
   const customerOptions = useMemo(() => {
     const names = reports.flatMap((rep) =>
@@ -580,6 +633,7 @@ export default function CustomerReturnView() {
     const currentItems = selectedReport.items || [];
     const existingImages = !addingRow && currentItems[editRowIdx] ? (currentItems[editRowIdx].images || []) : [];
     const prepared = prepareRowForSave(editRowData, existingImages);
+    if (!addingRow && currentItems[editRowIdx]) prepared._rid = currentItems[editRowIdx]._rid;
 
     try {
       setOpMsg("Saving to server...");
@@ -599,7 +653,7 @@ export default function CustomerReturnView() {
       if (addingRow) newItems = [...currentItems, prepared];
       else newItems = currentItems.map((r, i) => (i === editRowIdx ? prepared : r));
 
-      await saveReportToServer(selectedReport.reportDate, newItems);
+      await persistDay(selectedReport, newItems);
 
       if (changedAction) {
         const changeItem = {
@@ -631,7 +685,7 @@ export default function CustomerReturnView() {
       setOpMsg("Deleting row...");
       const currentItems = selectedReport.items || [];
       const newItems = currentItems.filter((_, idx) => idx !== i);
-      await saveReportToServer(selectedReport.reportDate, newItems);
+      await persistDay(selectedReport, newItems);
       await reloadFromServer();
       if (editRowIdx === i) cancelEditRow();
       setOpMsg("Row deleted.");
@@ -656,7 +710,7 @@ export default function CustomerReturnView() {
       const merged = [...cur, ...b64s].slice(0, MAX_IMAGES_PER_PRODUCT);
       const newItems = items.map((r, i) => (i === imageRowIndex ? { ...r, images: merged } : r));
       setOpMsg("Updating images...");
-      await saveReportToServer(selectedReport.reportDate, newItems);
+      await persistDay(selectedReport, newItems);
       await reloadFromServer();
       setOpMsg("Images updated.");
     } catch (e) {
@@ -676,7 +730,7 @@ export default function CustomerReturnView() {
       cur.splice(imgIndex, 1);
       const newItems = items.map((r, i) => (i === imageRowIndex ? { ...r, images: cur } : r));
       setOpMsg("Removing image...");
-      await saveReportToServer(selectedReport.reportDate, newItems);
+      await persistDay(selectedReport, newItems);
       await reloadFromServer();
       setOpMsg("Image removed.");
     } catch (e) {
@@ -830,7 +884,7 @@ export default function CustomerReturnView() {
 
   const handleExportJSON = () => {
     try {
-      const blob = new Blob([JSON.stringify(reports, null, 2)], { type: "application/json" });
+      const blob = new Blob([JSON.stringify(reports.map((r) => ({ reportDate: r.reportDate, items: (r.items || []).map(stripLine) })), null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -927,8 +981,13 @@ export default function CustomerReturnView() {
         ))}
       </datalist>
 
-      <div style={{ display: "flex", gap: 8, alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
-        <div style={{ fontWeight: 900, fontSize: "1.2rem", color: "#111827" }}>Customer Returns</div>
+      <div style={pageHead}>
+        <div>
+          <div style={{ fontWeight: 900, fontSize: "1.25rem", color: "#0f172a" }}>Customer Returns</div>
+          <div style={{ fontSize: 12, color: "#64748b", fontWeight: 700 }}>
+            {kpi.totalReports} day(s) · {kpi.totalItems} line(s) · total qty {kpi.totalQty}
+          </div>
+        </div>
         <div style={{ display: "flex", gap: 8 }}>
           <button onClick={handleExportJSON} style={btnGray}>Export JSON (all)</button>
           <button onClick={() => importInputRef.current?.click()} style={btnGray}>Import JSON (save to server)</button>
@@ -937,11 +996,21 @@ export default function CustomerReturnView() {
         <input type="file" accept="application/json" ref={importInputRef} style={{ display: "none" }} onChange={handleImportJSON} />
       </div>
 
-      <div style={{ display: "flex", gap: 12, alignItems: "center", marginBottom: 10 }}>
-        <div>From:</div>
-        <input type="date" value={filterFrom} onChange={(e)=>setFilterFrom(e.target.value)} style={dateInp}/>
-        <div>To:</div>
-        <input type="date" value={filterTo} onChange={(e)=>setFilterTo(e.target.value)} style={dateInp}/>
+      <div style={filterBar}>
+        <div style={searchWrap}>
+          <span style={{ color: "#64748b" }}>🔎</span>
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search code, product, customer, car, driver, remarks / voucher no., action, ref…"
+            style={searchInp}
+          />
+          {query && <button type="button" style={treeToolBtn} onClick={() => setQuery("")}>Clear</button>}
+        </div>
+        <label style={filterLbl}>From <input type="date" value={filterFrom} onChange={(e)=>setFilterFrom(e.target.value)} style={dateInp}/></label>
+        <label style={filterLbl}>To <input type="date" value={filterTo} onChange={(e)=>setFilterTo(e.target.value)} style={dateInp}/></label>
+        {(filterFrom || filterTo) && <button type="button" style={treeToolBtn} onClick={() => { setFilterFrom(""); setFilterTo(""); }}>Clear dates</button>}
         <div style={{ marginInlineStart: "auto", fontSize: 13, color: "#334155" }}>
           {loadingServer ? "Loading..." : serverErr ? serverErr : opMsg}
         </div>
@@ -955,7 +1024,7 @@ export default function CustomerReturnView() {
             <span style={treeRailLabel}>📅 Date tree</span>
           </div>
         ) : (
-        <div style={{ minWidth: 260 }}>
+        <div style={treePanel}>
           <div style={treeToolbar}>
             <span style={{ fontWeight: 800, color: "#334155", fontSize: 12 }}>📅 Date tree</span>
             <span style={{ display: "flex", gap: 6 }}>
@@ -996,15 +1065,21 @@ export default function CustomerReturnView() {
                               <div
                                 key={d}
                                 style={{
-                                  padding: "4px 6px",
+                                  padding: "5px 8px",
                                   cursor: "pointer",
                                   borderRadius: 8,
+                                  display: "flex",
+                                  justifyContent: "space-between",
+                                  alignItems: "center",
+                                  gap: 8,
                                   background: selectedDate === d ? "#e0f2fe" : "transparent",
+                                  borderInlineStart: selectedDate === d ? "3px solid #0284c7" : "3px solid transparent",
                                   fontWeight: selectedDate === d ? 800 : 500,
                                 }}
                                 onClick={()=>setSelectedDate(d)}
                               >
-                                {d}
+                                <span>{d}</span>
+                                <span style={dayBadge(selectedDate === d, !!q)}>{matchCount[d] ?? 0}</span>
                               </div>
                             ))}
                           </div>
@@ -1025,8 +1100,19 @@ export default function CustomerReturnView() {
             <div style={{ color: "#64748b" }}>No data in the selected period.</div>
           ) : (
             <div>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
-                <div style={{ fontWeight: 900, color: "#0f172a" }}>Date: {selectedReport.reportDate}</div>
+              <div style={dayHead}>
+                <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                  <span style={{ fontWeight: 900, color: "#0f172a", fontSize: 16 }}>📅 {selectedReport.reportDate}</span>
+                  {(selectedReport.records || []).map((r) => r.refNo && <span key={r.id ?? r.refNo} style={refChip}>{r.refNo}</span>)}
+                  <span style={pill("#eef2ff", "#3730a3")}>{(selectedReport.items || []).length} line(s)</span>
+                  <span style={pill("#ecfdf5", "#047857")}>qty {(selectedReport.items || []).reduce((t, it) => t + (Number(it.quantity) || 0), 0)}</span>
+                  {(selectedReport.records || []).length > 1 && (
+                    <span style={pill("#fff7ed", "#c2410c")} title="This date was saved more than once; every saved batch is listed below">
+                      {(selectedReport.records || []).length} saved batches
+                    </span>
+                  )}
+                  {q && <span style={pill("#fef9c3", "#854d0e")}>{visibleRows.length} match(es)</span>}
+                </div>
                 <div style={{ display: "flex", gap: 8 }}>
                   <button onClick={startAddRow} style={btnBlue} disabled={!selectedReport}>Add Row</button>
                   <button onClick={handleDeleteDay} style={btnDanger} data-delete-action="true">Delete this day report from server</button>
@@ -1054,10 +1140,19 @@ export default function CustomerReturnView() {
                     </tr>
                   </thead>
                   <tbody>
-                    {(selectedReport.items || []).map((row, i) => {
+                    {visibleRows.map(({ row, i, first }) => {
                       const rowBg = i % 2 === 0 ? "#ffffff" : "#f8fafc";
+                      const multi = (selectedReport.records || []).length > 1;
                       return (
-                        <tr key={i} style={{ background: rowBg }}>
+                        <React.Fragment key={i}>
+                        {multi && first && (
+                          <tr>
+                            <td colSpan={14} style={batchRow}>
+                              Saved batch {row._ref || ""} · {(selectedReport.records.find((r) => r.id === row._rid)?.items || []).length} line(s)
+                            </td>
+                          </tr>
+                        )}
+                        <tr style={{ background: rowBg }}>
                           <td style={{...tdNum, ...col.sl}}>{i + 1}</td>
                           <td style={{...tdNum, ...col.itemCode}}>{row.itemCode || "-"}</td>
                           <td style={{...td2, ...col.product}} title={row.productName}>{row.productName}</td>
@@ -1097,8 +1192,12 @@ export default function CustomerReturnView() {
                             <button onClick={()=>deleteRow(i)} style={btnDangerSm}>Delete</button>
                           </td>
                         </tr>
+                        </React.Fragment>
                       );
                     })}
+                    {!visibleRows.length && (
+                      <tr><td colSpan={14} style={{ ...td2, textAlign: "center", color: "#64748b", padding: 18 }}>No line matches “{query}” on this day.</td></tr>
+                    )}
                   </tbody>
                 </table>
               </div>
@@ -1150,6 +1249,17 @@ export default function CustomerReturnView() {
 }
 
 /* ====== Styles (view) ====== */
+const pageHead = { display: "flex", gap: 8, alignItems: "center", justifyContent: "space-between", marginBottom: 10, flexWrap: "wrap" };
+const filterBar = { display: "flex", gap: 10, alignItems: "center", marginBottom: 12, flexWrap: "wrap", background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: "8px 10px", boxShadow: "0 2px 8px rgba(15,23,42,.04)" };
+const searchWrap = { display: "flex", alignItems: "center", gap: 8, flex: "1 1 360px", minWidth: 260, border: "1px solid #cbd5e1", borderRadius: 10, padding: "4px 10px", background: "#f8fafc" };
+const searchInp = { border: "none", outline: "none", background: "transparent", flex: 1, padding: "6px 0", fontSize: 13, fontFamily: "inherit" };
+const filterLbl = { display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 700, color: "#334155" };
+const treePanel = { minWidth: 250, maxWidth: 280, background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 10, maxHeight: "calc(100vh - 180px)", overflow: "auto", position: "sticky", top: 8 };
+const dayBadge = (on, searching) => ({ minWidth: 24, textAlign: "center", fontSize: 11, fontWeight: 800, borderRadius: 999, padding: "1px 7px", background: on ? "#0284c7" : searching ? "#fef9c3" : "#f1f5f9", color: on ? "#fff" : searching ? "#854d0e" : "#475569" });
+const dayHead = { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 10, flexWrap: "wrap", background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: "8px 12px" };
+const refChip = { fontFamily: "ui-monospace, monospace", fontSize: 11, fontWeight: 800, color: "#334155", background: "#f1f5f9", border: "1px solid #cbd5e1", borderRadius: 999, padding: "2px 9px" };
+const pill = (bg, fg) => ({ fontSize: 12, fontWeight: 800, background: bg, color: fg, borderRadius: 999, padding: "2px 10px" });
+const batchRow = { padding: "6px 10px", fontSize: 12, fontWeight: 800, color: "#9a3412", background: "#fff7ed", borderBottom: "1px solid #fed7aa", borderTop: "1px solid #fed7aa" };
 const tableWrap = {
   border: "1px solid #cbd5e1",
   borderRadius: 12,
