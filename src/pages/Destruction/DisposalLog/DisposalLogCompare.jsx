@@ -1031,6 +1031,21 @@ export default function DisposalLogCompare() {
 
   /* A product's month story (opened from the Whole-month table): the day rows
      of that product, in the same unit family when units are split. */
+  /* folded sections (A / B / C), remembered per browser */
+  const [folded, setFolded] = useLocalPref("disposalLog.cmp.folded", {});
+  const toggleFold = (k) => setFolded((f) => ({ ...f, [k]: !f[k] }));
+  const foldBtn = (k) => (
+    <button
+      type="button"
+      className="dlx-foldBtn"
+      onClick={() => toggleFold(k)}
+      aria-expanded={!folded[k]}
+      title={folded[k] ? tr("Open this section", "فتح هذا القسم") : tr("Fold this section", "طي هذا القسم")}
+    >
+      {folded[k] ? "▸" : "▾"}
+    </button>
+  );
+
   /* the "which day is the difference on?" pop-up of one month line */
   const [dayCompare, setDayCompare] = useState(null);
 
@@ -1495,12 +1510,17 @@ export default function DisposalLogCompare() {
         </header>
 
         {/* ── A: what is compared + the shared rules ── */}
-        <section className="dlx-card">
+        <section className={`dlx-card${folded.A ? " dlx-folded" : ""}`}>
           <div className="dlx-cardHead">
+            {foldBtn("A")}
             <span className="dlx-step">A</span>
-            <div>
+            <div className="dlx-foldTitle" onClick={() => toggleFold("A")}>
               <h2>{tr("What is being compared", "ما الذي تتم مقارنته")}</h2>
-              <p>{tr("Pick an imported Odoo month — the same month of our registers is read by itself.", "اختر شهر أودو المستورد — وتُقرأ سجلاتنا لنفس الشهر تلقائياً.")}</p>
+              <p>
+                {folded.A
+                  ? `${isAr ? monthLabelAr(period) : monthLabel(period)} · ${focusLabel || tr("All branches", "كل الفروع")} · ${openRows.length} ${tr("open difference(s)", "فرق مفتوح")}${locked ? ` · ${tr("approved", "معتمد")}` : ""}`
+                  : tr("Pick an imported Odoo month — the same month of our registers is read by itself.", "اختر شهر أودو المستورد — وتُقرأ سجلاتنا لنفس الشهر تلقائياً.")}
+              </p>
             </div>
             <div className="dlx-headRight">
               {handoff && (
@@ -1796,12 +1816,17 @@ export default function DisposalLogCompare() {
 
         {/* ── B: headline ── */}
         {!loading && (odooRows.length > 0 || mineRows.length > 0) && (
-          <section className="dlx-card">
+          <section className={`dlx-card${folded.B ? " dlx-folded" : ""}`}>
             <div className="dlx-cardHead">
+              {foldBtn("B")}
               <span className="dlx-step">B</span>
-              <div>
+              <div className="dlx-foldTitle" onClick={() => toggleFold("B")}>
                 <h2>{isAr ? monthLabelAr(period) : monthLabel(period)}{focusKey ? ` · ${focusLabel}` : ""} — {tr("headline", "النتيجة العامة")}</h2>
-                <p>{tr("The month verdict first; the day figures explain it.", "حكم الشهر أولاً، وأرقام الأيام تشرحه.")}</p>
+                <p>
+                  {folded.B
+                    ? `${tr("Month match", "مطابقة الشهر")} ${month.totals.product.matchRate}% · ${tr("open", "مفتوح")} ${openRows.length} · ${tr("qty differs", "فرق كمية")} ${t.qtyDiff} · ${tr("Odoo only", "أودو فقط")} ${t.odooOnly} · ${tr("ours only", "لدينا فقط")} ${t.returnsOnly}${t.byFam.length ? ` · ${t.byFam.map((f) => `${f.fam} ${signed(f.diff)}`).join(" · ")}` : ""}`
+                    : tr("The month verdict first; the day figures explain it.", "حكم الشهر أولاً، وأرقام الأيام تشرحه.")}
+                </p>
               </div>
             </div>
 
@@ -1847,10 +1872,11 @@ export default function DisposalLogCompare() {
         )}
 
         {/* ── C: the comparison itself ── */}
-        <section className="dlx-card">
+        <section className={`dlx-card${folded.C ? " dlx-folded" : ""}`}>
           <div className="dlx-cardHead">
+            {foldBtn("C")}
             <span className="dlx-step">C</span>
-            <div>
+            <div className="dlx-foldTitle" onClick={() => toggleFold("C")}>
               <h2>
                 {view === "month" ? tr("The whole month — per product, per branch", "الشهر كاملاً — لكل صنف ولكل فرع")
                   : view === "days" ? tr("Day by day, product by product", "يوماً بيوم، صنفاً بصنف")
@@ -1865,9 +1891,16 @@ export default function DisposalLogCompare() {
               </p>
             </div>
             <div className="dlx-headRight">
+              <button
+                className="dlx-btn dlx-soft"
+                onClick={() => setFolded(folded.A && folded.B ? {} : { A: true, B: true })}
+                title={tr("Fold the sections above so the table has the screen", "طي الأقسام العلوية ليأخذ الجدول الشاشة")}
+              >
+                {folded.A && folded.B ? `⤓ ${tr("Show all sections", "إظهار كل الأقسام")}` : `⤒ ${tr("Table only", "الجدول فقط")}`}
+              </button>
               <Segmented
                 value={view}
-                onChange={setView}
+                onChange={(v) => { setView(v); if (folded.C) toggleFold("C"); }}
                 options={[
                   { value: "month", label: `📆 ${tr("Whole month", "الشهر كاملاً")}` },
                   { value: "days", label: `📅 ${tr("Days", "الأيام")}` },

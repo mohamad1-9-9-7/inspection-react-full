@@ -372,6 +372,16 @@ export const DLX_CSS = `
 #root .dlx.dlx .dlx-cardHead p{margin:2px 0 0;font-size:calc(16px * var(--app-fs,1)) !important;font-weight:700;color:#64748b}
 #root .dlx.dlx .dlx-step{width:30px;height:30px;flex:0 0 auto;border-radius:10px;display:grid;place-items:center;
   background:linear-gradient(135deg,#0f766e,#14b8a6);color:#fff;font-weight:900;font-size:calc(18px * var(--app-fs,1)) !important}
+/* foldable sections: a folded card keeps only its head (with a one-line summary) */
+#root .dlx.dlx .dlx-card.dlx-folded > :not(.dlx-cardHead){display:none !important}
+#root .dlx.dlx .dlx-card.dlx-folded .dlx-cardHead{margin-bottom:0}
+#root .dlx.dlx .dlx-card.dlx-folded{padding-top:10px;padding-bottom:10px}
+#root .dlx.dlx .dlx-foldTitle{cursor:pointer;min-width:0}
+#root .dlx.dlx .dlx-card.dlx-folded .dlx-foldTitle p{color:#0f766e}
+#root .dlx.dlx .dlx-foldBtn{width:28px;height:28px;flex:0 0 auto;border-radius:8px;border:1px solid #cfdbe8;background:#f8fafc;
+  cursor:pointer;display:grid;place-items:center;color:#0f766e;font-weight:900;font-size:calc(15px * var(--app-fs,1)) !important}
+#root .dlx.dlx .dlx-foldBtn:hover{background:#ecfeff}
+@media print{#root .dlx.dlx .dlx-foldBtn{display:none}#root .dlx.dlx .dlx-card.dlx-folded > :not(.dlx-cardHead){display:block !important}}
 #root .dlx.dlx .dlx-headRight{margin-inline-start:auto;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 
 /* ── drop zone ── */
