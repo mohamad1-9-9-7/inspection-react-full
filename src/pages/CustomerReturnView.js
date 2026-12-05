@@ -376,6 +376,22 @@ export default function CustomerReturnView() {
     });
   }, [reports, filterFrom, filterTo, q]);
 
+  /* saved batches per day (a dot on days that were saved more than once) */
+  const batchesOf = useMemo(() => {
+    const m = {};
+    filteredReports.forEach((r) => { m[r.reportDate] = (r.records || []).length || 1; });
+    return m;
+  }, [filteredReports]);
+
+  /* the selected day's year and month always stand open */
+  useEffect(() => {
+    if (!selectedDate) return;
+    const y = selectedDate.slice(0, 4);
+    const ym = selectedDate.slice(0, 7);
+    setOpenYears((p) => (p[y] ? p : { ...p, [y]: true }));
+    setOpenMonths((p) => (p[ym] ? p : { ...p, [ym]: true }));
+  }, [selectedDate]);
+
   /* matches per day (for the tree badges while searching) */
   const matchCount = useMemo(() => {
     const m = {};
@@ -1026,8 +1042,19 @@ export default function CustomerReturnView() {
         ) : (
         <div style={treePanel}>
           <div style={treeToolbar}>
-            <span style={{ fontWeight: 800, color: "#334155", fontSize: 12 }}>📅 Date tree</span>
+            <span style={{ fontWeight: 900, color: "#0f172a", fontSize: 13 }}>
+              📅 Date tree <span style={{ color: "#64748b", fontWeight: 700 }}>({filteredReports.length})</span>
+            </span>
             <span style={{ display: "flex", gap: 6 }}>
+              <button
+                type="button"
+                style={treeToolBtn}
+                disabled={!filteredReports.length}
+                title="Open the newest day"
+                onClick={() => filteredReports[0] && setSelectedDate(filteredReports[0].reportDate)}
+              >
+                Latest
+              </button>
               <button
                 type="button"
                 style={treeToolBtn}
@@ -1035,7 +1062,7 @@ export default function CustomerReturnView() {
                 title={allTreeOpen ? "Collapse all years and months" : "Expand all years and months"}
                 onClick={() => (allTreeOpen ? collapseTreeNodes() : expandTreeNodes())}
               >
-                {allTreeOpen ? "Collapse all" : "Expand all"}
+                {allTreeOpen ? "⇤ Fold" : "⇥ Open"}
               </button>
               <button type="button" style={treeToolBtn} title="Hide the date tree" onClick={() => setTreeHidden(true)}>
                 &lt;
@@ -1043,54 +1070,60 @@ export default function CustomerReturnView() {
             </span>
           </div>
 
-          {hierarchy.map((y) => (
-            <div key={y.year} style={treeSection}>
-              <div style={treeYear} onClick={()=>setOpenYears(p=>({...p,[y.year]:!p[y.year]}))}>
-                <span>{openYears[y.year] ? "v" : ">"}</span>
-                <b style={{ marginInlineStart: 6 }}>{y.year}</b>
-              </div>
-              {openYears[y.year] && (
-                <div>
-                  {y.months.map((m) => {
-                    const ym = `${y.year}-${m.month}`;
-                    return (
-                      <div key={ym} style={{ marginInlineStart: 18 }}>
-                        <div style={treeMonth} onClick={()=>setOpenMonths(p=>({...p,[ym]:!p[ym]}))}>
-                          <span>{openMonths[ym] ? "v" : ">"}</span>
-                          <span style={{ marginInlineStart: 6 }}>{m.month}</span>
+          {hierarchy.length === 0 && <div style={{ color: "#64748b", fontSize: 12, padding: 8 }}>{q ? "No day matches the search." : "No reports."}</div>}
+          {hierarchy.map((y) => {
+            const yOpen = !!openYears[y.year];
+            const yLines = y.months.reduce((t, m) => t + m.days.reduce((u, d) => u + (matchCount[d] || 0), 0), 0);
+            const yDays = y.months.reduce((t, m) => t + m.days.length, 0);
+            return (
+              <div key={y.year} style={treeSection}>
+                <button type="button" style={treeYear(yOpen)} onClick={() => setOpenYears((p) => ({ ...p, [y.year]: !p[y.year] }))} aria-expanded={yOpen}>
+                  <span style={chev(yOpen)}>›</span>
+                  <b style={{ fontSize: 14 }}>{y.year}</b>
+                  <span style={treeMeta}>{yDays} d</span>
+                  <span style={countBadge(false, !!q)}>{yLines}</span>
+                </button>
+                {yOpen && (
+                  <div style={treeIndent}>
+                    {y.months.map((m) => {
+                      const ym = `${y.year}-${m.month}`;
+                      const mOpen = !!openMonths[ym];
+                      const mLines = m.days.reduce((t, d) => t + (matchCount[d] || 0), 0);
+                      const hasSel = selectedDate.startsWith(ym);
+                      return (
+                        <div key={ym}>
+                          <button type="button" style={treeMonth(mOpen, hasSel)} onClick={() => setOpenMonths((p) => ({ ...p, [ym]: !p[ym] }))} aria-expanded={mOpen}>
+                            <span style={chev(mOpen)}>›</span>
+                            <span style={{ fontWeight: 800 }}>{MONTH_NAMES[Number(m.month) - 1] || m.month}</span>
+                            <span style={treeMeta}>{m.days.length} d</span>
+                            <span style={countBadge(false, !!q)}>{mLines}</span>
+                          </button>
+                          {mOpen && (
+                            <div style={dayList}>
+                              {m.days.map((d) => {
+                                const on = selectedDate === d;
+                                const batches = batchesOf[d] || 1;
+                                return (
+                                  <button type="button" key={d} style={treeDay(on)} onClick={() => setSelectedDate(d)} title={`${d}${batches > 1 ? ` · ${batches} saved batches` : ""}`}>
+                                    <span style={dayNum(on)}>{d.slice(8, 10)}</span>
+                                    <span style={{ fontSize: 11, color: on ? "#0369a1" : "#64748b", fontWeight: 700, width: 30 }}>{weekdayShort(d)}</span>
+                                    {d === businessToday() && <span style={todayTag}>today</span>}
+                                    {batches > 1 && <span style={batchDot} title={`${batches} saved batches`}>{batches}×</span>}
+                                    <span style={{ flex: 1 }} />
+                                    <span style={countBadge(on, !!q)}>{matchCount[d] ?? 0}</span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
                         </div>
-                        {openMonths[ym] && (
-                          <div style={{ marginInlineStart: 18 }}>
-                            {m.days.map((d) => (
-                              <div
-                                key={d}
-                                style={{
-                                  padding: "5px 8px",
-                                  cursor: "pointer",
-                                  borderRadius: 8,
-                                  display: "flex",
-                                  justifyContent: "space-between",
-                                  alignItems: "center",
-                                  gap: 8,
-                                  background: selectedDate === d ? "#e0f2fe" : "transparent",
-                                  borderInlineStart: selectedDate === d ? "3px solid #0284c7" : "3px solid transparent",
-                                  fontWeight: selectedDate === d ? 800 : 500,
-                                }}
-                                onClick={()=>setSelectedDate(d)}
-                              >
-                                <span>{d}</span>
-                                <span style={dayBadge(selectedDate === d, !!q)}>{matchCount[d] ?? 0}</span>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          ))}
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
         )}
 
@@ -1248,6 +1281,22 @@ export default function CustomerReturnView() {
   );
 }
 
+/* ====== Date tree ====== */
+const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const weekdayShort = (iso) => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][new Date(`${iso}T00:00:00Z`).getUTCDay()] || "";
+const chev = (open) => ({ display: "inline-block", width: 12, fontWeight: 900, color: "#0284c7", transform: open ? "rotate(90deg)" : "none", transition: "transform .15s" });
+const treeMeta = { marginInlineStart: "auto", fontSize: 11, color: "#94a3b8", fontWeight: 700 };
+const treeBtnBase = { width: "100%", display: "flex", alignItems: "center", gap: 8, border: "none", cursor: "pointer", fontFamily: "inherit", textAlign: "start" };
+const treeYear = (open) => ({ ...treeBtnBase, padding: "8px 10px", borderRadius: 10, background: open ? "linear-gradient(135deg,#e0f2fe,#f0f9ff)" : "#f8fafc", color: "#0f172a", border: "1px solid " + (open ? "#bae6fd" : "#e2e8f0") });
+const treeMonth = (open, hasSel) => ({ ...treeBtnBase, padding: "6px 10px", borderRadius: 8, marginTop: 4, background: open ? "#f0f9ff" : "transparent", color: hasSel ? "#0369a1" : "#334155", fontSize: 13 });
+const treeIndent = { marginInlineStart: 10, paddingInlineStart: 8, borderInlineStart: "2px solid #e0f2fe", marginTop: 4 };
+const dayList = { display: "grid", gap: 2, margin: "2px 0 6px", paddingInlineStart: 14 };
+const treeDay = (on) => ({ ...treeBtnBase, padding: "4px 8px", borderRadius: 8, background: on ? "#0ea5e9" : "transparent", boxShadow: on ? "0 4px 12px rgba(14,165,233,.3)" : "none", color: on ? "#fff" : "#0f172a" });
+const dayNum = (on) => ({ width: 26, height: 22, display: "grid", placeItems: "center", borderRadius: 6, fontWeight: 900, fontSize: 12, background: on ? "rgba(255,255,255,.25)" : "#f1f5f9", color: on ? "#fff" : "#0f172a", fontVariantNumeric: "tabular-nums" });
+const countBadge = (on, searching) => ({ minWidth: 26, textAlign: "center", fontSize: 11, fontWeight: 800, borderRadius: 999, padding: "1px 7px", background: on ? "#fff" : searching ? "#fef9c3" : "#e2e8f0", color: on ? "#0369a1" : searching ? "#854d0e" : "#475569" });
+const todayTag = { fontSize: 10, fontWeight: 900, color: "#047857", background: "#d1fae5", borderRadius: 999, padding: "0 6px" };
+const batchDot = { fontSize: 10, fontWeight: 900, color: "#c2410c", background: "#ffedd5", borderRadius: 999, padding: "0 6px" };
+
 /* ====== Styles (view) ====== */
 const pageHead = { display: "flex", gap: 8, alignItems: "center", justifyContent: "space-between", marginBottom: 10, flexWrap: "wrap" };
 const filterBar = { display: "flex", gap: 10, alignItems: "center", marginBottom: 12, flexWrap: "wrap", background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: "8px 10px", boxShadow: "0 2px 8px rgba(15,23,42,.04)" };
@@ -1255,7 +1304,6 @@ const searchWrap = { display: "flex", alignItems: "center", gap: 8, flex: "1 1 3
 const searchInp = { border: "none", outline: "none", background: "transparent", flex: 1, padding: "6px 0", fontSize: 13, fontFamily: "inherit" };
 const filterLbl = { display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 700, color: "#334155" };
 const treePanel = { minWidth: 250, maxWidth: 280, background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 10, maxHeight: "calc(100vh - 180px)", overflow: "auto", position: "sticky", top: 8 };
-const dayBadge = (on, searching) => ({ minWidth: 24, textAlign: "center", fontSize: 11, fontWeight: 800, borderRadius: 999, padding: "1px 7px", background: on ? "#0284c7" : searching ? "#fef9c3" : "#f1f5f9", color: on ? "#fff" : searching ? "#854d0e" : "#475569" });
 const dayHead = { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 10, flexWrap: "wrap", background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: "8px 12px" };
 const refChip = { fontFamily: "ui-monospace, monospace", fontSize: 11, fontWeight: 800, color: "#334155", background: "#f1f5f9", border: "1px solid #cbd5e1", borderRadius: 999, padding: "2px 9px" };
 const pill = (bg, fg) => ({ fontSize: 12, fontWeight: 800, background: bg, color: fg, borderRadius: 999, padding: "2px 10px" });
@@ -1327,9 +1375,7 @@ const treeToolbar = { display: "flex", alignItems: "center", justifyContent: "sp
 const treeToolBtn = { border: "1px solid #cbd5e1", background: "#fff", color: "#334155", borderRadius: 9, padding: "3px 8px", fontSize: 11, fontWeight: 800, cursor: "pointer" };
 const treeRail = { minWidth: 46, width: 46, background: "#fff", borderRadius: 12, border: "1px solid #e5e7eb", padding: "12px 4px", cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", gap: 10, alignSelf: "flex-start" };
 const treeRailLabel = { writingMode: "vertical-rl", transform: "rotate(180deg)", fontSize: 12, fontWeight: 800, color: "#475569", letterSpacing: ".04em", whiteSpace: "nowrap" };
-const treeSection = { marginBottom: 8 };
-const treeYear = { display:"flex", alignItems:"center", gap:6, cursor:"pointer", padding:"6px 8px", background:"#f1f5f9", borderRadius:8 };
-const treeMonth = { display:"flex", alignItems:"center", gap:6, cursor:"pointer", padding:"4px 6px", background:"#f8fafc", borderRadius:8 };
+const treeSection = { marginBottom: 6 };
 
 const galleryBack = { position: "fixed", inset: 0, background: "rgba(15,23,42,.35)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 9999 };
 const galleryCard = { width: "min(1200px, 96vw)", maxHeight: "90vh", overflow: "auto", background: "#fff", color: "#111", borderRadius: 14, border: "1px solid #e5e7eb", padding: "14px 16px", boxShadow: "0 12px 32px rgba(0,0,0,.25)" };
