@@ -100,6 +100,7 @@ import { AuditView, BranchLetter, ReasonModal, useTr } from "./auditUi";
 import { isItemAllowed } from "../../../utils/sectionItems";
 import MonthlyReconciliation from "./MonthlyReconciliation";
 import ProductStory from "./ProductStory";
+import DayCompareModal from "./DayCompareModal";
 import CommentThread, { CorrectedMark, commentCount, commentsAsText } from "./CommentThread";
 
 /* ============================================================
@@ -1026,6 +1027,9 @@ export default function DisposalLogCompare() {
 
   /* A product's month story (opened from the Whole-month table): the day rows
      of that product, in the same unit family when units are split. */
+  /* the "which day is the difference on?" pop-up of one month line */
+  const [dayCompare, setDayCompare] = useState(null);
+
   const renderStory = (r) => {
     const rows = cmp.rows.filter((x) => x.codeKey === r.codeKey && (r.famKey === "*" || x.fams.includes(r.famKey)));
     if (!rows.length) return null;
@@ -1873,6 +1877,7 @@ export default function DisposalLogCompare() {
               onExclude={excludeProduct}
               onOpenDays={openDays}
               renderStory={renderStory}
+              onCompareDays={(row, by) => setDayCompare({ row, by })}
               locked={locked}
             />
           )}
@@ -2304,6 +2309,19 @@ export default function DisposalLogCompare() {
       {askProps && <ReasonModal key={ask.kind + (ask.key || ask.label || "")} {...askProps} onCancel={() => setAsk(null)} onConfirm={submitAsk} />}
 
       <BranchLetter letter={letter} onClose={() => setLetter(null)} />
+
+      {dayCompare && (
+        <DayCompareModal
+          row={dayCompare.row}
+          by={dayCompare.by}
+          period={period}
+          odooRows={odooFocus}
+          mineRows={mineFocus}
+          tolerance={tolerance}
+          onClose={() => setDayCompare(null)}
+          onOpenDay={(d) => { const r = dayCompare.row; setDayCompare(null); openDay(d, r.code || r.product); }}
+        />
+      )}
     </div>
   );
 }

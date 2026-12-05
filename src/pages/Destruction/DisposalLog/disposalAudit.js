@@ -18,7 +18,7 @@
 // Everything lives in the one `disposal_compare_config` row the page already
 // reads (beside exclusions, review notes, comments and corrected marks).
 
-import { DAY_STATUS, DISPOSAL_ACTIONS, SOURCES, normKey, productCodeKey, safeArr } from "./disposalLogOptions";
+import { DAY_STATUS, DISPOSAL_ACTIONS, SOURCES, branchKeyOf, normKey, num, productCodeKey, safeArr, unitFamily } from "./disposalLogOptions";
 
 /* ============================================================
    reasons
@@ -433,4 +433,103 @@ export function branchOpenItems(openRows, branch) {
   return safeArr(openRows)
     .filter((r) => safeArr(r.branches).includes(branch))
     .sort((a, b) => String(a.date).localeCompare(String(b.date)));
+}
+
+/* ============================================================
+   day-by-day breakdown of one month line (the "compare days" pop-up)
+   ============================================================ */
+/** Every day of `period` ("YYYY-MM") for one Whole-month line: what Odoo
+ *  posted and what we recorded that day, the day difference, the running
+ *  balance, and — for a day that disagrees — the nearby day (±`pairWindow`)
+ *  that cancels it out, which makes it a timing gap rather than a loss.
+ *
+ *  `row` is a month row: { codeKey, famKey, bKey? } — a "By product" row has
+ *  no bKey (every branch), a "Branch × product" row filters to its branch.
+ *  The entries are the same flattened lines the month was built from, so the
+ *  pop-up always adds up to the row that opened it. */
+export function productDays(odooRows, mineRows, row, opts = {}) {
+  const { period = "", tolerance = 0.005, pairWindow = 3 } = opts;
+  const eps = Math.max(Number(tolerance) || 0, 0.0005);
+  const zero = (n) => Math.abs(n) <= eps;
+  const keyOf = (e) => productCodeKey(e.code, e.product) || normKey(e.product) || "?";
+  const hits = (e) =>
+    keyOf(e) === row.codeKey &&
+    (!row.famKey || row.famKey === "*" || unitFamily(e.uom) === row.famKey) &&
+    (row.bKey === undefined || (branchKeyOf(e.branch) || "") === row.bKey);
+
+  const byDay = new Map();
+  const dayOf = (d) => {
+    let g = byDay.get(d);
+    if (!g) { g = { date: d, odoo: 0, mine: 0, odooLines: [], mineLines: [] }; byDay.set(d, g); }
+    return g;
+  };
+  for (const e of safeArr(odooRows)) {
+    if (!hits(e)) continue;
+    const d = String(e.date || "").slice(0, 10);
+    if (!d) continue;
+    const g = dayOf(d);
+    g.odoo += num(e.qty);
+    g.odooLines.push(e);
+  }
+  for (const e of safeArr(mineRows)) {
+    if (!hits(e)) continue;
+    const d = String(e.date || "").slice(0, 10);
+    if (!d) continue;
+    const g = dayOf(d);
+    g.mine += num(e.qty);
+    g.mineLines.push(e);
+  }
+
+  /* the calendar: every day of the month, plus any active day outside it */
+  const dates = new Set(byDay.keys());
+  const m = /^(\d{4})-(\d{2})$/.exec(period);
+  if (m) {
+    const last = new Date(Date.UTC(Number(m[1]), Number(m[2]), 0)).getUTCDate();
+    for (let i = 1; i <= last; i++) dates.add(`${period}-${String(i).padStart(2, "0")}`);
+  }
+
+  let balance = 0;
+  const days = [...dates].sort().map((date) => {
+    const g = byDay.get(date) || { date, odoo: 0, mine: 0, odooLines: [], mineLines: [] };
+    const diff = g.mine - g.odoo;
+    balance += diff;
+    const hasO = g.odooLines.length > 0;
+    const hasM = g.mineLines.length > 0;
+    let status = null; // null = nothing that day
+    if (hasO && !hasM) status = DAY_STATUS.ODOO_ONLY;
+    else if (!hasO && hasM) status = DAY_STATUS.RETURNS_ONLY;
+    else if (hasO && hasM) status = zero(diff) ? DAY_STATUS.MATCH : DAY_STATUS.QTY_DIFF;
+    return { ...g, diff, balance, status, active: hasO || hasM, inMonth: !m || date.startsWith(period), pairedWith: "" };
+  });
+
+  /* timing pairs: a day short by X next to a day over by X */
+  const t = (d) => Date.parse(`${d}T00:00:00Z`);
+  const open = days.filter((d) => d.active && !zero(d.diff));
+  const used = new Set();
+  for (const a of open) {
+    if (used.has(a.date)) continue;
+    const b = open
+      .filter((x) => x !== a && !used.has(x.date) && zero(x.diff + a.diff) && Math.abs(t(x.date) - t(a.date)) <= pairWindow * 86400000)
+      .sort((x, y) => Math.abs(t(x.date) - t(a.date)) - Math.abs(t(y.date) - t(a.date)))[0];
+    if (b) {
+      a.pairedWith = b.date;
+      b.pairedWith = a.date;
+      used.add(a.date);
+      used.add(b.date);
+    }
+  }
+
+  const totals = days.reduce((s, d) => ({ odoo: s.odoo + d.odoo, mine: s.mine + d.mine }), { odoo: 0, mine: 0 });
+  totals.diff = totals.mine - totals.odoo;
+  const diffDays = days.filter((d) => d.active && !zero(d.diff));
+  return {
+    days,
+    totals,
+    eps,
+    activeDays: days.filter((d) => d.active).length,
+    diffDays,
+    /* the days the month's difference really sits on (timing pairs cancel) */
+    realDiffDays: diffDays.filter((d) => !d.pairedWith),
+    timingDays: diffDays.filter((d) => d.pairedWith),
+  };
 }

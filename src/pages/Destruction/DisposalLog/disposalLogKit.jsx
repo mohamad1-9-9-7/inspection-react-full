@@ -568,6 +568,58 @@ export const DLX_CSS = `
 #root .dlx.dlx .dlx-modal textarea{border:1px solid #cfdbe8;border-radius:10px;padding:8px 10px;font-family:inherit;
   font-size:calc(16px * var(--app-fs,1)) !important;font-weight:700;color:#0f172a}
 #root .dlx.dlx .dlx-modal{max-height:92vh;overflow:auto}
+/* ── "which day is the difference on?" pop-up ── */
+#root .dlx.dlx .dlx-modal.dlx-dayModal{width:min(1180px,100%);display:grid;gap:10px}
+#root .dlx.dlx .dlx-dayHead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+#root .dlx.dlx .dlx-dayHead .dlx-muted{font-size:calc(15px * var(--app-fs,1)) !important;font-weight:800}
+#root .dlx.dlx .dlx-dayPills{display:flex;gap:6px;flex-wrap:wrap}
+#root .dlx.dlx .dlx-dayWhere{background:#f0f9ff;border:1px solid #bae6fd;border-radius:12px;padding:8px 12px}
+#root .dlx.dlx .dlx-dayWhere p{color:#0c4a6e}
+#root .dlx.dlx .dlx-dayChips{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+#root .dlx.dlx .dlx-dayChip{border:1px solid #cbd5e1;background:#fff;border-radius:999px;padding:3px 10px;cursor:pointer;
+  font-family:inherit;font-size:calc(14px * var(--app-fs,1)) !important;font-weight:800;color:#334155}
+#root .dlx.dlx .dlx-dayChip b{font-size:calc(14px * var(--app-fs,1)) !important}
+#root .dlx.dlx .dlx-dayChip.neg b{color:#b91c1c}
+#root .dlx.dlx .dlx-dayChip.pos b{color:#1d4ed8}
+#root .dlx.dlx .dlx-dayChip.on{border-color:#0e7490;box-shadow:0 0 0 2px #67e8f9}
+#root .dlx.dlx .dlx-cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+#root .dlx.dlx .dlx-calWd{text-align:center;font-size:calc(12px * var(--app-fs,1)) !important;font-weight:900;color:#64748b;text-transform:uppercase}
+#root .dlx.dlx .dlx-calDay{min-height:62px;border-radius:10px;border:1px solid #e2e8f0;background:#f8fafc;padding:4px 6px;
+  display:flex;flex-direction:column;align-items:flex-start;gap:1px;cursor:pointer;font-family:inherit;text-align:start}
+#root .dlx.dlx .dlx-calDay:disabled{cursor:default;opacity:.55}
+#root .dlx.dlx .dlx-calDay .n{font-size:calc(13px * var(--app-fs,1)) !important;font-weight:900;color:#334155}
+#root .dlx.dlx .dlx-calDay .q{font-size:calc(12px * var(--app-fs,1)) !important;font-weight:700;color:#475569}
+#root .dlx.dlx .dlx-calDay .d{font-size:calc(14px * var(--app-fs,1)) !important;font-weight:900}
+#root .dlx.dlx .dlx-calDay.ok{background:#ecfdf5;border-color:#a7f3d0}
+#root .dlx.dlx .dlx-calDay.ok .d{color:#047857}
+#root .dlx.dlx .dlx-calDay.qty{background:#fffbeb;border-color:#fcd34d}
+#root .dlx.dlx .dlx-calDay.qty .d{color:#b45309}
+#root .dlx.dlx .dlx-calDay.odoo{background:#fef2f2;border-color:#fca5a5}
+#root .dlx.dlx .dlx-calDay.odoo .d{color:#b91c1c}
+#root .dlx.dlx .dlx-calDay.mine{background:#eff6ff;border-color:#93c5fd}
+#root .dlx.dlx .dlx-calDay.mine .d{color:#1d4ed8}
+#root .dlx.dlx .dlx-calDay.pair{border-style:dashed;border-color:#8b5cf6}
+#root .dlx.dlx .dlx-calDay.on{box-shadow:0 0 0 3px #0e7490}
+#root .dlx.dlx .dlx-calLegend{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+#root .dlx.dlx .dlx-calLegend span{display:inline-flex;gap:5px;align-items:center;font-size:calc(13px * var(--app-fs,1)) !important;font-weight:800;color:#475569}
+#root .dlx.dlx .dlx-calLegend i{width:14px;height:14px;border-radius:4px;border:1px solid #cbd5e1;display:inline-block}
+#root .dlx.dlx .dlx-calLegend i.ok{background:#ecfdf5;border-color:#a7f3d0}
+#root .dlx.dlx .dlx-calLegend i.qty{background:#fffbeb;border-color:#fcd34d}
+#root .dlx.dlx .dlx-calLegend i.odoo{background:#fef2f2;border-color:#fca5a5}
+#root .dlx.dlx .dlx-calLegend i.mine{background:#eff6ff;border-color:#93c5fd}
+#root .dlx.dlx .dlx-calLegend i.pair{border:2px dashed #8b5cf6}
+#root .dlx.dlx .dlx-dayGrid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:12px;align-items:start}
+@media (max-width:860px){#root .dlx.dlx .dlx-dayGrid{grid-template-columns:1fr}}
+#root .dlx.dlx .dlx-dayBar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+#root .dlx.dlx .dlx-dayScroll{max-height:340px;overflow:auto}
+#root .dlx.dlx tr.dlx-dayRowOn td{background:#cffafe}
+#root .dlx.dlx .dlx-dayDetail{border:1px solid #e2e8f0;border-radius:12px;padding:10px 12px;background:#fff}
+#root .dlx.dlx .dlx-dayDetail h5{margin:8px 0 4px;font-size:calc(15px * var(--app-fs,1)) !important;font-weight:900;color:#0f172a}
+#root .dlx.dlx .dlx-dayLines{margin:0;padding-inline-start:18px;display:grid;gap:3px}
+#root .dlx.dlx .dlx-dayLines li{font-size:calc(14px * var(--app-fs,1)) !important;font-weight:700;color:#334155}
+#root .dlx.dlx .dlx-dayLines li *{font-size:calc(14px * var(--app-fs,1)) !important}
+#root .dlx.dlx .dlx-dayNote{background:#f5f3ff;border:1px solid #ddd6fe;border-radius:10px;padding:6px 10px;color:#5b21b6 !important}
+
 #root .dlx.dlx .dlx-btn:disabled{opacity:.5;cursor:not-allowed}
 #root .dlx.dlx .dlx-rules{margin-top:10px;border:1px dashed #cbd5e1;border-radius:12px;padding:8px 12px;background:#f8fafc}
 #root .dlx.dlx .dlx-rulesHead{display:flex;gap:10px;align-items:center;flex-wrap:wrap}

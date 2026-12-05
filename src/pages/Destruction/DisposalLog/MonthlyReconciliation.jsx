@@ -88,6 +88,8 @@ export default function MonthlyReconciliation({
   onToggleCorrected,
   /* (row) → the product's month story, shown inside a "By product" line. */
   renderStory,
+  /* (row, by) → open the "which day is the difference on?" pop-up. */
+  onCompareDays,
   /* An approved month: marks and exclusions are read-only. */
   locked = false,
 }) {
@@ -570,6 +572,15 @@ export default function MonthlyReconciliation({
                       </td>
                       {statusCell(r)}
                       <td style={{ whiteSpace: "nowrap" }}>
+                        {onCompareDays && (
+                          <button
+                            className="dlx-iconBtn"
+                            title={tr("Which day is the difference on? — compare day by day", "بأي يوم الفرق؟ — مقارنة يوماً بيوم")}
+                            onClick={() => onCompareDays(r, by)}
+                          >
+                            🔍
+                          </button>
+                        )}
                         {correctBtn(r, label)}
                         {reviewBtn(r, label)}
                         <button

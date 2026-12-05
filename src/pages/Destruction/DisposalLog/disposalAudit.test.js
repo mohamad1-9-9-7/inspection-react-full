@@ -91,3 +91,25 @@ test("late action change keeps the report date; food trucks map by name", () => 
   expect(resolveOdooBranch("Mushrif Park Food truck 1")).toBe("FTR 1");
   expect(resolveOdooBranch("[010] Abu Dhabi Butchery POS10")).toBe("POS 10");
 });
+
+test("productDays: finds the real difference day and pairs timing gaps", () => {
+  const { productDays } = require("./disposalAudit");
+  const o = [
+    { date: "2026-11-03", branch: "POS 47", code: "97101", product: "Fattoush", uom: "PLATE", qty: 10 },
+    { date: "2026-11-10", branch: "POS 47", code: "97101", product: "Fattoush", uom: "PLATE", qty: 6 },
+    { date: "2026-11-20", branch: "POS 47", code: "97101", product: "Fattoush", uom: "PLATE", qty: 8 },
+    { date: "2026-11-20", branch: "POS 47", code: "11111", product: "Other", uom: "PLATE", qty: 99 },
+  ];
+  const m = [
+    { date: "2026-11-03", branch: "POS 47", code: "97101", product: "Fattoush", uom: "PCS", qty: 10 },
+    { date: "2026-11-11", branch: "POS 47", code: "97101", product: "Fattoush", uom: "PCS", qty: 6 },
+    { date: "2026-11-20", branch: "POS 47", code: "97101", product: "Fattoush", uom: "PCS", qty: 2 },
+  ];
+  const r = productDays(o, m, { codeKey: "97101", famKey: "COUNT" }, { period: "2026-11" });
+  expect(r.days.length).toBe(30);
+  expect(r.totals).toMatchObject({ odoo: 24, mine: 18, diff: -6 });
+  expect(r.realDiffDays.map((d) => d.date)).toEqual(["2026-11-20"]);
+  expect(r.timingDays.map((d) => d.pairedWith).sort()).toEqual(["2026-11-10", "2026-11-11"]);
+  /* another branch's line is not counted on a branch row */
+  expect(productDays(o, m, { codeKey: "97101", famKey: "COUNT", bKey: "POS11" }, { period: "2026-11" }).activeDays).toBe(0);
+});
