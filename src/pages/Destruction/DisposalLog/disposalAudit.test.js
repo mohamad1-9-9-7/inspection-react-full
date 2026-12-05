@@ -151,3 +151,31 @@ test("alignByReference: remark voucher no. pairs the same product across days", 
   expect(r.rows[0]).toMatchObject({ date: "2026-11-18", refMatch: "WKC/INT/00711", refFromDate: "2026-11-16", dateFrom: "ref" });
   expect(r.rows[1].date).toBe("2026-11-16");
 });
+
+test("alignByReference: warehouses, branch fill/clash, reported misses", () => {
+  const { alignByReference, refTokensOf } = require("./disposalLogOptions");
+  expect(refTokensOf("RED BULL 250 ML")).toEqual([]); // 3-digit sizes never read as vouchers
+  expect(refTokensOf("see WKC/INT/00711")).toEqual([{ no: "711", full: "WKC/INT/00711", strong: true }]);
+  const o = [
+    { date: "2026-11-18", branch: "W K C", code: "97101", product: "Fattoush", reference: "WKC/INT/00711", qty: 3 },
+    { date: "2026-11-02", branch: "QCS", code: "97101", product: "Fattoush", reference: "QCS/INT/00711", qty: 1 },
+    { date: "2026-11-05", branch: "POS 10", code: "50001", product: "Lamb", reference: "POS10/INT/00800", qty: 2 },
+    { date: "2026-11-06", branch: "W K C", code: "97104", product: "Mutabal", reference: "WKC/INT/00900", qty: 1 },
+  ];
+  const m = [
+    { date: "2026-11-16", branch: "", customer: "UNION COOP", code: "97101", product: "Fattoush", remarks: "00711" },   // nearest day -> WKC, branch filled
+    { date: "2026-11-01", branch: "QCS", code: "97101", product: "Fattoush", remarks: "00711" },                         // same branch wins -> QCS
+    { date: "2026-11-04", branch: "POS 11", code: "50001", product: "Lamb", transferNo: "00800" },                       // other branch -> clash
+    { date: "2026-11-06", branch: "", code: "97101", product: "Fattoush", remarks: "00900" },                            // voucher of Mutabal
+    { date: "2026-11-07", branch: "", code: "97101", product: "Fattoush", remarks: "00999" },                            // not in file
+    { date: "2026-11-07", branch: "", code: "97101", product: "Fattoush", remarks: "batch 4521" },                       // weak number, not reported
+  ];
+  const r = alignByReference(o, m);
+  expect(r.rows[0]).toMatchObject({ date: "2026-11-18", branch: "W K C", refBranchFilled: true, refMatch: "WKC/INT/00711" });
+  expect(r.rows[1]).toMatchObject({ date: "2026-11-02", refMatch: "QCS/INT/00711" });
+  expect(r.rows[2]).toMatchObject({ refBranchClash: "POS 10", branch: "POS 11" });
+  expect(r.issues.wrongProduct.map((x) => x.no)).toEqual(["900"]);
+  expect(r.issues.notFound.map((x) => x.no)).toEqual(["999"]);
+  expect(r.issues.branchClash.length).toBe(1);
+  expect(r).toMatchObject({ paired: 3, branchFilled: 1 });
+});

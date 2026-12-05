@@ -514,11 +514,39 @@ export default function DisposalLogCompare() {
   );
 
   /* Lines that name an Odoo voucher no. (remarks / transfer no.) sit on that
-     voucher's day, see alignByReference. */
+     voucher's day, see alignByReference. The pairing reads the whole loaded
+     window (the month + 60 days before it), so a return written late last
+     month for a voucher posted this month is pulled in; only then is the
+     month cut. */
   const refAlign = useMemo(() => {
-    const raw = SOURCES.filter((k) => sources.includes(k)).flatMap((k) => bySource[k] || []);
-    return matchByRef ? alignByReference(odooRows, raw) : { rows: raw, paired: 0, moved: 0 };
-  }, [bySource, sources, matchByRef, odooRows]);
+    const picked = SOURCES.filter((k) => sources.includes(k));
+    const inMonth = picked.flatMap((k) => bySource[k] || []);
+    const none = { wrongProduct: [], branchClash: [], notFound: [] };
+    if (!matchByRef || !period) return { rows: inMonth, paired: 0, moved: 0, branchFilled: 0, pulledIn: 0, issues: none };
+    const wide = {
+      branch: () => flattenReturnsRecords(returns, { actions, changeIndex: changeIndex.branch, useChangeDates, maxChangeLag }),
+      customer: () => flattenCustomerReturns(customerReturns, { actions, changeIndex: changeIndex.customer, useChangeDates, maxChangeLag }),
+      condemnation: () => flattenDestructionRecords(condemnations, {}),
+    };
+    const all = picked.flatMap((k) => wide[k]());
+    const res = alignByReference(odooRows, all);
+    const keep = (r) => monthKeyOf(r.date) === period;
+    const rows = res.rows.filter(keep);
+    const inPeriod = (it) => keep(it.line);
+    return {
+      ...res,
+      rows,
+      pulledIn: rows.filter((r) => r.refFromDate && monthKeyOf(r.refFromDate) !== period).length,
+      paired: rows.filter((r) => r.refMatch).length,
+      moved: rows.filter((r) => r.refFromDate).length,
+      branchFilled: rows.filter((r) => r.refBranchFilled).length,
+      issues: {
+        wrongProduct: res.issues.wrongProduct.filter(inPeriod),
+        branchClash: res.issues.branchClash.filter(inPeriod),
+        notFound: res.issues.notFound.filter(inPeriod),
+      },
+    };
+  }, [bySource, sources, matchByRef, odooRows, period, returns, customerReturns, condemnations, actions, changeIndex, useChangeDates, maxChangeLag]);
   const mineRows = refAlign.rows;
 
   /* ── branch focus — مطابقة الفرع ──
@@ -1272,9 +1300,46 @@ export default function DisposalLogCompare() {
       });
     }
 
+    /* Voucher numbers written on our lines that do not fit the Odoo file. */
+    const ri = refAlign.issues;
+    const lineTxt = (l) => `${formatDMY(l.refFromDate || l.date)} ${l.code || ""} ${l.product || ""} (${l.customer || l.branch || "—"})`;
+    if (ri.wrongProduct.length) {
+      out.push({
+        weight: ri.wrongProduct.length * 9,
+        tone: "red",
+        title: tr(`${ri.wrongProduct.length} line(s) name a voucher that Odoo posted for another product`, `${ri.wrongProduct.length} سطر يذكر سنداً رحّله أودو لصنف آخر`),
+        detail: ri.wrongProduct.slice(0, 8).map((x) => `${lineTxt(x.line)} → ${x.no} = ${x.products.join(" / ")}`).join(" · ") + tr(
+          ". Either the remark carries the wrong voucher, or Odoo posted the destruction under the wrong item code.",
+          ". إما أن رقم السند بالملاحظات خطأ، أو أن أودو رحّل الإعدام بكود صنف خطأ."
+        ),
+      });
+    }
+    if (ri.branchClash.length) {
+      out.push({
+        weight: ri.branchClash.length * 7,
+        tone: "amber",
+        title: tr(`${ri.branchClash.length} line(s) paired to a voucher of another branch`, `${ri.branchClash.length} سطر طوبق مع سند لفرع آخر`),
+        detail: ri.branchClash.slice(0, 8).map((x) => `${lineTxt(x.line)} → ${x.odoo.reference} @ ${x.odoo.branch}`).join(" · ") + tr(
+          ". Same product and voucher, different site — check which branch the stock left from.",
+          ". نفس الصنف والسند لكن فرع مختلف — تحقق من أي فرع خرج المخزون."
+        ),
+      });
+    }
+    if (ri.notFound.length) {
+      out.push({
+        weight: ri.notFound.length * 3,
+        tone: "slate",
+        title: tr(`${ri.notFound.length} voucher no. written on our lines are not in this Odoo file`, `${ri.notFound.length} رقم سند مكتوب بأسطرنا غير موجود بملف أودو`),
+        detail: ri.notFound.slice(0, 8).map((x) => `${lineTxt(x.line)} → ${x.no}`).join(" · ") + tr(
+          ". Posted in another month, not posted yet, or mistyped.",
+          ". مرحّل بشهر آخر، أو لم يُرحّل بعد، أو مكتوب خطأ."
+        ),
+      });
+    }
+
     return out.sort((a, b) => b.weight - a.weight);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cmp, openRows, carried, today, lang]);
+  }, [cmp, openRows, carried, today, lang, refAlign]);
 
   /* ── export ──
      The whole month, never just the filtered screen, and enough context to
@@ -1696,7 +1761,22 @@ export default function DisposalLogCompare() {
                     title={tr("00711 in our remarks = Odoo reference …/00711 of the same product: our line moves onto the Odoo day", "00711 بملاحظاتنا = مرجع أودو …/00711 لنفس الصنف: سطرنا ينتقل ليوم أودو")}
                   />
                   {matchByRef && refAlign.paired > 0 && (
-                    <Pill tone="teal">🔗 {refAlign.paired} {tr("line(s) paired by voucher no.", "سطر مطابق برقم السند")}{refAlign.moved ? ` · ${refAlign.moved} ${tr("moved to the Odoo day", "نُقل ليوم أودو")}` : ""}</Pill>
+                    <Pill tone="teal">🔗 {refAlign.paired} {tr("line(s) paired by voucher no.", "سطر مطابق برقم السند")}{refAlign.moved ? ` · ${refAlign.moved} ${tr("moved to the Odoo day", "نُقل ليوم أودو")}` : ""}{refAlign.pulledIn ? ` · ${refAlign.pulledIn} ${tr("from last month", "من الشهر السابق")}` : ""}{refAlign.branchFilled ? ` · ${refAlign.branchFilled} ${tr("took the voucher's branch", "أخذ فرع السند")}` : ""}</Pill>
+                  )}
+                  {matchByRef && refAlign.issues.wrongProduct.length > 0 && (
+                    <Pill tone="red" title={refAlign.issues.wrongProduct.slice(0, 12).map((x) => `${x.line.code} ${x.line.product} — ${x.no} = ${x.products.join(", ")}`).join("\n")}>
+                      ⚠ {refAlign.issues.wrongProduct.length} {tr("voucher no. under another product", "رقم سند لصنف آخر")}
+                    </Pill>
+                  )}
+                  {matchByRef && refAlign.issues.branchClash.length > 0 && (
+                    <Pill tone="amber" title={refAlign.issues.branchClash.slice(0, 12).map((x) => `${x.line.code} ${x.line.branch} ≠ ${x.odoo.branch} (${x.odoo.reference})`).join("\n")}>
+                      ⚠ {refAlign.issues.branchClash.length} {tr("voucher of another branch", "سند لفرع آخر")}
+                    </Pill>
+                  )}
+                  {matchByRef && refAlign.issues.notFound.length > 0 && (
+                    <Pill tone="slate" title={refAlign.issues.notFound.slice(0, 12).map((x) => `${x.line.code} ${x.line.product} — ${x.no}`).join("\n")}>
+                      ? {refAlign.issues.notFound.length} {tr("voucher no. not in this Odoo file", "رقم سند غير موجود بملف أودو")}
+                    </Pill>
                   )}
                 </div>
               </fieldset>

@@ -1325,50 +1325,120 @@ export function buildMonthlyComparison(odooRows, mineRows, opts = {}) {
    ============================================================
    The branch / customer writes the Odoo voucher number in the remarks or the
    transfer no. ("00711" <-> Odoo "WKC/INT/00711"). That pairs the two lines
-   whatever day each side wrote, so our line is moved onto the Odoo day and
-   the days line up. Only pairs within the SAME product: a remark number that
-   happens to equal some other voucher can never pull a line across. */
+   whatever day each side wrote.
 
-/** The voucher numbers written in a remark / transfer no. ("00711" -> "711").
- *  Dates are removed first so 16/11/2026 never reads as a voucher. */
+   The rules, in order:
+   • a voucher pairs only lines of the SAME product (code, else name);
+   • a full reference written out ("WKC/INT/00711") must match exactly; a bare
+     number ("00711") may exist in two warehouses (WKC/INT/00711 and
+     QCS/INT/00711) — then the one of our line's branch wins, else the
+     nearest day;
+   • our line moves onto the voucher's day; a line with no branch (customer
+     returns) takes the voucher's branch; a line whose branch differs from
+     the voucher's keeps its own and is reported;
+   • a voucher number that exists in Odoo under ANOTHER product, or a
+     zero-padded / full reference that is not in the file at all, is reported
+     — never paired. */
+
+const REF_FULL = /[A-Z]{2,6}\/[A-Z]{2,6}\/\d{2,7}/gi;
+const normRef = (r) => String(r ?? "").toUpperCase().replace(/\s+/g, "");
+
+/** The voucher references written in a remark / transfer no.
+ *  [{ no: "711", full: "WKC/INT/00711" | "", strong: bool }]
+ *  strong = written as a full reference or zero-padded (clearly a voucher).
+ *  Dates are removed first so 16/11/2026 never reads as a voucher; bare
+ *  numbers need 4+ digits (3-digit ones are too often a size or a count). */
+export function refTokensOf(text) {
+  let s = String(text ?? "");
+  const out = [];
+  for (const m of s.match(REF_FULL) || []) {
+    const no = String(Number(m.match(/(\d+)$/)[1]));
+    out.push({ no, full: normRef(m), strong: true });
+  }
+  s = s.replace(REF_FULL, " ").replace(/\d{1,4}[/.-]\d{1,2}[/.-]\d{1,4}/g, " ");
+  for (const m of s.match(/\d{4,7}/g) || []) {
+    out.push({ no: String(Number(m)), full: "", strong: m.startsWith("0") });
+  }
+  const seen = new Set();
+  return out.filter((t) => (seen.has(t.no + t.full) ? false : seen.add(t.no + t.full)));
+}
+
+/** Just the numbers ("00711" -> "711"); kept for callers that only need them. */
 export function refNumbersOf(text) {
-  const s = String(text ?? "").replace(/\d{1,4}[/.-]\d{1,2}[/.-]\d{1,4}/g, " ");
-  return (s.match(/\d{3,7}/g) || []).map((n) => String(Number(n)));
+  return refTokensOf(text).map((t) => t.no);
 }
 
 /** The trailing number of an Odoo reference ("WKC/INT/00711" -> "711"). */
 export function odooRefNo(ref) {
-  const m = String(ref ?? "").match(/(\d{3,7})\s*$/);
+  const m = String(ref ?? "").match(/(\d{2,7})\s*$/);
   return m ? String(Number(m[1])) : "";
 }
 
-/** Move each line of ours that names an Odoo voucher of the same product
- *  onto that voucher's day. Returns { rows, paired, moved }. */
+/** Pair our lines to Odoo vouchers named in their remarks / transfer no.
+ *  Returns { rows, paired, moved, branchFilled, issues:{ wrongProduct,
+ *  branchClash, notFound } } — issue items carry the line and the voucher. */
 export function alignByReference(odooRows, mineRows) {
   const keyOf = (e) => productCodeKey(e.code, e.product) || normKey(e.product) || "";
-  const idx = new Map();
+  const dayMs = (d) => Date.parse(`${d}T00:00:00Z`) || 0;
+  const idx = new Map(); // number -> odoo entries
   for (const o of safeArr(odooRows)) {
     const no = odooRefNo(o.reference);
-    const k = keyOf(o);
-    if (!no || !k || !o.date) continue;
-    const key = `${k}|${no}`;
-    if (!idx.has(key)) idx.set(key, o);
+    if (!no || !o.date) continue;
+    if (!idx.has(no)) idx.set(no, []);
+    idx.get(no).push(o);
   }
+  const issues = { wrongProduct: [], branchClash: [], notFound: [] };
   let paired = 0;
   let moved = 0;
-  if (!idx.size) return { rows: safeArr(mineRows), paired, moved };
+  let branchFilled = 0;
+  if (!idx.size) return { rows: safeArr(mineRows), paired, moved, branchFilled, issues };
+
   const rows = safeArr(mineRows).map((e) => {
+    const tokens = [...refTokensOf(e.transferNo), ...refTokensOf(e.remarks)];
+    if (!tokens.length) return e;
     const k = keyOf(e);
-    if (!k) return e;
-    for (const no of [...refNumbersOf(e.transferNo), ...refNumbersOf(e.remarks)]) {
-      const o = idx.get(`${k}|${no}`);
-      if (!o) continue;
+    const myBranch = branchKeyOf(e.branch) || "";
+    const misses = [];
+    for (const t of tokens) {
+      let cands = idx.get(t.no) || [];
+      if (t.full) cands = cands.filter((o) => normRef(o.reference) === t.full);
+      if (!cands.length) { if (t.strong) misses.push({ kind: "notFound", t }); continue; }
+      const same = k ? cands.filter((o) => keyOf(o) === k) : [];
+      if (!same.length) { misses.push({ kind: "wrongProduct", t, cands }); continue; }
+      const o = [...same].sort((a, b) =>
+        (myBranch && (branchKeyOf(b.branch) === myBranch) - (branchKeyOf(a.branch) === myBranch)) ||
+        Math.abs(dayMs(a.date) - dayMs(e.date)) - Math.abs(dayMs(b.date) - dayMs(e.date))
+      )[0];
+
       paired += 1;
-      if (o.date === e.date) return { ...e, refMatch: o.reference };
-      moved += 1;
-      return { ...e, refMatch: o.reference, refFromDate: e.date, date: o.date, dateFrom: "ref" };
+      const out = { ...e, refMatch: o.reference };
+      if (o.date !== e.date) {
+        moved += 1;
+        Object.assign(out, { refFromDate: e.date, date: o.date, dateFrom: "ref" });
+      }
+      const oBranch = branchKeyOf(o.branch) || "";
+      if (!myBranch && o.branch) {
+        branchFilled += 1;
+        Object.assign(out, { branch: o.branch, refBranchFilled: true });
+      } else if (myBranch && oBranch && myBranch !== oBranch) {
+        out.refBranchClash = o.branch;
+        issues.branchClash.push({ line: out, odoo: o });
+      }
+      return out;
+    }
+    /* nothing paired: report what the remark named, once per line */
+    const wp = misses.find((m) => m.kind === "wrongProduct");
+    if (wp) {
+      issues.wrongProduct.push({
+        line: e,
+        no: wp.t.full || wp.t.no,
+        refs: [...new Set(wp.cands.map((o) => o.reference))],
+        products: [...new Set(wp.cands.map((o) => `${o.code ? o.code + " " : ""}${o.product || ""}`.trim()))],
+      });
+    } else if (misses.length) {
+      issues.notFound.push({ line: e, no: misses[0].t.full || misses[0].t.no });
     }
     return e;
   });
-  return { rows, paired, moved };
+  return { rows, paired, moved, branchFilled, issues };
 }
