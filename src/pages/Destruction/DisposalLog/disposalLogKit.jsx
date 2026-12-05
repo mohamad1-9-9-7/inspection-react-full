@@ -560,6 +560,27 @@ export const DLX_CSS = `
 #root .dlx.dlx .dlx-modal p{margin:0;font-size:calc(16px * var(--app-fs,1)) !important;font-weight:700;color:#475569;line-height:1.7}
 #root .dlx.dlx .dlx-modalBtns{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
 
+/* ── audit layer: reasons, rules panel, month lock ── */
+#root .dlx.dlx .dlx-reasonList{display:grid;grid-template-columns:1fr;gap:6px;margin-top:10px}
+#root .dlx.dlx .dlx-reason{display:flex;align-items:center;gap:8px;border:1px solid #dbe4ef;border-radius:10px;padding:7px 10px;cursor:pointer;background:#fff}
+#root .dlx.dlx .dlx-reason.on{border-color:#0e7490;background:#ecfeff}
+#root .dlx.dlx .dlx-reason span{font-size:calc(15px * var(--app-fs,1)) !important;font-weight:800;color:#1e293b}
+#root .dlx.dlx .dlx-modal textarea{border:1px solid #cfdbe8;border-radius:10px;padding:8px 10px;font-family:inherit;
+  font-size:calc(16px * var(--app-fs,1)) !important;font-weight:700;color:#0f172a}
+#root .dlx.dlx .dlx-modal{max-height:92vh;overflow:auto}
+#root .dlx.dlx .dlx-btn:disabled{opacity:.5;cursor:not-allowed}
+#root .dlx.dlx .dlx-rules{margin-top:10px;border:1px dashed #cbd5e1;border-radius:12px;padding:8px 12px;background:#f8fafc}
+#root .dlx.dlx .dlx-rulesHead{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#root .dlx.dlx .dlx-rulesHead b{font-size:calc(16px * var(--app-fs,1)) !important;font-weight:900}
+#root .dlx.dlx .dlx-rulesLine{font-size:calc(14px * var(--app-fs,1)) !important;font-weight:700;color:#475569;flex:1;min-width:220px}
+#root .dlx.dlx .dlx-lock{display:flex;gap:10px;align-items:center;flex-wrap:wrap;border-radius:12px;padding:10px 13px;margin-top:10px;
+  border:1px solid #a7f3d0;background:#ecfdf5;color:#065f46}
+#root .dlx.dlx .dlx-lock.drift{border-color:#fcd34d;background:#fffbeb;color:#92400e}
+#root .dlx.dlx .dlx-lock.open{border-color:#cbd5e1;background:#f8fafc;color:#334155}
+#root .dlx.dlx .dlx-lock b{font-size:calc(16px * var(--app-fs,1)) !important;font-weight:900}
+#root .dlx.dlx .dlx-legendStates{display:flex;gap:14px;flex-wrap:wrap;margin-top:8px}
+#root .dlx.dlx .dlx-legendStates span{font-size:calc(14px * var(--app-fs,1)) !important;font-weight:700;color:#475569}
+
 /* ── print: the working chrome goes, the numbers stay ── */
 @media print{
   #root .dlx.dlx{background:#fff;padding:0}

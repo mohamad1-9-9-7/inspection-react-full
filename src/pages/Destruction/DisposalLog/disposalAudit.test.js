@@ -1,0 +1,83 @@
+import {
+  activeExcludeSet, agingSummary, appendHistory, buildSnapshot, carriedItems, detectAnomalies,
+  exclusionApplies, normalizeSettings, reasonBreakdown, sameExclusion, settingsDiff, snapshotDrift,
+  historyOfPeriod, branchOpenItems,
+} from "./disposalAudit";
+import { buildDailyComparison, buildMonthlyComparison, DAY_STATUS } from "./disposalLogOptions";
+
+const odoo = [
+  { date: "2026-08-01", branch: "POS 10", code: "A1", product: "Lamb", uom: "KG", qty: 5 },
+  { date: "2026-08-02", branch: "POS 10", code: "B2", product: "Salad", uom: "PLATE", qty: 3 },
+  { date: "2026-08-05", branch: "POS 11", code: "C3", product: "Beef", uom: "KG", qty: 2 },
+];
+const mine = [
+  { date: "2026-08-01", branch: "POS 10", code: "A1", product: "Lamb", uom: "KG", qty: 5, source: "branch", images: 1 },
+  { date: "2026-08-03", branch: "POS 10", code: "B2", product: "Salad", uom: "PCS", qty: 2, source: "branch", images: 0 },
+];
+
+test("scoped exclusions", () => {
+  const list = [
+    { code: "A1", product: "Lamb" },                                    // legacy = every month
+    { code: "C3", product: "Beef", scope: "month", period: "2026-08" },
+  ];
+  expect(exclusionApplies(list[1], "2026-08")).toBe(true);
+  expect(exclusionApplies(list[1], "2026-09")).toBe(false);
+  expect(activeExcludeSet(list, "2026-08").size).toBe(2);
+  expect(activeExcludeSet(list, "2026-09").size).toBe(1);
+  expect(sameExclusion(list[1], { ...list[1], at: "x" })).toBe(true);
+  expect(sameExclusion(list[1], { ...list[1], period: "2026-09" })).toBe(false);
+});
+
+test("settings normalise and diff", () => {
+  const s = normalizeSettings({ dayWindow: "2", sources: ["bogus"], unitMode: "family" });
+  expect(s.dayWindow).toBe(2);
+  expect(s.sources.length).toBeGreaterThan(0);
+  expect(s.unitMode).toBe("family");
+  expect(settingsDiff(s, s)).toBe("");
+  expect(settingsDiff(s, { ...s, dayWindow: 1 })).toMatch(/±2 day.*→ ±1 day/);
+});
+
+test("history cap + period filter", () => {
+  let h = [];
+  for (let i = 0; i < 3010; i++) h = appendHistory(h, { action: "review", key: `2026-08-01|x${i}|KG` });
+  expect(h.length).toBe(1500);
+  const mixed = [{ action: "review", key: "2026-08-01|a|KG" }, { action: "review", key: "2026-09-01|a|KG" }, { action: "approve", period: "2026-08" }];
+  expect(historyOfPeriod(mixed, "2026-08").length).toBe(2);
+});
+
+test("snapshot, drift, carried, aging, anomalies on real engine output", () => {
+  const cmp = buildDailyComparison(odoo, mine, { dayWindow: 1, unitMode: "merge" });
+  const month = buildMonthlyComparison(odoo, mine, { unitMode: "merge" });
+  const open = cmp.rows.filter((r) => r.status !== DAY_STATUS.MATCH);
+  expect(open.length).toBeGreaterThan(0);
+  const snap = buildSnapshot({ cmp, month, settings: {}, openRows: open, period: "2026-08" });
+  expect(snap.openItems.length).toBe(open.length);
+  expect(snapshotDrift(snap, snap)).toEqual([]);
+  expect(snapshotDrift(snap, { ...snap, odooLines: snap.odooLines + 1 }).map((d) => d.field)).toEqual(["odooLines"]);
+  expect(snapshotDrift(snap, { ...snap, open: 0 })).toEqual([]); // resolving is not drift
+
+  const closures = { "2026-08": { status: "approved", snapshot: snap } };
+  const carried = carriedItems(closures, "2026-09", {}, {});
+  expect(carried.length).toBe(open.length);
+  const k = carried[0].key;
+  expect(carriedItems(closures, "2026-09", { [k]: { reason: "posting_lag" } }, {}).length).toBe(open.length - 1);
+  expect(carriedItems(closures, "2026-08", {}, {}).length).toBe(0); // not carried into itself
+
+  const aging = agingSummary(open, "2026-09-15");
+  expect(aging.reduce((s, b) => s + b.n, 0)).toBe(open.length);
+  expect(aging.find((b) => b.id === "31-60").n).toBe(open.length);
+
+  const an = detectAnomalies(cmp.rows);
+  expect(an.noPhoto.length).toBe(1);
+  expect(branchOpenItems(open, "POS 11").every((r) => r.branches.includes("POS 11"))).toBe(true);
+});
+
+test("reasons counted per month", () => {
+  const rb = reasonBreakdown(
+    { "2026-08-01|a|KG": { reason: "unit" }, "M|2026-08|product|x": { reason: "unit" }, "2026-09-01|a|KG": { reason: "unit" } },
+    { "D|2026-08-02|b|KG": { reason: "return_edited" } },
+    "2026-08"
+  );
+  expect(rb.find((r) => r.kind === "reviewed" && r.reason === "unit").n).toBe(2);
+  expect(rb.find((r) => r.kind === "corrected").n).toBe(1);
+});

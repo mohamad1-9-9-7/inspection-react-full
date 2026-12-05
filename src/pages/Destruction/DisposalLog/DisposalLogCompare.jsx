@@ -43,13 +43,13 @@ import {
   buildChangeIndex,
   buildDailyComparison,
   buildMonthlyComparison,
-  excludeSet,
   flattenCustomerReturns,
   flattenDestructionRecords,
   flattenReturnsRecords,
   fmt3,
   formatDMY,
   getRecordId,
+  getToday,
   formatDMY as fmtDMY,
   monthKeyOf,
   monthLabel,
@@ -73,6 +73,30 @@ import {
   useCopy,
   useLocalPref,
 } from "./disposalLogKit";
+import {
+  CORRECTION_REASONS,
+  DEFAULT_SETTINGS,
+  EXCLUDE_REASONS,
+  HISTORY_LABELS,
+  REVIEW_REASONS,
+  activeExcludeSet,
+  appendHistory,
+  branchOpenItems,
+  buildSnapshot,
+  carriedItems,
+  describeMark,
+  exclusionApplies,
+  historyOfPeriod,
+  normalizeSettings,
+  reasonBreakdown,
+  reasonLabel,
+  sameExclusion,
+  settingsDiff,
+  settingsSummary,
+  snapshotDrift,
+} from "./disposalAudit";
+import { AuditView, BranchLetter, ReasonModal, useTr } from "./auditUi";
+import { isItemAllowed } from "../../../utils/sectionItems";
 import MonthlyReconciliation from "./MonthlyReconciliation";
 import ProductStory from "./ProductStory";
 import CommentThread, { CorrectedMark, commentCount, commentsAsText } from "./CommentThread";
@@ -156,17 +180,25 @@ async function loadCompareConfig() {
     reviewed: obj(rec?.payload?.reviewed),
     comments: obj(rec?.payload?.comments),
     corrected: obj(rec?.payload?.corrected),
+    /* Audit layer — shared rules, append-only trail, approved months. */
+    settings: normalizeSettings(rec?.payload?.settings),
+    settingsMeta: obj(rec?.payload?.settingsMeta),
+    history: Array.isArray(rec?.payload?.history) ? rec.payload.history : [],
+    closures: obj(rec?.payload?.closures),
   };
 }
 
-async function saveCompareConfig({ excluded, reviewed, comments, corrected }) {
+async function saveCompareConfig({ excluded, reviewed, comments, corrected, settings, settingsMeta, history, closures }) {
   const res = await fetch(`${API_BASE}/api/reports`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       reporter: "disposal-compare",
       type: EXCLUDE_TYPE,
-      payload: { reportDate: EXCLUDE_KEY, excluded, reviewed, comments, corrected, savedAt: Date.now() },
+      payload: {
+        reportDate: EXCLUDE_KEY, excluded, reviewed, comments, corrected,
+        settings, settingsMeta, history, closures, savedAt: Date.now(),
+      },
     }),
   });
   if (!res.ok) throw new Error(`Could not save (${res.status})`);
@@ -195,7 +227,7 @@ async function deleteLog(id) {
    and the shape of a month — the spike nobody filed, the week that matches
    perfectly — is the first thing anyone asks about. Clicking a day opens it.
    ============================================================ */
-function DailyChart({ days, selected, onPick }) {
+function DailyChart({ days, selected, onPick, tr = (en) => en }) {
   const rows = safeArr(days);
   if (!rows.length) return null;
 
@@ -237,8 +269,8 @@ function DailyChart({ days, selected, onPick }) {
       </svg>
       <div className="dlx-legend">
         <Pill tone="slate">▮ Odoo</Pill>
-        <Pill tone="teal">▮ Our registers</Pill>
-        <Pill tone="amber">▮ Odoo, day has issues</Pill>
+        <Pill tone="teal">▮ {tr("Our registers", "سجلاتنا")}</Pill>
+        <Pill tone="amber">▮ {tr("Odoo, day has issues", "أودو، يوم فيه فروقات")}</Pill>
       </div>
     </div>
   );
@@ -289,21 +321,30 @@ export default function DisposalLogCompare() {
   const [error, setError] = useState("");
   const [msg, setMsg] = useState("");
   const [confirm, setConfirm] = useState(null);
+  /* The reason dialog in use: { kind, …context } — see openAsk(). */
+  const [ask, setAsk] = useState(null);
+  const [letter, setLetter] = useState(null);
+  const { lang, isAr, tr } = useTr();
 
-  /* controls */
-  const [actions, setActions] = useLocalPref("disposalLog.cmp.actions", DISPOSAL_ACTIONS);
-  const [sources, setSources] = useLocalPref("disposalLog.cmp.sources", SOURCES);
+  /* ── audit layer, kept in the same config row ── */
+  const [history, setHistory] = useState([]);
+  const [closures, setClosures] = useState({});
+  const [settingsMeta, setSettingsMeta] = useState({});
+  const canApprove = isItemAllowed("returns", "disposalLog.approve");
+
+  /* ── the comparison RULES: one shared set on the server ──
+     They used to live in each browser, so two people reading the same month
+     could get two different match rates. Now every change is saved for the
+     whole team (debounced) and written to the audit trail. */
+  const [rules, setRules] = useState(DEFAULT_SETTINGS);
+  const savedRules = useRef(DEFAULT_SETTINGS);
+  const [rulesOpen, setRulesOpen] = useLocalPref("disposalLog.cmp.rulesOpen", false);
   const [sourceFilter, setSourceFilter] = useState("all");
-  const [dayWindow, setDayWindow] = useLocalPref("disposalLog.cmp.dayWindow", 1);
-  const [splitByBranch, setSplitByBranch] = useLocalPref("disposalLog.cmp.splitByBranch", false);
-  const [tolerance, setTolerance] = useLocalPref("disposalLog.cmp.tolerance", 0.005);
-  const [unitMode, setUnitMode] = useLocalPref("disposalLog.cmp.unitMode", "merge");
-  const [useChangeDates, setUseChangeDates] = useLocalPref("disposalLog.cmp.useChangeDates", true);
   const [treeHidden, setTreeHidden] = useLocalPref("disposalLog.cmp.treeHidden", false);
-  const [tolPct, setTolPct] = useLocalPref("disposalLog.cmp.tolPct", 0);
   /* The whole month first: does it add up per product / per branch? The
      day-by-day table is where a difference found there gets explained. */
-  const [view, setView] = useLocalPref("disposalLog.cmp.view2", "month"); // month | days | products | branches | findings
+  const [view, setViewRaw] = useLocalPref("disposalLog.cmp.view3", "month"); // month | days | audit | findings
+  const setView = setViewRaw;
   const [scope, setScope] = useState("day"); // day | week | all
   const [dayDiffOnly, setDayDiffOnly] = useLocalPref("disposalLog.cmp.dayDiffOnly", false);
   const [minGap, setMinGap] = useLocalPref("disposalLog.cmp.minGap", 0);
@@ -360,12 +401,18 @@ export default function DisposalLogCompare() {
         commentsRef.current = cfg.comments;
         setCorrected(cfg.corrected);
         correctedRef.current = cfg.corrected;
+        setHistory(cfg.history);
+        setClosures(cfg.closures);
+        setSettingsMeta(cfg.settingsMeta);
+        setRules(cfg.settings);
+        savedRules.current = cfg.settings;
         configReady.current = true;
       })
-      .catch(() => {
+      .catch((e) => {
         setExcluded([]);
         setReviewed({});
         setComments({});
+        setError(e?.message || "Could not read the comparison settings — nothing can be saved until the page is reloaded.");
       });
   }, []);
 
@@ -387,6 +434,16 @@ export default function DisposalLogCompare() {
     }
     return recordPeriod(selectedLog) || monthKeyOf(odooRows.find((r) => r.date)?.date || "");
   }, [useHandoff, handoff, location.state, selectedLog, odooRows]);
+
+  /* ── month approval ──
+     An approved month is frozen: it is read with the rules it was approved
+     under (so its figures reproduce even after the shared rules change), the
+     page goes read-only for it, and any later change in the DATA is flagged
+     against the snapshot taken at approval. */
+  const closure = closures[period] || null;
+  const locked = !useHandoff && closure?.status === "approved";
+  const effRules = locked && closure?.snapshot?.settings ? normalizeSettings(closure.snapshot.settings) : rules;
+  const { dayWindow, splitByBranch, tolerance, unitMode, useChangeDates, tolPct, actions, sources } = effRules;
 
   /* ── load that month from all three of our registers ── */
   useEffect(() => {
@@ -478,7 +535,10 @@ export default function DisposalLogCompare() {
   );
   const focusLabel = focusKey ? branchChoices.find((b) => b.key === focusKey)?.label || branchFocus : "";
 
-  const excludeKeys = useMemo(() => excludeSet(excluded), [excluded]);
+  /* Exclusions are scoped: this month only, or every month. */
+  const frozenExcluded = locked && Array.isArray(closure?.snapshot?.excluded) ? closure.snapshot.excluded : null;
+  const excludeKeys = useMemo(() => activeExcludeSet(frozenExcluded || excluded, period), [frozenExcluded, excluded, period]);
+  const activeExclusions = useMemo(() => (frozenExcluded || excluded).filter((e) => exclusionApplies(e, period)), [frozenExcluded, excluded, period]);
 
   const cmp = useMemo(
     () => buildDailyComparison(odooFocus, mineFocus, {
@@ -521,47 +581,78 @@ export default function DisposalLogCompare() {
     return () => window.removeEventListener("keydown", onKey);
   }, [cmp.days, selectedDate, view, scope]);
 
-  /* ── the exclusion list ── */
-  const [excludeBusy, setExcludeBusy] = useState(false);
-  const persistConfig = useCallback(async (nextExcluded, nextReviewed) => {
+  /* ── every write: read the latest server copy → change it → save ──
+     Exclusions, reviews, corrections, comments, rules, approvals: all go
+     through here, so two people working at once never erase each other and
+     nothing is saved on top of a failed read. */
+  const [saving, setSaving] = useState(false);
+  const changeConfig = useCallback(async (mutate, failMsg = "Could not save.") => {
     if (!configReady.current) {
       setError("The comparison settings could not be read, so nothing was saved. Reload the page and try again.");
-      return;
+      return false;
     }
-    setExcluded(nextExcluded);
-    setReviewed(nextReviewed);
-    setExcludeBusy(true);
-    try {
-      await saveCompareConfig({ excluded: nextExcluded, reviewed: nextReviewed, comments: commentsRef.current, corrected: correctedRef.current });
-    } catch (e) {
-      setError(e?.message || "Could not save.");
-    } finally {
-      setExcludeBusy(false);
-    }
-  }, []);
-
-  /* ── comments ──
-     A comment is written onto the LATEST server copy (read → merge → save),
-     so two people commenting at once do not erase each other, and whatever
-     the other person changed meanwhile arrives with it. */
-  const changeConfig = useCallback(async (mutate, failMsg = "Could not save.") => {
+    setSaving(true);
     try {
       const fresh = await loadCompareConfig();
       const next = mutate(fresh);
+      if (!next) return false;
       await saveCompareConfig(next);
-      configReady.current = true;
       commentsRef.current = next.comments;
       correctedRef.current = next.corrected;
       setComments(next.comments);
       setCorrected(next.corrected);
       setExcluded(next.excluded);
       setReviewed(next.reviewed);
+      setHistory(next.history);
+      setClosures(next.closures);
+      setSettingsMeta(next.settingsMeta);
       return true;
     } catch (e) {
       setError(e?.message || failMsg);
       return false;
+    } finally {
+      setSaving(false);
     }
   }, []);
+
+  /* One audit-trail event. */
+  const ev = useCallback(
+    (action, extra = {}) => ({ action, by: currentUserName(), at: new Date().toISOString(), period, ...extra }),
+    [period]
+  );
+
+  /* An approved month is read-only (comments stay open for discussion). */
+  const guard = () => {
+    if (!locked) return false;
+    setMsg(tr(
+      `${monthLabel(period)} is approved — reopen it (with a reason) to change anything.`,
+      `شهر ${monthLabelAr(period)} معتمد — أعد فتحه بسبب لتعديل أي شيء.`
+    ));
+    return true;
+  };
+
+  /* ── rules: saved for everyone, 0.9 s after the last change ── */
+  const setRule = (k, v) => {
+    if (guard()) return;
+    setRules((r) => ({ ...r, [k]: v }));
+  };
+  useEffect(() => {
+    if (!configReady.current) return undefined;
+    const diff = settingsDiff(savedRules.current, rules);
+    if (!diff) return undefined;
+    const t = setTimeout(() => {
+      const snap = rules;
+      changeConfig((fresh) => ({
+        ...fresh,
+        settings: snap,
+        settingsMeta: { by: currentUserName(), at: new Date().toISOString() },
+        history: appendHistory(fresh.history, ev("settings", { label: settingsDiff(fresh.settings, snap) || diff })),
+      }), "Could not save the comparison rules.").then((ok) => {
+        if (ok) savedRules.current = snap;
+      });
+    }, 900);
+    return () => clearTimeout(t);
+  }, [rules, changeConfig, ev]);
 
   const changeComments = useCallback(
     (key, mutate) =>
@@ -576,70 +667,7 @@ export default function DisposalLogCompare() {
     [changeConfig]
   );
 
-  /* ── corrected ──
-     "This differed and has been put right" — not the same as "reviewed"
-     (a difference we accept). The difference as it stood when it was marked
-     is kept, so the line can later say whether the data now actually agrees.
-     Marking also drops a line into the comment thread, so the history of the
-     line reads in one place. */
-  const toggleCorrected = useCallback(
-    async (key, commentKey, label, snapshot) => {
-      if (corrected[key]) {
-        if (!window.confirm(`Remove the "corrected" mark from ${label}?`)) return;
-        await changeConfig((fresh) => {
-          const next = { ...fresh.corrected };
-          delete next[key];
-          return { ...fresh, corrected: next };
-        });
-        return;
-      }
-      const note = window.prompt(`Mark ${label} as CORRECTED.\n\nWhat was fixed? (optional — e.g. "voucher reversed in Odoo", "return qty edited")`, "");
-      if (note === null) return;
-      const by = currentUserName();
-      const at = new Date().toISOString();
-      const text = String(note || "").trim();
-      await changeConfig((fresh) => {
-        const list = Array.isArray(fresh.comments[commentKey]) ? fresh.comments[commentKey] : [];
-        return {
-          ...fresh,
-          corrected: { ...fresh.corrected, [key]: { note: text, by, at, was: snapshot } },
-          comments: {
-            ...fresh.comments,
-            [commentKey]: [
-              ...list,
-              {
-                id: `${Date.now().toString(36)}c`,
-                text: `✔ Marked corrected (was ${snapshot ? `${snapshot.diff > 0 ? "+" : ""}${fmt3(snapshot.diff)}` : "different"})${text ? `: ${text}` : ""}`,
-                by,
-                at,
-              },
-            ],
-          },
-        };
-      });
-    },
-    [corrected, changeConfig]
-  );
-
-  /* The ✔ / 🔧 button that sets or clears the corrected mark. */
-  const correctBtn = (key, label, row) => (
-    <button
-      className={corrected[key] ? "dlx-undo" : "dlx-iconBtn"}
-      title={
-        corrected[key]
-          ? `Corrected${corrected[key].by ? ` by ${corrected[key].by}` : ""}${corrected[key].note ? `: ${corrected[key].note}` : ""} — click to remove the mark`
-          : "Mark as corrected — تم تصحيحها (it differed and has been put right)"
-      }
-      onClick={() =>
-        toggleCorrected(key, key, label, { odoo: num(row.odooQty), mine: num(row.mineQty), diff: num(row.diff) })
-      }
-    >
-      {corrected[key] ? "✔" : "🔧"}
-    </button>
-  );
-
   /* Comment keys: a product's month, and one day line. */
-  const productCommentKey = (p) => `P|${period}|${p.key}`;
   const dayCommentKey = (r) => `D|${r.date}|${r.codeKey}|${r.fam}`;
 
   const addComment = useCallback(
@@ -660,47 +688,147 @@ export default function DisposalLogCompare() {
     (key, id) => changeComments(key, (list) => list.filter((c) => c.id !== id)),
     [changeComments]
   );
-  const persistExcluded = useCallback(
-    (next) => persistConfig(next, reviewed),
-    [persistConfig, reviewed]
-  );
 
-  /* A discrepancy somebody has already looked into stops shouting. The note
-     is kept beside the row so the next reader sees the explanation instead of
-     re-investigating the same 0.4 kg. */
+  /* ── reviewed / corrected / excluded — each one with a reason ──
+     reviewed  = the difference is ACCEPTED (we know why it differs);
+     corrected = the data was FIXED at the source (Odoo or the return);
+     excluded  = the product is never reconciled (this month or every month).
+     Every set AND every unset asks why, and lands in the audit trail. */
   const reviewKeyOf = (r) => `${r.date}|${r.codeKey}|${r.fam}`;
-  const toggleReviewed = (r) => toggleReviewedKey(reviewKeyOf(r), `${r.code || r.product} on ${formatDMY(r.date)}`);
   const toggleReviewedKey = (k, label) => {
-    if (reviewed[k]) {
-      const next = { ...reviewed };
-      delete next[k];
-      persistConfig(excluded, next);
-      return;
-    }
-    const note = window.prompt(
-      `Mark ${label} as reviewed.\n\nWhy is this difference acceptable? (optional)`,
-      ""
-    );
-    if (note === null) return;
-    persistConfig(excluded, {
-      ...reviewed,
-      [k]: { note: String(note || "").trim(), by: currentUserName(), at: new Date().toISOString() },
-    });
+    if (guard()) return;
+    if (reviewed[k]) setAsk({ kind: "unreview", key: k, label });
+    else setAsk({ kind: "review", keys: [k], labels: [label] });
+  };
+  const toggleReviewed = (r) => toggleReviewedKey(reviewKeyOf(r), `${r.code || r.product} on ${formatDMY(r.date)}`);
+
+  const toggleCorrected = (key, commentKey, label, snapshot) => {
+    if (guard()) return;
+    if (corrected[key]) setAsk({ kind: "uncorrect", key, label });
+    else setAsk({ kind: "correct", key, commentKey, label, snapshot });
   };
 
+  /* The ✔ / 🔧 button that sets or clears the corrected mark. */
+  const correctBtn = (key, label, row) => (
+    <button
+      className={corrected[key] ? "dlx-undo" : "dlx-iconBtn"}
+      disabled={locked}
+      title={
+        corrected[key]
+          ? `${tr("Corrected", "تم التصحيح")}${corrected[key].by ? ` — ${corrected[key].by}` : ""}${describeMark(corrected[key], lang) ? `: ${describeMark(corrected[key], lang)}` : ""}`
+          : tr("Mark as corrected (it differed and has been put right)", "تعليم كمصحَّح (كان مختلفاً وتم تصحيحه)")
+      }
+      onClick={() =>
+        toggleCorrected(key, key, label, { odoo: num(row.odooQty), mine: num(row.mineQty), diff: num(row.diff) })
+      }
+    >
+      {corrected[key] ? "✔" : "🔧"}
+    </button>
+  );
+
   const excludeProduct = (row) => {
+    if (guard()) return;
     const code = String(row?.code || "").trim();
     const product = String(row?.product || "").trim();
     if (!code && !product) return;
-    if (excluded.some((e) => String(e.code) === code && String(e.product || "") === product)) return;
-    persistExcluded([
-      ...excluded,
-      { code, product, at: new Date().toISOString(), by: currentUserName() },
-    ]);
+    setAsk({ kind: "exclude", code, product, label: `${code ? `${code} · ` : ""}${product}` });
+  };
+  const unexcludeProduct = (entry) => {
+    if (guard()) return;
+    setAsk({ kind: "unexclude", entry, label: `${entry.code ? `${entry.code} · ` : ""}${entry.product || ""}` });
   };
 
-  const unexcludeProduct = (entry) =>
-    persistExcluded(excluded.filter((e) => !(String(e.code) === String(entry.code) && String(e.product || "") === String(entry.product || ""))));
+  /* What every dialog writes. */
+  const submitAsk = async ({ reason, note, scope }) => {
+    const a = ask;
+    setAsk(null);
+    if (!a) return;
+    const by = currentUserName();
+    const at = new Date().toISOString();
+    const mark = { reason, note, by, at };
+    const ok = await changeConfig((fresh) => {
+      const h = (action, extra) => appendHistory(fresh.history, ev(action, { reason, note, ...extra }));
+      switch (a.kind) {
+        case "review": {
+          const reviewedNext = { ...fresh.reviewed };
+          a.keys.forEach((k) => { reviewedNext[k] = mark; });
+          const label = a.keys.length === 1 ? a.labels[0] : `${a.keys.length} lines — ${a.labels.slice(0, 4).join(", ")}${a.keys.length > 4 ? "…" : ""}`;
+          return { ...fresh, reviewed: reviewedNext, history: h("review", { key: a.keys[0], label, count: a.keys.length }) };
+        }
+        case "unreview": {
+          const reviewedNext = { ...fresh.reviewed };
+          const was = reviewedNext[a.key];
+          delete reviewedNext[a.key];
+          return { ...fresh, reviewed: reviewedNext, history: h("unreview", { key: a.key, label: `${a.label}${was ? ` (was: ${describeMark(was)})` : ""}` }) };
+        }
+        case "correct": {
+          const list = Array.isArray(fresh.comments[a.commentKey]) ? fresh.comments[a.commentKey] : [];
+          const was = a.snapshot ? `${a.snapshot.diff > 0 ? "+" : ""}${fmt3(a.snapshot.diff)}` : "different";
+          return {
+            ...fresh,
+            corrected: { ...fresh.corrected, [a.key]: { ...mark, was: a.snapshot } },
+            comments: {
+              ...fresh.comments,
+              [a.commentKey]: [
+                ...list,
+                { id: `${Date.now().toString(36)}c`, text: `✔ Marked corrected (was ${was}): ${describeMark(mark)}`, by, at },
+              ],
+            },
+            history: h("correct", { key: a.key, label: `${a.label} (was ${was})` }),
+          };
+        }
+        case "uncorrect": {
+          const next = { ...fresh.corrected };
+          delete next[a.key];
+          return { ...fresh, corrected: next, history: h("uncorrect", { key: a.key, label: a.label }) };
+        }
+        case "exclude": {
+          const entry = { code: a.code, product: a.product, at, by, reason, note, scope, period: scope === "month" ? period : "" };
+          if (fresh.excluded.some((e) => sameExclusion(e, entry))) return null;
+          return {
+            ...fresh,
+            excluded: [...fresh.excluded, entry],
+            history: h("exclude", { label: `${a.label} — ${scope === "month" ? monthLabel(period) : "every month"}` }),
+          };
+        }
+        case "unexclude":
+          return {
+            ...fresh,
+            excluded: fresh.excluded.filter((e) => !sameExclusion(e, a.entry)),
+            history: h("unexclude", { label: a.label }),
+          };
+        case "approve": {
+          if (fresh.closures?.[period]?.status === "approved") return null;
+          return {
+            ...fresh,
+            closures: { ...fresh.closures, [period]: { status: "approved", by, at, note, snapshot: a.snapshot } },
+            history: h("approve", { label: `${monthLabel(period)} — month ${a.snapshot.monthMatchRate}% · ${a.snapshot.open} open` }),
+          };
+        }
+        case "reopen": {
+          const prev = fresh.closures?.[period];
+          return {
+            ...fresh,
+            closures: {
+              ...fresh.closures,
+              [period]: { status: "open", reopenedBy: by, reopenedAt: at, reason, note, previous: prev ? { by: prev.by, at: prev.at, note: prev.note, snapshot: prev.snapshot } : null },
+            },
+            history: h("reopen", { label: monthLabel(period) }),
+          };
+        }
+        case "resolve": {
+          return {
+            ...fresh,
+            reviewed: { ...fresh.reviewed, [a.item.key]: { ...mark, carried: true } },
+            history: appendHistory(fresh.history, ev("resolve", { reason, note, key: a.item.key, period: a.item.period, label: `${a.item.code || a.item.product} on ${formatDMY(a.item.date)} (from ${monthLabel(a.item.period)})` })),
+          };
+        }
+        default:
+          return null;
+      }
+    });
+    if (ok && a.kind === "approve") setMsg(tr(`${monthLabel(period)} approved and frozen.`, `تم اعتماد شهر ${monthLabelAr(period)} وتجميده.`));
+  };
 
   const dayIndex = useMemo(() => new Map(cmp.days.map((d) => [d.date, d])), [cmp.days]);
 
@@ -760,7 +888,9 @@ export default function DisposalLogCompare() {
       if (branchFilter !== "all" && !r.branches.includes(branchFilter)) return false;
       if (sourceFilter !== "all" && !r.sources.includes(sourceFilter)) return false;
       if (!q) return true;
-      return `${r.code} ${r.product} ${r.branches.join(" ")} ${r.customers.join(" ")} ${r.category}`
+      /* Odoo voucher references and our transfer numbers are searchable too. */
+      const refs = r.odooLines.map((l) => l.ref).concat(r.mineLines.map((l) => l.transferNo)).filter(Boolean).join(" ");
+      return `${r.code} ${r.product} ${r.branches.join(" ")} ${r.customers.join(" ")} ${r.category} ${refs}`
         .toLowerCase()
         .includes(q);
     });
@@ -857,17 +987,14 @@ export default function DisposalLogCompare() {
   /* One reason for every open difference on screen — the usual end of a
      review: "all of these are the Warqa kitchen transfer, known". */
   const reviewAllVisible = () => {
+    if (guard()) return;
     const open = visibleRows.filter((r) => r.status !== DAY_STATUS.MATCH && !reviewed[reviewKeyOf(r)]);
     if (!open.length) return;
-    const note = window.prompt(
-      `Mark ${open.length} open difference(s) on screen as reviewed.\n\nOne reason for all of them (optional):`,
-      ""
-    );
-    if (note === null) return;
-    const stamp = { note: String(note || "").trim(), by: currentUserName(), at: new Date().toISOString() };
-    const next = { ...reviewed };
-    for (const r of open) next[reviewKeyOf(r)] = stamp;
-    persistConfig(excluded, next);
+    setAsk({
+      kind: "review",
+      keys: open.map(reviewKeyOf),
+      labels: open.map((r) => `${r.code || r.product} on ${formatDMY(r.date)}`),
+    });
   };
 
   const allExpanded = visibleRows.length > 0 && visibleRows.every((r) => expanded[r.key]);
@@ -889,53 +1016,83 @@ export default function DisposalLogCompare() {
       .sort((a, b) => String(a.fam).localeCompare(String(b.fam)));
   }, [visibleRows]);
 
-  /* "No difference" = the DIFFERENCE column is zero (within the quantity
-     tolerance), however many days disagreed on the way there — how the days
-     pair up is the user's call through the day window. */
-  const [hideClean, setHideClean] = useLocalPref("disposalLog.cmp.hideClean", false);
-  const isZero = useCallback((d) => Math.abs(num(d)) <= Math.max(cmp.tolerance, 0.0005), [cmp.tolerance]);
-  const cleanProducts = useMemo(() => cmp.products.filter((p) => isZero(p.diff)).length, [cmp.products, isZero]);
-  const cleanBranches = useMemo(() => cmp.branches.filter((b) => isZero(b.diff)).length, [cmp.branches, isZero]);
-
-  /* Products marked "was different, now corrected" — their own filter. */
-  const [productCorrectedOnly, setProductCorrectedOnly] = useState(false);
-  const correctedProducts = useMemo(
-    () => cmp.products.filter((p) => corrected[`P|${period}|${p.key}`]).length,
-    [cmp.products, corrected, period]
-  );
-
-  const visibleProducts = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return cmp.products.filter((p) => {
-      if (productCorrectedOnly) {
-        if (!corrected[`P|${period}|${p.key}`]) return false;
-      } else if (hideClean && isZero(p.diff)) return false;
-      return !q || `${p.code} ${p.product}`.toLowerCase().includes(q);
-    });
-  }, [cmp.products, query, hideClean, isZero, productCorrectedOnly, corrected, period]);
-
-  /* The day rows behind each product line, for its story. */
-  const [storyOpen, setStoryOpen] = useState({});
-  const rowsByProduct = useMemo(() => {
-    const m = new Map();
-    for (const r of cmp.rows) {
-      const k = `${r.codeKey}||${r.fam}`;
-      if (!m.has(k)) m.set(k, []);
-      m.get(k).push(r);
-    }
-    return m;
-  }, [cmp.rows]);
-
-  const visibleBranches = useMemo(
-    () => (hideClean ? cmp.branches.filter((b) => !isZero(b.diff)) : cmp.branches),
-    [cmp.branches, hideClean, isZero]
-  );
+  /* A product's month story (opened from the Whole-month table): the day rows
+     of that product, in the same unit family when units are split. */
+  const renderStory = (r) => {
+    const rows = cmp.rows.filter((x) => x.codeKey === r.codeKey && (r.famKey === "*" || x.fams.includes(r.famKey)));
+    if (!rows.length) return null;
+    const p = {
+      key: r.key,
+      code: r.code,
+      product: r.product,
+      fam: r.fam,
+      odooQty: rows.reduce((s, x) => s + x.odooQty, 0),
+      mineQty: rows.reduce((s, x) => s + x.mineQty, 0),
+      match: rows.filter((x) => x.status === DAY_STATUS.MATCH).length,
+      days: rows.length,
+    };
+    p.diff = p.mineQty - p.odooQty;
+    return (
+      <ProductStory
+        product={p}
+        rows={rows}
+        tolerance={cmp.tolerance}
+        onOpenDay={(d) => openDay(d, r.code || r.product)}
+      />
+    );
+  };
 
   const toggleRow = (key) => setExpanded((m) => ({ ...m, [key]: !m[key] }));
   const toggleAction = (a) =>
-    setActions((list) => (list.includes(a) ? list.filter((x) => x !== a) : [...list, a]));
+    setRule("actions", actions.includes(a) ? actions.filter((x) => x !== a) : [...actions, a]);
   const toggleSource = (k) =>
-    setSources((list) => (list.includes(k) ? list.filter((x) => x !== k) : [...list, k]));
+    setRule("sources", sources.includes(k) ? sources.filter((x) => x !== k) : [...sources, k]);
+
+  /* Open a day of the Days view on one product. */
+  const openDay = (d, q = "") => {
+    setView("days");
+    setScope("day");
+    setSelectedDate(d);
+    setQuery(q);
+    setStatusFilter("all");
+    setBranchFilter("all");
+    setSourceFilter("all");
+  };
+
+  /* ── open differences: not matched, not reviewed, not corrected ── */
+  const openRows = useMemo(
+    () => cmp.rows.filter((r) =>
+      r.status !== DAY_STATUS.MATCH &&
+      !reviewed[`${r.date}|${r.codeKey}|${r.fam}`] &&
+      !corrected[`D|${r.date}|${r.codeKey}|${r.fam}`]
+    ),
+    [cmp.rows, reviewed, corrected]
+  );
+  const today = getToday();
+  const carried = useMemo(() => carriedItems(closures, period, reviewed, corrected), [closures, period, reviewed, corrected]);
+  const reasons = useMemo(() => reasonBreakdown(reviewed, corrected, period), [reviewed, corrected, period]);
+
+  /* The month as it reads NOW, in the shape of an approval snapshot. Only a
+     whole-company read (no branch focus, saved file) can be approved. */
+  const nowSnapshot = useMemo(
+    () => buildSnapshot({ cmp, month, settings: effRules, openRows, period, excluded: frozenExcluded || activeExclusions }),
+    [cmp, month, effRules, openRows, period, frozenExcluded, activeExclusions]
+  );
+  const drift = useMemo(
+    () => (locked && !focusKey ? snapshotDrift(closure?.snapshot, nowSnapshot) : []),
+    [locked, focusKey, closure, nowSnapshot]
+  );
+  const canClose = !!period && !useHandoff && !focusKey && !!selectedLog && cmp.rows.length > 0;
+
+  /* One branch's open differences, as a letter (e-mail / WhatsApp / PDF). */
+  const sendBranch = (branch) => {
+    const items = branchOpenItems(openRows, branch);
+    if (!items.length) {
+      setMsg(tr(`${branch} has no open differences.`, `لا توجد فروقات مفتوحة لـ ${branch}.`));
+      return;
+    }
+    setLetter({ branch, period, today, items, reportDate: today });
+  };
 
 
   /* ============================================================
@@ -955,21 +1112,26 @@ export default function DisposalLogCompare() {
     /* A branch that posts in Odoo and files nothing with us. */
     for (const b of cmp.branches) {
       if (b.rows < 5) continue;
-      const missing = b.odooOnly / b.rows;
-      if (missing >= 0.5) {
+      if (b.odooOnly / b.rows >= 0.5) {
         out.push({
           weight: b.odooOnly * 10,
           tone: "red",
-          title: `${b.branch} destroys in Odoo without a return`,
-          detail: `${b.odooOnly} of ${b.rows} product lines for ${b.branch} exist only in the Odoo file. Either the site files its destructions somewhere else, or its returns are not reaching us.`,
+          title: tr(`${b.branch} destroys in Odoo without a return`, `${b.branch} يُعدم في أودو بدون مرتجع`),
+          detail: tr(
+            `${b.odooOnly} of ${b.rows} product lines for ${b.branch} exist only in the Odoo file. Either the site files its destructions somewhere else, or its returns are not reaching us.`,
+            `${b.odooOnly} من ${b.rows} سطر لـ ${b.branch} موجودة في ملف أودو فقط. إما أن الفرع يسجّل الإعدام في مكان آخر، أو أن مرتجعاته لا تصلنا.`
+          ),
         });
       }
-      if (b.returnsOnly / b.rows >= 0.5 && b.rows >= 5) {
+      if (b.returnsOnly / b.rows >= 0.5) {
         out.push({
           weight: b.returnsOnly * 8,
           tone: "blue",
-          title: `${b.branch} returns are not posted in Odoo`,
-          detail: `${b.returnsOnly} of ${b.rows} product lines for ${b.branch} are in our registers only. The stock is still standing in Odoo.`,
+          title: tr(`${b.branch} returns are not posted in Odoo`, `مرتجعات ${b.branch} غير مرحّلة في أودو`),
+          detail: tr(
+            `${b.returnsOnly} of ${b.rows} product lines for ${b.branch} are in our registers only. The stock is still standing in Odoo.`,
+            `${b.returnsOnly} من ${b.rows} سطر لـ ${b.branch} موجودة في سجلاتنا فقط. المخزون ما زال قائماً في أودو.`
+          ),
         });
       }
     }
@@ -983,20 +1145,51 @@ export default function DisposalLogCompare() {
       out.push({
         weight: 60,
         tone: "amber",
-        title: `${ghosts.length} product(s) destroyed in Odoo and never returned`,
-        detail: ghosts.map((p) => `${p.code} ${p.product} (${fmt3(p.odooQty)} ${p.fam})`).join(" · ") +
+        title: tr(`${ghosts.length} product(s) destroyed in Odoo and never returned`, `${ghosts.length} صنف أُعدم في أودو ولم يُرتجع أبداً`),
+        detail: ghosts.map((p) => `${p.code} ${p.product} (${fmt3(p.odooQty)} ${p.fam})`).join(" · ") + tr(
           ". Consumables and portion packs usually belong on the exclusion list; anything else is a missing return.",
+          ". المستهلكات والعبوات الصغيرة مكانها قائمة الاستثناء؛ وغير ذلك مرتجع ناقص."
+        ),
       });
     }
 
     /* Days where the two sides never meet. */
     const blindDays = cmp.days.filter((d) => d.rows >= 3 && d.match === 0);
     if (blindDays.length) {
+      const list = `${blindDays.slice(0, 6).map((d) => formatDMY(d.date)).join(", ")}${blindDays.length > 6 ? "…" : ""}`;
       out.push({
         weight: blindDays.length * 6,
         tone: "red",
-        title: `${blindDays.length} day(s) with nothing matching at all`,
-        detail: `${blindDays.slice(0, 6).map((d) => formatDMY(d.date)).join(", ")}${blindDays.length > 6 ? "…" : ""}. A whole day that agrees on nothing is usually a date problem, not a stock problem — try widening the day window.`,
+        title: tr(`${blindDays.length} day(s) with nothing matching at all`, `${blindDays.length} يوم بلا أي تطابق`),
+        detail: tr(
+          `${list}. A whole day that agrees on nothing is usually a date problem, not a stock problem — try widening the day window.`,
+          `${list}. اليوم الذي لا يتطابق فيه شيء غالباً مشكلة تاريخ وليست مشكلة مخزون — جرّب توسيع تسامح الأيام.`
+        ),
+      });
+    }
+
+    /* Open differences that have been waiting too long. */
+    const old = openRows.filter((r) => (Date.parse(today) - Date.parse(r.date)) / 86400000 > 30);
+    if (old.length) {
+      out.push({
+        weight: old.length * 5,
+        tone: "red",
+        title: tr(`${old.length} open difference(s) older than 30 days`, `${old.length} فرق مفتوح عمره أكثر من 30 يوماً`),
+        detail: tr(
+          "Nobody has reviewed or corrected them. Open the Audit view → Aging to work through them, or send each branch its list.",
+          "لم تتم مراجعتها ولا تصحيحها. افتح التدقيق ← عمر الفروقات لمعالجتها، أو أرسل لكل فرع قائمته."
+        ),
+      });
+    }
+    if (carried.length) {
+      out.push({
+        weight: carried.length * 4,
+        tone: "amber",
+        title: tr(`${carried.length} difference(s) carried from approved months`, `${carried.length} فرق مُرحّل من أشهر معتمدة`),
+        detail: tr(
+          "They were still open when an earlier month was approved. Resolve each one with a reason in Audit → Carried.",
+          "كانت مفتوحة عند اعتماد شهر سابق. أغلق كل واحد بسبب من التدقيق ← المُرحّل."
+        ),
       });
     }
 
@@ -1005,16 +1198,22 @@ export default function DisposalLogCompare() {
       out.push({
         weight: t.shifted * 2,
         tone: "violet",
-        title: `${t.shifted} line(s) only match a day or two apart`,
-        detail: `They are paired inside the ±${cmp.dayWindow} day window. That is the normal lag between a branch writing the return and the store clearing the voucher.`,
+        title: tr(`${t.shifted} line(s) only match a day or two apart`, `${t.shifted} سطر يتطابق فقط بفارق يوم أو يومين`),
+        detail: tr(
+          `They are paired inside the ±${cmp.dayWindow} day window. That is the normal lag between a branch writing the return and the store clearing the voucher.`,
+          `تمت مطابقتها ضمن تسامح ±${cmp.dayWindow} يوم. هذا التأخير الطبيعي بين كتابة الفرع للمرتجع وترحيل المستودع للسند.`
+        ),
       });
     }
     if (t.datedByChange) {
       out.push({
         weight: t.datedByChange,
         tone: "blue",
-        title: `${t.datedByChange} line(s) are dated by the day their action changed`,
-        detail: "Their report is older; the destruction was decided later, which is the day Odoo posts.",
+        title: tr(`${t.datedByChange} line(s) are dated by the day their action changed`, `${t.datedByChange} سطر مؤرّخ بيوم تغيير الإجراء`),
+        detail: tr(
+          "Their report is older; the destruction was decided later, which is the day Odoo posts.",
+          "تقريرها أقدم؛ قرار الإعدام اتُّخذ لاحقاً، وهو اليوم الذي يرحّل فيه أودو."
+        ),
       });
     }
 
@@ -1024,8 +1223,11 @@ export default function DisposalLogCompare() {
       out.push({
         weight: unitClash,
         tone: "amber",
-        title: `${unitClash} line(s) where the two systems use different units`,
-        detail: "Odoo posts PLATE where the branch types KG or PCS for the same item. The quantities still line up, but the item master should agree on one unit.",
+        title: tr(`${unitClash} line(s) where the two systems use different units`, `${unitClash} سطر بوحدات مختلفة بين النظامين`),
+        detail: tr(
+          "Odoo posts PLATE where the branch types KG or PCS for the same item. The quantities still line up, but the item master should agree on one unit.",
+          "أودو يرحّل PLATE بينما يكتب الفرع KG أو PCS لنفس الصنف. الكميات تتطابق، لكن بطاقة الصنف يجب أن تعتمد وحدة واحدة."
+        ),
       });
     }
 
@@ -1034,37 +1236,70 @@ export default function DisposalLogCompare() {
       out.push({
         weight: 5,
         tone: "green",
-        title: `${t.matchRate}% of the month reconciles`,
-        detail: `${t.match} of ${t.rows} product lines agree on both sides.`,
+        title: tr(`${t.matchRate}% of the month reconciles`, `${t.matchRate}% من الشهر متطابق`),
+        detail: tr(`${t.match} of ${t.rows} product lines agree on both sides.`, `${t.match} من ${t.rows} سطر متطابقة في الطرفين.`),
       });
     }
 
     return out.sort((a, b) => b.weight - a.weight);
-  }, [cmp]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cmp, openRows, carried, today, lang]);
 
-  /* ── export (mirrors what is on screen) ── */
+  /* ── export ──
+     The whole month, never just the filtered screen, and enough context to
+     reproduce every figure: the rules it was produced under, the filters that
+     were on, the approval state, who exported it and when, every reviewed /
+     corrected / excluded mark with its reason, and the audit trail. */
   const exportExcel = async () => {
+    const commentText = (key) => commentsAsText(comments[key]);
+    const markText = (m) =>
+      m ? `${describeMark(m)}${m.by ? ` — ${m.by}` : ""}${m.at ? ` ${formatDMY(String(m.at).slice(0, 10))}` : ""}` : "";
+    const onScreen = new Set(visibleRows.map((r) => r.key));
+    const refs = (r) => Array.from(new Set(r.odooLines.map((l) => l.ref).filter(Boolean))).join(", ");
+    const transfers = (r) => Array.from(new Set(r.mineLines.map((l) => l.transferNo).filter(Boolean))).join(", ");
     const head = [
       "DATE", "OUR DATE", "SHIFT (days)", "DATED BY CHANGE", "BRANCH", "CUSTOMER", "REGISTER",
-      "CODE", "PRODUCT", "CATEGORY", "UNIT", "ODOO QTY", "OUR QTY", "DIFFERENCE", "STATUS", "CORRECTED", "COMMENTS",
+      "CODE", "PRODUCT", "CATEGORY", "UNIT", "ODOO QTY", "OUR QTY", "DIFFERENCE", "STATUS", "OPEN",
+      "REVIEWED (reason — by date)", "CORRECTED (reason — by date)", "ODOO REFERENCES", "TRANSFER NO.", "ON SCREEN", "COMMENTS",
     ];
-    const commentText = (key) => commentsAsText(comments[key]);
-    const correctedText = (key) => {
-      const c = corrected[key];
-      if (!c) return "";
-      return `Yes${c.was ? ` (was ${fmt3(c.was.diff)})` : ""}${c.by ? ` by ${c.by}` : ""}${c.at ? ` ${formatDMY(String(c.at).slice(0, 10))}` : ""}${c.note ? `: ${c.note}` : ""}`;
-    };
-    const body = visibleRows.map((r) => [
-      r.date, r.mineDate || "", r.shiftDays || 0, r.datedByChange || 0, r.branches.join(", "), r.customers.join(", "),
-      r.sources.map((k) => SOURCE_META[k].label).join(" + "), r.code, r.product, r.category,
-      r.units.join("/"), num(r.odooQty), num(r.mineQty), num(r.diff), DAY_STATUS_META[r.status].label,
-      correctedText(dayCommentKey(r)),
-      commentText(dayCommentKey(r)),
-    ]);
+    const body = [...cmp.rows]
+      .sort((a, b) => a.date.localeCompare(b.date) || String(a.code).localeCompare(String(b.code)))
+      .map((r) => [
+        r.date, r.mineDate || "", r.shiftDays || 0, r.datedByChange || 0, r.branches.join(", "), r.customers.join(", "),
+        r.sources.map((k) => SOURCE_META[k].label).join(" + "), r.code, r.product, r.category,
+        r.units.join("/"), num(r.odooQty), num(r.mineQty), num(r.diff), DAY_STATUS_META[r.status].label,
+        r.status !== DAY_STATUS.MATCH && !reviewed[reviewKeyOf(r)] && !corrected[dayCommentKey(r)] ? "OPEN" : "",
+        markText(reviewed[reviewKeyOf(r)]),
+        markText(corrected[dayCommentKey(r)]),
+        refs(r), transfers(r),
+        onScreen.has(r.key) ? "yes" : "",
+        commentText(dayCommentKey(r)),
+      ]);
+
+    const filters = [
+      view === "days" ? `scope: ${scope}${scope === "day" ? ` ${selectedDate}` : ""}` : "",
+      query ? `search: "${query}"` : "",
+      statusFilter !== "all" ? `status: ${statusFilter}` : "",
+      branchFilter !== "all" ? `branch: ${branchFilter}` : "",
+      sourceFilter !== "all" ? `register: ${sourceFilter}` : "",
+      dayDiffOnly ? "differences only" : "",
+      unreviewedOnly ? "open issues only" : "",
+      minGap > 0 ? `gap ≥ ${minGap}` : "",
+    ].filter(Boolean).join(" · ") || "none";
+
     const summary = [
-      ["Odoo disposal log ⇄ branch returns"],
+      ["Odoo disposal log ⇄ our registers"],
       ["Month", monthLabel(period)],
       ["Branch", focusKey ? focusLabel : "All branches"],
+      ["Month status", locked ? `APPROVED by ${closure.by || "—"} on ${formatDMY(String(closure.at).slice(0, 10))}${closure.note ? ` — ${closure.note}` : ""}` : closure?.status === "open" ? `Reopened by ${closure.reopenedBy || "—"} — ${describeMark(closure)}` : "Not approved"],
+      ...(drift.length ? [["Changed since approval", drift.map((d) => `${d.label}: ${d.was} → ${d.now}`).join("; ")]] : []),
+      ["Rules used", settingsSummary(effRules)],
+      ["Rules last changed", settingsMeta.by ? `${settingsMeta.by} ${formatDMY(String(settingsMeta.at || "").slice(0, 10))}` : "—"],
+      ["Screen filters at export", filters],
+      ["Exported by", `${currentUserName() || "—"} · ${new Date().toISOString().replace("T", " ").slice(0, 16)} UTC`],
+      [],
+      ["Month match by product %", month.totals.product.matchRate],
+      ["Month match by branch %", month.totals.branch.matchRate],
       ["Odoo file lines", cmp.totals.odooLines],
       ["Our disposal lines", cmp.totals.mineLines],
       ...SOURCES.map((k) => [`  · ${SOURCE_META[k].label}`, sources.includes(k) ? (bySource[k] || []).length : "off"]),
@@ -1073,29 +1308,23 @@ export default function DisposalLogCompare() {
       ["Quantity differs", cmp.totals.qtyDiff],
       ["Only in Odoo", cmp.totals.odooOnly],
       ["Only in our registers", cmp.totals.returnsOnly],
+      ["Open (not reviewed, not corrected)", openRows.length],
       ["Paired across days", cmp.totals.shifted],
-      ["Match rate %", cmp.totals.matchRate],
+      ["Match rate by day %", cmp.totals.matchRate],
       ["Lines dated by an action change", cmp.totals.datedByChange],
       ["Source lines skipped (excluded products)", cmp.totals.excludedLines],
-      ["Excluded products", excluded.map((e) => `${e.code} ${e.product}`).join(" | ")],
       [],
       ["UNIT FAMILY", "ODOO", "RETURNS", "DIFFERENCE"],
       ...cmp.totals.byFam.map((f) => [f.fam, f.odoo, f.mine, f.diff]),
     ];
-    const products = [
-      ["CODE", "PRODUCT", "UNIT FAMILY", "DAYS", "ODOO QTY", "RETURNS QTY", "DIFFERENCE", "MATCHED DAYS", "DAYS WITH ISSUES", "CORRECTED", "COMMENTS"],
-      ...cmp.products.map((p) => [p.code, p.product, p.fam, p.days, p.odooQty, p.mineQty, p.diff, p.match, p.issues, correctedText(productCommentKey(p)), commentText(productCommentKey(p))]),
-    ];
-    const branches = [
-      ["BRANCH", "ROWS", "ODOO QTY", "RETURNS QTY", "DIFFERENCE", "MATCHED", "QTY DIFF", "ONLY ODOO", "ONLY RETURNS", "MATCH %"],
-      ...cmp.branches.map((b) => [b.branch, b.rows, b.odooQty, b.mineQty, b.diff, b.match, b.qtyDiff, b.odooOnly, b.returnsOnly, b.matchRate]),
-    ];
+    const monthKey = (by, r) => `M|${period}|${by}|${r.key}`;
     const monthProducts = [
-      ["CODE", "PRODUCT", "UNIT", "BRANCHES", "ODOO QTY", "OUR QTY", "DIFFERENCE", "DIFFERENCE %", "STATUS"],
+      ["CODE", "PRODUCT", "UNIT", "BRANCHES", "ODOO QTY", "OUR QTY", "DIFFERENCE", "DIFFERENCE %", "STATUS", "REVIEWED", "CORRECTED", "COMMENTS"],
       ...month.products.map((p) => [
         p.code, p.product, p.units.join("/"), p.branches.join(", "), num(p.odooQty), num(p.mineQty), num(p.diff),
         p.diffPct == null ? "" : Math.round(p.diffPct * 10) / 10,
         `${DAY_STATUS_META[p.status].label}${p.hiddenSplit ? " (branches differ)" : ""}`,
+        markText(reviewed[monthKey("product", p)]), markText(corrected[monthKey("product", p)]), commentText(monthKey("product", p)),
       ]),
     ];
     const monthBranches = [
@@ -1105,18 +1334,28 @@ export default function DisposalLogCompare() {
         i ? "" : b.returnsOnly, i ? "" : b.matchRate, f.fam, num(f.odoo), num(f.mine), num(f.diff),
       ])),
     ];
-    summary.splice(2, 0,
-      ["Month match by product %", month.totals.product.matchRate],
-      ["Month match by branch %", month.totals.branch.matchRate],
-    );
+    const exclusions = [
+      ["CODE", "PRODUCT", "APPLIES TO", "IN FORCE THIS MONTH", "REASON", "NOTE", "BY", "DATE"],
+      ...excluded.map((e) => [
+        e.code, e.product, e.scope === "month" ? monthLabel(e.period) : "Every month", exclusionApplies(e, period) ? "yes" : "",
+        e.reason ? reasonLabel(e.reason) : "(no reason — older entry)", e.note || "", e.by || "", formatDMY(String(e.at || "").slice(0, 10)),
+      ]),
+    ];
+    const trail = [
+      ["WHEN (UTC)", "WHO", "ACTION", "ITEM", "REASON", "NOTE"],
+      ...historyOfPeriod(history, period).map((h) => [
+        String(h.at || "").replace("T", " ").slice(0, 16), h.by || "", HISTORY_LABELS[h.action]?.en || h.action,
+        h.label || "", h.reason ? reasonLabel(h.reason) : "", h.note || "",
+      ]),
+    ];
     await downloadSheets(
       [
         { name: "Summary", aoa: summary },
         { name: "Month by product", aoa: monthProducts },
         { name: "Month by branch", aoa: monthBranches },
-        { name: "Day x Product", aoa: [head, ...body] },
-        { name: "Products", aoa: products },
-        { name: "Branches", aoa: branches },
+        { name: "Day x Product (all)", aoa: [head, ...body] },
+        { name: "Exclusions", aoa: exclusions },
+        { name: "Audit trail", aoa: trail },
       ],
       `disposal-vs-returns-${period || "month"}${focusKey ? `-${focusKey}` : ""}.xlsx`
     );
@@ -1130,11 +1369,15 @@ export default function DisposalLogCompare() {
   };
 
   const removeLog = () => {
-    if (!selectedLog) return;
+    if (!selectedLog || guard()) return;
     const p = recordPeriod(selectedLog);
     setConfirm({
-      title: `Delete the imported Odoo log for ${monthLabel(p)}?`,
-      body: "It is removed from the server for everyone. The returns reports are untouched, and the Excel file can be imported again.",
+      title: tr(`Delete the imported Odoo log for ${monthLabel(p)}?`, `حذف ملف أودو المستورد لشهر ${monthLabelAr(p)}؟`),
+      body: tr(
+        "It is removed from the server for everyone. The returns reports are untouched, and the Excel file can be imported again.",
+        "سيُحذف من السيرفر للجميع. تقارير المرتجعات لا تتأثر، ويمكن استيراد ملف Excel مرة أخرى."
+      ),
+      yesLabel: tr("Yes, delete", "نعم، احذف"),
       onYes: async () => {
         try {
           await deleteLog(getRecordId(selectedLog));
@@ -1160,55 +1403,111 @@ export default function DisposalLogCompare() {
   /* ============================================================
      render
      ============================================================ */
+  const statusLabel = (s) => (isAr ? DAY_STATUS_META[s]?.ar : DAY_STATUS_META[s]?.label) || s;
+  const srcLabel = (k) => (isAr ? SOURCE_META[k]?.ar : SOURCE_META[k]?.label) || k;
+  const markTitle = (m, word) =>
+    `${word}${m?.by ? ` — ${m.by}` : ""}${m?.at ? ` ${formatDMY(String(m.at).slice(0, 10))}` : ""}${describeMark(m, lang) ? `: ${describeMark(m, lang)}` : ""}`;
+
+  /* The reason dialog, configured for what is being done. */
+  const askProps = (() => {
+    if (!ask) return null;
+    const n = ask.keys?.length || 1;
+    switch (ask.kind) {
+      case "review":
+        return {
+          title: n > 1 ? tr(`Mark ${n} differences as reviewed`, `تعليم ${n} فرق كمُراجَع`) : tr("Mark as reviewed", "تعليم كمُراجَع"),
+          body: n > 1 ? `${ask.labels.slice(0, 6).join(" · ")}${n > 6 ? " …" : ""}` : ask.labels[0],
+          reasons: REVIEW_REASONS,
+          noteLabel: tr("Why is this difference acceptable?", "لماذا هذا الفرق مقبول؟"),
+          confirmLabel: tr("Mark reviewed", "تعليم كمُراجَع"),
+        };
+      case "unreview":
+        return { title: tr("Remove the review mark", "إلغاء علامة المراجعة"), body: ask.label, noteLabel: tr("Why is it being reopened?", "لماذا يُعاد فتحه؟"), confirmLabel: tr("Reopen the line", "إعادة فتح السطر"), danger: true };
+      case "correct":
+        return { title: tr("Mark as corrected", "تعليم كمصحَّح"), body: ask.label, reasons: CORRECTION_REASONS, noteLabel: tr("What exactly was fixed?", "ما الذي تم تصحيحه بالضبط؟"), confirmLabel: tr("Mark corrected", "تعليم كمصحَّح") };
+      case "uncorrect":
+        return { title: tr("Remove the corrected mark", "إلغاء علامة التصحيح"), body: ask.label, noteLabel: tr("Why is it being removed?", "لماذا تُلغى؟"), confirmLabel: tr("Remove the mark", "إلغاء العلامة"), danger: true };
+      case "exclude":
+        return {
+          title: tr("Leave a product out of the comparison", "استثناء صنف من المطابقة"),
+          body: `${ask.label} — ${tr("it leaves BOTH sides, so the counts stay honest.", "يُحذف من الطرفين حتى تبقى الأرقام صادقة.")}`,
+          reasons: EXCLUDE_REASONS, scope: true, defaultScope: "month",
+          noteLabel: tr("Note", "ملاحظة"), confirmLabel: tr("Exclude", "استثناء"), danger: true,
+        };
+      case "unexclude":
+        return { title: tr("Put the product back", "إرجاع الصنف للمطابقة"), body: ask.label, noteLabel: tr("Why is it coming back?", "لماذا يُعاد؟"), confirmLabel: tr("Put back", "إرجاع") };
+      case "approve":
+        return {
+          title: tr(`Approve ${monthLabel(period)}`, `اعتماد شهر ${monthLabelAr(period)}`),
+          body: tr(
+            `Freezes today's figures (month match ${ask.snapshot.monthMatchRate}%, ${ask.snapshot.open} open difference(s)) with the rules in force. The month becomes read-only; open differences are carried forward.`,
+            `يجمّد أرقام اليوم (مطابقة الشهر ${ask.snapshot.monthMatchRate}%، ${ask.snapshot.open} فرق مفتوح) مع القواعد الحالية. يصبح الشهر للقراءة فقط، والفروقات المفتوحة تُرحّل للأشهر التالية.`
+          ),
+          noteOptional: true, noteLabel: tr("Approval note", "ملاحظة الاعتماد"), confirmLabel: tr("Approve month", "اعتماد الشهر"),
+        };
+      case "reopen":
+        return { title: tr(`Reopen ${monthLabel(period)}`, `إعادة فتح شهر ${monthLabelAr(period)}`), body: tr("The approval is kept in the history; the month becomes editable again.", "يبقى الاعتماد السابق في السجل، ويصبح الشهر قابلاً للتعديل."), noteLabel: tr("Why is it being reopened?", "لماذا يُعاد فتحه؟"), confirmLabel: tr("Reopen", "إعادة فتح"), danger: true };
+      case "resolve":
+        return { title: tr("Resolve a carried difference", "إغلاق فرق مُرحّل"), body: `${ask.item.code || ""} ${ask.item.product} — ${formatDMY(ask.item.date)}`, reasons: REVIEW_REASONS, noteLabel: tr("How was it resolved?", "كيف تم حله؟"), confirmLabel: tr("Resolve", "إغلاق") };
+      default:
+        return null;
+    }
+  })();
+
+  const rulesLocked = locked || saving;
+
   return (
-    <div className="dlx">
+    <div className="dlx" dir={isAr ? "rtl" : "ltr"}>
       <style>{DLX_CSS}</style>
 
       <div className="dlx-shell">
         <header className="dlx-hero">
           <div>
-            <div className="dlx-kicker">AL MAWASHI QMS · DISPOSAL RECONCILIATION</div>
-            <h1>⚖️ Odoo disposal ⇄ branch returns</h1>
-            <p dir="rtl">
-              مقارنة يومية لكل منتج بين ملف الإعدام من أودو وبين ما سجّلته الفروع كإعدام أو إعدام/طبخ أو تخلّص
+            <div className="dlx-kicker">{tr("AL MAWASHI QMS · DISPOSAL RECONCILIATION", "المواشي · مطابقة الإعدام")}</div>
+            <h1>⚖️ {tr("Odoo disposal ⇄ our registers", "إعدام أودو ⇄ سجلاتنا")}</h1>
+            <p>
+              {tr(
+                "Every product Odoo destroyed in the month, against what our branches and customers recorded as Condemnation, Condemnation / Cooking or Disposed.",
+                "مقارنة كل صنف أعدمه أودو خلال الشهر مع ما سجّلته الفروع والعملاء كإعدام أو إعدام/طبخ أو تخلّص."
+              )}
             </p>
           </div>
           <div className="dlx-heroBtns">
-            <button className="dlx-btn dlx-ghost" onClick={() => navigate("/disposal-log/import")}>📥 Import a file</button>
-            <button className="dlx-btn dlx-ghost" onClick={() => navigate("/returns/menu")}>⬅ Back</button>
+            <button className="dlx-btn dlx-ghost" onClick={() => navigate("/disposal-log/import")}>📥 {tr("Import a file", "استيراد ملف")}</button>
+            <button className="dlx-btn dlx-ghost" onClick={() => navigate("/returns/menu")}>{isAr ? "➡" : "⬅"} {tr("Back", "رجوع")}</button>
           </div>
         </header>
 
-        {/* ── source + controls ── */}
+        {/* ── A: what is compared + the shared rules ── */}
         <section className="dlx-card">
           <div className="dlx-cardHead">
             <span className="dlx-step">A</span>
             <div>
-              <h2>What is being compared</h2>
-              <p dir="rtl">اختر شهر أودو المستورد — وتُقرأ مرتجعات نفس الشهر تلقائياً</p>
+              <h2>{tr("What is being compared", "ما الذي تتم مقارنته")}</h2>
+              <p>{tr("Pick an imported Odoo month — the same month of our registers is read by itself.", "اختر شهر أودو المستورد — وتُقرأ سجلاتنا لنفس الشهر تلقائياً.")}</p>
             </div>
             <div className="dlx-headRight">
               {handoff && (
                 <Toggle
                   checked={useHandoff}
                   onChange={setUseHandoff}
-                  label={`Unsaved import (${handoff.length} lines)`}
-                  title="Compare the file you just parsed, before saving it"
+                  label={tr(`Unsaved import (${handoff.length} lines)`, `ملف غير محفوظ (${handoff.length} سطر)`)}
+                  title={tr("Compare the file you just parsed, before saving it", "قارن الملف الذي قرأته للتو قبل حفظه")}
                 />
               )}
-              <button className="dlx-btn dlx-soft" onClick={exportExcel} disabled={!cmp.rows.length}>⬇ Export Excel</button>
-              <button className="dlx-btn dlx-soft" onClick={() => window.print()} disabled={!cmp.rows.length} title="Print what is on screen">🖨 Print</button>
+              <button className="dlx-btn dlx-soft" onClick={exportExcel} disabled={!cmp.rows.length} title={tr("The whole month, with the rules, marks and audit trail", "الشهر كاملاً مع القواعد والعلامات وسجل التدقيق")}>⬇ Excel</button>
+              <button className="dlx-btn dlx-soft" onClick={() => window.print()} disabled={!cmp.rows.length}>🖨 {tr("Print", "طباعة")}</button>
               <button className="dlx-btn dlx-soft" onClick={copyDay} disabled={!visibleRows.length}>
-                {copied === "rows" ? "✓ Copied" : "⧉ Copy"}
+                {copied === "rows" ? `✓ ${tr("Copied", "تم النسخ")}` : `⧉ ${tr("Copy", "نسخ")}`}
               </button>
-              {selectedLog && !useHandoff && (
-                <button className="dlx-btn dlx-danger" onClick={removeLog}>🗑 Delete this import</button>
+              {selectedLog && !useHandoff && !locked && (
+                <button className="dlx-btn dlx-danger" onClick={removeLog}>🗑 {tr("Delete this import", "حذف هذا الاستيراد")}</button>
               )}
             </div>
           </div>
 
           <div className="dlx-grid">
-            <Field label="Imported Odoo month — الشهر المستورد">
+            <Field label={tr("Imported Odoo month", "شهر أودو المستورد")}>
               <select
                 value={selectedId}
                 onChange={(e) => {
@@ -1217,141 +1516,172 @@ export default function DisposalLogCompare() {
                 }}
                 disabled={useHandoff}
               >
-                {logs.length === 0 && <option value="">— nothing imported yet —</option>}
-                {logs.map((r) => (
-                  <option key={getRecordId(r)} value={getRecordId(r)}>
-                    {monthLabel(recordPeriod(r))} · {safeArr(r?.payload?.rows).length} lines
-                    {r?.payload?.meta?.fileName ? ` · ${r.payload.meta.fileName}` : ""}
-                  </option>
-                ))}
+                {logs.length === 0 && <option value="">{tr("— nothing imported yet —", "— لا يوجد ملف مستورد —")}</option>}
+                {logs.map((r) => {
+                  const p = recordPeriod(r);
+                  const st = closures[p]?.status === "approved" ? " ✅" : "";
+                  return (
+                    <option key={getRecordId(r)} value={getRecordId(r)}>
+                      {monthLabel(p)}{st} · {safeArr(r?.payload?.rows).length} {tr("lines", "سطر")}
+                      {r?.payload?.meta?.fileName ? ` · ${r.payload.meta.fileName}` : ""}
+                    </option>
+                  );
+                })}
               </select>
             </Field>
 
-            <Field label="Branch — مطابقة فرع واحد">
+            <Field label={tr("Branch", "الفرع")}>
               <select value={focusKey ? focusLabel : ""} onChange={(e) => setBranchFocus(e.target.value)}>
-                <option value="">All branches — كل الفروع</option>
+                <option value="">{tr("All branches", "كل الفروع")}</option>
                 {branchChoices.map((b) => (
                   <option key={b.key} value={b.label}>{b.label}</option>
                 ))}
                 {focusKey && !branchChoices.some((b) => b.key === focusKey) && (
-                  <option value={focusLabel}>{focusLabel} (nothing this month)</option>
+                  <option value={focusLabel}>{focusLabel} ({tr("nothing this month", "لا شيء هذا الشهر")})</option>
                 )}
               </select>
             </Field>
-
-            <Field label="Pair across days — تسامح بالتاريخ">
-              <select value={dayWindow} onChange={(e) => setDayWindow(Number(e.target.value))}>
-                <option value={0}>Same day only</option>
-                <option value={1}>± 1 day</option>
-                <option value={2}>± 2 days</option>
-                <option value={3}>± 3 days</option>
-              </select>
-            </Field>
-
-            <Field label="Quantity tolerance — تسامح بالكمية">
-              <select value={tolerance} onChange={(e) => setTolerance(Number(e.target.value))}>
-                <option value={0.005}>Exact (0.005)</option>
-                <option value={0.05}>± 0.05</option>
-                <option value={0.1}>± 0.1</option>
-                <option value={0.5}>± 0.5</option>
-                <option value={1}>± 1</option>
-              </select>
-            </Field>
-
-            <Field label="Units — الوحدات">
-              <select value={unitMode} onChange={(e) => setUnitMode(e.target.value)}>
-                <option value="merge">One line per product (units may differ)</option>
-                <option value="family">Split weight from count</option>
-              </select>
-            </Field>
-
-            <Field label="Grouping — التجميع">
-              <select value={splitByBranch ? "branch" : "product"} onChange={(e) => setSplitByBranch(e.target.value === "branch")}>
-                <option value="product">Day × product</option>
-                <option value="branch">Day × branch × product</option>
-              </select>
-            </Field>
           </div>
 
-          {/* Which of our registers are read. Switching one off re-runs the
-              comparison on what is left, so a gap can be attributed. */}
-          <div className="dlx-tools" style={{ marginTop: 10 }}>
-            <span className="dlx-muted">Our registers:</span>
-            {SOURCES.map((k) => {
-              const meta = SOURCE_META[k];
-              return (
-                <Toggle
-                  key={k}
-                  checked={sources.includes(k)}
-                  onChange={() => toggleSource(k)}
-                  label={`${meta.mark} ${meta.label} — ${meta.ar} (${(bySource[k] || []).length})`}
-                  title={`Count the ${meta.label.toLowerCase()} of this month`}
-                />
-              );
-            })}
-          </div>
+          {/* The shared comparison rules — folded: they change rarely, and a
+              figure is meaningless without them, so the summary line stays. */}
+          <div className="dlx-rules">
+            <div className="dlx-rulesHead">
+              <b>⚙ {tr("Comparison rules — shared by everyone", "قواعد المطابقة — موحّدة للجميع")}</b>
+              <span className="dlx-rulesLine">
+                {settingsSummary(effRules)}
+                {locked
+                  ? ` · ${tr("approved month: read with the rules it was approved under", "شهر معتمد: يُقرأ بالقواعد التي اعتُمد عليها")}`
+                  : settingsMeta.by ? ` · ${tr("last changed by", "آخر تعديل:")} ${settingsMeta.by} ${formatDMY(String(settingsMeta.at || "").slice(0, 10))}` : ""}
+                {saving ? ` · ${tr("saving…", "جارٍ الحفظ…")}` : ""}
+              </span>
+              <button className="dlx-btn dlx-soft" onClick={() => setRulesOpen(!rulesOpen)}>
+                {rulesOpen ? `▴ ${tr("Hide", "إخفاء")}` : `▾ ${tr("Change", "تعديل")}`}
+              </button>
+            </div>
 
-          <div className="dlx-tools" style={{ marginTop: 10 }}>
-            <span className="dlx-muted">Returns actions counted as destroyed:</span>
-            {DISPOSAL_ACTIONS.map((a) => {
-              const meta = ACTION_META[a] || {};
-              const on = actions.includes(a);
-              return (
-                <Toggle
-                  key={a}
-                  checked={on}
-                  onChange={() => toggleAction(a)}
-                  label={`${meta.mark || ""} ${a} — ${meta.ar || ""}`}
-                  title={`Count returns lines whose action is “${a}”`}
-                />
-              );
-            })}
-          </div>
+            {rulesOpen && (
+              <fieldset disabled={rulesLocked} style={{ border: 0, padding: 0, margin: "10px 0 0" }}>
+                <div className="dlx-grid">
+                  <Field label={tr("Pair across days", "تسامح بالتاريخ")}>
+                    <select value={dayWindow} onChange={(e) => setRule("dayWindow", Number(e.target.value))}>
+                      <option value={0}>{tr("Same day only", "نفس اليوم فقط")}</option>
+                      <option value={1}>± 1 {tr("day", "يوم")}</option>
+                      <option value={2}>± 2 {tr("days", "يوم")}</option>
+                      <option value={3}>± 3 {tr("days", "أيام")}</option>
+                    </select>
+                  </Field>
+                  <Field label={tr("Quantity tolerance (per line)", "تسامح الكمية (لكل سطر)")}>
+                    <select value={tolerance} onChange={(e) => setRule("tolerance", Number(e.target.value))}>
+                      <option value={0.005}>{tr("Exact", "مطابق تماماً")} (0.005)</option>
+                      <option value={0.05}>± 0.05</option>
+                      <option value={0.1}>± 0.1</option>
+                      <option value={0.5}>± 0.5</option>
+                      <option value={1}>± 1</option>
+                    </select>
+                  </Field>
+                  <Field label={tr("Month tolerance (%)", "تسامح الشهر (%)")}>
+                    <select value={tolPct} onChange={(e) => setRule("tolPct", Number(e.target.value))}>
+                      <option value={0}>{tr("Off", "بدون")}</option>
+                      <option value={1}>± 1%</option>
+                      <option value={2}>± 2%</option>
+                      <option value={5}>± 5%</option>
+                      <option value={10}>± 10%</option>
+                    </select>
+                  </Field>
+                  <Field label={tr("Units", "الوحدات")}>
+                    <select value={unitMode} onChange={(e) => setRule("unitMode", e.target.value)}>
+                      <option value="merge">{tr("One line per product (units may differ)", "سطر واحد لكل صنف (قد تختلف الوحدات)")}</option>
+                      <option value="family">{tr("Split weight from count", "فصل الوزن عن العدد")}</option>
+                    </select>
+                  </Field>
+                  <Field label={tr("Day grouping", "تجميع الأيام")}>
+                    <select value={splitByBranch ? "branch" : "product"} onChange={(e) => setRule("splitByBranch", e.target.value === "branch")}>
+                      <option value="product">{tr("Day × product", "يوم × صنف")}</option>
+                      <option value="branch">{tr("Day × branch × product", "يوم × فرع × صنف")}</option>
+                    </select>
+                  </Field>
+                </div>
 
-          {/* The date a line is compared on. A branch writes the return on
-              the day it came back and decides its fate later; Odoo posts the
-              voucher on the day of the decision. The action-change log holds
-              that day, so it is used by default. */}
-          <div className="dlx-tools" style={{ marginTop: 10 }}>
-            <Toggle
-              checked={useChangeDates}
-              onChange={setUseChangeDates}
-              label="Date by the day the action was changed — تاريخ تغيير الإجراء"
-              title="Use the action-change log (and any stamped action date) instead of the report date"
-            />
-            {cmp.totals.datedByChange > 0 && (
-              <Pill tone="violet" title="Lines whose disposal date came from an action change, not the report date">
-                ↻ {cmp.totals.datedByChange} line(s) dated by their change
-              </Pill>
+                <div className="dlx-tools" style={{ marginTop: 10 }}>
+                  <span className="dlx-muted">{tr("Our registers:", "سجلاتنا:")}</span>
+                  {SOURCES.map((k) => (
+                    <Toggle
+                      key={k}
+                      checked={sources.includes(k)}
+                      onChange={() => toggleSource(k)}
+                      label={`${SOURCE_META[k].mark} ${srcLabel(k)} (${(bySource[k] || []).length})`}
+                    />
+                  ))}
+                </div>
+
+                <div className="dlx-tools" style={{ marginTop: 10 }}>
+                  <span className="dlx-muted">{tr("Actions counted as destroyed:", "الإجراءات المحسوبة كإعدام:")}</span>
+                  {DISPOSAL_ACTIONS.map((a) => {
+                    const meta = ACTION_META[a] || {};
+                    return (
+                      <Toggle
+                        key={a}
+                        checked={actions.includes(a)}
+                        onChange={() => toggleAction(a)}
+                        label={`${meta.mark || ""} ${isAr && meta.ar ? meta.ar : a}`}
+                      />
+                    );
+                  })}
+                </div>
+
+                {/* A branch writes the return the day it came back and decides
+                    its fate later; Odoo posts on the day of the decision. */}
+                <div className="dlx-tools" style={{ marginTop: 10 }}>
+                  <Toggle
+                    checked={useChangeDates}
+                    onChange={(v) => setRule("useChangeDates", v)}
+                    label={tr("Date a line by the day its action was changed", "تأريخ السطر بيوم تغيير الإجراء")}
+                    title={tr("Use the action-change log (and any stamped action date) instead of the report date", "استخدم سجل تغيير الإجراء بدل تاريخ التقرير")}
+                  />
+                  {cmp.totals.datedByChange > 0 && (
+                    <Pill tone="violet">↻ {cmp.totals.datedByChange} {tr("line(s) dated by their change", "سطر مؤرّخ بيوم التغيير")}</Pill>
+                  )}
+                </div>
+              </fieldset>
             )}
-            <button
-              className="dlx-btn dlx-soft"
-              onClick={() => setShowExcluded((v) => !v)}
-              title="Products left out of the comparison"
-            >
-              ⊘ Excluded products ({excluded.length})
+          </div>
+
+          <div className="dlx-tools" style={{ marginTop: 10 }}>
+            <button className="dlx-btn dlx-soft" onClick={() => setShowExcluded((v) => !v)}>
+              ⊘ {tr("Excluded products", "الأصناف المستثناة")} ({activeExclusions.length}{excluded.length !== activeExclusions.length ? ` / ${excluded.length}` : ""})
             </button>
             {cmp.totals.excludedLines > 0 && (
-              <Pill tone="slate">{cmp.totals.excludedLines} source line(s) skipped</Pill>
+              <Pill tone="slate">{cmp.totals.excludedLines} {tr("source line(s) skipped", "سطر مصدر مُتجاهل")}</Pill>
             )}
           </div>
 
           {showExcluded && (
             <div className="dlx-note dlx-noteWarn">
               <div style={{ marginBottom: 6 }}>
-                Excluded products are dropped from BOTH sides — الأصناف المستثناة تُحذف من الطرفين
-                {excludeBusy ? " · saving…" : ""}
+                {tr("Excluded products leave BOTH sides. Each one carries its reason and whether it applies to this month or every month.",
+                  "الأصناف المستثناة تُحذف من الطرفين، ولكل واحد سببه وهل يُطبّق على هذا الشهر أو كل الأشهر.")}
               </div>
               {excluded.length === 0 ? (
-                <span>Nothing is excluded. Use the ⊘ button on any line to leave that product out.</span>
+                <span>{tr("Nothing is excluded. Use ⊘ on any line to leave that product out.", "لا يوجد استثناء. استخدم ⊘ على أي سطر لاستثناء الصنف.")}</span>
               ) : (
                 <div className="dlx-legend">
-                  {excluded.map((e) => (
-                    <Pill key={`${e.code}|${e.product}`} tone="slate" title={`Excluded ${e.at ? fmtDMY(String(e.at).slice(0, 10)) : ""}${e.by ? ` by ${e.by}` : ""}`}>
-                      {e.code || "—"} · {e.product || "—"}
-                      <button className="dlx-undo" onClick={() => unexcludeProduct(e)} title="Put this product back into the comparison">↩</button>
-                    </Pill>
-                  ))}
+                  {excluded.map((e) => {
+                    const on = exclusionApplies(e, period);
+                    return (
+                      <Pill
+                        key={`${e.code}|${e.product}|${e.scope || "all"}|${e.period || ""}`}
+                        tone={on ? "amber" : "slate"}
+                        title={`${e.reason ? reasonLabel(e.reason, lang) : tr("No reason (older entry)", "بدون سبب (استثناء قديم)")}${e.note ? ` — ${e.note}` : ""}${e.by ? ` · ${e.by}` : ""}${e.at ? ` ${fmtDMY(String(e.at).slice(0, 10))}` : ""}`}
+                      >
+                        {e.code || "—"} · {e.product || "—"} · {e.scope === "month" ? monthLabel(e.period) : tr("every month", "كل الأشهر")}
+                        {!e.reason && " ⚠"}
+                        {!locked && (
+                          <button className="dlx-undo" onClick={() => unexcludeProduct(e)} title={tr("Put this product back", "إرجاع الصنف")}>↩</button>
+                        )}
+                      </Pill>
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -1359,60 +1689,103 @@ export default function DisposalLogCompare() {
 
           {urlParams.period && !loading && logs.length > 0 && !useHandoff && period && period !== urlParams.period && (
             <div className="dlx-note dlx-noteWarn">
-              No Odoo file is imported for {monthLabel(urlParams.period)} — showing {monthLabel(period)} instead.
-              Import that month first to reconcile it.
+              {tr(`No Odoo file is imported for ${monthLabel(urlParams.period)} — showing ${monthLabel(period)} instead.`,
+                `لا يوجد ملف أودو لشهر ${monthLabelAr(urlParams.period)} — يُعرض ${monthLabelAr(period)} بدلاً منه.`)}
             </div>
           )}
 
           {focusKey && (
             <div className="dlx-note dlx-noteBusy" style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
               <span>
-                ⚖️ Branch reconciliation — مطابقة الفرع: <b>{focusLabel}</b> · Odoo {odooFocus.length} line(s) against {mineFocus.length} of ours.
-                Customer returns carry no branch, so they are left out while a branch is chosen.
+                ⚖️ {tr("Branch reconciliation", "مطابقة الفرع")}: <b>{focusLabel}</b> · Odoo {odooFocus.length} / {tr("ours", "لدينا")} {mineFocus.length}.{" "}
+                {tr("Customer returns carry no branch, so they are left out while a branch is chosen.", "مرتجعات العملاء بلا فرع، لذلك تُستبعد عند اختيار فرع.")}
               </span>
               <button className="dlx-btn dlx-soft" style={{ marginInlineStart: "auto" }} onClick={() => setBranchFocus("")}>
-                ✕ All branches
+                ✕ {tr("All branches", "كل الفروع")}
               </button>
             </div>
           )}
 
-          {(error || msg) && <div className={`dlx-note ${error ? "dlx-noteErr" : "dlx-noteOk"}`}>{error || msg}</div>}
-          {(loading || loadingReturns) && <div className="dlx-note dlx-noteBusy">Loading…</div>}
+          {(error || msg) && (
+            <div className={`dlx-note ${error ? "dlx-noteErr" : "dlx-noteOk"}`} style={{ display: "flex", gap: 8, alignItems: "center" }}>
+              <span style={{ flex: 1 }}>{error || msg}</span>
+              <button className="dlx-undo" onClick={() => { setError(""); setMsg(""); }}>✕</button>
+            </div>
+          )}
+          {(loading || loadingReturns) && <div className="dlx-note dlx-noteBusy">{tr("Loading…", "جارٍ التحميل…")}</div>}
+
+          {/* ── the month's approval state ── */}
+          {period && !useHandoff && (
+            <div className={`dlx-lock ${locked ? (drift.length ? "drift" : "") : "open"}`}>
+              {locked ? (
+                <>
+                  <b>{drift.length ? "⚠" : "✅"} {tr("Approved", "معتمد")}</b>
+                  <span>
+                    {closure.by || "—"} · {formatDMY(String(closure.at).slice(0, 10))}
+                    {closure.note ? ` — ${closure.note}` : ""} · {tr("month", "الشهر")} {closure.snapshot?.monthMatchRate}% · {closure.snapshot?.open} {tr("open at approval", "مفتوح عند الاعتماد")}
+                  </span>
+                  {drift.length > 0 && (
+                    <span style={{ flexBasis: "100%" }}>
+                      {tr("The data changed after approval:", "تغيّرت البيانات بعد الاعتماد:")} {drift.map((d) => `${d.label} ${d.was} → ${d.now}`).join(" · ")}
+                    </span>
+                  )}
+                  {canApprove && (
+                    <button className="dlx-btn dlx-soft" style={{ marginInlineStart: "auto" }} onClick={() => setAsk({ kind: "reopen" })}>
+                      🔓 {tr("Reopen", "إعادة فتح")}
+                    </button>
+                  )}
+                </>
+              ) : (
+                <>
+                  <b>🔓 {tr("Not approved", "غير معتمد")}</b>
+                  <span>
+                    {openRows.length} {tr("open difference(s)", "فرق مفتوح")}
+                    {closure?.status === "open" ? ` · ${tr("reopened by", "أعاد فتحه")} ${closure.reopenedBy || "—"}: ${describeMark(closure, lang)}` : ""}
+                    {focusKey ? ` · ${tr("approve from All branches", "الاعتماد من «كل الفروع»")}` : ""}
+                  </span>
+                  <button
+                    className="dlx-btn dlx-primary"
+                    style={{ marginInlineStart: "auto" }}
+                    disabled={!canApprove || !canClose || saving}
+                    title={!canApprove ? tr("Needs the “Approve a month” permission", "يحتاج صلاحية «اعتماد الشهر»") : ""}
+                    onClick={() => setAsk({ kind: "approve", snapshot: nowSnapshot })}
+                  >
+                    ✅ {tr("Approve month", "اعتماد الشهر")}
+                  </button>
+                </>
+              )}
+            </div>
+          )}
         </section>
 
-        {/* ── headline ── */}
+        {/* ── B: headline ── */}
         {!loading && (odooRows.length > 0 || mineRows.length > 0) && (
           <section className="dlx-card">
             <div className="dlx-cardHead">
               <span className="dlx-step">B</span>
               <div>
-                <h2>{monthLabel(period)}{focusKey ? ` · ${focusLabel}` : ""} — headline</h2>
-                <p dir="rtl">{monthLabelAr(period)} · النتيجة العامة قبل الدخول في التفاصيل</p>
+                <h2>{isAr ? monthLabelAr(period) : monthLabel(period)}{focusKey ? ` · ${focusLabel}` : ""} — {tr("headline", "النتيجة العامة")}</h2>
+                <p>{tr("The month verdict first; the day figures explain it.", "حكم الشهر أولاً، وأرقام الأيام تشرحه.")}</p>
               </div>
             </div>
 
             <div className="dlx-kpis">
               <Kpi
-                label="Month match (products)"
-                ar="مطابقة الشهر لكل صنف"
+                label={tr("Month match (products)", "مطابقة الشهر (أصناف)")}
                 value={`${month.totals.product.matchRate}%`}
                 tone={month.totals.product.matchRate >= 80 ? "green" : month.totals.product.matchRate >= 60 ? "amber" : "red"}
-                sub={`${month.totals.product.match} of ${month.totals.product.rows} products`}
+                sub={`${month.totals.product.match} / ${month.totals.product.rows} · ${tr("by day", "باليوم")} ${t.matchRate}%`}
               />
-              <Kpi label="Match rate (by day)" ar="نسبة التطابق اليومي" value={`${t.matchRate}%`} tone={t.matchRate >= 80 ? "green" : t.matchRate >= 60 ? "amber" : "red"}
-                sub={`${t.match} of ${t.rows} lines`} />
-              <Kpi label="Quantity differs" ar="فرق بالكمية" value={t.qtyDiff} tone="amber" />
-              <Kpi label="Only in Odoo" ar="في أودو فقط" value={t.odooOnly} tone="red" sub="destroyed but never returned" />
-              <Kpi label="Only in returns" ar="في المرتجعات فقط" value={t.returnsOnly} tone="blue" sub="returned but never posted" />
-              <Kpi label="Paired across days" ar="طوبق بفارق يوم" value={t.shifted} tone="slate" sub={dayWindow ? `within ±${dayWindow} day(s)` : "off"} />
+              <Kpi label={tr("Open differences", "فروقات مفتوحة")} value={openRows.length} tone={openRows.length ? "red" : "green"} sub={tr("not reviewed, not corrected", "غير مُراجَعة وغير مصحَّحة")} />
+              <Kpi label={tr("Quantity differs", "فرق بالكمية")} value={t.qtyDiff} tone="amber" />
+              <Kpi label={tr("Only in Odoo", "في أودو فقط")} value={t.odooOnly} tone="red" sub={tr("destroyed, never returned", "أُعدم ولم يُرتجع")} />
+              <Kpi label={tr("Only in ours", "لدينا فقط")} value={t.returnsOnly} tone="blue" sub={tr("returned, never posted", "أُرتجع ولم يُرحّل")} />
+              <Kpi label={tr("Paired across days", "طوبق بفارق أيام")} value={t.shifted} tone="slate" sub={dayWindow ? `±${dayWindow}` : tr("off", "متوقف")} />
               <Kpi
-                label="Source lines"
-                ar="السطور المصدر"
+                label={tr("Source lines", "السطور المصدر")}
                 value={`${t.odooLines} / ${t.mineLines}`}
                 tone="teal"
-                sub={`Odoo / ours · ${SOURCES.filter((k) => sources.includes(k))
-                  .map((k) => `${SOURCE_META[k].mark}${(bySource[k] || []).length}`)
-                  .join(" ")}`}
+                sub={`Odoo / ${tr("ours", "لدينا")}`}
               />
             </div>
 
@@ -1422,47 +1795,48 @@ export default function DisposalLogCompare() {
               ))}
             </div>
             <div className="dlx-legend">
-              {barParts.map((p) => (
-                <Pill key={p.label} tone={p.color === "#10b981" ? "green" : p.color === "#f59e0b" ? "amber" : p.color === "#ef4444" ? "red" : "blue"}>
-                  {p.n} {p.label}
-                </Pill>
-              ))}
               {t.byFam.map((f) => (
-                <Pill key={f.fam} tone="slate" title="Odoo total vs returns total for this unit family">
-                  {f.fam}: odoo {fmt3(f.odoo)} · returns {fmt3(f.mine)} · {signed(f.diff)}
+                <Pill key={f.fam} tone="slate" title={tr("Odoo total vs our total for this unit family", "إجمالي أودو مقابل إجمالينا لهذه الوحدة")}>
+                  {f.fam}: Odoo {fmt3(f.odoo)} · {tr("ours", "لدينا")} {fmt3(f.mine)} · {signed(f.diff)}
                 </Pill>
               ))}
+            </div>
+            {/* The three marks are easy to confuse — say once what each means. */}
+            <div className="dlx-legendStates">
+              <span>✓ {tr("Reviewed = the difference is accepted, with a reason", "مُراجَع = الفرق مقبول مع ذكر السبب")}</span>
+              <span>✔ {tr("Corrected = fixed at the source (Odoo or the return)", "مصحَّح = تم تصحيحه في المصدر (أودو أو المرتجع)")}</span>
+              <span>⊘ {tr("Excluded = the product is never reconciled", "مستثنى = الصنف لا يدخل المطابقة")}</span>
             </div>
           </section>
         )}
 
-        {/* ── the comparison itself ── */}
+        {/* ── C: the comparison itself ── */}
         <section className="dlx-card">
           <div className="dlx-cardHead">
             <span className="dlx-step">C</span>
             <div>
-              {view === "month" ? (
-                <>
-                  <h2>The whole month — per product, per branch</h2>
-                  <p dir="rtl">مطابقة الشهر كاملاً أولاً لكل صنف أو لكل فرع — ثم افتح أيام أي سطر مختلف بزر 📅</p>
-                </>
-              ) : (
-                <>
-                  <h2>Day by day, product by product</h2>
-                  <p dir="rtl">الفرق لكل يوم ولكل منتج على حدة — اضغط أي سطر لرؤية مصدره من الجهتين</p>
-                </>
-              )}
+              <h2>
+                {view === "month" ? tr("The whole month — per product, per branch", "الشهر كاملاً — لكل صنف ولكل فرع")
+                  : view === "days" ? tr("Day by day, product by product", "يوماً بيوم، صنفاً بصنف")
+                    : view === "audit" ? tr("Audit tools", "أدوات التدقيق")
+                      : tr("Findings", "الاستنتاجات")}
+              </h2>
+              <p>
+                {view === "month" ? tr("Reconcile the month first, then open the days of any line that differs with 📅.", "طابق الشهر أولاً، ثم افتح أيام أي سطر مختلف بزر 📅.")
+                  : view === "days" ? tr("Click a line to see its source on both sides.", "اضغط أي سطر لترى مصدره من الجهتين.")
+                    : view === "audit" ? tr("Aging, carried items, trend, patterns, causes and the audit trail.", "عمر الفروقات، البنود المُرحّلة، الاتجاه، الأنماط، الأسباب وسجل التدقيق.")
+                      : tr("The month's conclusions, written out.", "استنتاجات الشهر مكتوبة.")}
+              </p>
             </div>
             <div className="dlx-headRight">
               <Segmented
                 value={view}
                 onChange={setView}
                 options={[
-                  { value: "month", label: "📆 Whole month — الشهر كاملاً" },
-                  { value: "days", label: "Days" },
-                  { value: "products", label: "Products by day" },
-                  { value: "branches", label: "Branches by day" },
-                  { value: "findings", label: `Findings${findings.length ? ` (${findings.length})` : ""}` },
+                  { value: "month", label: `📆 ${tr("Whole month", "الشهر كاملاً")}` },
+                  { value: "days", label: `📅 ${tr("Days", "الأيام")}` },
+                  { value: "audit", label: `🛡 ${tr("Audit", "التدقيق")}${openRows.length + carried.length ? ` (${openRows.length + carried.length})` : ""}` },
+                  { value: "findings", label: `🔎 ${tr("Findings", "الاستنتاجات")}${findings.length ? ` (${findings.length})` : ""}` },
                 ]}
               />
             </div>
@@ -1472,8 +1846,6 @@ export default function DisposalLogCompare() {
             <MonthlyReconciliation
               month={month}
               period={period}
-              tolPct={tolPct}
-              onTolPct={setTolPct}
               reviewed={reviewed}
               onToggleReviewed={toggleReviewedKey}
               comments={comments}
@@ -1483,6 +1855,26 @@ export default function DisposalLogCompare() {
               onToggleCorrected={(key, label, snap) => toggleCorrected(key, key, label, snap)}
               onExclude={excludeProduct}
               onOpenDays={openDays}
+              renderStory={renderStory}
+              locked={locked}
+            />
+          )}
+
+          {view === "audit" && (
+            <AuditView
+              period={period}
+              today={today}
+              openRows={openRows}
+              cmpRows={cmp.rows}
+              carried={carried}
+              closures={closures}
+              history={history}
+              reasons={reasons}
+              locked={saving}
+              onResolveCarried={(item) => setAsk({ kind: "resolve", item })}
+              onOpenDay={openDay}
+              onSendBranch={sendBranch}
+              branchOptions={Array.from(new Set(openRows.flatMap((r) => r.branches))).filter(Boolean).sort()}
             />
           )}
 
@@ -1493,52 +1885,33 @@ export default function DisposalLogCompare() {
                   value={scope}
                   onChange={setScope}
                   options={[
-                    { value: "day", label: "One day" },
-                    { value: "week", label: "This week" },
-                    { value: "all", label: `All ${cmp.rows.length} lines` },
+                    { value: "day", label: tr("One day", "يوم واحد") },
+                    { value: "week", label: tr("This week", "هذا الأسبوع") },
+                    { value: "all", label: `${tr("All", "الكل")} ${cmp.rows.length}` },
                   ]}
                 />
-                <SearchInput value={query} onChange={setQuery} placeholder="Product code or name…" hint="press /" />
-                <select className="dlx-iconBtn" value={daySort} onChange={(e) => setDaySort(e.target.value)} title="Sort the table">
-                  <option value="status">↕ Date, then worst first</option>
-                  <option value="gap">↕ Biggest gap first</option>
-                  <option value="code">↕ Product code</option>
-                  <option value="product">↕ Product name</option>
-                  <option value="branch">↕ Branch</option>
+                <SearchInput value={query} onChange={setQuery} placeholder={tr("Code, name, Odoo reference, transfer no.…", "كود، اسم، مرجع أودو، رقم التحويل…")} hint="/" />
+                <select className="dlx-iconBtn" value={daySort} onChange={(e) => setDaySort(e.target.value)}>
+                  <option value="status">↕ {tr("Date, then worst first", "التاريخ ثم الأسوأ")}</option>
+                  <option value="gap">↕ {tr("Biggest gap first", "الأكبر فرقاً أولاً")}</option>
+                  <option value="code">↕ {tr("Product code", "كود الصنف")}</option>
+                  <option value="product">↕ {tr("Product name", "اسم الصنف")}</option>
+                  <option value="branch">↕ {tr("Branch", "الفرع")}</option>
                 </select>
-                <select
-                  className="dlx-iconBtn"
-                  value={minGap}
-                  onChange={(e) => setMinGap(Number(e.target.value))}
-                  title="Hide differences smaller than this (matched lines are not affected)"
-                >
-                  <option value={0}>Gap: any size</option>
-                  <option value={0.5}>Gap ≥ 0.5</option>
-                  <option value={1}>Gap ≥ 1</option>
-                  <option value={5}>Gap ≥ 5</option>
-                  <option value={10}>Gap ≥ 10</option>
-                  <option value={25}>Gap ≥ 25</option>
+                <select className="dlx-iconBtn" value={minGap} onChange={(e) => setMinGap(Number(e.target.value))} title={tr("Hide differences smaller than this", "إخفاء الفروقات الأصغر من هذا")}>
+                  <option value={0}>{tr("Gap: any size", "الفرق: أي حجم")}</option>
+                  {[0.5, 1, 5, 10, 25].map((g) => <option key={g} value={g}>{tr("Gap", "الفرق")} ≥ {g}</option>)}
                 </select>
                 <select className="dlx-iconBtn" value={branchFilter} onChange={(e) => setBranchFilter(e.target.value)}>
-                  <option value="all">All branches</option>
+                  <option value="all">{tr("All branches", "كل الفروع")}</option>
                   {branchOptions.map((b) => <option key={b} value={b}>{b}</option>)}
                 </select>
-                <select className="dlx-iconBtn" value={sourceFilter} onChange={(e) => setSourceFilter(e.target.value)} title="Which register the returns side came from">
-                  <option value="all">Any register</option>
-                  {SOURCES.map((k) => <option key={k} value={k}>{SOURCE_META[k].label}</option>)}
+                <select className="dlx-iconBtn" value={sourceFilter} onChange={(e) => setSourceFilter(e.target.value)}>
+                  <option value="all">{tr("Any register", "أي سجل")}</option>
+                  {SOURCES.map((k) => <option key={k} value={k}>{srcLabel(k)}</option>)}
                 </select>
-                <Toggle
-                  checked={dayDiffOnly}
-                  onChange={setDayDiffOnly}
-                  label="Differences only — المختلف فقط"
-                  title="Hide matched lines (reviewed differences stay visible)"
-                />
-                <Toggle
-                  checked={unreviewedOnly}
-                  onChange={setUnreviewedOnly}
-                  label="Open issues only"
-                  title="Hide matched lines and anything already reviewed"
-                />
+                <Toggle checked={dayDiffOnly} onChange={setDayDiffOnly} label={tr("Differences only", "المختلف فقط")} />
+                <Toggle checked={unreviewedOnly} onChange={setUnreviewedOnly} label={tr("Open issues only", "المفتوح فقط")} />
                 {(query || statusFilter !== "all" || branchFilter !== "all" || sourceFilter !== "all" || unreviewedOnly || dayDiffOnly || minGap > 0) && (
                   <button
                     className="dlx-btn dlx-soft"
@@ -1547,29 +1920,27 @@ export default function DisposalLogCompare() {
                       setSourceFilter("all"); setUnreviewedOnly(false); setDayDiffOnly(false); setMinGap(0);
                     }}
                   >
-                    ✕ Clear filters
+                    ✕ {tr("Clear filters", "مسح الفلاتر")}
                   </button>
                 )}
               </div>
 
-              {/* Status chips: count what the scope holds, click to filter. */}
               <div className="dlx-tools">
                 <div className="dlx-legend" style={{ margin: 0 }}>
                   {[
-                    { k: "all", label: "All", n: scopedCounts.all, tone: "slate" },
-                    { k: DAY_STATUS.MATCH, label: "Matched", n: scopedCounts[DAY_STATUS.MATCH], tone: "green" },
-                    { k: DAY_STATUS.QTY_DIFF, label: "Quantity differs", n: scopedCounts[DAY_STATUS.QTY_DIFF], tone: "amber" },
-                    { k: DAY_STATUS.ODOO_ONLY, label: "Only in Odoo", n: scopedCounts[DAY_STATUS.ODOO_ONLY], tone: "red" },
-                    { k: DAY_STATUS.RETURNS_ONLY, label: "Only in ours", n: scopedCounts[DAY_STATUS.RETURNS_ONLY], tone: "blue" },
-                    { k: "shifted", label: "Paired across days", n: scopedCounts.shifted, tone: "violet" },
-                    { k: "unit", label: "≠ unit", n: scopedCounts.unit, tone: "violet" },
-                    { k: "corrected", label: "✔ Corrected — تم تصحيحها", n: scopedCounts.corrected, tone: "green" },
+                    { k: "all", label: tr("All", "الكل"), n: scopedCounts.all, tone: "slate" },
+                    { k: DAY_STATUS.MATCH, label: statusLabel(DAY_STATUS.MATCH), n: scopedCounts[DAY_STATUS.MATCH], tone: "green" },
+                    { k: DAY_STATUS.QTY_DIFF, label: statusLabel(DAY_STATUS.QTY_DIFF), n: scopedCounts[DAY_STATUS.QTY_DIFF], tone: "amber" },
+                    { k: DAY_STATUS.ODOO_ONLY, label: statusLabel(DAY_STATUS.ODOO_ONLY), n: scopedCounts[DAY_STATUS.ODOO_ONLY], tone: "red" },
+                    { k: DAY_STATUS.RETURNS_ONLY, label: statusLabel(DAY_STATUS.RETURNS_ONLY), n: scopedCounts[DAY_STATUS.RETURNS_ONLY], tone: "blue" },
+                    { k: "shifted", label: tr("Paired across days", "بفارق أيام"), n: scopedCounts.shifted, tone: "violet" },
+                    { k: "unit", label: tr("≠ unit", "≠ وحدة"), n: scopedCounts.unit, tone: "violet" },
+                    { k: "corrected", label: `✔ ${tr("Corrected", "مصحَّح")}`, n: scopedCounts.corrected, tone: "green" },
                   ].map((c) => (
                     <Pill
                       key={c.k}
                       tone={statusFilter === c.k ? c.tone : "slate"}
                       onClick={() => setStatusFilter(statusFilter === c.k && c.k !== "all" ? "all" : c.k)}
-                      title={`Show ${c.label.toLowerCase()}`}
                     >
                       {statusFilter === c.k ? "● " : ""}{c.label} · {c.n}
                     </Pill>
@@ -1578,6 +1949,7 @@ export default function DisposalLogCompare() {
               </div>
 
               <DailyChart
+                tr={tr}
                 days={cmp.days}
                 selected={selectedDate}
                 onPick={(d) => { setSelectedDate(d); setScope("day"); }}
@@ -1590,7 +1962,7 @@ export default function DisposalLogCompare() {
                   onSelect={(d) => { setSelectedDate(d); setScope("day"); }}
                   hidden={treeHidden}
                   onToggleHidden={setTreeHidden}
-                  title="Comparison days"
+                  title={tr("Comparison days", "أيام المقارنة")}
                   meta={(d) => {
                     const g = dayIndex.get(d);
                     if (!g) return { count: 0, tone: "slate" };
@@ -1598,14 +1970,14 @@ export default function DisposalLogCompare() {
                     return {
                       count: g.issues || g.rows,
                       tone,
-                      hint: `${g.rows} product line(s) · ${g.match} matched · ${g.qtyDiff} qty diff · ${g.odooOnly} only Odoo · ${g.returnsOnly} only returns`,
+                      hint: `${g.rows} · ${g.match} ${statusLabel(DAY_STATUS.MATCH)} · ${g.qtyDiff} ${statusLabel(DAY_STATUS.QTY_DIFF)} · ${g.odooOnly} ${statusLabel(DAY_STATUS.ODOO_ONLY)} · ${g.returnsOnly} ${statusLabel(DAY_STATUS.RETURNS_ONLY)}`,
                     };
                   }}
                   footer={
                     <div className="dlx-legend">
-                      <Pill tone="green">clean day</Pill>
-                      <Pill tone="amber">qty gap</Pill>
-                      <Pill tone="red">missing</Pill>
+                      <Pill tone="green">{tr("clean day", "يوم سليم")}</Pill>
+                      <Pill tone="amber">{tr("qty gap", "فرق كمية")}</Pill>
+                      <Pill tone="red">{tr("missing", "ناقص")}</Pill>
                     </div>
                   }
                 />
@@ -1614,43 +1986,35 @@ export default function DisposalLogCompare() {
                   <div className="dlx-panelHead">
                     {scope !== "all" && (
                       <span style={{ display: "inline-flex", gap: 4 }}>
-                        <button className="dlx-iconBtn" onClick={() => stepDay(-1)} title="Previous day (↑)">◀</button>
-                        <button className="dlx-iconBtn" onClick={() => stepDay(1)} title="Next day (↓)">▶</button>
+                        <button className="dlx-iconBtn" onClick={() => stepDay(-1)} title="↑">◀</button>
+                        <button className="dlx-iconBtn" onClick={() => stepDay(1)} title="↓">▶</button>
                       </span>
                     )}
                     <h3>
                       {scope === "day"
-                        ? selectedDate ? `${formatDMY(selectedDate)} — ${visibleRows.length} product line(s)` : "Pick a day"
+                        ? selectedDate ? `${formatDMY(selectedDate)} — ${visibleRows.length} ${tr("line(s)", "سطر")}` : tr("Pick a day", "اختر يوماً")
                         : scope === "week" && weekRange
-                          ? `Week ${formatDMY(weekRange.from)} → ${formatDMY(weekRange.to)} — ${visibleRows.length} product line(s)`
-                          : `${monthLabel(period)} — ${visibleRows.length} product line(s)`}
+                          ? `${formatDMY(weekRange.from)} → ${formatDMY(weekRange.to)} — ${visibleRows.length} ${tr("line(s)", "سطر")}`
+                          : `${monthLabel(period)} — ${visibleRows.length} ${tr("line(s)", "سطر")}`}
                     </h3>
                     {scope === "day" && dayIndex.get(selectedDate) && (
-                      <Pill
-                        tone={dayIndex.get(selectedDate).issues ? "amber" : "green"}
-                        title="Share of this day's product lines that agree on both sides"
-                      >
-                        {Math.round((dayIndex.get(selectedDate).match / Math.max(1, dayIndex.get(selectedDate).rows)) * 100)}% matched
+                      <Pill tone={dayIndex.get(selectedDate).issues ? "amber" : "green"}>
+                        {Math.round((dayIndex.get(selectedDate).match / Math.max(1, dayIndex.get(selectedDate).rows)) * 100)}% {statusLabel(DAY_STATUS.MATCH)}
                       </Pill>
                     )}
-                    <button
-                      className="dlx-btn dlx-soft"
-                      onClick={nextIssueDay}
-                      disabled={!issueDays.length}
-                      title={`Jump to the next day that still has a difference (n) — ${issueDays.length} day(s) with issues`}
-                    >
-                      ⏭ Next issue day
+                    <button className="dlx-btn dlx-soft" onClick={nextIssueDay} disabled={!issueDays.length} title={`n — ${issueDays.length}`}>
+                      ⏭ {tr("Next issue day", "يوم المشكلة التالي")}
                     </button>
                     <button className="dlx-btn dlx-soft" onClick={toggleAllRows} disabled={!visibleRows.length}>
-                      {allExpanded ? "▴ Collapse all" : "▾ Expand all"}
+                      {allExpanded ? `▴ ${tr("Collapse all", "طي الكل")}` : `▾ ${tr("Expand all", "فتح الكل")}`}
                     </button>
                     <button
                       className="dlx-btn dlx-soft"
                       onClick={reviewAllVisible}
-                      disabled={!visibleRows.some((r) => r.status !== DAY_STATUS.MATCH && !reviewed[reviewKeyOf(r)])}
-                      title="Mark every open difference on screen as reviewed, with one reason"
+                      disabled={locked || !visibleRows.some((r) => r.status !== DAY_STATUS.MATCH && !reviewed[reviewKeyOf(r)])}
+                      title={tr("Mark every open difference on screen as reviewed, with one reason", "تعليم كل الفروقات المفتوحة الظاهرة كمُراجَعة بسبب واحد")}
                     >
-                      ☑ Review all on screen
+                      ☑ {tr("Review all on screen", "مراجعة كل الظاهر")}
                     </button>
                     <div className="dlx-sp">
                       {scope === "day" && dayIndex.get(selectedDate)?.byFam.map((f) => (
@@ -1664,12 +2028,8 @@ export default function DisposalLogCompare() {
                   {visibleRows.length === 0 ? (
                     <EmptyState
                       icon="⚖️"
-                      title={cmp.rows.length ? "Nothing matches these filters" : "Nothing to compare yet"}
-                      hint={
-                        cmp.rows.length
-                          ? "Clear a filter, or pick another day from the tree."
-                          : "Import an Odoo month first, then this page reads the returns of the same month by itself."
-                      }
+                      title={cmp.rows.length ? tr("Nothing matches these filters", "لا شيء يطابق هذه الفلاتر") : tr("Nothing to compare yet", "لا يوجد ما يُقارن بعد")}
+                      hint={cmp.rows.length ? tr("Clear a filter, or pick another day.", "امسح فلتراً أو اختر يوماً آخر.") : tr("Import an Odoo month first.", "استورد شهر أودو أولاً.")}
                     />
                   ) : (
                     <div className="dlx-tableWrap">
@@ -1677,61 +2037,61 @@ export default function DisposalLogCompare() {
                         <thead>
                           <tr>
                             <th />
-                            <th>DATE</th>
-                            <th>CODE</th>
-                            <th>PRODUCT</th>
-                            <th>BRANCH / CUSTOMER</th>
-                            <th>REGISTER</th>
-                            <th>UNIT</th>
+                            <th>{tr("DATE", "التاريخ")}</th>
+                            <th>{tr("CODE", "الكود")}</th>
+                            <th>{tr("PRODUCT", "الصنف")}</th>
+                            <th>{tr("BRANCH / CUSTOMER", "الفرع / العميل")}</th>
+                            <th>{tr("REGISTER", "السجل")}</th>
+                            <th>{tr("UNIT", "الوحدة")}</th>
                             <th className="num">ODOO</th>
-                            <th className="num">RETURNS</th>
-                            <th className="num">DIFFERENCE</th>
-                            <th>STATUS</th>
+                            <th className="num">{tr("OURS", "لدينا")}</th>
+                            <th className="num">{tr("DIFFERENCE", "الفرق")}</th>
+                            <th>{tr("STATUS", "الحالة")}</th>
                             <th />
                           </tr>
                         </thead>
                         <tbody>
                           {visibleRows.map((r) => {
                             const open = !!expanded[r.key];
-                            const meta = DAY_STATUS_META[r.status];
+                            const rev = reviewed[reviewKeyOf(r)];
                             return (
                               <React.Fragment key={r.key}>
                                 <tr className={open ? "open" : ""}>
                                   <td>
-                                    <button className="dlx-rowBtn" onClick={() => toggleRow(r.key)} title="Show the lines behind this figure">
+                                    <button className="dlx-rowBtn" onClick={() => toggleRow(r.key)}>
                                       {open ? "▾" : "▸"}
                                     </button>
                                   </td>
                                   <td>
                                     {formatDMY(r.date)}
                                     {r.shiftDays ? (
-                                      <Pill tone="violet" title={`Our entry is dated ${r.mineDate}`}>
+                                      <Pill tone="violet" title={`${tr("Our entry is dated", "تاريخ سطرنا")} ${r.mineDate}`}>
                                         {r.shiftDays > 0 ? `+${r.shiftDays}d` : `${r.shiftDays}d`}
                                       </Pill>
                                     ) : null}
                                     {r.datedByChange ? (
-                                      <Pill tone="blue" title="Dated by the day the action was changed, not the day of the report">↻</Pill>
+                                      <Pill tone="blue" title={tr("Dated by the day the action was changed", "مؤرّخ بيوم تغيير الإجراء")}>↻</Pill>
                                     ) : null}
                                   </td>
                                   <td className="mono">{r.code || "—"}</td>
                                   <td className="wrap">
                                     {r.product}
                                     {commentCount(comments, dayCommentKey(r)) > 0 && (
-                                      <Pill tone="teal" title="Open the line to read the comments" onClick={() => toggleRow(r.key)}>
+                                      <Pill tone="teal" onClick={() => toggleRow(r.key)}>
                                         💬 {commentCount(comments, dayCommentKey(r))}
                                       </Pill>
                                     )}
                                   </td>
                                   <td className="wrap">
                                     {r.branches.map((b) => <Pill key={b} tone="teal">{b}</Pill>)}
-                                    {r.customers.slice(0, 3).map((c) => <Pill key={c} tone="violet" title="Customer return">{c}</Pill>)}
+                                    {r.customers.slice(0, 3).map((c) => <Pill key={c} tone="violet">{c}</Pill>)}
                                     {r.customers.length > 3 && <Pill tone="violet">+{r.customers.length - 3}</Pill>}
                                     {!r.branches.length && !r.customers.length && "—"}
                                   </td>
                                   <td>
                                     {r.sources.length
                                       ? r.sources.map((k) => (
-                                          <Pill key={k} tone={SOURCE_META[k].tone} title={SOURCE_META[k].label}>
+                                          <Pill key={k} tone={SOURCE_META[k].tone} title={srcLabel(k)}>
                                             {SOURCE_META[k].mark}
                                           </Pill>
                                         ))
@@ -1739,32 +2099,31 @@ export default function DisposalLogCompare() {
                                   </td>
                                   <td>
                                     {r.units.join(" / ") || r.fam}
-                                    {r.unitMismatch && <Pill tone="violet" title="The two systems use different unit names for this product">≠ unit</Pill>}
+                                    {r.unitMismatch && <Pill tone="violet">≠</Pill>}
                                   </td>
                                   <td className="num">{fmt3(r.odooQty)}</td>
                                   <td className="num">{fmt3(r.mineQty)}</td>
                                   <td className={`num ${r.diff > 0 ? "pos" : r.diff < 0 ? "neg" : ""}`}>{signed(r.diff)}</td>
                                   <td>
-                                    <Pill tone={STATUS_TONE[r.status]}>{meta.icon} {meta.label}</Pill>
+                                    <Pill tone={STATUS_TONE[r.status]}>{DAY_STATUS_META[r.status].icon} {statusLabel(r.status)}</Pill>
                                     {(() => {
                                       const near = counterpartOf(r);
                                       if (!near || Math.abs(near.gap) > 10) return null;
-                                      const side = near.row.status === DAY_STATUS.ODOO_ONLY ? "Odoo" : "ours";
+                                      const side = near.row.status === DAY_STATUS.ODOO_ONLY ? "Odoo" : tr("ours", "لدينا");
                                       return (
                                         <Pill
                                           tone="violet"
-                                          title={`The same product is ${side === "Odoo" ? "in Odoo" : "in our registers"} on ${formatDMY(near.row.date)} with nothing on the other side — probably the same event, dated ${Math.abs(near.gap)} day(s) apart. Click to open that day.`}
+                                          title={tr(
+                                            `Same product on the other side on ${formatDMY(near.row.date)} — probably the same event, ${Math.abs(near.gap)} day(s) apart. Click to open that day.`,
+                                            `نفس الصنف في الطرف الآخر بتاريخ ${formatDMY(near.row.date)} — غالباً نفس الحدث بفارق ${Math.abs(near.gap)} يوم. اضغط لفتح اليوم.`
+                                          )}
                                           onClick={() => { setSelectedDate(near.row.date); setScope("day"); }}
                                         >
-                                          ↔ {side} {formatDMY(near.row.date).slice(0, 5)} ({near.gap > 0 ? "+" : ""}{near.gap}d) {fmt3(side === "Odoo" ? near.row.odooQty : near.row.mineQty)}
+                                          ↔ {side} {formatDMY(near.row.date).slice(0, 5)} ({near.gap > 0 ? "+" : ""}{near.gap}d)
                                         </Pill>
                                       );
                                     })()}
-                                    {reviewed[reviewKeyOf(r)] && (
-                                      <Pill tone="green" title={reviewed[reviewKeyOf(r)].note || "Reviewed"}>
-                                        ✓ reviewed
-                                      </Pill>
-                                    )}
+                                    {rev && <Pill tone="green" title={markTitle(rev, tr("Reviewed", "مُراجَع"))}>✓ {rev.reason ? reasonLabel(rev.reason, lang) : tr("reviewed", "مُراجَع")}</Pill>}
                                     <CorrectedMark mark={corrected[dayCommentKey(r)]} nowDiff={r.diff} eps={cmp.tolerance} />
                                   </td>
                                   <td style={{ whiteSpace: "nowrap" }}>
@@ -1772,20 +2131,18 @@ export default function DisposalLogCompare() {
                                       correctBtn(dayCommentKey(r), `${r.code || r.product} on ${formatDMY(r.date)}`, r)}
                                     {r.status !== DAY_STATUS.MATCH && (
                                       <button
-                                        className={reviewed[reviewKeyOf(r)] ? "dlx-undo" : "dlx-iconBtn"}
-                                        title={
-                                          reviewed[reviewKeyOf(r)]
-                                            ? `Reviewed${reviewed[reviewKeyOf(r)].by ? ` by ${reviewed[reviewKeyOf(r)].by}` : ""}${reviewed[reviewKeyOf(r)].note ? `: ${reviewed[reviewKeyOf(r)].note}` : ""} — click to reopen`
-                                            : "Mark this difference as reviewed, with a reason"
-                                        }
+                                        className={rev ? "dlx-undo" : "dlx-iconBtn"}
+                                        disabled={locked}
+                                        title={rev ? markTitle(rev, tr("Reviewed — click to reopen", "مُراجَع — اضغط لإعادة الفتح")) : tr("Mark as reviewed, with a reason", "تعليم كمُراجَع مع السبب")}
                                         onClick={() => toggleReviewed(r)}
                                       >
-                                        {reviewed[reviewKeyOf(r)] ? "✓" : "☐"}
+                                        {rev ? "✓" : "☐"}
                                       </button>
                                     )}
                                     <button
                                       className="dlx-del"
-                                      title={`Leave ${r.code || r.product} out of the comparison`}
+                                      disabled={locked}
+                                      title={tr(`Leave ${r.code || r.product} out of the comparison`, `استثناء ${r.code || r.product} من المطابقة`)}
                                       onClick={() => excludeProduct(r)}
                                     >
                                       ⊘
@@ -1798,14 +2155,14 @@ export default function DisposalLogCompare() {
                                     <td colSpan={12}>
                                       <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fit,minmax(280px,1fr))" }}>
                                         <div>
-                                          <strong style={{ fontSize: 12 }}>Odoo file — {r.odooLines.length} line(s)</strong>
+                                          <strong>{tr("Odoo file", "ملف أودو")} — {r.odooLines.length}</strong>
                                           <table className="dlx-subTable">
                                             <thead>
-                                              <tr><th>Date</th><th>Branch</th><th>Reference</th><th className="num">Qty</th><th>Unit</th></tr>
+                                              <tr><th>{tr("Date", "التاريخ")}</th><th>{tr("Branch", "الفرع")}</th><th>{tr("Reference", "المرجع")}</th><th className="num">{tr("Qty", "الكمية")}</th><th>{tr("Unit", "الوحدة")}</th></tr>
                                             </thead>
                                             <tbody>
                                               {r.odooLines.length === 0 ? (
-                                                <tr><td colSpan={5}>Nothing in the Odoo file.</td></tr>
+                                                <tr><td colSpan={5}>{tr("Nothing in the Odoo file.", "لا شيء في ملف أودو.")}</td></tr>
                                               ) : r.odooLines.map((l, i) => (
                                                 <tr key={i}>
                                                   <td>{formatDMY(l.date)}</td>
@@ -1819,31 +2176,26 @@ export default function DisposalLogCompare() {
                                           </table>
                                         </div>
                                         <div>
-                                          <strong style={{ fontSize: 12 }}>Our registers — {r.mineLines.length} line(s)</strong>
+                                          <strong>{tr("Our registers", "سجلاتنا")} — {r.mineLines.length}</strong>
                                           <table className="dlx-subTable">
                                             <thead>
-                                              <tr><th>Date</th><th>Register</th><th>Branch / customer</th><th>Action</th><th className="num">Qty</th><th>Unit</th><th>Remarks</th></tr>
+                                              <tr><th>{tr("Date", "التاريخ")}</th><th>{tr("Register", "السجل")}</th><th>{tr("Branch / customer", "الفرع / العميل")}</th><th>{tr("Action", "الإجراء")}</th><th>{tr("Transfer", "التحويل")}</th><th className="num">{tr("Qty", "الكمية")}</th><th>{tr("Unit", "الوحدة")}</th><th>📷</th><th>{tr("Remarks", "ملاحظات")}</th></tr>
                                             </thead>
                                             <tbody>
                                               {r.mineLines.length === 0 ? (
-                                                <tr><td colSpan={7}>Nothing of ours records this product being destroyed.</td></tr>
+                                                <tr><td colSpan={9}>{tr("Nothing of ours records this product being destroyed.", "لا يوجد في سجلاتنا إعدام لهذا الصنف.")}</td></tr>
                                               ) : r.mineLines.map((l, i) => (
                                                 <tr key={i}>
-                                                  <td title={
-                                                    l.dateFrom === "report"
-                                                      ? "The report's own date"
-                                                      : `Action changed on this day — the report is dated ${formatDMY(l.reportDate)}`
-                                                  }>
-                                                    {formatDMY(l.date)}
-                                                    {l.dateFrom !== "report" ? " ↻" : ""}
+                                                  <td title={l.dateFrom === "report" ? "" : `${tr("report dated", "تاريخ التقرير")} ${formatDMY(l.reportDate)}`}>
+                                                    {formatDMY(l.date)}{l.dateFrom !== "report" ? " ↻" : ""}
                                                   </td>
-                                                  <td title={SOURCE_META[l.source]?.label}>
-                                                    {SOURCE_META[l.source]?.mark} {SOURCE_META[l.source]?.label || l.source}
-                                                  </td>
+                                                  <td>{SOURCE_META[l.source]?.mark} {srcLabel(l.source)}</td>
                                                   <td>{l.customer || l.branch || "—"}</td>
                                                   <td>{l.action}</td>
+                                                  <td className="mono">{l.transferNo || "—"}</td>
                                                   <td className="num">{fmt3(l.qty)}</td>
                                                   <td>{l.uom}</td>
+                                                  <td>{Number(l.images) > 0 ? l.images : "—"}</td>
                                                   <td>{l.remarks || "—"}</td>
                                                 </tr>
                                               ))}
@@ -1853,7 +2205,7 @@ export default function DisposalLogCompare() {
                                       </div>
                                       <div style={{ marginTop: 8 }}>
                                         <CommentThread
-                                          title={`Comments on ${r.code || r.product} — ${formatDMY(r.date)}`}
+                                          title={`${tr("Comments on", "تعليقات على")} ${r.code || r.product} — ${formatDMY(r.date)}`}
                                           list={comments[dayCommentKey(r)]}
                                           onAdd={(text, images) => addComment(dayCommentKey(r), text, { images, code: r.code, product: r.product })}
                                           onDelete={(id) => deleteComment(dayCommentKey(r), id)}
@@ -1866,15 +2218,11 @@ export default function DisposalLogCompare() {
                             );
                           })}
                         </tbody>
-                        {/* One total line per unit family: adding kilos to
-                            plates would produce a number that means nothing,
-                            and this table always holds both. */}
+                        {/* One total per unit family: kilos never add to plates. */}
                         <tfoot>
                           {visibleFamTotals.map((f) => (
                             <tr key={f.fam}>
-                              <td colSpan={7}>
-                                Total {f.fam} — {f.lines} product line(s)
-                              </td>
+                              <td colSpan={7}>{tr("Total", "الإجمالي")} {f.fam} — {f.lines}</td>
                               <td className="num">{fmt3(f.odoo)}</td>
                               <td className="num">{fmt3(f.mine)}</td>
                               <td className={`num ${f.diff > 0 ? "pos" : f.diff < 0 ? "neg" : ""}`}>{signed(f.diff)}</td>
@@ -1891,119 +2239,9 @@ export default function DisposalLogCompare() {
             </>
           )}
 
-          {view === "products" && (
-            <>
-              <div className="dlx-tools">
-                <SearchInput value={query} onChange={setQuery} placeholder="Product code or name…" />
-                <Toggle
-                  checked={hideClean}
-                  onChange={setHideClean}
-                  label={`Hide products with no difference — إخفاء المطابق (${cleanProducts})`}
-                  title="Hide products whose month DIFFERENCE is 0, whatever the days show"
-                />
-                <Toggle
-                  checked={productCorrectedOnly}
-                  onChange={setProductCorrectedOnly}
-                  label={`✔ Corrected only — تم تصحيحها (${correctedProducts})`}
-                  title="Show only the products marked as corrected, whatever they read now"
-                />
-                <span className="dlx-muted">
-                  {visibleProducts.length} of {cmp.products.length} shown · sorted by the biggest gap over the whole month.
-                </span>
-              </div>
-              <div className="dlx-tableWrap">
-                <table className="dlx-table">
-                  <thead>
-                    <tr>
-                      <th title="Story">📖</th>
-                      <th>CODE</th><th>PRODUCT</th><th>UNIT</th><th className="num">DAYS</th>
-                      <th className="num">ODOO</th><th className="num">RETURNS</th><th className="num">DIFFERENCE</th>
-                      <th className="num">CLEAN DAYS</th>
-                      <th />
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {visibleProducts.map((p) => {
-                      const nComments = commentCount(comments, productCommentKey(p));
-                      const hasStory = !isZero(p.diff) || p.issues > 0 || nComments > 0;
-                      const open = hasStory && !!storyOpen[p.key];
-                      return (
-                      <React.Fragment key={p.key}>
-                      <tr className={open ? "open" : ""}>
-                        <td>
-                          {hasStory && (
-                            <button
-                              className="dlx-rowBtn"
-                              onClick={() => setStoryOpen((m) => ({ ...m, [p.key]: !m[p.key] }))}
-                              title="Show this product's month story: what happened, where and when"
-                            >
-                              {open ? "▾" : "▸"} 📖
-                            </button>
-                          )}
-                        </td>
-                        <td className="mono">{p.code || "—"}</td>
-                        <td className="wrap">
-                          {p.product}
-                          {nComments > 0 && (
-                            <Pill tone="teal" title="Open the story to read the comments" onClick={() => setStoryOpen((m) => ({ ...m, [p.key]: true }))}>
-                              💬 {nComments}
-                            </Pill>
-                          )}
-                          <CorrectedMark mark={corrected[productCommentKey(p)]} nowDiff={p.diff} eps={cmp.tolerance} />
-                        </td>
-                        <td>{p.fam}</td>
-                        <td className="num">{p.days}</td>
-                        <td className="num">{fmt3(p.odooQty)}</td>
-                        <td className="num">{fmt3(p.mineQty)}</td>
-                        <td className={`num ${p.diff > 0 ? "pos" : p.diff < 0 ? "neg" : ""}`}>{signed(p.diff)}</td>
-                        <td className="num">{p.match}/{p.days}</td>
-                        <td>
-                          <span style={{ whiteSpace: "nowrap", display: "inline-flex", gap: 4 }}>
-                            {(hasStory || corrected[productCommentKey(p)]) &&
-                              correctBtn(productCommentKey(p), `${p.code || p.product} for ${monthLabel(period)}`, p)}
-                            <button className="dlx-del" title="Leave this product out of the comparison" onClick={() => excludeProduct(p)}>⊘</button>
-                          </span>
-                        </td>
-                      </tr>
-                      {open && (
-                        <tr className="dlx-sub">
-                          <td colSpan={10}>
-                            <ProductStory
-                              product={p}
-                              rows={rowsByProduct.get(p.key) || []}
-                              tolerance={cmp.tolerance}
-                              onOpenDay={(d) => {
-                                setView("days");
-                                setScope("day");
-                                setSelectedDate(d);
-                                setQuery(p.code || p.product);
-                                setStatusFilter("all");
-                                setBranchFilter("all");
-                                setSourceFilter("all");
-                              }}
-                            >
-                              <CommentThread
-                                title={`Comments on ${p.code || p.product} — ${monthLabel(period)}`}
-                                list={comments[productCommentKey(p)]}
-                                onAdd={(text, images) => addComment(productCommentKey(p), text, { images, code: p.code, product: p.product })}
-                                onDelete={(id) => deleteComment(productCommentKey(p), id)}
-                              />
-                            </ProductStory>
-                          </td>
-                        </tr>
-                      )}
-                      </React.Fragment>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </>
-          )}
-
           {view === "findings" && (
             findings.length === 0 ? (
-              <EmptyState icon="🔎" title="Nothing worth reporting yet" hint="Pick an imported month first, or loosen the filters." />
+              <EmptyState icon="🔎" title={tr("Nothing worth reporting yet", "لا يوجد ما يستحق الذكر بعد")} hint={tr("Pick an imported month first.", "اختر شهراً مستورداً أولاً.")} />
             ) : (
               <div className="dlx-findings">
                 {findings.map((f, i) => (
@@ -2012,59 +2250,8 @@ export default function DisposalLogCompare() {
                     <p>{f.detail}</p>
                   </div>
                 ))}
-                <div className="dlx-finding dlx-fi-slate">
-                  <strong>How to read this page</strong>
-                  <p>
-                    Every line is one day and one product. “Only in Odoo” means the store destroyed
-                    something no register of ours accounts for; “only in ours” means the opposite, and the
-                    stock is still standing in Odoo. Differences of a day or two are normal and are paired
-                    by the day window. Mark a line reviewed once you know why it differs, and exclude a
-                    product outright when it is never meant to reconcile.
-                  </p>
-                </div>
               </div>
             )
-          )}
-
-          {view === "branches" && (
-            <>
-            <div className="dlx-tools">
-              <Toggle
-                checked={hideClean}
-                onChange={setHideClean}
-                label={`Hide branches with no difference — إخفاء المطابق (${cleanBranches})`}
-                title="Hide branches whose month DIFFERENCE is 0, whatever the days show"
-              />
-              <span className="dlx-muted">{visibleBranches.length} of {cmp.branches.length} shown</span>
-            </div>
-            <div className="dlx-tableWrap">
-              <table className="dlx-table">
-                <thead>
-                  <tr>
-                    <th>BRANCH</th><th className="num">LINES</th><th className="num">ODOO</th><th className="num">RETURNS</th>
-                    <th className="num">DIFFERENCE</th><th className="num">MATCHED</th><th className="num">QTY DIFF</th>
-                    <th className="num">ONLY ODOO</th><th className="num">ONLY RETURNS</th><th className="num">MATCH %</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {visibleBranches.map((b) => (
-                    <tr key={b.branch}>
-                      <td><Pill tone="teal">{b.branch}</Pill></td>
-                      <td className="num">{b.rows}</td>
-                      <td className="num">{fmt3(b.odooQty)}</td>
-                      <td className="num">{fmt3(b.mineQty)}</td>
-                      <td className={`num ${b.diff > 0 ? "pos" : b.diff < 0 ? "neg" : ""}`}>{signed(b.diff)}</td>
-                      <td className="num">{b.match}</td>
-                      <td className="num">{b.qtyDiff}</td>
-                      <td className="num">{b.odooOnly}</td>
-                      <td className="num">{b.returnsOnly}</td>
-                      <td className="num">{b.matchRate}%</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            </>
           )}
         </section>
 
@@ -2077,7 +2264,7 @@ export default function DisposalLogCompare() {
             <h4>{confirm.title}</h4>
             <p>{confirm.body}</p>
             <div className="dlx-modalBtns">
-              <button className="dlx-btn dlx-soft" onClick={() => setConfirm(null)}>Cancel</button>
+              <button className="dlx-btn dlx-soft" onClick={() => setConfirm(null)}>{tr("Cancel", "إلغاء")}</button>
               <button
                 className="dlx-btn dlx-danger"
                 onClick={async () => {
@@ -2086,12 +2273,16 @@ export default function DisposalLogCompare() {
                   await fn?.();
                 }}
               >
-                Yes, delete
+                {confirm.yesLabel || tr("Yes", "نعم")}
               </button>
             </div>
           </div>
         </div>
       )}
+
+      {askProps && <ReasonModal key={ask.kind + (ask.key || ask.label || "")} {...askProps} onCancel={() => setAsk(null)} onConfirm={submitAsk} />}
+
+      <BranchLetter letter={letter} onClose={() => setLetter(null)} />
     </div>
   );
 }

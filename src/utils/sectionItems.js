@@ -50,6 +50,7 @@ export const SECTION_ITEMS = {
       { id: "disposalLog",     icon: "⚖️", label: "Disposal Reconciliation (Odoo)", subItems: [
         { id: "disposalLog.compare", icon: "⚖️", label: "Disposal vs Returns comparison" },
         { id: "disposalLog.import",  icon: "📥", label: "Import Odoo disposal file" },
+        { id: "disposalLog.approve", icon: "✅", label: "Approve / reopen a reconciled month" },
       ]},
     ],
   },

@@ -16,6 +16,8 @@ import React, { useMemo, useState } from "react";
 import { DAY_STATUS, DAY_STATUS_META, NO_BRANCH_LABEL, SOURCE_META, fmt3, formatDMY, monthLabel, num } from "./disposalLogOptions";
 import { EmptyState, Pill, SearchInput, Segmented, Toggle, downloadSheets, useCopy, useLocalPref } from "./disposalLogKit";
 import CommentThread, { CorrectedMark, commentCount } from "./CommentThread";
+import { useTr } from "./auditUi";
+import { describeMark, reasonLabel } from "./disposalAudit";
 
 const STATUS_TONE = {
   [DAY_STATUS.MATCH]: "green",
@@ -36,21 +38,23 @@ const dayList = (days) => (days.length ? days.map((d) => d.slice(8)).join(", ") 
 const diffClass = (d) => (d > 0 ? "pos" : d < 0 ? "neg" : "");
 
 const BY_OPTIONS = [
-  { value: "product", label: "By product — لكل صنف" },
-  { value: "branch", label: "By branch — لكل فرع" },
-  { value: "branchProduct", label: "Branch × product — فرع × صنف" },
+  { value: "product", label: "By product", ar: "لكل صنف" },
+  { value: "branch", label: "By branch", ar: "لكل فرع" },
+  { value: "branchProduct", label: "Branch × product", ar: "فرع × صنف" },
 ];
 
 const SORTS = {
-  gap: { label: "Biggest gap first", fn: (a, b) => b.absDiff - a.absDiff },
+  gap: { label: "Biggest gap first", ar: "الأكبر فرقاً أولاً", fn: (a, b) => b.absDiff - a.absDiff },
   pct: {
     label: "Biggest % gap first",
+    ar: "الأكبر نسبةً أولاً",
     fn: (a, b) => Math.abs(b.diffPct ?? Infinity) - Math.abs(a.diffPct ?? Infinity) || b.absDiff - a.absDiff,
   },
-  status: { label: "Status, then gap", fn: (a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || b.absDiff - a.absDiff },
-  odoo: { label: "Largest Odoo quantity", fn: (a, b) => num(b.odooQty) - num(a.odooQty) },
+  status: { label: "Status, then gap", ar: "الحالة ثم الفرق", fn: (a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || b.absDiff - a.absDiff },
+  odoo: { label: "Largest Odoo quantity", ar: "الأكبر كمية في أودو", fn: (a, b) => num(b.odooQty) - num(a.odooQty) },
   name: {
     label: "Name A → Z",
+    ar: "الاسم أ ← ي",
     fn: (a, b) => String(a.branchLabel && !a.product ? a.branchLabel : a.product || a.code).localeCompare(
       String(b.branchLabel && !b.product ? b.branchLabel : b.product || b.code)
     ),
@@ -73,8 +77,6 @@ function MiniBar({ value, tone = "#f59e0b", title }) {
 export default function MonthlyReconciliation({
   month,
   period,
-  tolPct,
-  onTolPct,
   reviewed,
   onToggleReviewed,
   onExclude,
@@ -84,7 +86,13 @@ export default function MonthlyReconciliation({
   onDeleteComment,
   corrected = {},
   onToggleCorrected,
+  /* (row) → the product's month story, shown inside a "By product" line. */
+  renderStory,
+  /* An approved month: marks and exclusions are read-only. */
+  locked = false,
 }) {
+  const { lang, isAr, tr } = useTr();
+  const statusLabel = (st) => (isAr ? DAY_STATUS_META[st]?.ar : DAY_STATUS_META[st]?.label) || st;
   const [by, setBy] = useLocalPref("disposalLog.cmp.monthBy", "product");
   const [diffOnly, setDiffOnly] = useLocalPref("disposalLog.cmp.monthDiffOnly", false);
   const [sortKey, setSortKey] = useLocalPref("disposalLog.cmp.monthSort", "gap");
@@ -179,7 +187,7 @@ export default function MonthlyReconciliation({
 
   /* ── export / copy what is on screen ── */
   const exportView = async () => {
-    const title = BY_OPTIONS.find((o) => o.value === by)?.label.split(" — ")[0] || by;
+    const title = BY_OPTIONS.find((o) => o.value === by)?.label || by;
     let aoa;
     if (by === "branch") {
       aoa = [
@@ -201,8 +209,8 @@ export default function MonthlyReconciliation({
           num(r.diff), r.diffPct == null ? "" : Math.round(r.diffPct * 10) / 10, r.odooDays.length, r.mineDays.length,
           r.sources.map((k) => SOURCE_META[k].label).join(" + "),
           `${DAY_STATUS_META[r.status].label}${r.hiddenSplit ? " (branches differ)" : ""}`,
-          corrected[reviewKey(r)] ? `Yes${corrected[reviewKey(r)].note ? `: ${corrected[reviewKey(r)].note}` : ""}` : "",
-          reviewed[reviewKey(r)]?.note || (reviewed[reviewKey(r)] ? "reviewed" : ""),
+          corrected[reviewKey(r)] ? `Yes${describeMark(corrected[reviewKey(r)]) ? `: ${describeMark(corrected[reviewKey(r)])}` : ""}` : "",
+          reviewed[reviewKey(r)] ? describeMark(reviewed[reviewKey(r)]) || "reviewed" : "",
         ]),
       ];
     }
@@ -226,10 +234,11 @@ export default function MonthlyReconciliation({
     r.status !== DAY_STATUS.MATCH || r.hiddenSplit ? (
       <button
         className={reviewed[reviewKey(r)] ? "dlx-undo" : "dlx-iconBtn"}
+        disabled={locked}
         title={
           reviewed[reviewKey(r)]
-            ? `Reviewed${reviewed[reviewKey(r)].by ? ` by ${reviewed[reviewKey(r)].by}` : ""}${reviewed[reviewKey(r)].note ? `: ${reviewed[reviewKey(r)].note}` : ""} — click to reopen`
-            : "Mark this month difference as reviewed, with a reason"
+            ? `${tr("Reviewed", "مُراجَع")}${reviewed[reviewKey(r)].by ? ` — ${reviewed[reviewKey(r)].by}` : ""}${describeMark(reviewed[reviewKey(r)], lang) ? `: ${describeMark(reviewed[reviewKey(r)], lang)}` : ""}`
+            : tr("Mark this month difference as reviewed, with a reason", "تعليم فرق الشهر كمُراجَع مع السبب")
         }
         onClick={() => onToggleReviewed(reviewKey(r), label)}
       >
@@ -241,7 +250,7 @@ export default function MonthlyReconciliation({
   const commentBadge = (r) => {
     const n = commentCount(comments, reviewKey(r));
     return n > 0 ? (
-      <Pill tone="teal" title="Open the line to read the comments" onClick={() => setExpanded((m) => ({ ...m, [r.key]: true }))}>
+      <Pill tone="teal" title={tr("Open the line to read the comments", "افتح السطر لقراءة التعليقات")} onClick={() => setExpanded((m) => ({ ...m, [r.key]: true }))}>
         💬 {n}
       </Pill>
     ) : null;
@@ -260,13 +269,17 @@ export default function MonthlyReconciliation({
 
   const statusCell = (r) => (
     <td>
-      <Pill tone={STATUS_TONE[r.status]}>{DAY_STATUS_META[r.status].icon} {DAY_STATUS_META[r.status].label}</Pill>
+      <Pill tone={STATUS_TONE[r.status]}>{DAY_STATUS_META[r.status].icon} {statusLabel(r.status)}</Pill>
       {r.hiddenSplit && (
-        <Pill tone="violet" title="The month totals agree, but the branches inside it do not — one site's surplus hides another's shortfall">
-          ⇄ branches differ
+        <Pill tone="violet" title={tr("The month totals agree, but the branches inside it do not — one site's surplus hides another's shortfall", "إجمالي الشهر متطابق لكن الفروع مختلفة — زيادة فرع تُخفي نقص فرع آخر")}>
+          ⇄ {tr("branches differ", "الفروع مختلفة")}
         </Pill>
       )}
-      {reviewed[reviewKey(r)] && <Pill tone="green" title={reviewed[reviewKey(r)].note || "Reviewed"}>✓ reviewed</Pill>}
+      {reviewed[reviewKey(r)] && (
+        <Pill tone="green" title={describeMark(reviewed[reviewKey(r)], lang) || tr("Reviewed", "مُراجَع")}>
+          ✓ {reviewed[reviewKey(r)].reason ? reasonLabel(reviewed[reviewKey(r)].reason, lang) : tr("reviewed", "مُراجَع")}
+        </Pill>
+      )}
       <CorrectedMark mark={corrected[reviewKey(r)]} nowDiff={nowDiffOf(r)} eps={month.tolerance} />
     </td>
   );
@@ -280,10 +293,11 @@ export default function MonthlyReconciliation({
     onToggleCorrected && (r.status !== DAY_STATUS.MATCH || r.hiddenSplit || corrected[reviewKey(r)]) ? (
       <button
         className={corrected[reviewKey(r)] ? "dlx-undo" : "dlx-iconBtn"}
+        disabled={locked}
         title={
           corrected[reviewKey(r)]
-            ? `Corrected${corrected[reviewKey(r)].by ? ` by ${corrected[reviewKey(r)].by}` : ""}${corrected[reviewKey(r)].note ? `: ${corrected[reviewKey(r)].note}` : ""} — click to remove the mark`
-            : "Mark as corrected — تم تصحيحها (it differed and has been put right)"
+            ? `${tr("Corrected", "مصحَّح")}${corrected[reviewKey(r)].by ? ` — ${corrected[reviewKey(r)].by}` : ""}${describeMark(corrected[reviewKey(r)], lang) ? `: ${describeMark(corrected[reviewKey(r)], lang)}` : ""}`
+            : tr("Mark as corrected (it differed and has been put right)", "تعليم كمصحَّح (كان مختلفاً وتم تصحيحه)")
         }
         onClick={() =>
           onToggleCorrected(reviewKey(r), label, {
@@ -300,15 +314,15 @@ export default function MonthlyReconciliation({
   const correctedN = all.filter((r) => corrected[reviewKey(r)]).length;
 
   const chips = [
-    { k: "all", label: "All", n: counts.rows, tone: "slate" },
-    { k: DAY_STATUS.MATCH, label: DAY_STATUS_META[DAY_STATUS.MATCH].label, n: counts.match, tone: "green" },
-    { k: DAY_STATUS.QTY_DIFF, label: DAY_STATUS_META[DAY_STATUS.QTY_DIFF].label, n: counts.qtyDiff, tone: "amber" },
-    { k: DAY_STATUS.ODOO_ONLY, label: DAY_STATUS_META[DAY_STATUS.ODOO_ONLY].label, n: counts.odooOnly, tone: "red" },
-    { k: DAY_STATUS.RETURNS_ONLY, label: "Only in ours", n: counts.returnsOnly, tone: "blue" },
+    { k: "all", label: tr("All", "الكل"), n: counts.rows, tone: "slate" },
+    { k: DAY_STATUS.MATCH, label: statusLabel(DAY_STATUS.MATCH), n: counts.match, tone: "green" },
+    { k: DAY_STATUS.QTY_DIFF, label: statusLabel(DAY_STATUS.QTY_DIFF), n: counts.qtyDiff, tone: "amber" },
+    { k: DAY_STATUS.ODOO_ONLY, label: statusLabel(DAY_STATUS.ODOO_ONLY), n: counts.odooOnly, tone: "red" },
+    { k: DAY_STATUS.RETURNS_ONLY, label: statusLabel(DAY_STATUS.RETURNS_ONLY), n: counts.returnsOnly, tone: "blue" },
     ...(by === "product" && month.totals.hiddenSplit
-      ? [{ k: "split", label: "Month matches, branches differ", n: month.totals.hiddenSplit, tone: "violet" }]
+      ? [{ k: "split", label: tr("Month matches, branches differ", "الشهر متطابق والفروع مختلفة"), n: month.totals.hiddenSplit, tone: "violet" }]
       : []),
-    { k: "corrected", label: "✔ Corrected — تم تصحيحها", n: correctedN, tone: "green" },
+    { k: "corrected", label: `✔ ${tr("Corrected", "مصحَّح")}`, n: correctedN, tone: "green" },
   ];
 
   const productCols = 14;
@@ -318,9 +332,9 @@ export default function MonthlyReconciliation({
       {/* ── the month verdict ── */}
       <div className="dlx-kpis" style={{ marginBottom: 10 }}>
         {[
-          { by: "product", label: "Products reconciled", ar: "أصناف مطابقة للشهر" },
-          { by: "branch", label: "Branches reconciled", ar: "فروع مطابقة بالكامل" },
-          { by: "branchProduct", label: "Branch × product", ar: "فرع × صنف مطابق" },
+          { by: "product", label: tr("Products reconciled", "أصناف مطابقة للشهر") },
+          { by: "branch", label: tr("Branches reconciled", "فروع مطابقة بالكامل") },
+          { by: "branchProduct", label: tr("Branch × product", "فرع × صنف مطابق") },
         ].map((k) => {
           const c = month.totals[k.by];
           return (
@@ -329,25 +343,24 @@ export default function MonthlyReconciliation({
               type="button"
               onClick={() => setBy(k.by)}
               className={`dlx-kpi dlx-tone-${c.matchRate >= 80 ? "green" : c.matchRate >= 60 ? "amber" : "red"}`}
-              style={{ textAlign: "left", cursor: "pointer", outline: by === k.by ? "2px solid #0e7490" : "none", fontFamily: "inherit" }}
-              title="Show this breakdown"
+              style={{ textAlign: "start", cursor: "pointer", outline: by === k.by ? "2px solid #0e7490" : "none", fontFamily: "inherit" }}
+              title={tr("Show this breakdown", "اعرض هذا التقسيم")}
             >
               <div className="dlx-kpiLbl">{k.label}</div>
               <div className="dlx-kpiVal">{c.matchRate}%</div>
-              <div className="dlx-kpiSub">{c.match} of {c.rows} · {c.rows - c.match} differ</div>
-              <div className="dlx-kpiAr" dir="rtl">{k.ar}</div>
+              <div className="dlx-kpiSub">{c.match} / {c.rows} · {c.rows - c.match} {tr("differ", "مختلف")}</div>
             </button>
           );
         })}
       </div>
 
       <div className="dlx-tools">
-        <Segmented value={by} onChange={(v) => { setBy(v); setExpanded({}); setStatusFilter("all"); }} options={BY_OPTIONS} />
+        <Segmented value={by} onChange={(v) => { setBy(v); setExpanded({}); setStatusFilter("all"); }} options={BY_OPTIONS.map((o) => ({ value: o.value, label: tr(o.label, o.ar) }))} />
         <Toggle
           checked={diffOnly}
           onChange={setDiffOnly}
-          label={`Differences only — المختلف فقط (${counts.rows - counts.match})`}
-          title="Hide everything that reconciles over the month"
+          label={`${tr("Differences only", "المختلف فقط")} (${counts.rows - counts.match})`}
+          title={tr("Hide everything that reconciles over the month", "إخفاء كل ما يتطابق على مستوى الشهر")}
         />
       </div>
 
@@ -370,35 +383,23 @@ export default function MonthlyReconciliation({
         <SearchInput
           value={query}
           onChange={setQuery}
-          placeholder={by === "branch" ? "Branch, or a product inside it…" : "Product code, name, branch…"}
+          placeholder={by === "branch" ? tr("Branch, or a product inside it…", "فرع، أو صنف داخله…") : tr("Product code, name, branch…", "كود الصنف، الاسم، الفرع…")}
         />
         {by !== "branch" && (
           <select className="dlx-iconBtn" value={branchFilter} onChange={(e) => setBranchFilter(e.target.value)}>
-            <option value="all">All branches</option>
+            <option value="all">{tr("All branches", "كل الفروع")}</option>
             {branchOptions.map((b) => <option key={b} value={b}>{b}</option>)}
           </select>
         )}
-        <select className="dlx-iconBtn" value={sortKey} onChange={(e) => setSortKey(e.target.value)} title="Sort">
-          {Object.entries(SORTS).map(([k, s]) => <option key={k} value={k}>↕ {s.label}</option>)}
+        <select className="dlx-iconBtn" value={sortKey} onChange={(e) => setSortKey(e.target.value)} title={tr("Sort", "ترتيب")}>
+          {Object.entries(SORTS).map(([k, s]) => <option key={k} value={k}>↕ {tr(s.label, s.ar)}</option>)}
         </select>
-        <select
-          className="dlx-iconBtn"
-          value={tolPct}
-          onChange={(e) => onTolPct(Number(e.target.value))}
-          title="A month difference smaller than this share of the quantity counts as matched"
-        >
-          <option value={0}>% tolerance: off</option>
-          <option value={1}>± 1%</option>
-          <option value={2}>± 2%</option>
-          <option value={5}>± 5%</option>
-          <option value={10}>± 10%</option>
-        </select>
-        <Toggle checked={unreviewedOnly} onChange={setUnreviewedOnly} label="Open issues only" title="Hide matched lines and anything already reviewed" />
-        {anyFilter && <button className="dlx-btn dlx-soft" onClick={clearFilters}>✕ Clear filters</button>}
+        <Toggle checked={unreviewedOnly} onChange={setUnreviewedOnly} label={tr("Open issues only", "المفتوح فقط")} title={tr("Hide matched lines and anything already reviewed", "إخفاء المطابق وما تمت مراجعته")} />
+        {anyFilter && <button className="dlx-btn dlx-soft" onClick={clearFilters}>✕ {tr("Clear filters", "مسح الفلاتر")}</button>}
         <span style={{ marginInlineStart: "auto", display: "inline-flex", gap: 8 }}>
-          <button className="dlx-btn dlx-soft" onClick={exportView} disabled={!rows.length}>⬇ Excel (this view)</button>
-          <button className="dlx-btn dlx-soft" onClick={copyDiffs} disabled={!rows.length} title="Copy the differences as text, ready for e-mail or WhatsApp">
-            {copied === "month" ? "✓ Copied" : "⧉ Copy differences"}
+          <button className="dlx-btn dlx-soft" onClick={exportView} disabled={!rows.length}>⬇ {tr("Excel (this view)", "Excel (هذا العرض)")}</button>
+          <button className="dlx-btn dlx-soft" onClick={copyDiffs} disabled={!rows.length} title={tr("Copy the differences as text, ready for e-mail or WhatsApp", "نسخ الفروقات كنص جاهز للإيميل أو واتساب")}>
+            {copied === "month" ? `✓ ${tr("Copied", "تم النسخ")}` : `⧉ ${tr("Copy differences", "نسخ الفروقات")}`}
           </button>
         </span>
       </div>
@@ -407,7 +408,7 @@ export default function MonthlyReconciliation({
         <div className="dlx-note dlx-noteWarn" style={{ marginTop: 0, marginBottom: 10 }}>
           {pareto.map((p) => (
             <div key={p.fam}>
-              {p.fam}: <b>{p.n}</b> of {p.of} line(s) carry 80% of the gap
+              {p.fam}: <b>{p.n}</b> / {p.of} {tr("line(s) carry 80% of the gap", "سطر تحمل 80% من الفرق")}
               {p.top.length ? ` — ${p.top.map((r) => `${r.code || ""} ${r.product}${by === "branchProduct" ? ` @ ${r.branchLabel}` : ""} (${signed(r.diff)})`).join(" · ")}` : ""}
             </div>
           ))}
@@ -417,17 +418,17 @@ export default function MonthlyReconciliation({
       {rows.length === 0 ? (
         <EmptyState
           icon={all.length ? "✅" : "⚖️"}
-          title={all.length ? (diffOnly ? "Nothing differs — the whole month reconciles" : "Nothing matches these filters") : "Nothing to compare yet"}
-          hint={all.length ? "Clear a filter to see every line." : "Import an Odoo month first."}
+          title={all.length ? (diffOnly ? tr("Nothing differs — the whole month reconciles", "لا فروقات — الشهر كله متطابق") : tr("Nothing matches these filters", "لا شيء يطابق هذه الفلاتر")) : tr("Nothing to compare yet", "لا يوجد ما يُقارن بعد")}
+          hint={all.length ? tr("Clear a filter to see every line.", "امسح فلتراً لترى كل الأسطر.") : tr("Import an Odoo month first.", "استورد شهر أودو أولاً.")}
         />
       ) : by === "branch" ? (
         <div className="dlx-tableWrap">
           <table className="dlx-table">
             <thead>
               <tr>
-                <th /><th>BRANCH</th><th className="num">PRODUCTS</th><th className="num">MATCHED</th>
-                <th className="num">QTY DIFF</th><th className="num">ONLY ODOO</th><th className="num">ONLY OURS</th>
-                <th>MATCH %</th><th>ODOO → OURS (per unit)</th><th>STATUS</th><th />
+                <th /><th>{tr("BRANCH", "الفرع")}</th><th className="num">{tr("PRODUCTS", "الأصناف")}</th><th className="num">{tr("MATCHED", "مطابق")}</th>
+                <th className="num">{tr("QTY DIFF", "فرق كمية")}</th><th className="num">{tr("ONLY ODOO", "أودو فقط")}</th><th className="num">{tr("ONLY OURS", "لدينا فقط")}</th>
+                <th>{tr("MATCH %", "نسبة المطابقة")}</th><th>{tr("ODOO → OURS (per unit)", "أودو ← لدينا (لكل وحدة)")}</th><th>{tr("STATUS", "الحالة")}</th><th />
               </tr>
             </thead>
             <tbody>
@@ -437,7 +438,7 @@ export default function MonthlyReconciliation({
                 return (
                   <React.Fragment key={b.key}>
                     <tr className={open ? "open" : ""}>
-                      <td><button className="dlx-rowBtn" onClick={() => toggle(b.key)} title="Show this branch's products">{open ? "▾" : "▸"}</button></td>
+                      <td><button className="dlx-rowBtn" onClick={() => toggle(b.key)} title={tr("Show this branch's products", "اعرض أصناف هذا الفرع")}>{open ? "▾" : "▸"}</button></td>
                       <td>
                         <Pill tone="teal">{b.branchLabel}</Pill>
                         {commentBadge(b)}
@@ -461,7 +462,7 @@ export default function MonthlyReconciliation({
                       <td style={{ whiteSpace: "nowrap" }}>
                         {correctBtn(b, `${b.branchLabel} for ${monthLabel(period)}`)}
                         {reviewBtn(b, `${b.branchLabel} for ${monthLabel(period)}`)}
-                        <button className="dlx-iconBtn" title="Open this branch in the day-by-day table" onClick={() => onOpenDays({ branch: b.branchLabel })}>📅</button>
+                        <button className="dlx-iconBtn" title={tr("Open this branch in the day-by-day table", "افتح هذا الفرع في جدول الأيام")} onClick={() => onOpenDays({ branch: b.branchLabel })}>📅</button>
                       </td>
                     </tr>
                     {open && (
@@ -469,11 +470,11 @@ export default function MonthlyReconciliation({
                         <td colSpan={11}>
                           <table className="dlx-subTable">
                             <thead>
-                              <tr><th>Code</th><th>Product</th><th>Unit</th><th className="num">Odoo</th><th className="num">Ours</th><th className="num">Difference</th><th>Days (Odoo / ours)</th><th>Status</th><th /></tr>
+                              <tr><th>{tr("Code", "الكود")}</th><th>{tr("Product", "الصنف")}</th><th>{tr("Unit", "الوحدة")}</th><th className="num">Odoo</th><th className="num">{tr("Ours", "لدينا")}</th><th className="num">{tr("Difference", "الفرق")}</th><th>{tr("Days (Odoo / ours)", "الأيام (أودو / لدينا)")}</th><th>{tr("Status", "الحالة")}</th><th /></tr>
                             </thead>
                             <tbody>
                               {kids.length === 0 ? (
-                                <tr><td colSpan={9}>Every product of this branch reconciles.</td></tr>
+                                <tr><td colSpan={9}>{tr("Every product of this branch reconciles.", "كل أصناف هذا الفرع متطابقة.")}</td></tr>
                               ) : kids.map((c) => (
                                 <tr key={c.key}>
                                   <td className="mono">{c.code || "—"}</td>
@@ -483,9 +484,9 @@ export default function MonthlyReconciliation({
                                   <td className="num">{fmt3(c.mineQty)}</td>
                                   <td className="num">{signed(c.diff)}</td>
                                   <td>{dayList(c.odooDays)} / {dayList(c.mineDays)}</td>
-                                  <td>{DAY_STATUS_META[c.status].icon} {DAY_STATUS_META[c.status].label}</td>
+                                  <td>{DAY_STATUS_META[c.status].icon} {statusLabel(c.status)}</td>
                                   <td>
-                                    <button className="dlx-iconBtn" title="Open these days" onClick={() => onOpenDays({ branch: b.branchLabel, query: c.code || c.product })}>📅</button>
+                                    <button className="dlx-iconBtn" title={tr("Open these days", "افتح هذه الأيام")} onClick={() => onOpenDays({ branch: b.branchLabel, query: c.code || c.product })}>📅</button>
                                   </td>
                                 </tr>
                               ))}
@@ -502,7 +503,7 @@ export default function MonthlyReconciliation({
             <tfoot>
               {famTotals.map((f) => (
                 <tr key={f.fam}>
-                  <td colSpan={8}>Total {f.fam}</td>
+                  <td colSpan={8}>{tr("Total", "الإجمالي")} {f.fam}</td>
                   <td colSpan={3}>
                     {fmt3(f.odoo)} → {fmt3(f.mine)} ({signed(f.diff)})
                   </td>
@@ -517,18 +518,18 @@ export default function MonthlyReconciliation({
             <thead>
               <tr>
                 <th />
-                <th>{by === "branchProduct" ? "BRANCH" : "BRANCHES"}</th>
-                <th>CODE</th>
-                <th>PRODUCT</th>
-                <th>UNIT</th>
+                <th>{by === "branchProduct" ? tr("BRANCH", "الفرع") : tr("BRANCHES", "الفروع")}</th>
+                <th>{tr("CODE", "الكود")}</th>
+                <th>{tr("PRODUCT", "الصنف")}</th>
+                <th>{tr("UNIT", "الوحدة")}</th>
                 <th className="num">ODOO</th>
-                <th className="num">OURS</th>
-                <th className="num">DIFFERENCE</th>
-                <th className="num">DIFF %</th>
-                <th>SHARE OF GAP</th>
-                <th className="num" title="Days the product appears on each side">DAYS O / U</th>
-                <th>REGISTER</th>
-                <th>STATUS</th>
+                <th className="num">{tr("OURS", "لدينا")}</th>
+                <th className="num">{tr("DIFFERENCE", "الفرق")}</th>
+                <th className="num">{tr("DIFF %", "الفرق %")}</th>
+                <th>{tr("SHARE OF GAP", "حصة من الفرق")}</th>
+                <th className="num" title={tr("Days the product appears on each side", "أيام ظهور الصنف في كل طرف")}>{tr("DAYS O / U", "أيام أ / ل")}</th>
+                <th>{tr("REGISTER", "السجل")}</th>
+                <th>{tr("STATUS", "الحالة")}</th>
                 <th />
               </tr>
             </thead>
@@ -540,7 +541,7 @@ export default function MonthlyReconciliation({
                 return (
                   <React.Fragment key={r.key}>
                     <tr className={open ? "open" : ""}>
-                      <td><button className="dlx-rowBtn" onClick={() => toggle(r.key)} title="Split by branch and day">{open ? "▾" : "▸"}</button></td>
+                      <td><button className="dlx-rowBtn" onClick={() => toggle(r.key)} title={tr("Split by branch and day", "تفصيل حسب الفرع واليوم")}>{open ? "▾" : "▸"}</button></td>
                       <td className="wrap">
                         {r.branches.slice(0, 3).map((b) => (
                           <Pill key={b} tone={b === NO_BRANCH_LABEL ? "violet" : "teal"}>{b}</Pill>
@@ -554,7 +555,7 @@ export default function MonthlyReconciliation({
                       </td>
                       <td>
                         {r.units.join(" / ") || r.fam}
-                        {r.unitMismatch && <Pill tone="violet" title="Odoo and our registers use different unit names">≠ unit</Pill>}
+                        {r.unitMismatch && <Pill tone="violet" title={tr("Odoo and our registers use different unit names", "أودو وسجلاتنا يستخدمان أسماء وحدات مختلفة")}>≠ {tr("unit", "وحدة")}</Pill>}
                       </td>
                       <td className="num">{fmt3(r.odooQty)}</td>
                       <td className="num">{fmt3(r.mineQty)}</td>
@@ -573,12 +574,12 @@ export default function MonthlyReconciliation({
                         {reviewBtn(r, label)}
                         <button
                           className="dlx-iconBtn"
-                          title="Open this product in the day-by-day table"
+                          title={tr("Open this product in the day-by-day table", "افتح هذا الصنف في جدول الأيام")}
                           onClick={() => onOpenDays({ query: r.code || r.product, branch: by === "branchProduct" && r.branchLabel !== NO_BRANCH_LABEL ? r.branchLabel : "" })}
                         >
                           📅
                         </button>
-                        <button className="dlx-del" title={`Leave ${r.code || r.product} out of the comparison`} onClick={() => onExclude(r)}>⊘</button>
+                        <button className="dlx-del" disabled={locked} title={tr(`Leave ${r.code || r.product} out of the comparison`, `استثناء ${r.code || r.product} من المطابقة`)} onClick={() => onExclude(r)}>⊘</button>
                       </td>
                     </tr>
                     {open && (
@@ -587,10 +588,10 @@ export default function MonthlyReconciliation({
                           <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fit,minmax(300px,1fr))" }}>
                             {by === "product" && (
                               <div>
-                                <strong style={{ fontSize: 12 }}>Per branch — {r.children.length}</strong>
+                                <strong>{tr("Per branch", "لكل فرع")} — {r.children.length}</strong>
                                 <table className="dlx-subTable">
                                   <thead>
-                                    <tr><th>Branch</th><th className="num">Odoo</th><th className="num">Ours</th><th className="num">Difference</th><th>Status</th></tr>
+                                    <tr><th>{tr("Branch", "الفرع")}</th><th className="num">Odoo</th><th className="num">{tr("Ours", "لدينا")}</th><th className="num">{tr("Difference", "الفرق")}</th><th>{tr("Status", "الحالة")}</th></tr>
                                   </thead>
                                   <tbody>
                                     {r.children.map((c) => (
@@ -599,7 +600,7 @@ export default function MonthlyReconciliation({
                                         <td className="num">{fmt3(c.odooQty)}</td>
                                         <td className="num">{fmt3(c.mineQty)}</td>
                                         <td className="num">{signed(c.diff)}</td>
-                                        <td>{DAY_STATUS_META[c.status].icon} {DAY_STATUS_META[c.status].label}</td>
+                                        <td>{DAY_STATUS_META[c.status].icon} {statusLabel(c.status)}</td>
                                       </tr>
                                     ))}
                                   </tbody>
@@ -607,17 +608,18 @@ export default function MonthlyReconciliation({
                               </div>
                             )}
                             <div>
-                              <strong style={{ fontSize: 12 }}>Days in the month</strong>
+                              <strong>{tr("Days in the month", "أيام الشهر")}</strong>
                               <table className="dlx-subTable">
                                 <tbody>
-                                  <tr><th>Odoo ({r.odooLines} line(s))</th><td>{r.odooDays.map(formatDMY).join(" · ") || "—"}</td></tr>
-                                  <tr><th>Ours ({r.mineLines} line(s))</th><td>{r.mineDays.map(formatDMY).join(" · ") || "—"}</td></tr>
-                                  {r.customers.length > 0 && <tr><th>Customers</th><td>{r.customers.join(" · ")}</td></tr>}
-                                  {r.category && <tr><th>Category</th><td>{r.category}</td></tr>}
+                                  <tr><th>Odoo ({r.odooLines})</th><td>{r.odooDays.map(formatDMY).join(" · ") || "—"}</td></tr>
+                                  <tr><th>{tr("Ours", "لدينا")} ({r.mineLines})</th><td>{r.mineDays.map(formatDMY).join(" · ") || "—"}</td></tr>
+                                  {r.customers.length > 0 && <tr><th>{tr("Customers", "العملاء")}</th><td>{r.customers.join(" · ")}</td></tr>}
+                                  {r.category && <tr><th>{tr("Category", "التصنيف")}</th><td>{r.category}</td></tr>}
                                 </tbody>
                               </table>
                             </div>
                           </div>
+                          {by === "product" && renderStory && <div style={{ marginTop: 10 }}>{renderStory(r)}</div>}
                           {thread(r, `${r.code || r.product}${by === "branchProduct" ? ` @ ${r.branchLabel}` : ""} — ${monthLabel(period)}`)}
                         </td>
                       </tr>
@@ -629,7 +631,7 @@ export default function MonthlyReconciliation({
             <tfoot>
               {famTotals.map((f) => (
                 <tr key={f.fam}>
-                  <td colSpan={5}>Total {f.fam} — {f.lines} line(s)</td>
+                  <td colSpan={5}>{tr("Total", "الإجمالي")} {f.fam} — {f.lines}</td>
                   <td className="num">{fmt3(f.odoo)}</td>
                   <td className="num">{fmt3(f.mine)}</td>
                   <td className={`num ${diffClass(f.diff)}`}>{signed(f.diff)}</td>

@@ -14,6 +14,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { formatDMY } from "./disposalLogOptions";
 import { deleteImage, thumbUrl, uploadImage } from "../../../utils/imageUpload";
+import { useTr } from "./auditUi";
 
 const MAX_PHOTOS = 6;
 
@@ -54,20 +55,21 @@ export function commentsAsText(list) {
  * the fix was promised and has not reached Odoo / the returns yet.
  */
 export function CorrectedMark({ mark, nowDiff, eps = 0.005 }) {
+  const { tr } = useTr();
   if (!mark) return null;
   const settled = Math.abs(Number(nowDiff) || 0) <= eps;
   const was = mark.was && Number.isFinite(Number(mark.was.diff))
     ? `${mark.was.diff > 0 ? "+" : ""}${Math.round(mark.was.diff * 1000) / 1000}`
     : "";
   const title = [
-    `Marked corrected${mark.by ? ` by ${mark.by}` : ""}${mark.at ? ` on ${formatDMY(String(mark.at).slice(0, 10))}` : ""}`,
-    was ? `Difference when marked: ${was}` : "",
-    mark.note ? `Fix: ${mark.note}` : "",
-    settled ? "The data now agrees." : "The numbers still differ — the fix has not reached the data yet.",
+    `${tr("Marked corrected", "تم التصحيح")}${mark.by ? ` — ${mark.by}` : ""}${mark.at ? ` ${formatDMY(String(mark.at).slice(0, 10))}` : ""}`,
+    was ? `${tr("Difference when marked", "الفرق عند التعليم")}: ${was}` : "",
+    mark.note ? `${tr("Fix", "التصحيح")}: ${mark.note}` : "",
+    settled ? tr("The data now agrees.", "البيانات متطابقة الآن.") : tr("The numbers still differ — the fix has not reached the data yet.", "الأرقام ما زالت مختلفة — التصحيح لم يصل للبيانات بعد."),
   ].filter(Boolean).join("\n");
   return (
     <span className={`dlx-pill dlx-pill-${settled ? "green" : "amber"}`} title={title}>
-      ✔ Corrected{was ? ` (was ${was})` : ""}{settled ? "" : " · pending"}
+      ✔ {tr("Corrected", "مصحَّح")}{was ? ` (${was})` : ""}{settled ? "" : ` · ${tr("pending", "قيد الانتظار")}`}
     </span>
   );
 }
@@ -81,7 +83,8 @@ const thumbBox = {
   border: "1px solid #dbe4ee", background: "#f1f5f9",
 };
 
-export default function CommentThread({ title = "Comments — التعليقات", list, onAdd, onDelete }) {
+export default function CommentThread({ title, list, onAdd, onDelete }) {
+  const { tr } = useTr();
   const [text, setText] = useState("");
   const [files, setFiles] = useState([]); // [{ file, url }]
   const [busy, setBusy] = useState("");
@@ -156,9 +159,9 @@ export default function CommentThread({ title = "Comments — التعليقات
         addFiles(e.dataTransfer.files);
       }}
     >
-      <strong style={{ display: "block", marginBottom: 6 }}>💬 {title} ({items.length})</strong>
+      <strong style={{ display: "block", marginBottom: 6 }}>💬 {title || tr("Comments", "التعليقات")} ({items.length})</strong>
 
-      {items.length === 0 && <div className="dlx-muted" style={{ marginBottom: 6 }}>No comments yet.</div>}
+      {items.length === 0 && <div className="dlx-muted" style={{ marginBottom: 6 }}>{tr("No comments yet.", "لا توجد تعليقات بعد.")}</div>}
 
       {items.map((c) => (
         <div
@@ -173,7 +176,7 @@ export default function CommentThread({ title = "Comments — التعليقات
                 type="button"
                 className="dlx-iconBtn"
                 style={{ marginInlineStart: "auto" }}
-                title="Delete my comment"
+                title={tr("Delete my comment", "حذف تعليقي")}
                 disabled={!!busy}
                 onClick={() => remove(c)}
               >
@@ -189,7 +192,7 @@ export default function CommentThread({ title = "Comments — التعليقات
                   key={u}
                   type="button"
                   onClick={() => setZoom(u)}
-                  title="Open the photo"
+                  title={tr("Open the photo", "فتح الصورة")}
                   style={{ padding: 0, border: 0, background: "transparent", cursor: "zoom-in" }}
                 >
                   <img src={thumbUrl(u, 160)} alt="" loading="lazy" style={thumbBox} />
@@ -209,7 +212,7 @@ export default function CommentThread({ title = "Comments — التعليقات
                 type="button"
                 onClick={() => removeFile(i)}
                 disabled={!!busy}
-                title="Remove this photo"
+                title={tr("Remove this photo", "إزالة الصورة")}
                 style={{
                   position: "absolute", top: -6, right: -6, width: 22, height: 22, borderRadius: 999,
                   border: "1px solid #fecaca", background: "#fef2f2", color: "#b91c1c", cursor: "pointer",
@@ -242,7 +245,7 @@ export default function CommentThread({ title = "Comments — التعليقات
             }
           }}
           rows={2}
-          placeholder="Write a comment… photos: 📷 button, paste, or drop here (Ctrl+Enter to send)"
+          placeholder={tr("Write a comment… photos: 📷 button, paste, or drop here (Ctrl+Enter to send)", "اكتب تعليقاً… الصور: زر 📷 أو لصق أو سحب هنا (Ctrl+Enter للإرسال)")}
           style={{
             flex: "1 1 260px", minWidth: 0, border: "1px solid #cfdbe8", borderRadius: 10, padding: "7px 10px",
             fontFamily: "inherit", resize: "vertical", background: "#fff", color: "#0f172a",
@@ -264,9 +267,9 @@ export default function CommentThread({ title = "Comments — التعليقات
           className="dlx-btn dlx-soft"
           onClick={() => inputRef.current?.click()}
           disabled={!!busy || files.length >= MAX_PHOTOS}
-          title={`Attach photos (up to ${MAX_PHOTOS})`}
+          title={tr(`Attach photos (up to ${MAX_PHOTOS})`, `إرفاق صور (حتى ${MAX_PHOTOS})`)}
         >
-          📷 Photo{files.length ? ` (${files.length})` : ""}
+          📷 {tr("Photo", "صورة")}{files.length ? ` (${files.length})` : ""}
         </button>
         <button
           type="button"
@@ -274,7 +277,7 @@ export default function CommentThread({ title = "Comments — التعليقات
           onClick={submit}
           disabled={!!busy || (!text.trim() && !files.length)}
         >
-          {busy || "💬 Add"}
+          {busy || `💬 ${tr("Add", "إضافة")}`}
         </button>
       </div>
       {err && <div className="dlx-note dlx-noteErr" style={{ marginTop: 6 }}>{err}</div>}
@@ -284,8 +287,8 @@ export default function CommentThread({ title = "Comments — التعليقات
           <div style={{ position: "relative", maxWidth: "94vw", maxHeight: "90vh" }} onClick={(e) => e.stopPropagation()}>
             <img src={zoom} alt="" style={{ maxWidth: "94vw", maxHeight: "84vh", borderRadius: 12, display: "block", background: "#fff" }} />
             <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 8 }}>
-              <a className="dlx-btn dlx-soft" href={zoom} target="_blank" rel="noreferrer">↗ Open full size</a>
-              <button type="button" className="dlx-btn dlx-soft" onClick={() => setZoom("")}>✕ Close</button>
+              <a className="dlx-btn dlx-soft" href={zoom} target="_blank" rel="noreferrer">↗ {tr("Open full size", "فتح بالحجم الكامل")}</a>
+              <button type="button" className="dlx-btn dlx-soft" onClick={() => setZoom("")}>✕ {tr("Close", "إغلاق")}</button>
             </div>
           </div>
         </div>
