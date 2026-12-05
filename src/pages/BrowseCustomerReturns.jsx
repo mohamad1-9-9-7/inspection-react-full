@@ -5315,6 +5315,11 @@ function DataTable({ rows, columns, changeMap, search, highlight, openViewer, ro
                     )}
                   </td>
                 );
+                if (c.key === "itemCode") return (
+                  <td key={c.key} style={{ ...tdStyle, fontFamily: "ui-monospace, monospace", fontWeight: 700, color: row.itemCode ? T.primaryD : T.textS, whiteSpace: "nowrap" }}>
+                    {row.itemCode ? (search ? highlight(row.itemCode, search) : row.itemCode) : "—"}
+                  </td>
+                );
                 if (c.key === "origin") return <td key={c.key} style={tdStyle}>{search ? highlight(row.origin || "", search) : row.origin}</td>;
                 if (c.key === "pos") return <td key={c.key} style={tdStyle}>{search ? highlight(customerOf(row) || "", search) : customerOf(row)}</td>;
                 if (c.key === "carNumber") return (
