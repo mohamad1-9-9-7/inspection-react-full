@@ -40,7 +40,7 @@ function buildStory(p, rows, eps, tr = (en) => en) {
   const mineUnits = new Set(rows.flatMap((r) => r.mineLines.map((l) => l.uom)));
   const actions = new Map();
   rows.forEach((r) => r.mineLines.forEach((l) => actions.set(l.action, (actions.get(l.action) || 0) + 1)));
-  const changed = rows.flatMap((r) => r.mineLines.filter((l) => l.dateFrom !== "report"));
+  const changed = rows.flatMap((r) => r.mineLines.filter((l) => l.dateFrom === "log" || l.dateFrom === "stamp"));
 
   const lines = [];
   const unit = [...new Set([...odooUnits, ...mineUnits])].filter((u) => u && u !== "—").join("/") || p.fam;
@@ -211,7 +211,7 @@ export default function ProductStory({ product, rows, tolerance = 0.005, onOpenD
                   ? r.mineLines.map((l, i) => (
                       <div key={i}>
                         {fmt3(l.qty)} {l.uom} · {SOURCE_META[l.source]?.mark} {l.customer || l.branch || "—"} · {l.action}
-                        {l.dateFrom !== "report" ? <span title={`Report dated ${formatDMY(l.reportDate)}; action changed on ${formatDMY(l.date)}`}> ↻ {short(l.reportDate)}</span> : null}
+                        {l.dateFrom === "late" ? <span title={tr(`Action changed late (${formatDMY(l.changedAt)}) — kept on the report date`, `تغيّر الإجراء متأخراً (${formatDMY(l.changedAt)}) — بقي على تاريخ التقرير`)}> ✎ {short(l.changedAt)}</span> : l.dateFrom !== "report" ? <span title={`Report dated ${formatDMY(l.reportDate)}; action changed on ${formatDMY(l.date)}`}> ↻ {short(l.reportDate)}</span> : null}
                         {l.remarks ? <span className="dlx-muted"> — {l.remarks}</span> : null}
                       </div>
                     ))

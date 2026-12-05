@@ -57,6 +57,7 @@ import {
   NO_BRANCH_LABEL,
   num,
   recordPeriod,
+  resolveOdooBranch,
   safeArr,
 } from "./disposalLogOptions";
 import {
@@ -422,8 +423,15 @@ export default function DisposalLogCompare() {
   );
 
   const odooRows = useMemo(() => {
-    if (useHandoff && handoff) return handoff;
-    return safeArr(selectedLog?.payload?.rows);
+    const rows = useHandoff && handoff ? handoff : safeArr(selectedLog?.payload?.rows);
+    /* A file imported before a branch mapping existed keeps the raw Odoo
+       name ("Mushrif Park Food truck 1"); resolve it again — but never over a
+       branch someone picked by hand at import. */
+    return rows.map((r) => {
+      if (!r?.locationRaw || (r.branch !== r.locationRaw && r.branch !== r.locName)) return r;
+      const b = resolveOdooBranch(r.locationRaw);
+      return b && b !== r.branch ? { ...r, branch: b } : r;
+    });
   }, [useHandoff, handoff, selectedLog]);
 
   /* The month under comparison — from the handoff, the saved record, or the
@@ -443,7 +451,7 @@ export default function DisposalLogCompare() {
   const closure = closures[period] || null;
   const locked = !useHandoff && closure?.status === "approved";
   const effRules = locked && closure?.snapshot?.settings ? normalizeSettings(closure.snapshot.settings) : rules;
-  const { dayWindow, splitByBranch, tolerance, unitMode, useChangeDates, tolPct, actions, sources } = effRules;
+  const { dayWindow, splitByBranch, tolerance, unitMode, useChangeDates, tolPct, actions, sources, maxChangeLag } = effRules;
 
   /* ── load that month from all three of our registers ── */
   useEffect(() => {
@@ -493,14 +501,14 @@ export default function DisposalLogCompare() {
   const bySource = useMemo(
     () => ({
       branch: flattenReturnsRecords(returns, {
-        period, actions, changeIndex: changeIndex.branch, useChangeDates,
+        period, actions, changeIndex: changeIndex.branch, useChangeDates, maxChangeLag,
       }),
       customer: flattenCustomerReturns(customerReturns, {
-        period, actions, changeIndex: changeIndex.customer, useChangeDates,
+        period, actions, changeIndex: changeIndex.customer, useChangeDates, maxChangeLag,
       }),
       condemnation: flattenDestructionRecords(condemnations, { period }),
     }),
-    [returns, customerReturns, condemnations, period, actions, changeIndex, useChangeDates]
+    [returns, customerReturns, condemnations, period, actions, changeIndex, useChangeDates, maxChangeLag]
   );
 
   const mineRows = useMemo(
@@ -1639,6 +1647,15 @@ export default function DisposalLogCompare() {
                     label={tr("Date a line by the day its action was changed", "تأريخ السطر بيوم تغيير الإجراء")}
                     title={tr("Use the action-change log (and any stamped action date) instead of the report date", "استخدم سجل تغيير الإجراء بدل تاريخ التقرير")}
                   />
+                  <Field label={tr("A change later than this is a correction", "التغيير بعد هذه المدة يُعتبر تصحيحاً")}>
+                    <select value={maxChangeLag} disabled={!useChangeDates} onChange={(e) => setRule("maxChangeLag", Number(e.target.value))}>
+                      <option value={3}>3 {tr("days", "أيام")}</option>
+                      <option value={7}>7 {tr("days", "أيام")}</option>
+                      <option value={14}>14 {tr("days", "يوم")}</option>
+                      <option value={30}>30 {tr("days", "يوم")}</option>
+                      <option value={0}>{tr("No limit", "بلا حد")}</option>
+                    </select>
+                  </Field>
                   {cmp.totals.datedByChange > 0 && (
                     <Pill tone="violet">↻ {cmp.totals.datedByChange} {tr("line(s) dated by their change", "سطر مؤرّخ بيوم التغيير")}</Pill>
                   )}
@@ -2186,8 +2203,12 @@ export default function DisposalLogCompare() {
                                                 <tr><td colSpan={9}>{tr("Nothing of ours records this product being destroyed.", "لا يوجد في سجلاتنا إعدام لهذا الصنف.")}</td></tr>
                                               ) : r.mineLines.map((l, i) => (
                                                 <tr key={i}>
-                                                  <td title={l.dateFrom === "report" ? "" : `${tr("report dated", "تاريخ التقرير")} ${formatDMY(l.reportDate)}`}>
-                                                    {formatDMY(l.date)}{l.dateFrom !== "report" ? " ↻" : ""}
+                                                  <td title={
+                                                    l.dateFrom === "late"
+                                                      ? tr(`Action changed on ${formatDMY(l.changedAt)} — too late to be the decision day, so the report date is kept`, `تغيّر الإجراء بتاريخ ${formatDMY(l.changedAt)} — متأخر جداً ليكون يوم القرار، فبقي تاريخ التقرير`)
+                                                      : l.dateFrom === "report" ? "" : `${tr("report dated", "تاريخ التقرير")} ${formatDMY(l.reportDate)}`
+                                                  }>
+                                                    {formatDMY(l.date)}{l.dateFrom === "late" ? " ✎" : l.dateFrom !== "report" ? " ↻" : ""}
                                                   </td>
                                                   <td>{SOURCE_META[l.source]?.mark} {srcLabel(l.source)}</td>
                                                   <td>{l.customer || l.branch || "—"}</td>

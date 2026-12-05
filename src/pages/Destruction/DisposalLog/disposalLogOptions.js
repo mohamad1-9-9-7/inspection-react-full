@@ -207,6 +207,10 @@ export function resolveOdooBranch(rawLocation, overrides = {}) {
   const posInName = rest.match(/POS\s*0*(\d{1,3})/i);
   if (posInName) return `POS ${Number(posInName[1])}`;
 
+  // Food trucks are posted by name: "Mushrif Park Food truck 1" → "FTR 1"
+  const truck = raw.match(/food\s*truck\s*0*(\d{1,2})/i);
+  if (truck) return `FTR ${Number(truck[1])}`;
+
   const known = BRANCHES.find(
     (b) => b !== OTHER_BRANCH && normKey(b) && normKey(raw).includes(normKey(b))
   );
@@ -535,7 +539,7 @@ export const UNIT_FAMILY_LABEL = { KG: "Weight (KG)", COUNT: "Count (PCS / PLATE
 
 /** Flatten `returns` API records into comparable disposal entries. */
 export function flattenReturnsRecords(records, opts = {}) {
-  const { period = "", from = "", to = "", actions = null, changeIndex = null, useChangeDates = true } = opts;
+  const { period = "", from = "", to = "", actions = null, changeIndex = null, useChangeDates = true, maxChangeLag = 7 } = opts;
   const allow = actions && actions.length ? new Set(actions.map((a) => String(a).toLowerCase())) : null;
   const out = [];
 
@@ -560,7 +564,7 @@ export function flattenReturnsRecords(records, opts = {}) {
          line written in July and condemned in August belongs to August's
          Odoo file, and one written in August and condemned in September has
          left it. */
-      const eff = disposalDateOf(it, reportDate, changeIndex, "branch", useChangeDates);
+      const eff = disposalDateOf(it, reportDate, changeIndex, "branch", useChangeDates, maxChangeLag);
       const date = eff.date;
       if (period && monthKeyOf(date) !== period) continue;
       if (from && date < from) continue;
@@ -679,19 +683,31 @@ export function buildChangeIndex(records) {
  * The date a returns line should be compared on.
  * @returns {{date: string, from: "stamp"|"log"|"report", changedAt: string}}
  */
-export function disposalDateOf(it, reportDate, changeIndex, kind = "branch", useChangeDates = true) {
+export function disposalDateOf(it, reportDate, changeIndex, kind = "branch", useChangeDates = true, maxChangeLag = 7) {
+  /* A change made long after the return (e.g. "Other" fixed to "Disposed"
+     weeks later) corrects the RECORD — Odoo posted the voucher back then, so
+     the line keeps its report date. Only a change within `maxChangeLag` days
+     is read as the day the destruction was decided. 0/null = no limit. */
+  const lag = Number(maxChangeLag) || 0;
+  const tooLate = (d) =>
+    lag > 0 && (Date.parse(`${d}T00:00:00Z`) - Date.parse(`${reportDate}T00:00:00Z`)) / 86400000 > lag;
+  let late = "";
+
   const stamped = String(it?.actionDate || it?.disposalDate || "").slice(0, 10);
   if (/^\d{4}-\d{2}-\d{2}$/.test(stamped)) {
-    return { date: stamped, from: "stamp", changedAt: stamped };
+    if (!tooLate(stamped)) return { date: stamped, from: "stamp", changedAt: stamped };
+    late = stamped;
   }
-  if (useChangeDates && changeIndex) {
+  if (!late && useChangeDates && changeIndex) {
     const hit = changeIndex.get(`${reportDate}||${returnsItemKey(it, kind)}`);
     const now = actionLabel(it?.action, it?.customAction);
     if (hit && hit.at && lower(hit.to) === lower(now)) {
       const d = businessDateOf(hit.at);
-      if (d) return { date: d, from: "log", changedAt: hit.at };
+      if (d && !tooLate(d)) return { date: d, from: "log", changedAt: hit.at };
+      if (d) late = d;
     }
   }
+  if (late) return { date: reportDate, from: "late", changedAt: late };
   return { date: reportDate, from: "report", changedAt: "" };
 }
 
@@ -706,7 +722,7 @@ export function disposalDateOf(it, reportDate, changeIndex, kind = "branch", use
  * answer — the branch is genuinely not recorded on them.
  */
 export function flattenCustomerReturns(records, opts = {}) {
-  const { period = "", from = "", to = "", actions = null, changeIndex = null, useChangeDates = true } = opts;
+  const { period = "", from = "", to = "", actions = null, changeIndex = null, useChangeDates = true, maxChangeLag = 7 } = opts;
   const allow = actions && actions.length ? new Set(actions.map((a) => String(a).toLowerCase())) : null;
   const out = [];
 
@@ -727,7 +743,7 @@ export function flattenCustomerReturns(records, opts = {}) {
       const name = String(it?.productName || "").trim();
       if (!qty && !code && !name) continue;
 
-      const eff = disposalDateOf(it, reportDate, changeIndex, "customer", useChangeDates);
+      const eff = disposalDateOf(it, reportDate, changeIndex, "customer", useChangeDates, maxChangeLag);
       const date = eff.date;
       if (period && monthKeyOf(date) !== period) continue;
       if (from && date < from) continue;

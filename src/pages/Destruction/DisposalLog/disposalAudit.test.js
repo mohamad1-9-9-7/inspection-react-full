@@ -81,3 +81,13 @@ test("reasons counted per month", () => {
   expect(rb.find((r) => r.kind === "reviewed" && r.reason === "unit").n).toBe(2);
   expect(rb.find((r) => r.kind === "corrected").n).toBe(1);
 });
+
+test("late action change keeps the report date; food trucks map by name", () => {
+  const { disposalDateOf, resolveOdooBranch } = require("./disposalLogOptions");
+  const it = { action: "Disposed", actionDate: "2026-12-05" };
+  expect(disposalDateOf(it, "2026-11-20", null, "branch", true, 7)).toMatchObject({ date: "2026-11-20", from: "late", changedAt: "2026-12-05" });
+  expect(disposalDateOf(it, "2026-12-01", null, "branch", true, 7)).toMatchObject({ date: "2026-12-05", from: "stamp" });
+  expect(disposalDateOf(it, "2026-11-20", null, "branch", true, 0)).toMatchObject({ date: "2026-12-05" });
+  expect(resolveOdooBranch("Mushrif Park Food truck 1")).toBe("FTR 1");
+  expect(resolveOdooBranch("[010] Abu Dhabi Butchery POS10")).toBe("POS 10");
+});
