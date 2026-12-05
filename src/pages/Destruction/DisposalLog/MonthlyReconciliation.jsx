@@ -74,6 +74,8 @@ function MiniBar({ value, tone = "#f59e0b", title }) {
   );
 }
 
+const FAM_NAME = { COUNT: ["pieces", "حبات"], KG: ["KG", "كغ"], LTR: ["litres", "لتر"] };
+
 export default function MonthlyReconciliation({
   month,
   period,
@@ -160,6 +162,12 @@ export default function MonthlyReconciliation({
       .map((g) => ({ ...g, diff: g.mine - g.odoo }))
       .sort((a, b) => String(a.fam).localeCompare(String(b.fam)));
   }, [rows, by]);
+
+  /* unit families present this month — one "whole month" pop-up each */
+  const monthFams = useMemo(
+    () => [...new Set(month.products.flatMap((p) => p.fams || []))].filter((f) => f && f !== "—").sort((a, b) => (a === "COUNT" ? -1 : b === "COUNT" ? 1 : a.localeCompare(b))),
+    [month.products]
+  );
 
   const gapByFam = useMemo(() => new Map(famTotals.map((f) => [f.fam, f.gap])), [famTotals]);
 
@@ -364,6 +372,16 @@ export default function MonthlyReconciliation({
           label={`${tr("Differences only", "المختلف فقط")} (${counts.rows - counts.match})`}
           title={tr("Hide everything that reconciles over the month", "إخفاء كل ما يتطابق على مستوى الشهر")}
         />
+        {onCompareDays && monthFams.map((f) => (
+          <button
+            key={f}
+            className="dlx-btn dlx-soft"
+            title={tr("Every product of the month together, day by day", "كل أصناف الشهر معاً، يوماً بيوم")}
+            onClick={() => onCompareDays({ all: true, codeKey: "*", famKey: f, fam: f, product: "", branches: [] }, "all")}
+          >
+            🔍 {tr("Whole month", "الشهر كله")} — {FAM_NAME[f] ? tr(FAM_NAME[f][0], FAM_NAME[f][1]) : f}
+          </button>
+        ))}
       </div>
 
       <div className="dlx-tools">
@@ -642,7 +660,13 @@ export default function MonthlyReconciliation({
             <tfoot>
               {famTotals.map((f) => (
                 <tr key={f.fam}>
-                  <td colSpan={5}>{tr("Total", "الإجمالي")} {f.fam} — {f.lines}</td>
+                  <td colSpan={5}>
+                    {tr("Total", "الإجمالي")} {f.fam} — {f.lines}
+                    {onCompareDays && !String(f.fam).includes("+") && (
+                      <button className="dlx-iconBtn" style={{ marginInlineStart: 8 }} title={tr("Whole month of this unit, day by day", "كل الشهر لهذه الوحدة، يوماً بيوم")}
+                        onClick={() => onCompareDays({ all: true, codeKey: "*", famKey: f.fam, fam: f.fam, product: "", branches: [] }, "all")}>🔍</button>
+                    )}
+                  </td>
                   <td className="num">{fmt3(f.odoo)}</td>
                   <td className="num">{fmt3(f.mine)}</td>
                   <td className={`num ${diffClass(f.diff)}`}>{signed(f.diff)}</td>

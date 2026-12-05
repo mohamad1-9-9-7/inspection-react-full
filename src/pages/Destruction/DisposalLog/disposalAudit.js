@@ -18,7 +18,7 @@
 // Everything lives in the one `disposal_compare_config` row the page already
 // reads (beside exclusions, review notes, comments and corrected marks).
 
-import { DAY_STATUS, DISPOSAL_ACTIONS, SOURCES, branchKeyOf, normKey, num, productCodeKey, safeArr, unitFamily } from "./disposalLogOptions";
+import { DAY_STATUS, DISPOSAL_ACTIONS, SOURCES, NO_BRANCH_LABEL, branchKeyOf, normKey, num, productCodeKey, safeArr, unitFamily } from "./disposalLogOptions";
 
 /* ============================================================
    reasons
@@ -448,14 +448,29 @@ export function branchOpenItems(openRows, branch) {
  *  The entries are the same flattened lines the month was built from, so the
  *  pop-up always adds up to the row that opened it. */
 export function productDays(odooRows, mineRows, row, opts = {}) {
-  const { period = "", tolerance = 0.005, pairWindow = 3 } = opts;
+  /* opts.branch: a branch key to narrow to (null = every branch of the row) */
+  const { period = "", tolerance = 0.005, pairWindow = 3, branch = null, exclude = null } = opts;
   const eps = Math.max(Number(tolerance) || 0, 0.0005);
   const zero = (n) => Math.abs(n) <= eps;
   const keyOf = (e) => productCodeKey(e.code, e.product) || normKey(e.product) || "?";
+  /* codeKey "*" = every product of the family (the whole-month view);
+     excluded products stay out, exactly as in the month table */
+  const skip = exclude instanceof Set ? exclude : null;
   const hits = (e) =>
-    keyOf(e) === row.codeKey &&
+    (row.codeKey === "*" ? !(skip && skip.size && skip.has(keyOf(e))) : keyOf(e) === row.codeKey) &&
     (!row.famKey || row.famKey === "*" || unitFamily(e.uom) === row.famKey) &&
     (row.bKey === undefined || (branchKeyOf(e.branch) || "") === row.bKey);
+
+  /* every branch of the line, with its own totals (before narrowing) */
+  const bMap = new Map();
+  const tallyBranch = (e, side) => {
+    const k = branchKeyOf(e.branch) || "";
+    let b = bMap.get(k);
+    if (!b) { b = { key: k, label: e.branch || NO_BRANCH_LABEL, odoo: 0, mine: 0, days: new Set() }; bMap.set(k, b); }
+    if (side === "odoo") { b.odoo += num(e.qty); b.label = e.branch || b.label; } else b.mine += num(e.qty);
+    if (e.date) b.days.add(String(e.date).slice(0, 10));
+  };
+  const inBranch = (e) => branch === null || branch === undefined || (branchKeyOf(e.branch) || "") === branch;
 
   const byDay = new Map();
   const dayOf = (d) => {
@@ -465,6 +480,8 @@ export function productDays(odooRows, mineRows, row, opts = {}) {
   };
   for (const e of safeArr(odooRows)) {
     if (!hits(e)) continue;
+    tallyBranch(e, "odoo");
+    if (!inBranch(e)) continue;
     const d = String(e.date || "").slice(0, 10);
     if (!d) continue;
     const g = dayOf(d);
@@ -473,6 +490,8 @@ export function productDays(odooRows, mineRows, row, opts = {}) {
   }
   for (const e of safeArr(mineRows)) {
     if (!hits(e)) continue;
+    tallyBranch(e, "mine");
+    if (!inBranch(e)) continue;
     const d = String(e.date || "").slice(0, 10);
     if (!d) continue;
     const g = dayOf(d);
@@ -522,10 +541,14 @@ export function productDays(odooRows, mineRows, row, opts = {}) {
   const totals = days.reduce((s, d) => ({ odoo: s.odoo + d.odoo, mine: s.mine + d.mine }), { odoo: 0, mine: 0 });
   totals.diff = totals.mine - totals.odoo;
   const diffDays = days.filter((d) => d.active && !zero(d.diff));
+  const branches = [...bMap.values()]
+    .map((b) => ({ ...b, days: b.days.size, diff: b.mine - b.odoo }))
+    .sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff) || String(a.label).localeCompare(String(b.label)));
   return {
     days,
     totals,
     eps,
+    branches,
     activeDays: days.filter((d) => d.active).length,
     diffDays,
     /* the days the month's difference really sits on (timing pairs cancel) */

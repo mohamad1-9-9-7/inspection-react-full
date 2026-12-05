@@ -2318,8 +2318,9 @@ export default function DisposalLogCompare() {
           odooRows={odooFocus}
           mineRows={mineFocus}
           tolerance={tolerance}
+          exclude={excludeKeys}
           onClose={() => setDayCompare(null)}
-          onOpenDay={(d) => { const r = dayCompare.row; setDayCompare(null); openDay(d, r.code || r.product); }}
+          onOpenDay={(d) => { const r = dayCompare.row; setDayCompare(null); openDay(d, r.all ? "" : r.code || r.product); }}
         />
       )}
     </div>

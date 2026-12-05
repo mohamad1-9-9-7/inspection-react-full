@@ -113,3 +113,22 @@ test("productDays: finds the real difference day and pairs timing gaps", () => {
   /* another branch's line is not counted on a branch row */
   expect(productDays(o, m, { codeKey: "97101", famKey: "COUNT", bKey: "POS11" }, { period: "2026-11" }).activeDays).toBe(0);
 });
+
+test("productDays: whole month of a unit family, exclusions out, one branch", () => {
+  const { productDays } = require("./disposalAudit");
+  const o = [
+    { date: "2026-11-03", branch: "POS 47", code: "97101", product: "Fattoush", uom: "PLATE", qty: 10 },
+    { date: "2026-11-03", branch: "W K C", code: "97104", product: "Mutabal", uom: "PLATE", qty: 4 },
+    { date: "2026-11-03", branch: "POS 47", code: "50001", product: "Lamb", uom: "KG", qty: 3 },
+    { date: "2026-11-04", branch: "POS 47", code: "99430", product: "Red bull", uom: "PCS", qty: 5 },
+  ];
+  const m = [
+    { date: "2026-11-03", branch: "POS 47", code: "97101", product: "Fattoush", uom: "PCS", qty: 8 },
+    { date: "2026-11-03", branch: "W K C", code: "97104", product: "Mutabal", uom: "PCS", qty: 4 },
+  ];
+  const r = productDays(o, m, { codeKey: "*", famKey: "COUNT" }, { period: "2026-11", exclude: new Set(["99430"]) });
+  expect(r.totals).toMatchObject({ odoo: 14, mine: 12, diff: -2 });
+  expect(r.branches.map((b) => b.label).sort()).toEqual(["POS 47", "W K C"]);
+  const wkc = productDays(o, m, { codeKey: "*", famKey: "COUNT" }, { period: "2026-11", branch: "WKC" });
+  expect(wkc.totals.diff).toBe(0);
+});
