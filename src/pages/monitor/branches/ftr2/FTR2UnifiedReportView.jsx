@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import API_BASE from "../../../../config/api";
 import { canDelete } from "../../../../utils/perms";
-import { getReportByDate, listReportDateIndex } from "../_shared/branchViewKit";
+import { getReportByDate, listReportDateIndex, DateTreeSidebar } from "../_shared/branchViewKit";
 import { getReportById } from "../_shared/reportApi";
 import "./FTR2UnifiedReportView.css";
 
@@ -278,31 +278,6 @@ function DetailsBlock({ payload }) {
   );
 }
 
-function buildTree(reports) {
-  const tree = {};
-  reports.forEach((record) => {
-    const date = getReportDate(record);
-    const [year = "No date", month = ""] = date.split("-");
-    const monthKey = month ? `${year}-${month}` : "No date";
-    if (!tree[year]) tree[year] = {};
-    if (!tree[year][monthKey]) tree[year][monthKey] = [];
-    tree[year][monthKey].push(record);
-  });
-  Object.values(tree).forEach((months) => {
-    Object.values(months).forEach((items) => {
-      items.sort((a, b) => getReportDate(b).localeCompare(getReportDate(a)));
-    });
-  });
-  return tree;
-}
-
-function monthLabel(monthKey) {
-  if (monthKey === "No date") return "No date";
-  const [year, month] = monthKey.split("-");
-  const date = new Date(Number(year), Number(month) - 1, 1);
-  return date.toLocaleDateString("en-GB", { month: "long", year: "numeric" });
-}
-
 export default function FTR2UnifiedReportView({
   type,
   title,
@@ -351,7 +326,17 @@ export default function FTR2UnifiedReportView({
   const payload = selectedReport?.payload || {};
   const summary = pickSummaryFields(payload);
   const tables = findTables(payload);
-  const tree = useMemo(() => buildTree(reports), [reports]);
+  // Items for the shared date tree (same design on every FTR 1 / FTR 2 view).
+  const treeItems = useMemo(
+    () =>
+      reports
+        .map((record, i) => {
+          const iso = getReportDate(record);
+          return { key: String(record.id || `${iso}-${i}`), dateISO: iso, label: iso, data: record };
+        })
+        .filter((it) => /^\d{4}-\d{2}-\d{2}/.test(it.dateISO)),
+    [reports]
+  );
   const selectedDate = selectedReport ? getReportDate(selectedReport) : "";
 
   function exportJson() {
@@ -444,57 +429,18 @@ export default function FTR2UnifiedReportView({
           {loading ? "Refreshing..." : "Refresh list"}
         </button>
 
-        <div className="ftr2-date-tree">
-          {loading && reports.length === 0 ? (
-            <div className="ftr2-empty">Loading reports...</div>
-          ) : reports.length === 0 ? (
-            <div className="ftr2-empty">No reports saved yet.</div>
-          ) : (
-            Object.entries(tree)
-              .sort(([a], [b]) => b.localeCompare(a))
-              .map(([year, months], yi) => (
-                <details key={year} open={yi === 0} className="ftr2-tree-year">
-                  <summary>
-                    <span>{year}</span>
-                    <b>{Object.values(months).reduce((sum, items) => sum + items.length, 0)}</b>
-                  </summary>
-                  {Object.entries(months)
-                    .sort(([a], [b]) => b.localeCompare(a))
-                    .map(([month, items], mi) => (
-                      <details key={month} open={yi === 0 && mi === 0} className="ftr2-tree-month">
-                        <summary>
-                          <span>{monthLabel(month)}</span>
-                          <b>{items.length}</b>
-                        </summary>
-                        <div className="ftr2-tree-list">
-                          {items.map((record) => {
-                            const reportDate = getReportDate(record);
-                            const rowKey = String(record.id || reportDate);
-                            const active = rowKey === selectedId;
-                            const sameDay = items.filter((r) => getReportDate(r) === reportDate);
-                            const nth = sameDay.length > 1 ? sameDay.indexOf(record) + 1 : 0;
-                            return (
-                              <button
-                                key={record.id || `${reportDate}-${items.indexOf(record)}`}
-                                type="button"
-                                className={active ? "active" : ""}
-                                onClick={() => {
-                                  setSelectedId(rowKey);
-                                  loadSelectedReport(record);
-                                }}
-                              >
-                                <span>{reportDate}</span>
-                                <small>{nth ? `Sheet ${nth} of ${sameDay.length}` : "Saved report"}</small>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </details>
-                    ))}
-                </details>
-              ))
-          )}
-        </div>
+        <DateTreeSidebar
+          title="🗓️ Saved Reports"
+          items={treeItems}
+          activeKey={selectedId || null}
+          onPick={(it) => {
+            setSelectedId(it.key);
+            loadSelectedReport(it.data);
+          }}
+          loading={loading && reports.length === 0}
+          emptyText="No reports saved yet."
+          maxHeight={560}
+        />
       </aside>
 
       <main className="ftr2-report-main">
