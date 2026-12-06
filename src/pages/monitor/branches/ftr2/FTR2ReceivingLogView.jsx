@@ -54,9 +54,12 @@ const COLS = [
   { key: "receivedBy",      label: "Received by",                                                                     align: "center" },
 ];
 
-const COL_WIDTHS_PX    = [64,160,110,140,240,110,110,130,160,130,110,300,140,140,140,260,170,160,160];
-const TABLE_BASE_WIDTH = COL_WIDTHS_PX.reduce((a, b) => a + b, 0);
-const MIN_SCALE        = 0.5;
+/* Compact widths (Dec 2026): S.No + one per COLS entry. C/NC columns hold one
+   letter, so they stay narrow; the old ~3300px sheet was shrunk to half size. */
+const COL_WIDTHS_PX    = [44,170,95,75,200,70,120,65,65,75,80,65,55,150,75,95,95,150,140,85];
+// shown only when some row of the open report actually holds a value
+const HIDE_IF_EMPTY    = ["dmApprovalNo", "countryOfOrigin"];
+const MIN_SCALE        = 0.72; // below this the sheet scrolls sideways instead of shrinking
 
 const GRID_COLOR    = "#9aa3b2";
 const HEADER_BG     = "#eaf1fb";
@@ -106,6 +109,13 @@ export default function FTR2ReceivingLogView() {
     return () => window.removeEventListener("keydown", h);
   }, [preview.open, closePreview, prevImage, nextImage]);
 
+  const viewRows = (isEditing ? draft?.entries : selectedReport?.payload?.entries) || [];
+  const shownCols = COLS.filter(
+    (c) => !HIDE_IF_EMPTY.includes(c.key) || viewRows.some((r) => String(r?.[c.key] ?? "").trim() !== "")
+  );
+  const shownWidths = [COL_WIDTHS_PX[0], ...COLS.map((c, i) => (shownCols.includes(c) ? COL_WIDTHS_PX[i + 1] : null)).filter((w) => w != null)];
+  const tableBaseWidth = shownWidths.reduce((x, y) => x + y, 0);
+
   /* ===== Auto-Scale ===== */
   useLayoutEffect(() => {
     let r1, r2;
@@ -114,7 +124,7 @@ export default function FTR2ReceivingLogView() {
       if (!vp || !box) return;
       const h = box.firstChild?.scrollHeight || 0;
       if (h > 0) { setContentH(h); setMeasureReady(true); }
-      const s = Math.min(1, Math.max(MIN_SCALE, (vp.clientWidth - 2) / TABLE_BASE_WIDTH));
+      const s = Math.min(1, Math.max(MIN_SCALE, (vp.clientWidth - 2) / tableBaseWidth));
       setScale(Number.isFinite(s) && s > 0 ? s : 1);
     };
     r1 = requestAnimationFrame(() => { r2 = requestAnimationFrame(measure); });
@@ -123,7 +133,7 @@ export default function FTR2ReceivingLogView() {
     if (viewportRef.current)             ro.observe(viewportRef.current);
     if (scaleBoxRef.current?.firstChild) ro.observe(scaleBoxRef.current.firstChild);
     return () => { cancelAnimationFrame(r1); cancelAnimationFrame(r2); ro.disconnect(); };
-  }, [selectedReport, isEditing]);
+  }, [selectedReport, isEditing, tableBaseWidth]);
 
   /* ===== Helpers ===== */
   const getId = (r) => { const c = r?.id ?? r?._id ?? r?.payload?._id; return c == null ? null : String(c); };
@@ -351,7 +361,7 @@ export default function FTR2ReceivingLogView() {
   /* ===== Styles ===== */
   const main     = { minWidth: 0, fontSize: 16 };
   const hCell    = { border: `1.4px solid ${GRID_COLOR}`, padding: "10px 12px", fontSize: 16, background: HEADER_BG, fontWeight: 700, color: "#1e293b" };
-  const baseCell = { padding: "10px 12px", border: `1.2px solid ${GRID_COLOR}`, verticalAlign: "middle", fontSize: 16, lineHeight: 1.55, wordBreak: "break-word", whiteSpace: "normal", background: "#fff" };
+  const baseCell = { padding: "6px 6px", border: `1.2px solid ${GRID_COLOR}`, verticalAlign: "middle", fontSize: 16, lineHeight: 1.55, wordBreak: "break-word", whiteSpace: "normal", background: "#fff" };
   const thStyle  = { ...baseCell, background: HEADER_BG, color: "#0f172a", fontWeight: 800, border: `1.5px solid ${HEADER_BORDER}`, position: "sticky", top: 0, zIndex: 1, textAlign: "center" };
 
   const renderValue = (val, key) => {
@@ -548,7 +558,7 @@ export default function FTR2ReceivingLogView() {
             <div ref={viewportRef} style={{ width: "100%", position: "relative", overflowX: "auto", overflowY: "hidden", height: measureReady && contentH ? contentH * scale : "auto", minHeight: 120 }}>
               <div ref={scaleBoxRef}
                 style={measureReady
-                  ? { position: "absolute", left: 0, top: 0, width: TABLE_BASE_WIDTH, transform: `scale(${scale})`, transformOrigin: "top left" }
+                  ? { position: "absolute", left: 0, top: 0, width: tableBaseWidth, transform: `scale(${scale})`, transformOrigin: "top left" }
                   : { position: "static", width: "100%" }}>
                 <div ref={reportRef}>
 
@@ -602,12 +612,12 @@ export default function FTR2ReceivingLogView() {
                   </div>
 
                   {/* Table */}
-                  <table ref={tableRef} style={{ borderCollapse: "collapse", tableLayout: "fixed", width: TABLE_BASE_WIDTH, border: `1.6px solid ${GRID_COLOR}`, background: "#fff" }}>
-                    <colgroup>{COL_WIDTHS_PX.map((w,i) => <col key={i} style={{ width: `${w}px` }} />)}</colgroup>
+                  <table ref={tableRef} style={{ borderCollapse: "collapse", tableLayout: "fixed", width: tableBaseWidth, border: `1.6px solid ${GRID_COLOR}`, background: "#fff" }}>
+                    <colgroup>{shownWidths.map((w,i) => <col key={i} style={{ width: `${w}px` }} />)}</colgroup>
                     <thead>
                       <tr>
                         <th style={thStyle}>S.No</th>
-                        {COLS.map((c,i) => <th key={i} style={thStyle}>{c.label}</th>)}
+                        {shownCols.map((c,i) => <th key={i} style={thStyle}>{c.label}</th>)}
                       </tr>
                     </thead>
                     <tbody>
@@ -617,7 +627,7 @@ export default function FTR2ReceivingLogView() {
                           onMouseEnter={e => (e.currentTarget.style.background = "#eef4ff")}
                           onMouseLeave={e => (e.currentTarget.style.background = i%2 ? CELL_BG_EVEN : CELL_BG_ODD)}>
                           <td style={{ ...baseCell, textAlign: "center", fontWeight: 700, position: "sticky", left: 0, background: "inherit" }}>{i+1}</td>
-                          {COLS.map(c => {
+                          {shownCols.map(c => {
                             const val  = row?.[c.key];
                             const type = c.key === "productionDate" || c.key === "expiryDate" ? "date" : "text";
                             const imgs = getRowImages(row);
