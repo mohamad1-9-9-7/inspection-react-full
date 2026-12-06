@@ -7,6 +7,9 @@ import {
   usePos19Day, savePos19Report, DayStatus, todayDubai, FoodItemInput,
   usePos19CheckedBy, SignOffFooter, Time12Input, nowTime12,
 } from "../_shared/pos19EntryKit";
+import {
+  CHLORINE, CHLORINE_STRIPS, CONTACT_TIMES, SANITIZERS, concOf, concStatus, sanitizerOf,
+} from "./vegSanitizers";
 
 /* PAA test strip (Micro Essential PAA-160): dip 1–2 s, shake, match at 10 s
    (not later than 15 s). Colours read off the vial; the CCP limit is 60–80 ppm. */
@@ -19,11 +22,49 @@ export const PAA_STRIPS = [
   { value: "160", color: "#1f2a27", ink: "#fff" },
 ];
 export function paaStatus(v) {
-  const n = Number(v);
-  if (String(v ?? "").trim() === "" || !Number.isFinite(n)) return null;
-  if (n < 60) return { key: "low", label: "LOW — re-sanitize", fg: "#991b1b", bg: "#fee2e2" };
-  if (n > 80) return { key: "high", label: "HIGH — dilute & re-test", fg: "#92400e", bg: "#fef3c7" };
-  return { key: "ok", label: "PASS (60–80 ppm)", fg: "#166534", bg: "#dcfce7" };
+  return concStatus("peratek", v);
+}
+
+/** Chlorine strip reading (free chlorine, ppm) — plain scale, strip colours differ by brand. */
+function ChlorineStripPicker({ value, onChange }) {
+  return (
+    <div style={{ display: "flex", gap: 3, flexWrap: "wrap", justifyContent: "center" }}>
+      {CHLORINE_STRIPS.map((v) => {
+        const on = String(value) === v;
+        return (
+          <button key={v} type="button" onClick={() => onChange(on ? "" : v)} title={`${v} ppm`}
+            style={{
+              width: 40, height: 34, borderRadius: 7, cursor: "pointer",
+              background: on ? "#0b1f4d" : "#f1f5f9", color: on ? "#fff" : "#0b1f4d",
+              fontWeight: 900, fontSize: 11.5, border: on ? "3px solid #0b1f4d" : "1px solid #cbd5e1",
+              boxShadow: on ? "0 0 0 3px #fde68a" : "none",
+            }}>
+            {v}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function SanitizerToggle({ value, onChange }) {
+  return (
+    <div style={{ display: "flex", gap: 4, justifyContent: "center", marginBottom: 6 }}>
+      {Object.values(SANITIZERS).map((s) => {
+        const on = value === s.key;
+        return (
+          <button key={s.key} type="button" onClick={() => onChange(s.key)}
+            style={{
+              padding: "3px 8px", borderRadius: 999, cursor: "pointer", fontWeight: 800, fontSize: 11,
+              border: on ? "2px solid #0b1f4d" : "1px solid #cbd5e1",
+              background: on ? (s.key === "chlorine" ? "#e0f2fe" : "#ede9fe") : "#fff", color: "#0b1f4d",
+            }}>
+            {s.key === "chlorine" ? "💊 " : "🧪 "}{s.label}
+          </button>
+        );
+      })}
+    </div>
+  );
 }
 function PaaStripPicker({ value, onChange }) {
   return (
@@ -64,7 +105,9 @@ const DOC_META = {
 const METHODOLOGY_NOTE =
   "Pre-Wash (Fruits & Veg wash with fresh water to remove dirt). " +
   "Disinfect (Soak Fruits & Veg in Peratek solution — contact time: hard skin 90 sec, soft skin 60 sec, leafy 3 min). " +
-  "Drain the water. No rinsing required.";
+  "Drain the water. No rinsing required. " +
+  `BACK-UP when Peratek is out — Chlorine tablets: ${CHLORINE.dose} of potable water, rinse with potable water BEFORE and AFTER, ` +
+  `free chlorine ${CHLORINE.min}–${CHLORINE.max} ppm (chlorine strip), contact ${CHLORINE.contact}.`;
 
 function emptyRow() {
   return {
@@ -73,6 +116,9 @@ function emptyRow() {
     quantitySanitized: "",
     contactTime: "",
     peratekConc: "",
+    sanitizer: "",     // "" = Peratek (primary); "chlorine" = back-up tablets
+    chlorineConc: "",
+    postRinse: "",     // "yes" once rinsed with potable water after chlorine
     remarks: "",
     verifiedBy: "",
   };
@@ -189,10 +235,16 @@ export default function VegSanitationInput({
       return;
     }
     if (isPos19) {
-      const noConc = entries.findIndex((r) => String(r.peratekConc ?? "").trim() === "");
-      if (noConc >= 0) { alert(`Row ${noConc + 1}: pick the strip colour (ppm).`); return; }
-      const off = entries.findIndex((r) => paaStatus(r.peratekConc)?.key !== "ok" && !String(r.remarks || "").trim());
-      if (off >= 0) { alert(`Row ${off + 1}: the reading is outside 60–80 ppm — write the corrective action in Remarks / CA.`); return; }
+      const noConc = entries.findIndex((r) => String(concOf(r) ?? "").trim() === "");
+      if (noConc >= 0) { alert(`Row ${noConc + 1}: pick the strip reading (ppm).`); return; }
+      const off = entries.findIndex((r) => concStatus(sanitizerOf(r), concOf(r))?.key !== "ok" && !String(r.remarks || "").trim());
+      if (off >= 0) {
+        const s = SANITIZERS[sanitizerOf(entries[off])];
+        alert(`Row ${off + 1}: the ${s.label} reading is outside ${s.min}–${s.max} ppm — write the corrective action in Remarks / CA.`);
+        return;
+      }
+      const noRinse = entries.findIndex((r) => sanitizerOf(r) === "chlorine" && r.postRinse !== "yes");
+      if (noRinse >= 0) { alert(`Row ${noRinse + 1}: chlorine needs a potable-water rinse after sanitising — tick "Rinsed after".`); return; }
       if (sig.errors.length) { alert("⚠️ " + sig.errors.join("\n")); return; }
     }
     const payload = {
@@ -203,7 +255,12 @@ export default function VegSanitationInput({
       reportDate,
       month: monthText,
       entries,
-      ...(isPos19 ? { method: "PAA test strips (ppm)", ...sig.fields(), verifiedBy } : {}),
+      ...(isPos19 ? {
+        method: entries.some((r) => sanitizerOf(r) === "chlorine")
+          ? "PAA test strips (Peratek) / chlorine test strips (chlorine tablets), ppm"
+          : "PAA test strips (ppm)",
+        ...sig.fields(), verifiedBy,
+      } : {}),
       savedAt: Date.now(),
     };
     if (isPos19) {
@@ -275,6 +332,13 @@ export default function VegSanitationInput({
           <span dir="rtl"> يجب أن تكون القراءة بين <b>60–80 ppm</b>.</span>
           Contact times: <b>hard-skin 90 sec</b>, <b>soft-skin 60 sec</b>, <b>leafy 3 min</b>.
           Any deviation requires re-sanitizing and a Corrective Action.
+          {isPos19 && (
+            <div style={{ marginTop: 6, paddingTop: 6, borderTop: "1px dashed #fcd34d" }}>
+              💊 <strong>Back-up when Peratek is out — Chlorine tablets:</strong> {CHLORINE.dose} of potable water,
+              free chlorine <b>{CHLORINE.min}–{CHLORINE.max} ppm</b> (chlorine strip), contact <b>{CHLORINE.contact}</b>.
+              Rinse with potable water <b>before and after</b>.
+            </div>
+          )}
         </div>
       </div>
 
@@ -289,7 +353,7 @@ export default function VegSanitationInput({
               <th style={thCell}>RM / Product Details</th>
               <th style={thCell}>Quantity Sanitized</th>
               <th style={thCell}>Contact Time</th>
-              <th style={thCell}>{isPos19 ? "Peratek Conc. — PAA strip (ppm)" : "Conc. of Peratek (ppm)"}</th>
+              <th style={thCell}>{isPos19 ? "Sanitizer & Conc. — strip (ppm)" : "Conc. of Peratek (ppm)"}</th>
               <th style={thCell}>Remarks / CA</th>
               {rowVerified && <th style={thCell}>Verified By / Signature</th>}
               {allowRowDelete && <th style={thCell}>Action</th>}
@@ -315,24 +379,41 @@ export default function VegSanitationInput({
                 <td style={tdCell}>
                   <select value={r.contactTime} onChange={(e) => updateRow(idx, "contactTime", e.target.value)} style={inputStyle}>
                     <option value=""></option>
-                    <option value="90 sec (hard-skin)">90 sec (hard-skin)</option>
-                    <option value="60 sec (soft-skin)">60 sec (soft-skin)</option>
-                    <option value="3 min (leafy)">3 min (leafy)</option>
+                    {CONTACT_TIMES[isPos19 ? sanitizerOf(r) : "peratek"].map((o) => <option key={o} value={o}>{o}</option>)}
+                    {r.contactTime && !CONTACT_TIMES[isPos19 ? sanitizerOf(r) : "peratek"].includes(r.contactTime)
+                      ? <option value={r.contactTime}>{r.contactTime}</option> : null}
                   </select>
                 </td>
-                <td style={{ ...tdCell, background: isPos19 && paaStatus(r.peratekConc) ? paaStatus(r.peratekConc).bg : "" }}>
-                  {isPos19 ? (
-                    <>
-                      <PaaStripPicker
-                        value={r.peratekConc}
-                        onChange={(v) => setRows((prev) => prev.map((row, i) => i === idx ? { ...row, peratekConc: v, ...(v && !row.time ? { time: nowTime12() } : null) } : row))}
-                      />
-                      {paaStatus(r.peratekConc) && (
-                        <div style={{ marginTop: 4, fontWeight: 800, fontSize: 11.5, color: paaStatus(r.peratekConc).fg }}>
-                          {r.peratekConc} ppm — {paaStatus(r.peratekConc).label}
-                        </div>
-                      )}
-                    </>
+                <td style={{ ...tdCell, background: isPos19 && concStatus(sanitizerOf(r), concOf(r)) ? concStatus(sanitizerOf(r), concOf(r)).bg : "" }}>
+                  {isPos19 ? ((() => {
+                    const kind = sanitizerOf(r);
+                    const field = SANITIZERS[kind].field;
+                    const st = concStatus(kind, concOf(r));
+                    const setReading = (v) => setRows((prev) => prev.map((row, i) => i === idx ? { ...row, [field]: v, ...(v && !row.time ? { time: nowTime12() } : null) } : row));
+                    // Switching sanitizer clears the other one's reading and contact time.
+                    const setKind = (k) => k !== kind && setRows((prev) => prev.map((row, i) => i === idx
+                      ? { ...row, sanitizer: k === "chlorine" ? "chlorine" : "", peratekConc: "", chlorineConc: "", postRinse: "", contactTime: "" }
+                      : row));
+                    return (
+                      <>
+                        <SanitizerToggle value={kind} onChange={setKind} />
+                        {kind === "chlorine"
+                          ? <ChlorineStripPicker value={r.chlorineConc} onChange={setReading} />
+                          : <PaaStripPicker value={r.peratekConc} onChange={setReading} />}
+                        {st && (
+                          <div style={{ marginTop: 4, fontWeight: 800, fontSize: 11.5, color: st.fg }}>
+                            {concOf(r)} ppm — {st.label}
+                          </div>
+                        )}
+                        {kind === "chlorine" && (
+                          <label style={{ display: "inline-flex", alignItems: "center", gap: 5, marginTop: 5, fontWeight: 800, fontSize: 11.5, cursor: "pointer" }}>
+                            <input type="checkbox" checked={r.postRinse === "yes"} onChange={(e) => updateRow(idx, "postRinse", e.target.checked ? "yes" : "")} />
+                            Rinsed after (potable water)
+                          </label>
+                        )}
+                      </>
+                    );
+                  })()
                   ) : (
                     <input type="number" step="1" value={r.peratekConc} onChange={(e) => updateRow(idx, "peratekConc", e.target.value)} style={inputStyle} placeholder="ppm" />
                   )}

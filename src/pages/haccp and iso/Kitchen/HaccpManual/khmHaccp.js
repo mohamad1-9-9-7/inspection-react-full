@@ -113,7 +113,7 @@ export const FLOWS = {
         S("Chilled storage — ingredients", "التخزين المبرّد — المكونات", { code: "OPRP-2", temp: LIMITS.chilled }),
         S("Dry store", "المخزن الجاف", { temp: LIMITS.dryStore }),
       ],
-      [S("Washing & sanitising (Peratek)", "الغسل والتعقيم (Peratek)", { code: "CCP-1", temp: LIMITS.paa })],
+      [S("Washing & sanitising (Peratek; chlorine back-up)", "الغسل والتعقيم (Peratek؛ الكلور بديل)", { code: "CCP-1", temp: LIMITS.paa })],
       [S("Cutting — cold preparation area", "التقطيع — منطقة التحضير البارد")],
       [S("Mixing, dressing & assembling (+ cooked chicken after CCP-3)", "الخلط والتتبيل والتجميع (+ الدجاج المطبوخ بعد CCP-3)")],
       [S("Packing & labelling", "التعبئة ووضع الملصقات")],
@@ -423,10 +423,10 @@ export const HAZARDS = {
         step: L("Washing & sanitising fruit & vegetables", "غسل وتعقيم الخضار والفواكه"),
         hazards: [
           h("B", L("Survival of pathogens on produce eaten raw", "بقاء الممرضات على خضار تؤكل نيئة"), 2, 3,
-            L(`Peratek ${LIMITS.paa}; contact 90 s hard / 60 s soft / 3 min leafy`, `Peratek ${LIMITS.paa}؛ تلامس 90 ث صلبة / 60 ث طرية / 3 د ورقيات`), "CCP-1", ["Y", "Y", "-", "-"],
+            L(`Peratek ${LIMITS.paa}; contact 90 s hard / 60 s soft / 3 min leafy. Back-up: chlorine tablets ${LIMITS.chlorine}, ${LIMITS.chlorineContact}, rinse before and after`, `Peratek ${LIMITS.paa}؛ تلامس 90 ث صلبة / 60 ث طرية / 3 د ورقيات. البديل: أقراص كلور ${LIMITS.chlorine}، دقيقتان، شطف قبل وبعد`), "CCP-1", ["Y", "Y", "-", "-"],
             L("This step is designed to reduce the pathogen load to a safe level — CCP", "هذه الخطوة مصممة لخفض الحمل الميكروبي إلى مستوى آمن — نقطة تحكم حرجة")),
           h("C", L("Excess sanitizer residue", "بقايا معقّم زائدة"), 1, 2,
-            L("Upper limit 80 ppm checked with the CCP-1 strip test", "الحد الأعلى 80 جزء في المليون يُفحص بشريط CCP-1"), "PRP", NA,
+            L("Upper limit 80 ppm (Peratek) / 200 ppm (chlorine) checked with the CCP-1 strip test; chlorine is rinsed off with potable water", "الحد الأعلى 80 (Peratek) / 200 (كلور) جزء في المليون يُفحص بشريط CCP-1؛ ويُشطف الكلور بماء صالح للشرب"), "PRP", NA,
             L("Not significant — upper limit monitored within CCP-1", "غير جوهري — الحد الأعلى مراقب ضمن CCP-1")),
           h("B", L("Recontamination of sanitised produce", "إعادة تلوث الخضار المعقّمة"), 1, 3,
             L("Dedicated green containers; sanitised and unsanitised produce kept apart", "حاويات خضراء مخصصة؛ فصل المعقّم عن غير المعقّم"), "PRP", NA,
@@ -507,12 +507,12 @@ export const CCP_PLAN = [
   {
     code: "CCP-1", step: c("Washing & sanitising fruit and vegetables (salads)", "غسل وتعقيم الخضار والفواكه (السلطات)"),
     hazard: c("Survival of pathogens on produce eaten raw; excess sanitizer residue", "بقاء الممرضات على الخضار التي تؤكل نيئة؛ بقايا معقّم زائدة"),
-    limit: c(`Peratek ${LIMITS.paa}; contact time hard skin 90 s, soft skin 60 s, leafy 3 min; no rinse`, `Peratek ${LIMITS.paa}؛ زمن التلامس قشرة صلبة 90 ث، طرية 60 ث، ورقيات 3 د؛ دون شطف`),
+    limit: c(`Peratek ${LIMITS.paa}; contact time hard skin 90 s, soft skin 60 s, leafy 3 min; no rinse. Back-up when Peratek is out — chlorine tablets (${LIMITS.chlorineDose}): free chlorine ${LIMITS.chlorine}, contact ${LIMITS.chlorineContact}, potable-water rinse before and after`, `Peratek ${LIMITS.paa}؛ زمن التلامس قشرة صلبة 90 ث، طرية 60 ث، ورقيات 3 د؛ دون شطف. البديل عند نفاد Peratek — أقراص الكلور (قرص لكل 20 لتر): كلور حر ${LIMITS.chlorine}، تلامس دقيقتان، شطف بماء صالح للشرب قبل وبعد`),
     what: c("Sanitizer concentration and contact time", "تركيز المعقّم وزمن التلامس"),
-    how: c("PAA test strip; timer", "شريط فحص PAA؛ مؤقت"),
+    how: c("PAA test strip (Peratek) / chlorine test strip (back-up); timer", "شريط فحص PAA (Peratek) / شريط فحص الكلور (البديل)؛ مؤقت"),
     freq: c("Every fresh solution and every batch (solution changed at least every 4 h)", "كل محلول جديد وكل دفعة (يُغيَّر المحلول كل 4 ساعات على الأقل)"),
     who: c("Salad cook", "طاهي السلطات"),
-    action: c("< 60 ppm: correct solution and re-sanitise the batch. > 80 ppm: re-make solution, re-wash batch in potable water, re-sanitise. Short contact: repeat immersion. Retrain staff; review dosing.", "< 60: تصحيح المحلول وإعادة تعقيم الدفعة. > 80: تحضير محلول جديد وغسل الدفعة بماء صالح للشرب وإعادة التعقيم. تلامس قصير: إعادة الغمر. إعادة تدريب الموظف ومراجعة الجرعة."),
+    action: c("< 60 ppm: correct solution and re-sanitise the batch. > 80 ppm: re-make solution, re-wash batch in potable water, re-sanitise. Short contact: repeat immersion. Chlorine < 50 ppm: add a tablet / re-make and re-sanitise; > 200 ppm: dilute and re-test; final rinse missed: rinse before release. Retrain staff; review dosing.", "< 60: تصحيح المحلول وإعادة تعقيم الدفعة. > 80: تحضير محلول جديد وغسل الدفعة بماء صالح للشرب وإعادة التعقيم. تلامس قصير: إعادة الغمر. الكلور < 50: إضافة قرص / تحضير جديد وإعادة التعقيم؛ > 200: التخفيف وإعادة الفحص؛ إذا لم يتم الشطف النهائي: الشطف قبل الإفراج. إعادة تدريب الموظف ومراجعة الجرعة."),
     verify: c("PIC daily record review; QC weekly check; monthly microbiological testing of salads; strip batch expiry checked", "مراجعة يومية للسجل من الشخص المسؤول؛ فحص أسبوعي من الجودة؛ فحص ميكروبيولوجي شهري للسلطات؛ فحص صلاحية الشرائط"),
     records: ["vegSanitation", "ncr"],
   },
@@ -619,7 +619,7 @@ export const OPRP_PLAN = [
 /* ═════════════════════════ CCP validation ═════════════════════════ */
 
 export const VALIDATION = [
-  [ "CCP-1", c(`Peratek ${LIMITS.paa}, 60 s – 3 min`, `Peratek ${LIMITS.paa}، 60 ث – 3 د`), c("Manufacturer's efficacy data for peracetic acid on produce; confirmed by monthly microbiological results of salads", "بيانات فعالية المصنّع لحمض البيرأسيتيك على الخضار؛ وتؤكدها النتائج الميكروبيولوجية الشهرية للسلطات") ],
+  [ "CCP-1", c(`Peratek ${LIMITS.paa}, 60 s – 3 min · back-up chlorine ${LIMITS.chlorine}, ${LIMITS.chlorineContact}`, `Peratek ${LIMITS.paa}، 60 ث – 3 د · البديل كلور ${LIMITS.chlorine}، دقيقتان`), c("Manufacturer's efficacy data for peracetic acid on produce; for the chlorine back-up, the tablet label dose (1 tablet / 20 L) with the commonly used produce-wash range and a potable-water rinse; both confirmed by monthly microbiological results of salads", "بيانات فعالية المصنّع لحمض البيرأسيتيك على الخضار؛ وللكلور البديل جرعة ملصق الأقراص (قرص لكل 20 لتر) ضمن المدى المعتمد لغسل الخضار مع الشطف بماء صالح للشرب؛ وتؤكد الاثنين النتائج الميكروبيولوجية الشهرية للسلطات") ],
   [ "CCP-2", c(`${LIMITS.cookCore} ≥ 15 s; poultry / minced ${LIMITS.cookPoultry}`, `${LIMITS.cookCore} ≥ 15 ث؛ الدواجن / المفروم ${LIMITS.cookPoultry}`), c("Dubai Municipality Food Code cooking requirement (75°C core or equivalent) and Codex CXC 1-1969 Rev. 2022; 82°C for poultry and minced meat is a stricter company standard", "متطلب الطبخ في الكود الغذائي لبلدية دبي (75°م في المركز أو ما يعادلها) والدستور الغذائي CXC 1-1969 مراجعة 2022؛ و82°م للدواجن والمفروم معيار أشد للشركة") ],
   [ "CCP-3", c(LIMITS.blastChill, LIMITS.blastChill), c("Cook-chill practice (chill within 90 minutes of cooking) and blast-chiller specification; back-up limits from the DM Food Code two-stage cooling rule; confirmed by monthly testing", "ممارسة الطبخ والتبريد (التبريد خلال 90 دقيقة من الطبخ) ومواصفات المبرّد السريع؛ وحدود البديل من قاعدة التبريد على مرحلتين في الكود الغذائي للبلدية؛ وتؤكدها الفحوصات الشهرية") ],
   [ "CCP-4", c(`${LIMITS.reheat} ≥ 15 s within 2 h, once`, `${LIMITS.reheat} ≥ 15 ث خلال ساعتين، مرة واحدة`), c("Dubai Municipality Food Code reheating requirement; Codex CXC 1-1969 Rev. 2022", "متطلب إعادة التسخين في الكود الغذائي لبلدية دبي؛ الدستور الغذائي CXC 1-1969 مراجعة 2022") ],

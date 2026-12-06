@@ -135,6 +135,14 @@ export const SECTIONS_OPS = [
         items: [
           { label: L("Peratek (peracetic acid)", "Peratek (حمض البيرأسيتيك)"), value: LIMITS.paa, sub: L("Checked with a PAA test strip", "يُفحص بشريط PAA") },
           { label: L("Contact time", "زمن التلامس"), value: L("Hard skin 90 s · soft skin 60 s · leafy 3 min", "قشرة صلبة 90 ث · قشرة طرية 60 ث · ورقيات 3 د") },
+          {
+            label: L("Back-up: chlorine tablets", "البديل: أقراص الكلور"),
+            value: LIMITS.chlorine,
+            sub: L(
+              `${LIMITS.chlorineDose} · contact ${LIMITS.chlorineContact} · chlorine strip · rinse before and after`,
+              `قرص واحد لكل 20 لتر · تلامس دقيقتان · شريط كلور · شطف قبل وبعد`
+            ),
+          },
         ],
       },
       {
@@ -145,6 +153,7 @@ export const SECTIONS_OPS = [
           L("Immerse fully for the contact time of the produce type; drain. No rinsing is required at this concentration (manufacturer instruction).", "الغمر الكامل حسب زمن التلامس لنوع المنتج، ثم التصفية. لا يلزم الشطف عند هذا التركيز (تعليمات المصنّع)."),
           L("Move sanitised produce in clean, dedicated (green) containers to the salad / cold preparation area. Sanitised and unsanitised produce never share containers or surfaces.", "نقل المنتج المعقّم في حاويات نظيفة مخصصة (خضراء) إلى منطقة تحضير السلطات / البارد. لا يشترك المنتج المعقّم وغير المعقّم في حاوية أو سطح أبداً."),
           L("Replace the solution at least every 4 hours or when visibly dirty, and re-test.", "تغيير المحلول كل 4 ساعات على الأقل أو عند اتساخه الظاهر، وإعادة الفحص."),
+          L("If Peratek is out of stock, sanitise with the back-up chlorine tablets as described below — never skip sanitising.", "إذا نفد Peratek يُعقَّم بأقراص الكلور البديلة كما هو موضح أدناه — ولا يُترك التعقيم أبداً."),
         ],
       },
       {
@@ -155,6 +164,13 @@ export const SECTIONS_OPS = [
         ),
       },
       { type: "records", keys: ["vegSanitation"] },
+      {
+        type: "note", tone: "warn",
+        text: L(
+          `Back-up sanitiser — chlorine tablets (only when Peratek is out of stock): (1) rinse the produce under running potable water; (2) dissolve ${LIMITS.chlorineDose} of potable water and confirm free chlorine ${LIMITS.chlorine} with a chlorine test strip; (3) immerse fully for ${LIMITS.chlorineContact}; (4) rinse again with potable water to remove chlorine residue, then drain. Below 50 ppm: add a tablet or re-make the solution and re-sanitise; above 200 ppm: dilute with potable water and re-test. On the sanitation record choose "Chlorine", record the strip reading and tick the final rinse.`,
+          `المعقّم البديل — أقراص الكلور (فقط عند نفاد Peratek): (1) شطف المنتج تحت ماء جارٍ صالح للشرب؛ (2) إذابة قرص واحد في 20 لتر ماء صالح للشرب والتأكد أن الكلور الحر ${LIMITS.chlorine} بشريط فحص الكلور؛ (3) الغمر الكامل لمدة دقيقتين؛ (4) الشطف مرة أخرى بماء صالح للشرب لإزالة بقايا الكلور ثم التصفية. أقل من 50 جزء في المليون: إضافة قرص أو تحضير المحلول من جديد وإعادة التعقيم؛ أعلى من 200: التخفيف بماء صالح للشرب وإعادة الفحص. في سجل التعقيم يُختار «كلور» وتُسجَّل قراءة الشريط ويُؤشَّر على الشطف النهائي.`
+        ),
+      },
     ],
   },
   {

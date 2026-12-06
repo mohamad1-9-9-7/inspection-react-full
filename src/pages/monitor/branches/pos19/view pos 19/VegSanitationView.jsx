@@ -8,6 +8,7 @@ import { listReportDates, getReportByDate, invalidateReportDates } from "../_sha
 import SignatureName from "../../../../shared/SignatureName";
 import { canEdit, canDelete } from "../../../../../utils/perms";
 import { colorBtn, useRevealDate } from "../_shared/viewUi";
+import { concText, sanitizerOf } from "../pos19_inputs/vegSanitizers";
 
 const DEFAULT_TYPE     = "pos19_veg_sanitation_ccp";
 const DEFAULT_BRANCH   = "POS 19";
@@ -185,7 +186,7 @@ export default function VegSanitationView({
       rows.forEach((e, i) => {
         ws.getRow(rIdx).values = [
           i + 1, ...(showEntryDateTime ? [safe(e.time)] : []), safe(e.productDetails),
-          safe(e.quantitySanitized), safe(e.contactTime), safe(e.peratekConc),
+          safe(e.quantitySanitized), safe(e.contactTime), safe(concText(e)),
           safe(e.remarks), safe(e.verifiedBy),
         ];
         ws.getRow(rIdx).eachCell((cell) => {
@@ -407,7 +408,7 @@ export default function VegSanitationView({
                       <th style={thCell}>RM / Product Details</th>
                       <th style={thCell}>Quantity Sanitized</th>
                       <th style={thCell}>Contact Time</th>
-                      <th style={thCell}>Conc. Peratek (ppm)</th>
+                      <th style={thCell}>{rows.some((r) => sanitizerOf(r) === "chlorine") ? "Sanitizer / Conc. (ppm)" : "Conc. Peratek (ppm)"}</th>
                       <th style={thCell}>Remarks / CA</th>
                       <th style={thCell}>Verified By / Signature</th>
                       {editing && <th style={thCell}>—</th>}
@@ -422,7 +423,7 @@ export default function VegSanitationView({
                           <td style={tdCell}>{safe(r.productDetails)}</td>
                           <td style={tdCell}>{safe(r.quantitySanitized)}</td>
                           <td style={tdCell}>{safe(r.contactTime)}</td>
-                          <td style={tdCell}>{safe(r.peratekConc)}</td>
+                          <td style={tdCell}>{safe(concText(r))}</td>
                           <td style={tdCell}>{safe(r.remarks)}</td>
                           <td style={tdCell}>
                             {r.verifiedBy ? <SignatureName name={safe(r.verifiedBy)} underline={false} /> : ""}
@@ -444,7 +445,11 @@ export default function VegSanitationView({
                               <option value="3 min (leafy)">3 min (leafy)</option>
                             </select>
                           </td>
-                          <td style={tdCell}><input type="number" step="1" value={r.peratekConc || ""} onChange={(e) => upd(i, "peratekConc", e.target.value)} style={inputStyle} placeholder="ppm" /></td>
+                          <td style={tdCell}>
+                            {sanitizerOf(r) === "chlorine"
+                              ? <input type="number" step="1" value={r.chlorineConc || ""} onChange={(e) => upd(i, "chlorineConc", e.target.value)} style={inputStyle} placeholder="Chlorine ppm" title="Chlorine tablets (back-up)" />
+                              : <input type="number" step="1" value={r.peratekConc || ""} onChange={(e) => upd(i, "peratekConc", e.target.value)} style={inputStyle} placeholder="ppm" />}
+                          </td>
                           <td style={tdCell}><input value={r.remarks || ""} onChange={(e) => upd(i, "remarks", e.target.value)} style={inputStyle} /></td>
                           <td style={tdCell}><input value={r.verifiedBy || ""} onChange={(e) => upd(i, "verifiedBy", e.target.value)} style={inputStyle} /></td>
                           <td style={tdCell}><button onClick={() => delRow(i)} style={btn("#dc2626")}>Del</button></td>

@@ -126,6 +126,11 @@ export const LIMITS = {
   coolStage1: "60°C → ≤ 21°C ≤ 2 h",
   coolStage2: "21°C → ≤ 5°C ≤ 4 h",
   paa: "60 – 80 ppm",
+  // Back-up sanitiser when Peratek is out: chlorine tablets, 1 tablet / 20 L,
+  // rinse before and after. Range + contact time to confirm against the label.
+  chlorine: "50 – 200 ppm",
+  chlorineDose: "1 tablet / 20 L",
+  chlorineContact: "2 min",
   surfaceSanitizer: "200 – 400 ppm",
   thaw: "≤ 5°C · ≤ 24 h",
 };
