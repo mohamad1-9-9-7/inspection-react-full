@@ -50,6 +50,8 @@ const COLUMNS = [
   { key: "countryOfOrigin", label: "Country of origin",    w: 135, xw: 16 },
   { key: "productionDate",  label: "Production Date",      w: 130, xw: 15, kind: "date" },
   { key: "expiryDate",      label: "Expiry Date",          w: 130, xw: 15, kind: "date" },
+  // 🔒 found from the QCS shipments at save time — shown, never edited here
+  { key: "lotNo",           label: "Lot No.",              w: 170, xw: 20, kind: "lock" },
   { key: "invoiceNo",       label: "Invoice No.",          w: 120, xw: 14 },
   // In a cross-day search this is what tells the reader which report the line
   // came from, so it falls back to the report's own date.
@@ -688,6 +690,9 @@ export default function POS15ReceivingLogView() {
                             if (c.kind === "code") {
                               return <td key={c.key} style={{ ...cell, fontWeight: 800, color: "#4f46e5" }}>{safe(raw)}</td>;
                             }
+                            if (c.kind === "lock") {
+                              return <td key={c.key} style={{ ...cell, fontWeight: 800, color: "#312e81", whiteSpace: "nowrap" }}>{safe(raw) || "—"}</td>;
+                            }
                             return (
                               <td key={c.key} style={cell}>
                                 {c.kind === "date" ? formatDMY(safe(raw)) : safe(raw)}
@@ -709,7 +714,9 @@ export default function POS15ReceivingLogView() {
                           <td style={{ ...tdCell, color: "#94a3b8", fontWeight: 700 }}>{idx + 1}</td>
                           {COLUMNS.map((c) => (
                             <td key={c.key} style={tdCell}>
-                              {c.kind === "tick" ? (
+                              {c.kind === "lock" ? (
+                                <span title="🔒" style={{ fontWeight: 800, color: "#312e81", whiteSpace: "nowrap" }}>{r[c.key] || "—"}</span>
+                              ) : c.kind === "tick" ? (
                                 <select
                                   value={r[c.key] || ""}
                                   onChange={(e) => editCell(idx, c.key, e.target.value)}

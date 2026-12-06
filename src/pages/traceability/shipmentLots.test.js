@@ -1,4 +1,4 @@
-import { computeLots, lotsOf, formatLotNo, parseLotQuery, shipmentNoOf } from "./shipmentLots";
+import { computeLots, lotsOf, formatLotNo, parseLotQuery, shipmentNoOf, buildLotIndex, resolveLot } from "./shipmentLots";
 
 const sample = (code, name, prod, exp) => ({ productCode: code, productName: name, slaughterDate: prod, expiryDate: exp });
 
@@ -43,6 +43,25 @@ describe("shipment lots", () => {
 
   test("stored lots win over derived ones", () => {
     expect(lotsOf({ payload: { lots: [{ seq: 7 }], samples: [sample("1", "A", "", "")] } })).toEqual([{ seq: 7 }]);
+  });
+
+  test("branch line → lot: oldest shipment wins, nothing before the shipment", () => {
+    const ship = (id, refNo, day, exp) => ({
+      id, payload: { refNo, createdDate: day, samples: [sample("20001", "LAMB", "2026-11-01", exp)] },
+    });
+    const idx = buildLotIndex([
+      ship(2, "AM-SHP-000002", "2026-11-20", "2027-01-01"),
+      ship(1, "AM-SHP-000001", "2026-11-10", "2027-01-01"),
+      ship(3, "AM-SHP-000003", "2026-11-12", "2027-02-01"),
+    ]);
+    const line = { code: "20001", productionDate: "2026-11-01", expiryDate: "2027-01-01" };
+    expect(resolveLot(idx, { ...line, onDate: "2026-11-25" })).toEqual({ lotNo: "AM-SHP-000001-01", others: 1 });
+    // received before shipment 2 existed → only shipment 1 can be it
+    expect(resolveLot(idx, { ...line, onDate: "2026-11-15" })).toEqual({ lotNo: "AM-SHP-000001-01", others: 0 });
+    expect(resolveLot(idx, { ...line, onDate: "2026-11-05" })).toBeNull();
+    expect(resolveLot(idx, { ...line, expiryDate: "2027-03-01", onDate: "2026-12-01" })).toBeNull();
+    expect(resolveLot(idx, { code: "", name: "lamb", productionDate: "2026-11-01", expiryDate: "2027-02-01", onDate: "2026-12-01" }))
+      .toEqual({ lotNo: "AM-SHP-000003-01", others: 0 });
   });
 
   test("numbers", () => {

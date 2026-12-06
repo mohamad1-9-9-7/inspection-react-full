@@ -531,7 +531,7 @@ export default function POS10ReceivingLogView() {
       "Packaging good/undamaged/clean/no pests",
       "Country of origin",
       "Production Date",
-      "Expiry Date",
+      "Expiry Date","Lot No.",
       "Remarks (if any)",
     ];
     const rows = (p.entries || [])
@@ -550,7 +550,7 @@ export default function POS10ReceivingLogView() {
         e?.packagingGood ?? "",
         e?.countryOfOrigin ?? "",
         e?.productionDate ?? "",
-        e?.expiryDate ?? "",
+        e?.expiryDate ?? "", e?.lotNo ?? "",
         e?.remarks ?? "",
       ]);
     const csv = [headers, ...rows]
@@ -635,7 +635,7 @@ export default function POS10ReceivingLogView() {
         "Packaging of food is good and undamaged, clean and no signs of pest infestation",
         "Country of origin",
         "Production Date",
-        "Expiry Date",
+        "Expiry Date","Lot No.",
         "Remarks (if any)",
       ];
       const hr = ws.getRow(7);
@@ -664,7 +664,7 @@ export default function POS10ReceivingLogView() {
           e?.packagingGood || "",
           e?.countryOfOrigin || "",
           e?.productionDate || "",
-          e?.expiryDate || "",
+          e?.expiryDate || "", e?.lotNo || "",
           e?.remarks || "",
         ];
         ws.getRow(rowIdx).eachCell((cell) => {
@@ -1047,6 +1047,7 @@ export default function POS10ReceivingLogView() {
                       <th style={thCell}>Country of origin</th>
                       <th style={thCell}>Production Date</th>
                       <th style={thCell}>Expiry Date</th>
+                      <th style={thCell} title="🔒 from the QCS shipments — not editable">Lot No.</th>
                       <th style={thCell}>Remarks (if any)</th>
                     </tr>
                   </thead>
@@ -1082,6 +1083,7 @@ export default function POS10ReceivingLogView() {
                             <td style={tdCell}>{safe(r.countryOfOrigin)}</td>
                             <td style={tdCell}>{formatDMY(safe(r.productionDate))}</td>
                             <td style={tdCell}>{formatDMY(safe(r.expiryDate))}</td>
+                            <td style={{ ...tdCell, fontWeight: 800, color: "#312e81", whiteSpace: "nowrap" }}>{safe(r.lotNo) || "—"}</td>
                             <td style={tdCell}>{safe(r.remarks)}<RemarkPhotos row={r} /></td>
                           </tr>
                         ))
@@ -1238,6 +1240,7 @@ export default function POS10ReceivingLogView() {
                                 style={inputStyle}
                               />
                             </td>
+                            <td style={{ ...tdCell, fontWeight: 800, color: "#312e81", whiteSpace: "nowrap" }} title="🔒">{r.lotNo || "—"}</td>
                             <td style={tdCell}>
                               <input
                                 type="text"

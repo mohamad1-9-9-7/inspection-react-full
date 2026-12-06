@@ -53,13 +53,15 @@ const COLS = [
   { key: "countryOfOrigin", label: "Country of origin", align: "center" },
   { key: "productionDate", label: "Production Date", align: "center" },
   { key: "expiryDate", label: "Expiry Date", align: "center" },
+  // 🔒 found from the QCS shipments at save time — shown, never edited here
+  { key: "lotNo", label: "Lot No.", align: "center", locked: true },
   { key: "remarks", label: "Remarks (if any)", align: "left" },
   { key: "receivedBy", label: "Received by", align: "center" },
 ];
 
 /* أبعاد الأعمدة الأساسية (قبل التحجيم) — لا صور */
 const COL_WIDTHS_PX = [
-  64, 160, 110, 110, 320, 110, 160, 120, 110, 110, 130, 110, 110, 100, 260, 130, 130, 130, 220, 140,
+  64, 160, 110, 110, 320, 110, 160, 120, 110, 110, 130, 110, 110, 100, 260, 130, 130, 130, 170, 220, 140,
 ];
 const TABLE_BASE_WIDTH = COL_WIDTHS_PX.reduce((a, b) => a + b, 0);
 const RETIRED_COLS = ["dmApprovalNo", "countryOfOrigin"];
@@ -1057,7 +1059,9 @@ export default function FTR1ReceivingLogView() {
 
                               return (
                                 <td key={c.key} style={{ ...baseCell, textAlign: c.align || "center" }}>
-                                  {!isEditing ? (
+                                  {c.locked ? (
+                                    <b style={{ color: "#312e81", whiteSpace: "nowrap" }}>{val || "—"}</b>
+                                  ) : !isEditing ? (
                                     <>
                                       {renderValue(val, c.key)}
                                       {isFoodItem && imgs.length > 0 && (

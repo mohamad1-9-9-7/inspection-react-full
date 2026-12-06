@@ -316,14 +316,14 @@ export default function ReceivingLogView() {
       "Supplier","Item Code","Food Item","Food Temp (°C)",
       "Vehicle clean","Food handler hygiene","Appearance","Firmness","Smell",
       "Packaging good/undamaged/clean/no pests",
-      "Country of origin","Production Date","Expiry Date","Invoice No","Remarks (if any)","Received by"
+      "Country of origin","Production Date","Expiry Date","Lot No.","Invoice No","Remarks (if any)","Received by"
     ];
     const rows = (p.entries || []).map(e => ([
       e?.supplier ?? "", e?.itemCode ?? "", e?.foodItem ?? "",
       e?.foodTemp ?? "",
       e?.vehicleClean ?? "", e?.handlerHygiene ?? "", e?.appearanceOK ?? "",
       e?.firmnessOK ?? "", e?.smellOK ?? "", e?.packagingGood ?? "",
-      e?.countryOfOrigin ?? "", e?.productionDate ?? "", e?.expiryDate ?? "",
+      e?.countryOfOrigin ?? "", e?.productionDate ?? "", e?.expiryDate ?? "", e?.lotNo ?? "",
       e?.invoiceNo ?? "", e?.remarks ?? "", e?.receivedBy ?? ""
     ]));
     const csv = [["Vehicle Temp (°C)", vehicleTempSummary(p)], [], headers, ...rows]
@@ -406,7 +406,7 @@ export default function ReceivingLogView() {
         "Food Temp (°C)",
         "Vehicle clean","Food handler hygiene","Appearance","Firmness","Smell",
         "Packaging of food is good and undamaged, clean and no signs of pest infestation",
-        "Country of origin","Production Date","Expiry Date","Invoice No:","Remarks (if any)","Received by"
+        "Country of origin","Production Date","Expiry Date","Lot No.","Invoice No:","Remarks (if any)","Received by"
       ];
       const hr = ws.getRow(7);
       hr.values = COL_HEADERS;
@@ -429,7 +429,7 @@ export default function ReceivingLogView() {
           e?.foodTemp || "",
           e?.vehicleClean || "", e?.handlerHygiene || "", e?.appearanceOK || "",
           e?.firmnessOK || "", e?.smellOK || "", e?.packagingGood || "",
-          e?.countryOfOrigin || "", e?.productionDate || "", e?.expiryDate || "",
+          e?.countryOfOrigin || "", e?.productionDate || "", e?.expiryDate || "", e?.lotNo || "",
           e?.invoiceNo || "", e?.remarks || "", e?.receivedBy || "",
         ];
         ws.getRow(rowIdx).eachCell((cell) => {
@@ -765,6 +765,7 @@ export default function ReceivingLogView() {
                       <th style={thCell}>Country of origin</th>
                       <th style={thCell}>Production Date</th>
                       <th style={thCell}>Expiry Date</th>
+                      <th style={thCell} title="🔒 from the QCS shipments — not editable">Lot No.</th>
                       <th style={thCell}>Invoice No:</th>
                       <th style={thCell}>Remarks (if any)</th>
                       <th style={thCell}>Received by</th>
@@ -787,6 +788,7 @@ export default function ReceivingLogView() {
                           <td style={tdCell}>{safe(r.countryOfOrigin)}</td>
                           <td style={tdCell}>{formatDMY(safe(r.productionDate))}</td>
                           <td style={tdCell}>{formatDMY(safe(r.expiryDate))}</td>
+                          <td style={{ ...tdCell, fontWeight: 800, color: "#312e81", whiteSpace: "nowrap" }}>{safe(r.lotNo) || "—"}</td>
                           <td style={tdCell}>{safe(r.invoiceNo)}</td>
                           <td style={tdCell}>{safe(r.remarks)}<RemarkPhotos row={r} /></td>
                           <td style={tdCell}>{safe(r.receivedBy)}</td>
@@ -852,6 +854,7 @@ export default function ReceivingLogView() {
                               style={{ width:"100%", border:"1px solid #c7d2fe", borderRadius:6, padding:"4px 6px" }}
                             />
                           </td>
+                          <td style={{ ...tdCell, fontWeight: 800, color: "#312e81", whiteSpace: "nowrap" }} title="🔒">{r.lotNo || "—"}</td>
                           <td style={tdCell}>
                             <input type="text" value={r.invoiceNo || ""}
                               onChange={(e)=>setEditRows((prev)=>{ const n=[...prev]; n[idx]={...n[idx], invoiceNo:e.target.value}; return n; })}

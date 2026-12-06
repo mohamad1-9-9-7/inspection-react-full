@@ -136,6 +136,67 @@ export function formatLotNo(shipmentNo, seq) {
   return base ? `${base}-${n}` : `#${n}`;
 }
 
+/* ── Branch receiving: which lot is this line? ──────────────────────────────
+   A branch receiving line knows the item code + production + expiry dates,
+   never the lot. The lot is FOUND, never typed: every QCS lot of the same
+   product carrying exactly those two dates is a candidate. Only shipments
+   received at QCS on/before the branch's receiving day count (goods cannot
+   reach a branch before they reached us), and when two shipments match the
+   OLDEST wins — first in, first out (owner's rule, 6 Dec 2026). */
+
+const isoDay = (v) => {
+  const t = s(v);
+  if (/^\d{4}-\d{2}-\d{2}/.test(t)) return t.slice(0, 10);
+  const d = isoDatesIn(t);
+  return d[0] || "";
+};
+
+/** shipment rows (qcs_raw_material) → Map("productKey|prod|exp" → candidates, oldest first) */
+export function buildLotIndex(rows = []) {
+  const idx = new Map();
+  const add = (key, c) => {
+    if (!idx.has(key)) idx.set(key, []);
+    idx.get(key).push(c);
+  };
+  (Array.isArray(rows) ? rows : []).forEach((row) => {
+    const p = row?.payload || row || {};
+    const shipDate = isoDay(p.createdDate || p.generalInfo?.receivedOn || p.date);
+    const shipmentNo = shipmentNoOf(row?.payload ? row : p);
+    lotsOf(p).forEach((l) => {
+      const c = { lotNo: formatLotNo(shipmentNo, l.seq), shipDate, shipmentId: row?.id ?? null, seq: l.seq };
+      const prods = s(l.prodDate).split(" ").filter(Boolean);
+      const exps = s(l.expiryDate).split(" ").filter(Boolean);
+      const keys = new Set([productKeyOf(l.code, ""), productKeyOf("", l.name)].filter(Boolean));
+      keys.forEach((pk) => prods.forEach((pd) => exps.forEach((ex) => add(`${pk}|${pd}|${ex}`, c))));
+    });
+  });
+  idx.forEach((list) => list.sort((a, b) => a.shipDate.localeCompare(b.shipDate) || a.seq - b.seq));
+  return idx;
+}
+
+/**
+ * The lot of one branch receiving line.
+ * @returns {{ lotNo, others }} or null — `others` = how many more lots also matched.
+ */
+export function resolveLot(index, { code, name, productionDate, expiryDate, onDate }) {
+  if (!index) return null;
+  const pd = isoDay(productionDate);
+  const ex = isoDay(expiryDate);
+  if (!pd || !ex) return null;
+  // the code is the stronger key; the name only when the code finds nothing
+  const day = isoDay(onDate);
+  const keys = [productKeyOf(code, ""), productKeyOf("", name)].filter(Boolean);
+  let list = [];
+  for (const pk of keys) {
+    list = (index.get(`${pk}|${pd}|${ex}`) || []).filter((c) => !day || !c.shipDate || c.shipDate <= day);
+    if (list.length) break;
+  }
+  const seen = new Set();
+  const uniq = list.filter((c) => (seen.has(c.lotNo) ? false : seen.add(c.lotNo)));
+  if (!uniq.length) return null;
+  return { lotNo: uniq[0].lotNo, others: uniq.length - 1 };
+}
+
 /** Read what the user typed into a search box: a shipment or a lot number. */
 export function parseLotQuery(text) {
   const t = s(text).toUpperCase().replace(/\s+/g, "");

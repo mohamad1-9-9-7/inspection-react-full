@@ -26,6 +26,7 @@ const columns = [
   // Stored ISO, read DD/MM/YYYY — same as the viewer and the input.
   { key: "productionDate",  label: "Production Date",  width: 13, get: (r) => formatDMY(r.productionDate) },
   { key: "expiryDate",      label: "Expiry Date",      width: 13, get: (r) => formatDMY(r.expiryDate) },
+  { key: "lotNo",           label: "Lot No.",           width: 20 }, // 🔒 from the QCS shipments
   { key: "remarks",         label: "Remarks",          width: 26, align: "left" },
 ];
 

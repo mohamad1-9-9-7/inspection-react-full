@@ -21,6 +21,7 @@ const COLS = [
   { key: "countryOfOrigin", label: "Country of origin",    width: 16 },
   { key: "productionDate",  label: "Production Date",      width: 15 },
   { key: "expiryDate",      label: "Expiry Date",          width: 15 },
+  { key: "lotNo",           label: "Lot No.",           width: 20 }, // 🔒 from the QCS shipments
   { key: "invoiceNo",       label: "Invoice No.",          width: 14 },
   { key: "date",            label: "Received date",        width: 14, isDate: true },
   { key: "time",            label: "Time",                 width: 10 },

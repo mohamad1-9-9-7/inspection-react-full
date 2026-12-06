@@ -48,11 +48,13 @@ const COLS = [
   { key: "countryOfOrigin", label: "Country of origin",                                                               align: "center" },
   { key: "productionDate",  label: "Production Date",                                                                 align: "center" },
   { key: "expiryDate",      label: "Expiry Date",                                                                     align: "center" },
+  // 🔒 found from the QCS shipments at save time — shown, never edited here
+  { key: "lotNo",           label: "Lot No.",                                                                         align: "center", locked: true },
   { key: "remarks",         label: "Remarks (if any)",                                                                align: "left"   },
   { key: "receivedBy",      label: "Received by",                                                                     align: "center" },
 ];
 
-const COL_WIDTHS_PX    = [64,160,110,140,240,110,110,130,160,130,110,300,140,140,140,260,160];
+const COL_WIDTHS_PX    = [64,160,110,140,240,110,110,130,160,130,110,300,140,140,140,260,170,160,160];
 const TABLE_BASE_WIDTH = COL_WIDTHS_PX.reduce((a, b) => a + b, 0);
 const MIN_SCALE        = 0.5;
 
@@ -621,7 +623,9 @@ export default function FTR2ReceivingLogView() {
                             const imgs = getRowImages(row);
                             return (
                               <td key={c.key} style={{ ...baseCell, textAlign: c.align||"center" }}>
-                                {!isEditing ? (
+                                {c.locked ? (
+                                  <b style={{ color: "#312e81", whiteSpace: "nowrap" }}>{val || "—"}</b>
+                                ) : !isEditing ? (
                                   <>
                                     {renderValue(val, c.key)}
                                     {c.key === "foodItem" && imgs.length > 0 && (

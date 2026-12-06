@@ -11,6 +11,7 @@ const columns = [
   { key: "invoiceNo",       label: "Invoice No",      width: 12 },
   { key: "productionDate",  label: "Prod. Date",      width: 12 },
   { key: "expiryDate",      label: "Exp. Date",       width: 12 },
+  { key: "lotNo",           label: "Lot No.",           width: 20 }, // 🔒 from the QCS shipments
   { key: "temperature",     label: "Temp °C",         width: 10 },
   { key: "vehicleCondition",label: "Vehicle Cond.",   width: 14 },
   { key: "result",          label: "Result",          width: 12 },

@@ -26,6 +26,8 @@ import { getReportRowByDate, payloadOf, reportId } from "./reportApi";
 import { queuedMessage, saveReport } from "../../../../utils/reportOutbox";
 import { uploadImage } from "../../../../utils/imageUpload";
 import { getCurrentUser } from "../../../../utils/perms";
+import useShipmentLotIndex from "../../../traceability/useShipmentLotIndex";
+import { resolveLot } from "../../../traceability/shipmentLots";
 
 /* Columns judged C / NC on arrival. */
 const TICK_COLS = [
@@ -56,6 +58,9 @@ const TAIL_COLS = [
 const NO_W = 48;
 const DEL_W = 52;
 const PHOTO_W = 92;
+/* 🔒 Lot No. — never typed: found from the QCS shipments by item code +
+   production + expiry dates (oldest matching shipment wins). */
+const LOT_W = 200;
 /* # + code + name stay pinned while scrolling to the C/NC and date columns. */
 const STICKY_AT = { no: 0, itemCode: NO_W, foodItem: NO_W + TEXT_COLS[0].w };
 
@@ -103,6 +108,7 @@ function deliveriesFromPayload(p = {}, extraKeys = []) {
     if (!r.netWeight && e?.quantity) r.netWeight = String(e.quantity).replace(/[^\d.]/g, "");
     TICK_COLS.forEach((c) => { r[c.key] = toCNC(r[c.key]); });
     r.remarkPhotos = remarkPhotosOf(e);
+    r.lotNo = String(e?.lotNo ?? ""); // kept only as a fallback when the lots cannot load
     return r;
   };
   const padImages = (imgs) => {
@@ -185,6 +191,8 @@ const STYLES = `
   .rl-remark-thumb button { position:absolute; top:0; inset-inline-end:0; border:0; background:rgba(15,23,42,.65); color:#fff; cursor:pointer; padding:0 4px; line-height:1.2; font-size:11px; }
   .rl-remark-add { height:38px; padding:0 8px; border:1px dashed #f59e0b; border-radius:6px; display:inline-flex; align-items:center; cursor:pointer; color:#b45309; font-weight:800; background:#fffbeb; white-space:nowrap; }
   .rl-remark-hint { font-size:11px; font-weight:700; color:#15803d; }
+  .rl-lot { min-height:42px; display:flex; align-items:center; gap:6px; padding:0 10px; border-radius:9px; background:#f1f5f9; border:1px solid #e2e8f0; font-weight:800; cursor:not-allowed; user-select:all; white-space:nowrap; overflow:hidden; }
+  .rl-lot-more { font-size:11px; background:#fef3c7; color:#92400e; border-radius:999px; padding:1px 6px; }
   .rl-remark-hint-warn { color:#b45309; }
 `;
 
@@ -225,7 +233,7 @@ export default function ReceivingLogForm({
   const textCols = productWidth
     ? TEXT_COLS.map((c) => (c.key === "foodItem" ? { ...c, w: productWidth } : c))
     : TEXT_COLS;
-  const tableW = NO_W + DEL_W + (rowPhotos ? PHOTO_W : 0)
+  const tableW = NO_W + DEL_W + LOT_W + (rowPhotos ? PHOTO_W : 0)
     + [...textCols, ...TICK_COLS, ...tailCols].reduce((s, c) => s + c.w, 0);
 
   /* Country of origin: a dropdown of the countries we receive from (catalog
@@ -244,6 +252,20 @@ export default function ReceivingLogForm({
   }, [catalogItems]);
 
   const [date, setDate] = useState(todayDubai);
+
+  /* 🔒 the lot of a line — read-only, recomputed from code + dates */
+  const lotIdx = useShipmentLotIndex();
+  const lotOf = (row) =>
+    lotIdx.status === "ready"
+      ? resolveLot(lotIdx.index, {
+          code: row.itemCode, name: row.foodItem,
+          productionDate: row.productionDate, expiryDate: row.expiryDate, onDate: date,
+        })
+      : undefined;
+  const lotToSave = (row) => {
+    if (lotIdx.status !== "ready") return row.lotNo || ""; // never wipe a stored lot because the list failed to load
+    return lotOf(row)?.lotNo || "";
+  };
   const [formRef, setFormRef] = useState(documentNo);
   const [deliveries, setDeliveries] = useState(() => [newDelivery()]);
   const [checkedBy, setCheckedBy] = useState("");
@@ -406,7 +428,7 @@ export default function ReceivingLogForm({
     if (loadError) return flash("⚠️ " + L(isAr, "Couldn't check this date's sheet — reload and try again.", "ما قدرنا نتأكد من ورقة هاليوم — حدّث الصفحة وجرّب مرة تانية."), 6000);
 
     const used = deliveries
-      .map((d) => ({ ...d, lines: d.rows.filter(isFilled) }))
+      .map((d) => ({ ...d, lines: d.rows.filter(isFilled).map((r) => ({ ...r, lotNo: lotToSave(r) })) }))
       .filter((d) => d.lines.length || DELIVERY_KEYS.some((k) => String(d[k] ?? "").trim()));
     if (!used.length || !used.some((d) => d.lines.length)) return flash("⚠️ " + t("rc_req_row"));
 
@@ -610,6 +632,7 @@ Save anyway?`,
                 <colgroup>
                   <col style={{ width: NO_W }} />
                   {[...textCols, ...TICK_COLS, ...tailCols].map((c) => <col key={c.key} style={{ width: c.w }} />)}
+                  <col style={{ width: LOT_W }} />
                   {rowPhotos && <col style={{ width: PHOTO_W }} />}
                   <col style={{ width: DEL_W }} />
                 </colgroup>
@@ -619,6 +642,7 @@ Save anyway?`,
                     {textCols.map((c) => <th key={c.key} {...stickyCell(c.key)}>{c.label}</th>)}
                     {TICK_COLS.map((c) => <th key={c.key}>{c.label}</th>)}
                     {tailCols.map((c) => <th key={c.key} style={{ textAlign: alignStart }}>{c.label}</th>)}
+                    <th title={L(isAr, "Filled automatically from the QCS shipments — cannot be edited", "يتعبّى تلقائياً من شحنات القصيص — ما بينعدّل")}>🔒 Lot No.</th>
                     {rowPhotos && <th>{L(isAr, "Photo", "صورة")}</th>}
                     <th className="no-print" />
                   </tr>
@@ -699,6 +723,33 @@ Save anyway?`,
                           })()}
                         </td>
                       ))}
+                      <td>{(() => {
+                        // 🔒 read-only on purpose: no input, nothing to type or pick
+                        const box = (content, color, title) => (
+                          <div className="rl-lot" title={title} style={{ color }}>{content}</div>
+                        );
+                        if (!isFilled(row)) return box("", "#94a3b8");
+                        if (lotIdx.status === "loading") return box("…", "#94a3b8", L(isAr, "Loading QCS lots…", "عم نحمّل دفعات القصيص…"));
+                        if (lotIdx.status === "error") {
+                          return box(row.lotNo || "—", row.lotNo ? "#312e81" : "#94a3b8",
+                            L(isAr, "Couldn't load the QCS lots — the stored value is shown", "ما قدرنا نحمّل دفعات القصيص — عم يبين الرقم المحفوظ"));
+                        }
+                        if (!row.productionDate || !row.expiryDate || !(row.itemCode || row.foodItem)) {
+                          return box("—", "#94a3b8", L(isAr, "Fills itself once the code and both dates are entered", "بيتعبّى لحاله بعد الكود وتاريخ الإنتاج والانتهاء"));
+                        }
+                        const hit = lotOf(row);
+                        if (!hit) return box(L(isAr, "No lot", "لا يوجد"), "#b45309", L(isAr, "No QCS shipment has this code with these two dates", "ما في شحنة بالقصيص بهالكود وهالتاريخين"));
+                        return box(
+                          <>
+                            <b dir="ltr">{hit.lotNo}</b>
+                            {hit.others ? <span className="rl-lot-more">+{hit.others}</span> : null}
+                          </>,
+                          "#312e81",
+                          hit.others
+                            ? L(isAr, `${hit.others + 1} shipments match — the oldest was taken (first in, first out)`, `في ${hit.others + 1} شحنات مطابقة — انأخدت الأقدم`)
+                            : L(isAr, "Matched from the QCS shipment", "مطابق من شحنة القصيص"),
+                        );
+                      })()}</td>
                       {rowPhotos && (
                         <td>
                           <label className="rl-photo rl-row-photo" title={L(isAr, "Line photo", "صورة السطر")}>
