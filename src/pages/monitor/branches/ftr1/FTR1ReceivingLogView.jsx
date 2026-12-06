@@ -60,12 +60,13 @@ const COLS = [
 ];
 
 /* أبعاد الأعمدة الأساسية (قبل التحجيم) — لا صور */
+/* Compact widths (Dec 2026): C/NC columns only hold one letter, so they stay
+   narrow; the old sheet was ~3200px wide and got shrunk to half size. */
 const COL_WIDTHS_PX = [
-  64, 160, 110, 110, 320, 110, 160, 120, 110, 110, 130, 110, 110, 100, 260, 130, 130, 130, 170, 220, 140,
+  44, 170, 95, 75, 200, 70, 120, 75, 65, 65, 75, 80, 65, 55, 150, 75, 95, 95, 150, 140, 85,
 ];
-const TABLE_BASE_WIDTH = COL_WIDTHS_PX.reduce((a, b) => a + b, 0);
 const RETIRED_COLS = ["dmApprovalNo", "countryOfOrigin"];
-const MIN_SCALE = 0.5; // حد أدنى للتحجيم
+const MIN_SCALE = 0.72; // below this the sheet scrolls sideways instead of shrinking
 
 /* ===== Helper: nav buttons style ===== */
 function navBtnStyle(side) {
@@ -178,6 +179,16 @@ export default function FTR1ReceivingLogView() {
     return () => window.removeEventListener("keydown", onKey);
   }, [preview.open, closePreview, prevImage, nextImage]);
 
+  /* Columns retired from the FTR 1 sheet (Nov 2026): shown only for an older
+     record that actually holds a value in them. */
+  const viewRows = (isEditing ? draft?.entries : selectedReport?.payload?.entries) || [];
+  const shownCols = COLS.filter(
+    (c) => !RETIRED_COLS.includes(c.key) || viewRows.some((r) => String(r?.[c.key] ?? "").trim() !== "")
+  );
+  const shownWidths = [COL_WIDTHS_PX[0], ...COLS.map((c, i) => (shownCols.includes(c) ? COL_WIDTHS_PX[i + 1] : null)).filter((w) => w != null)];
+  // the sheet is only as wide as the columns it actually shows
+  const tableBaseWidth = shownWidths.reduce((x, y) => x + y, 0);
+
   // ===== قياس الارتفاع/العرض وتطبيق التحجيم =====
   useLayoutEffect(() => {
     let raf1, raf2;
@@ -194,7 +205,7 @@ export default function FTR1ReceivingLogView() {
       }
 
       const available = Math.max(0, vp.clientWidth - 2);
-      const s = Math.min(1, Math.max(MIN_SCALE, available / TABLE_BASE_WIDTH));
+      const s = Math.min(1, Math.max(MIN_SCALE, available / tableBaseWidth));
       setScale(Number.isFinite(s) && s > 0 ? s : 1);
     };
 
@@ -212,7 +223,7 @@ export default function FTR1ReceivingLogView() {
       cancelAnimationFrame(raf2);
       ro.disconnect();
     };
-  }, [selectedId, isEditing, selectedReport]);
+  }, [selectedId, isEditing, selectedReport, tableBaseWidth]);
 
   // ===== Fetch: list (lite) + one report by id =====
   useEffect(() => {
@@ -569,7 +580,7 @@ export default function FTR1ReceivingLogView() {
     background: "#f4f6fb",
   };
   const baseCell = {
-    padding: "8px 10px",
+    padding: "6px 6px",
     border: "1px solid #e1e5ee",
     verticalAlign: "middle",
     fontSize: "0.94rem",
@@ -657,14 +668,6 @@ export default function FTR1ReceivingLogView() {
       />
     );
   };
-
-  /* Columns retired from the FTR 1 sheet (Nov 2026): shown only for an older
-     record that actually holds a value in them. */
-  const viewRows = (isEditing ? draft?.entries : selectedReport?.payload?.entries) || [];
-  const shownCols = COLS.filter(
-    (c) => !RETIRED_COLS.includes(c.key) || viewRows.some((r) => String(r?.[c.key] ?? "").trim() !== "")
-  );
-  const shownWidths = [COL_WIDTHS_PX[0], ...COLS.map((c, i) => (shownCols.includes(c) ? COL_WIDTHS_PX[i + 1] : null)).filter((w) => w != null)];
 
   // Items for the shared date tree (local dates).
   const treeItems = useMemo(() => reportList.map((r) => {
@@ -908,7 +911,7 @@ export default function FTR1ReceivingLogView() {
                         position: "absolute",
                         left: 0,
                         top: 0,
-                        width: TABLE_BASE_WIDTH,
+                        width: tableBaseWidth,
                         transform: `scale(${scale})`,
                         transformOrigin: "top left",
                       }
@@ -1022,7 +1025,7 @@ export default function FTR1ReceivingLogView() {
                     style={{
                       borderCollapse: "collapse",
                       tableLayout: "fixed",
-                      width: TABLE_BASE_WIDTH,
+                      width: tableBaseWidth,
                     }}
                   >
                     <colgroup>
