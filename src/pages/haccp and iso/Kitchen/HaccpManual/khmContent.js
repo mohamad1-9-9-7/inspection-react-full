@@ -5,7 +5,8 @@
 // An edit never changes that: it is stored as an OVERRIDE in the server
 // register (register.content), keyed by a stable path, always with both
 // languages. Every save is documented the ISO 7.5.3 way:
-//   • a reason for change is required and lands in the amendment record (0.3);
+//   • the reason for change (optional — an automatic description is used when
+//     left empty) lands in the amendment record (0.3);
 //   • before/after values are kept in register.history (audit trail);
 //   • an APPROVED manual drops back to Draft with the next revision number and
 //     must be re-approved — further edits stay under that same draft revision.
@@ -229,7 +230,11 @@ const todayIso = () => {
  *  extra  : array of {en, ar} | undefined (undefined = untouched)
  * Returns { register, changes, revisedTo } — changes = [] means nothing to save.
  */
+/** Description used in the amendment record when no reason is written. */
+export const autoReason = (sectionId) => `Text edited in section ${sectionId}`;
+
 export function applySectionEdit(latest, { section, edits, extra, reason, by, fields }) {
+  const why = String(reason || "").trim() || autoReason(section.id);
   const reg = clone(latest);
   reg.content = { ...(reg.content || {}) };
   const originals = Object.fromEntries((fields || []).map((f) => [f.key, f.original]));
@@ -273,10 +278,10 @@ export function applySectionEdit(latest, { section, edits, extra, reason, by, fi
   const date = todayIso();
   reg.amendments = [
     ...(Array.isArray(reg.amendments) ? reg.amendments : []),
-    { issue: `${reg.docIssue} / ${reg.docRevision}`, section: section.id, description: reason.trim(), date, by },
+    { issue: `${reg.docIssue} / ${reg.docRevision}`, section: section.id, description: why, date, by },
   ];
   reg.history = [
-    { at: Date.now(), date, by, section: section.id, rev: `${reg.docIssue} / ${reg.docRevision}`, reason: reason.trim(), changes },
+    { at: Date.now(), date, by, section: section.id, rev: `${reg.docIssue} / ${reg.docRevision}`, reason: why, changes },
     ...(Array.isArray(reg.history) ? reg.history : []),
   ].slice(0, HISTORY_CAP);
 

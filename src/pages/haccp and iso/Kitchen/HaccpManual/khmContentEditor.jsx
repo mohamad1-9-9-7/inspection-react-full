@@ -1,6 +1,6 @@
 // src/pages/haccp and iso/Kitchen/HaccpManual/khmContentEditor.jsx
 // "Edit section" modal: every editable text of one section, both languages,
-// Word-style formatting, added paragraphs, a mandatory reason for change and
+// Word-style formatting, added paragraphs, an optional reason for change and
 // this section's change history. Saving is done by the page (fresh read →
 // applySectionEdit → PUT), so this component only collects the edit.
 
@@ -10,7 +10,7 @@ import { getLexicon } from "./khmLexicon";
 import { L, tx } from "./khmBase";
 import { asPair, editableFields, extraKey, makeOv, pairComplete } from "./khmContent";
 import { RichEditor, RichToolbar, editorOffset, editorRange, editorText, paintMatch } from "./khmRich";
-import { fmtDate } from "./khmBlocks";
+import { dataText, fmtDate } from "./khmBlocks";
 
 const T = {
   title: L("Edit section", "تعديل القسم"),
@@ -23,14 +23,17 @@ const T = {
   added: L("Added paragraphs", "فقرات مضافة"),
   addPara: L("+ Add paragraph", "+ إضافة فقرة"),
   remove: L("Remove", "إزالة"),
-  reason: L("Reason for change (goes to the amendment record) *", "سبب التعديل (يُسجَّل في سجل التعديلات) *"),
+  reason: L("Reason for change (optional)", "سبب التعديل (اختياري)"),
+  reasonHint: L(
+    "If left empty, the amendment record (0.3) shows: “Text edited in section {id}”. Writing the reason helps auditors.",
+    "إذا تُرك فارغاً يُسجَّل في سجل التعديلات (0.3): «تعديل نص في القسم {id}». كتابة السبب تفيد عند التدقيق."
+  ),
   reasonPh: L("e.g. Supplier changed — new receiving limit agreed by the HACCP team", "مثال: تغيّر المورد — حد استلام جديد اعتمده فريق HACCP"),
   save: L("Save changes", "حفظ التعديلات"),
   saving: L("Saving…", "جارٍ الحفظ…"),
   cancel: L("Cancel", "إلغاء"),
   noChanges: L("No changes yet.", "لا توجد تعديلات بعد."),
   nChanges: L("field(s) changed", "حقل/حقول تغيّرت"),
-  needReason: L("Write the reason for the change.", "اكتب سبب التعديل."),
   needBoth: L("Every changed text needs both English and Arabic.", "كل نص معدّل يحتاج الإنجليزية والعربية معاً."),
   approvedWarn: L(
     "This manual is APPROVED. Saving creates the next draft revision and clears the approval dates — it must be re-approved.",
@@ -204,7 +207,6 @@ export default function ContentEditor({ lang, section, register, approved, savin
       }
     }
     if (extraChanged && extra.some((x) => (x.en || x.ar) && !pairComplete(x))) { setError(t(T.needBoth)); return; }
-    if (reason.trim().length < 5) { setError(t(T.needReason)); return; }
     onSave({ edits, extra: extraChanged ? extra : undefined, reason, fields });
   };
 
@@ -249,7 +251,7 @@ export default function ContentEditor({ lang, section, register, approved, savin
               <ul style={{ margin: "6px 0 0", paddingInlineStart: 20 }}>
                 {history.map((h, i) => (
                   <li key={i}>
-                    <b>{fmtDate(h.date)}</b> · {h.by} · {h.rev} — {h.reason} <span style={{ color: "#8a99ad" }}>({h.changes?.length || 0})</span>
+                    <b>{fmtDate(h.date)}</b> · {h.by} · {h.rev} — {dataText(h.reason, lang)} <span style={{ color: "#8a99ad" }}>({h.changes?.length || 0})</span>
                   </li>
                 ))}
               </ul>
@@ -335,6 +337,9 @@ export default function ContentEditor({ lang, section, register, approved, savin
           <div className="khm-field" style={{ marginTop: 10 }}>
             <label className="fs-sm">{t(T.reason)}</label>
             <textarea className="khm-input" value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t(T.reasonPh)} />
+            {!reason.trim() ? (
+              <span className="fs-xs" style={{ color: "#8a99ad", fontWeight: 700 }}>ℹ️ {t(T.reasonHint).replace("{id}", section.id)}</span>
+            ) : null}
           </div>
         </div>
 

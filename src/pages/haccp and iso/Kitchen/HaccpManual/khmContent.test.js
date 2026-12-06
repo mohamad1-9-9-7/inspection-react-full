@@ -94,3 +94,16 @@ describe("applySectionEdit — document control", () => {
     expect(view).toContain("<b>NEW LIMIT</b>");
   });
 });
+
+describe("reason for change is optional", () => {
+  test("an empty reason records an automatic description", () => {
+    const f = firstP();
+    const r = applySectionEdit(mergeRegister(null), {
+      section, fields: [f], reason: "  ", by: "x",
+      edits: { [f.key]: { en: "Changed", ar: "معدل" } },
+    });
+    const am = r.register.amendments[r.register.amendments.length - 1];
+    expect(am.description).toBe(`Text edited in section ${section.id}`);
+    expect(r.register.history[0].reason).toBe(`Text edited in section ${section.id}`);
+  });
+});

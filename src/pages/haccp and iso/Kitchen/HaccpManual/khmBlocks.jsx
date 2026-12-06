@@ -57,7 +57,11 @@ const DATA_AR = {
 
 export function dataText(v, lang) {
   const s = v == null ? "" : String(v);
-  return lang === "ar" && DATA_AR[s] ? DATA_AR[s] : s;
+  if (lang !== "ar") return s;
+  if (DATA_AR[s]) return DATA_AR[s];
+  // Automatic amendment description (khmContent.autoReason).
+  const auto = s.match(/^Text edited in section (.+)$/);
+  return auto ? `تعديل نص في القسم ${auto[1]}` : s;
 }
 
 /** DD/MM/YYYY from YYYY-MM-DD (or as typed). */
