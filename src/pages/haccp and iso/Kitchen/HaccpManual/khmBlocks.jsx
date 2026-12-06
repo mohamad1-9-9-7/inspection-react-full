@@ -10,6 +10,9 @@ import {
   CCP_PLAN, FLOWS, HAZARDS, OPRP_PLAN, PRODUCTS, RECORDS_INDEX, VALIDATION, significance,
 } from "./khmHaccp";
 import { REGISTER_TABLES, isApproved } from "./khmRegister";
+import { ovOf } from "./khmContent";
+import { RichParagraphs, rich } from "./khmRich";
+import { htmlToText } from "./khmRichCore";
 
 /* ───────────────────────── register values in Arabic ─────────────────────────
    The register holds what people type (names, roles). The default role
@@ -109,18 +112,18 @@ const decisionClass = (d) => (String(d).startsWith("CCP") ? "ccp" : String(d).st
 /* ───────────────────────── simple blocks ───────────────────────── */
 
 function PBlock({ block, ctx }) {
-  return <Paragraphs text={tx(block.text, ctx.lang)} />;
+  return <RichParagraphs value={block.text} lang={ctx.lang} className={block.added ? "khm-p added" : "khm-p"} />;
 }
 
 function HBlock({ block, ctx }) {
-  return <h3 className="khm-h fs-md">{tx(block.text, ctx.lang)}</h3>;
+  return <h3 className="khm-h fs-md">{rich(block.text, ctx.lang)}</h3>;
 }
 
 function ListBlock({ block, ctx }) {
   const Tag = block.ordered ? "ol" : "ul";
   return (
     <Tag className={`khm-list ${block.columns === 2 ? "cols-2" : ""}`}>
-      {block.items.map((it, i) => <li key={i}>{tx(it, ctx.lang)}</li>)}
+      {block.items.map((it, i) => <li key={i}>{rich(it, ctx.lang)}</li>)}
     </Tag>
   );
 }
@@ -128,8 +131,8 @@ function ListBlock({ block, ctx }) {
 function TableBlock({ block, ctx }) {
   return (
     <Table
-      head={block.head?.map((h) => tx(h, ctx.lang))}
-      rows={block.rows.map((r) => r.map((c) => tx(c, ctx.lang)))}
+      head={block.head?.map((h) => rich(h, ctx.lang))}
+      rows={block.rows.map((r) => r.map((c) => rich(c, ctx.lang)))}
     />
   );
 }
@@ -139,13 +142,13 @@ function NoteBlock({ block, ctx }) {
   return (
     <div className={`khm-note ${block.tone || "info"}`}>
       <span aria-hidden="true">{icon}</span>
-      <span>{tx(block.text, ctx.lang)}</span>
+      <span>{rich(block.text, ctx.lang)}</span>
     </div>
   );
 }
 
 function QuoteBlock({ block, ctx }) {
-  return <div className="khm-quote">{tx(block.text, ctx.lang)}</div>;
+  return <div className="khm-quote">{rich(block.text, ctx.lang)}</div>;
 }
 
 function DefsBlock({ block, ctx }) {
@@ -153,8 +156,8 @@ function DefsBlock({ block, ctx }) {
     <div className="khm-defs">
       {block.items.map(([term, def], i) => (
         <div key={i} className="khm-def">
-          <b>{tx(term, ctx.lang)}</b>
-          <span>{tx(def, ctx.lang)}</span>
+          <b>{rich(term, ctx.lang)}</b>
+          <span>{rich(def, ctx.lang)}</span>
         </div>
       ))}
     </div>
@@ -166,9 +169,9 @@ function LimitsBlock({ block, ctx }) {
     <div className="khm-limits">
       {block.items.map((it, i) => (
         <div key={i} className={`khm-limit ${block.tone === "ccp" ? "ccp" : ""}`}>
-          <div className="lbl fs-sm">{tx(it.label, ctx.lang)}</div>
-          <div className="val fs-lg">{tx(it.value, ctx.lang)}</div>
-          {it.sub ? <div className="sub fs-xs">{tx(it.sub, ctx.lang)}</div> : null}
+          <div className="lbl fs-sm">{rich(it.label, ctx.lang)}</div>
+          <div className="val fs-lg">{rich(it.value, ctx.lang)}</div>
+          {it.sub ? <div className="sub fs-xs">{rich(it.sub, ctx.lang)}</div> : null}
         </div>
       ))}
     </div>
@@ -574,7 +577,7 @@ function ProductBlock({ block, ctx }) {
       <h3 className="khm-h fs-md">{tx(p.title, ctx.lang)}</h3>
       <Table
         head={[tx(L("Parameter", "البند"), ctx.lang), tx(L("Description", "الوصف"), ctx.lang)]}
-        rows={p.rows.map(([k, v]) => [tx(k, ctx.lang), tx(v, ctx.lang)])}
+        rows={p.rows.map(([k, v], r) => [tx(k, ctx.lang), rich(ovOf(ctx)(`data:product:${block.id}:${r}`, v), ctx.lang)])}
       />
       <RecordLinks keys={["menu"]} ctx={ctx} />
     </>
@@ -647,6 +650,7 @@ function HazardsBlock({ block, ctx }) {
   const data = HAZARDS[block.id];
   if (!data) return null;
   const { lang } = ctx;
+  const ov = ovOf(ctx);
   const head = [
     L("Process step", "خطوة العملية"), L("Type", "النوع"), L("Hazard", "الخطر"),
     "L", "S", L("Score", "الدرجة"), L("Control measure", "إجراء التحكم"),
@@ -668,14 +672,14 @@ function HazardsBlock({ block, ctx }) {
                 <tr key={`${si}-${hi}`}>
                   {hi === 0 ? <td className="step" rowSpan={st.hazards.length}>{si + 1}. {tx(st.step, lang)}</td> : null}
                   <td className="center"><span className="khm-chip fs-xxs" title={tx(TYPE_LABEL[hz.type], lang)}>{tx(TYPE_SHORT[hz.type], lang)}</span></td>
-                  <td>{tx(hz.hazard, lang)}</td>
+                  <td>{rich(ov(`data:hazard:${block.id}:${si}:${hi}:hazard`, hz.hazard), lang)}</td>
                   <td className="num">{hz.l}</td>
                   <td className="num">{hz.s}</td>
                   <td className="num"><span className={`khm-chip ${sig === "significant" ? "oprp" : "good"} fs-xxs`}>{score}</span></td>
-                  <td>{tx(hz.measure, lang)}</td>
+                  <td>{rich(ov(`data:hazard:${block.id}:${si}:${hi}:measure`, hz.measure), lang)}</td>
                   {hz.q.map((v, qi) => <td key={qi} className="num">{yn(v, lang)}</td>)}
                   <td className="center"><span className={`khm-chip ${decisionClass(hz.decision)} fs-xxs`}>{hz.decision}</span></td>
-                  <td className="fs-xs">{tx(hz.why, lang)}</td>
+                  <td className="fs-xs">{rich(ov(`data:hazard:${block.id}:${si}:${hi}:why`, hz.why), lang)}</td>
                 </tr>
               );
             })
@@ -697,6 +701,7 @@ function Field({ label, children, className = "" }) {
 
 function CcpPlanBlock({ ctx }) {
   const { lang } = ctx;
+  const ov = ovOf(ctx);
   return (
     <div>
       {CCP_PLAN.map((p) => (
@@ -706,18 +711,18 @@ function CcpPlanBlock({ ctx }) {
             <b className="fs-md">{tx(p.step, lang)}</b>
           </div>
           <div className="khm-ccp-body">
-            <Field label={tx(L("Significant hazard", "الخطر الجوهري"), lang)}>{tx(p.hazard, lang)}</Field>
-            <Field label={tx(L("Critical limit", "الحد الحرج"), lang)} className="limit">{tx(p.limit, lang)}</Field>
+            <Field label={tx(L("Significant hazard", "الخطر الجوهري"), lang)}>{rich(ov(`data:ccp:${p.code}:hazard`, p.hazard), lang)}</Field>
+            <Field label={tx(L("Critical limit", "الحد الحرج"), lang)} className="limit">{rich(ov(`data:ccp:${p.code}:limit`, p.limit), lang)}</Field>
             <Field label={tx(L("Monitoring", "المراقبة"), lang)}>
               <div className="khm-ccp-mon fs-sm">
-                <i>{tx(L("What", "ماذا"), lang)}</i><span>{tx(p.what, lang)}</span>
-                <i>{tx(L("How", "كيف"), lang)}</i><span>{tx(p.how, lang)}</span>
-                <i>{tx(L("When", "متى"), lang)}</i><span>{tx(p.freq, lang)}</span>
-                <i>{tx(L("Who", "من"), lang)}</i><span>{tx(p.who, lang)}</span>
+                <i>{tx(L("What", "ماذا"), lang)}</i><span>{rich(ov(`data:ccp:${p.code}:what`, p.what), lang)}</span>
+                <i>{tx(L("How", "كيف"), lang)}</i><span>{rich(ov(`data:ccp:${p.code}:how`, p.how), lang)}</span>
+                <i>{tx(L("When", "متى"), lang)}</i><span>{rich(ov(`data:ccp:${p.code}:freq`, p.freq), lang)}</span>
+                <i>{tx(L("Who", "من"), lang)}</i><span>{rich(ov(`data:ccp:${p.code}:who`, p.who), lang)}</span>
               </div>
             </Field>
-            <Field label={tx(L("Correction & corrective action", "التصحيح والإجراء التصحيحي"), lang)}>{tx(p.action, lang)}</Field>
-            <Field label={tx(L("Verification", "التحقق"), lang)}>{tx(p.verify, lang)}</Field>
+            <Field label={tx(L("Correction & corrective action", "التصحيح والإجراء التصحيحي"), lang)}>{rich(ov(`data:ccp:${p.code}:action`, p.action), lang)}</Field>
+            <Field label={tx(L("Verification", "التحقق"), lang)}>{rich(ov(`data:ccp:${p.code}:verify`, p.verify), lang)}</Field>
             <Field label={tx(L("Records", "السجلات"), lang)}>
               <RecordLinks keys={p.records} ctx={ctx} />
             </Field>
@@ -730,6 +735,7 @@ function CcpPlanBlock({ ctx }) {
 
 function OprpPlanBlock({ ctx }) {
   const { lang } = ctx;
+  const ov = ovOf(ctx);
   return (
     <div>
       {OPRP_PLAN.map((p) => (
@@ -739,9 +745,9 @@ function OprpPlanBlock({ ctx }) {
             <b className="fs-md">{tx(p.step, lang)}</b>
           </div>
           <div className="khm-ccp-body">
-            <Field label={tx(L("Action criterion", "معيار الإجراء"), lang)} className="limit">{tx(p.criterion, lang)}</Field>
-            <Field label={tx(L("Monitoring", "المراقبة"), lang)}>{tx(p.monitoring, lang)}</Field>
-            <Field label={tx(L("When not met", "عند عدم الاستيفاء"), lang)}>{tx(p.action, lang)}</Field>
+            <Field label={tx(L("Action criterion", "معيار الإجراء"), lang)} className="limit">{rich(ov(`data:oprp:${p.code}:criterion`, p.criterion), lang)}</Field>
+            <Field label={tx(L("Monitoring", "المراقبة"), lang)}>{rich(ov(`data:oprp:${p.code}:monitoring`, p.monitoring), lang)}</Field>
+            <Field label={tx(L("When not met", "عند عدم الاستيفاء"), lang)}>{rich(ov(`data:oprp:${p.code}:action`, p.action), lang)}</Field>
             <Field label={tx(L("Records", "السجلات"), lang)}><RecordLinks keys={p.records} ctx={ctx} /></Field>
           </div>
         </div>
@@ -752,15 +758,16 @@ function OprpPlanBlock({ ctx }) {
 
 function ValidationBlock({ ctx }) {
   const { lang } = ctx;
+  const ov = ovOf(ctx);
   const step = Object.fromEntries(CCP_PLAN.map((p) => [p.code, p.step]));
   return (
     <Table
       head={[tx(L("CCP", "النقطة"), lang), tx(L("Step", "الخطوة"), lang), tx(L("Critical limit", "الحد الحرج"), lang), tx(L("Validation basis", "أساس المصادقة"), lang)]}
-      rows={VALIDATION.map(([code, limit, basis]) => [
+      rows={VALIDATION.map(([code, limit, basis], r) => [
         <span className="khm-chip ccp fs-xxs">{code}</span>,
         tx(step[code], lang),
-        <b>{tx(limit, lang)}</b>,
-        tx(basis, lang),
+        <b>{rich(ov(`data:val:${r}:limit`, limit), lang)}</b>,
+        rich(ov(`data:val:${r}:basis`, basis), lang),
       ])}
     />
   );
@@ -839,7 +846,7 @@ export function sectionSearchText(section) {
   const out = [section.id, section.title?.en, section.title?.ar];
   const push = (v) => {
     if (v == null) return;
-    if (typeof v === "string" || typeof v === "number") out.push(String(v));
+    if (typeof v === "string" || typeof v === "number") out.push(htmlToText(String(v)));
     else if (Array.isArray(v)) v.forEach(push);
     else if (typeof v === "object") Object.values(v).forEach(push);
   };

@@ -14,7 +14,9 @@ import { HaccpLangToggle } from "../../_shared/haccpI18n";
 import { useKitchenLang } from "../kitchenI18n";
 import { KHM_CHAPTERS, KHM_META, L, tx } from "./khmBase";
 import { SectionBody, sectionSearchText } from "./khmBlocks";
-import { isApproved, loadRegister, mergeRegister, saveRegister } from "./khmRegister";
+import { applyOverrides, applySectionEdit, makeOv, sectionIsEdited } from "./khmContent";
+import ContentEditor from "./khmContentEditor";
+import { isApproved, loadRegister, mergeRegister, saveRegisterFresh } from "./khmRegister";
 import RegisterEditor from "./khmRegisterEditor";
 import { SECTIONS_ANNEX } from "./khmSectionsAnnex";
 import { SECTIONS_GENERAL } from "./khmSectionsGeneral";
@@ -26,7 +28,7 @@ export const KHM_SECTIONS = [...SECTIONS_GENERAL, ...SECTIONS_OPS, ...SECTIONS_S
 
 // Reading size: larger body text by default. The app-wide Aa menu (--app-fs)
 // still scales it; the per-page A−/A+ control was removed (it felt like zoom).
-const FONT_PX = 18;
+const FONT_PX = 20;
 const SIDE_KEY = "khm_side_hidden";
 
 const T = {
@@ -48,6 +50,10 @@ const T = {
     "تعذّر تحميل السجل من الخادم — تظهر القيم الافتراضية. التعديل معطّل حتى يتم التحميل."
   ),
   saved: L("Register saved ✔", "تم حفظ السجل ✔"),
+  savedEdit: L("Changes saved and recorded in the amendment record ✔", "تم حفظ التعديلات وتسجيلها في سجل التعديلات ✔"),
+  nothingChanged: L("Nothing changed — nothing was saved.", "لم يتغيّر شيء — لم يُحفظ شيء."),
+  editSection: L("Edit this section", "تعديل هذا القسم"),
+  edited: L("Edited", "معدّل"),
   saveFailed: L("Save failed — nothing was changed. Try again.", "فشل الحفظ — لم يتغيّر شيء. حاول مرة أخرى."),
   issue: L("Issue", "الإصدار"),
   rev: L("Rev", "المراجعة"),
@@ -76,6 +82,7 @@ export default function KitchenHaccpManual() {
   const [serverId, setServerId] = useState(null);
   const [regState, setRegState] = useState("loading"); // loading | ready | failed
   const [editing, setEditing] = useState(false);
+  const [editingSection, setEditingSection] = useState(null);
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState(null);
 
@@ -107,11 +114,47 @@ export default function KitchenHaccpManual() {
     try {
       const u = getCurrentUser();
       const reporter = u?.username || u?.name || "admin";
-      const id = await saveRegister(draft, serverId, reporter);
-      setServerId(id);
-      setReg(mergeRegister(draft));
+      // Fresh read first; keep the latest text edits and audit trail untouched.
+      const r = await saveRegisterFresh(
+        (latest) => ({ ...draft, content: latest.content, history: latest.history }),
+        reporter
+      );
+      setServerId(r.serverId);
+      setReg(r.register);
       setEditing(false);
       setToast({ tone: "good", text: T.saved });
+    } catch {
+      setToast({ tone: "bad", text: T.saveFailed });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  /* ── controlled text edits (one section at a time) ── */
+  const handleContentSave = async ({ edits, extra, reason, fields }) => {
+    setSaving(true);
+    try {
+      const u = getCurrentUser();
+      const reporter = u?.username || u?.name || "admin";
+      const by = u?.name || u?.displayName || u?.username || "—";
+      let outcome = null;
+      const r = await saveRegisterFresh((latest) => {
+        outcome = applySectionEdit(latest, { section: editingSection, edits, extra, reason, by, fields });
+        return outcome.changes.length ? outcome.register : null;
+      }, reporter);
+      setServerId(r.serverId);
+      setReg(r.register);
+      setEditingSection(null);
+      if (!r.saved) setToast({ tone: "good", text: T.nothingChanged });
+      else if (outcome?.revisedTo) {
+        setToast({
+          tone: "warn",
+          text: L(
+            `Saved — the manual is now Draft Rev ${outcome.revisedTo} and needs re-approval.`,
+            `تم الحفظ — أصبح الدليل مسودة بالمراجعة ${outcome.revisedTo} ويحتاج إعادة اعتماد.`
+          ),
+        });
+      } else setToast({ tone: "good", text: T.savedEdit });
     } catch {
       setToast({ tone: "bad", text: T.saveFailed });
     } finally {
@@ -145,9 +188,9 @@ export default function KitchenHaccpManual() {
   /* ── search ── */
   const searchIndex = useMemo(() => {
     const m = {};
-    KHM_SECTIONS.forEach((s) => { m[s.id] = sectionSearchText(s); });
+    KHM_SECTIONS.forEach((s) => { m[s.id] = sectionSearchText(applyOverrides(s, reg.content)); });
     return m;
-  }, []);
+  }, [reg.content]);
 
   const q = query.trim().toLowerCase();
   const matches = useCallback((s) => !q || searchIndex[s.id].includes(q), [q, searchIndex]);
@@ -165,7 +208,8 @@ export default function KitchenHaccpManual() {
     };
   }, [printing]);
 
-  const ctx = { lang, reg, go, open, printing: false, sections: KHM_SECTIONS };
+  const ov = useMemo(() => makeOv(reg.content), [reg.content]);
+  const ctx = { lang, reg, go, open, ov, printing: false, sections: KHM_SECTIONS };
   const printCtx = { ...ctx, printing: true };
   const approved = isApproved(reg);
   const chapterOf = (s) => KHM_CHAPTERS.find((c) => c.id === s.chapter);
@@ -292,8 +336,20 @@ export default function KitchenHaccpManual() {
               <div className="khm-section-head">
                 <span className="no fs-lg">{section.id}</span>
                 <h2 className="fs-xl">{t(section.title)}</h2>
+                {sectionIsEdited(section, reg.content) ? <span className="khm-chip oprp fs-xxs">✎ {t(T.edited)}</span> : null}
+                {editable ? (
+                  <button
+                    type="button"
+                    className="khm-btn soft khm-edit-btn fs-sm"
+                    onClick={() => setEditingSection(section)}
+                    disabled={regState !== "ready"}
+                    title={regState === "failed" ? t(T.loadFailed) : undefined}
+                  >
+                    ✏️ {t(T.editSection)}
+                  </button>
+                ) : null}
               </div>
-              <SectionBody section={section} ctx={ctx} />
+              <SectionBody section={applyOverrides(section, reg.content)} ctx={ctx} />
             </article>
 
             <div className="khm-pager">
@@ -324,8 +380,20 @@ export default function KitchenHaccpManual() {
         />
       ) : null}
 
+      {editingSection ? (
+        <ContentEditor
+          lang={lang}
+          section={editingSection}
+          register={reg}
+          approved={isApproved(reg)}
+          saving={saving}
+          onCancel={() => setEditingSection(null)}
+          onSave={handleContentSave}
+        />
+      ) : null}
+
       {toast ? (
-        <div className="khm-toast fs-sm" style={{ color: toast.tone === "bad" ? "#be3455" : "#0b7c71" }}>{t(toast.text)}</div>
+        <div className="khm-toast fs-sm" style={{ color: toast.tone === "bad" ? "#be3455" : toast.tone === "warn" ? "#a16207" : "#0b7c71" }}>{t(toast.text)}</div>
       ) : null}
 
       {/* ── whole manual, rendered only while printing ── */}
@@ -344,7 +412,7 @@ export default function KitchenHaccpManual() {
                 <span className="no fs-lg">{s.id}</span>
                 <h2 className="fs-xl">{t(s.title)}</h2>
               </div>
-              <SectionBody section={s} ctx={printCtx} />
+              <SectionBody section={applyOverrides(s, reg.content)} ctx={printCtx} />
             </article>
           ))}
         </div>

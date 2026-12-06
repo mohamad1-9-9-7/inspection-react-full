@@ -124,6 +124,9 @@ export function defaultRegister() {
       { flow: "B1 — Cooked main course", name: "", designation: "", date: "", result: "" },
       { flow: "B2 — Salads & cold mezze", name: "", designation: "", date: "", result: "" },
     ],
+    // Controlled text edits (see khmContent.js) and their audit trail.
+    content: {},
+    history: [],
   };
 }
 
@@ -141,6 +144,8 @@ export function mergeRegister(saved) {
   for (const key of Object.keys(REGISTER_TABLES)) {
     out[key] = Array.isArray(saved[key]) ? saved[key] : base[key];
   }
+  out.content = saved.content && typeof saved.content === "object" && !Array.isArray(saved.content) ? saved.content : {};
+  out.history = Array.isArray(saved.history) ? saved.history : [];
   return out;
 }
 
@@ -187,4 +192,17 @@ export async function saveRegister(register, serverId, reporter = "admin") {
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const json = await res.json().catch(() => null);
   return recId(json) || recId(json?.data) || recId(json?.report) || serverId;
+}
+
+/**
+ * Read the latest saved register, let `build` produce the next one, save it.
+ * Reading first means two people editing different parts never overwrite
+ * each other with a stale copy. `build` may return null to cancel.
+ */
+export async function saveRegisterFresh(build, reporter = "admin") {
+  const latest = await loadRegister();
+  const next = build(latest.register);
+  if (!next) return { register: latest.register, serverId: latest.serverId, saved: false };
+  const id = await saveRegister(next, latest.serverId, reporter);
+  return { register: mergeRegister(next), serverId: id, saved: true };
 }
