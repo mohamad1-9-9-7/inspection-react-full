@@ -32,6 +32,7 @@ export default function FTR2OilCalibration() {
   const [dateBusy, setDateBusy] = useState(false);   // جاري التحقق؟
   const [dateTaken, setDateTaken] = useState(false); // هل اليوم محجوز؟
   const [dateError, setDateError] = useState("");    // رسالة خطأ في التحقق
+  const [saving, setSaving] = useState(false);       // POST in flight
 
   const handleChange = (index, field, value) => {
     const updated = [...entries];
@@ -103,6 +104,7 @@ export default function FTR2OilCalibration() {
   }, [reportDate]);
 
   const handleSave = async () => {
+    if (saving) return;
     // تحقق بسيط من وجود بيانات
     const hasData = entries.some((e) =>
       Object.values(e).some((v) => String(v || "").trim() !== "")
@@ -131,6 +133,7 @@ export default function FTR2OilCalibration() {
     }
 
     try {
+      setSaving(true);
       setOpMsg("⏳ Saving...");
       const payload = {
         branch: "FTR 2",
@@ -152,11 +155,16 @@ export default function FTR2OilCalibration() {
       });
 
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      /* The day is filed now. dateTaken was only re-checked when the DATE
+         changed, so pressing Save again on the same day POSTed a second,
+         identical record — 29 such pairs had piled up by Dec 2026. */
+      setDateTaken(true);
       setOpMsg("✅ Saved successfully!");
     } catch (err) {
       console.error(err);
       setOpMsg("❌ Failed to save.");
     } finally {
+      setSaving(false);
       setTimeout(() => setOpMsg(""), 4000);
     }
   };
@@ -315,16 +323,16 @@ export default function FTR2OilCalibration() {
         </button>
         <button
           onClick={handleSave}
-          disabled={dateTaken}
+          disabled={dateTaken || saving}
           style={{
             padding: "10px 18px",
             background: "linear-gradient(180deg,#10b981,#059669)",
             color: "#fff",
             border: "none",
             borderRadius: "8px",
-            cursor: dateTaken ? "not-allowed" : "pointer",
+            cursor: dateTaken || saving ? "not-allowed" : "pointer",
             fontWeight: 600,
-            opacity: dateTaken ? 0.6 : 1,
+            opacity: dateTaken || saving ? 0.6 : 1,
           }}
         >
           💾 Save Report
