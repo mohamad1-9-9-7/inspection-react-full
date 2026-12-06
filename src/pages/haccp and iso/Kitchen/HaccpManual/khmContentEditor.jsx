@@ -6,6 +6,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { alignSelection } from "./khmAlign";
+import { getLexicon } from "./khmLexicon";
 import { L, tx } from "./khmBase";
 import { asPair, editableFields, extraKey, makeOv, pairComplete } from "./khmContent";
 import { RichEditor, RichToolbar, editorOffset, editorRange, editorText, paintMatch } from "./khmRich";
@@ -47,6 +48,7 @@ const MT = {
   title: { en: L("Matching English", "النص المقابل بالإنجليزية"), ar: L("Matching Arabic", "النص المقابل بالعربية") },
   kind: {
     exact: L("exact match", "مطابقة دقيقة"),
+    words: L("matching words", "الكلمات المقابلة"),
     phrase: L("same part of the sentence", "نفس جزء الجملة"),
     sentence: L("same sentence", "نفس الجملة"),
     approx: L("approximate", "تقريبي"),
@@ -87,7 +89,7 @@ function PairEditors({ pair, onChange, langOrder, resetKey, lang }) {
       const a = editorOffset(src, r.startContainer, r.startOffset);
       const b = editorOffset(src, r.endContainer, r.endOffset);
       const dText = editorText(dst);
-      const m = alignSelection(editorText(src), a, b, dText);
+      const m = alignSelection(editorText(src), a, b, dText, getLexicon());
       if (!m) { clear(); return; }
       paintMatch(editorRange(dst, m.start, m.end));
       matchOwner = owner;

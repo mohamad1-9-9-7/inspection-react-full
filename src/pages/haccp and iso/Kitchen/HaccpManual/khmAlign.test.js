@@ -1,5 +1,6 @@
 // "Matching text": selection in one language → the same words in the twin text.
 import { alignSelection } from "./khmAlign";
+import { getLexicon } from "./khmLexicon";
 import { editorOffset, editorRange, editorText } from "./khmRich";
 import { SECTIONS_ANNEX } from "./khmSectionsAnnex";
 import { SECTIONS_GENERAL } from "./khmSectionsGeneral";
@@ -18,10 +19,18 @@ describe("alignSelection", () => {
   // From the manual, section B.3 (three parallel sentences).
   const b3 = SECTIONS_ANNEX.find((s) => s.id === "B.3").blocks[0].text;
 
-  test("Arabic sentence → the same English sentence", () => {
-    const m = pick(b3.ar, "يُعاد التتبع", b3.en);
+  test("a whole Arabic sentence → the same English sentence", () => {
+    const ar = b3.ar.slice(b3.ar.indexOf("يُعاد التتبع"));
+    const m = pick(b3.ar, ar, b3.en);
     expect(m.kind).toBe("sentence");
     expect(m.text).toMatch(/^The walk is repeated after any change/);
+  });
+
+  test("a few words stay inside the matching sentence", () => {
+    const m = pick(b3.ar, "يُعاد التتبع", b3.en);
+    const sentence = b3.en.slice(b3.en.indexOf("The walk is repeated"));
+    expect(sentence).toContain(m.text);
+    expect(m.text).toMatch(/repeated/);
   });
 
   test("English sentence → the same Arabic sentence", () => {
@@ -49,7 +58,7 @@ describe("alignSelection", () => {
     const en = "Pest control is done monthly. The HACCP team reviews the plan every year.";
     const ar = "تُكافح الآفات شهرياً. يراجع فريق HACCP الخطة كل سنة.";
     const m = pick(ar, "يراجع فريق HACCP الخطة", en);
-    expect(m.text).toBe("The HACCP team reviews the plan every year.");
+    expect(m.text).toBe("HACCP team reviews the plan");
   });
 
   test("every multi-sentence text of chapter 1 maps sentence-to-sentence", () => {
@@ -63,6 +72,32 @@ describe("alignSelection", () => {
   test("empty or collapsed selections give nothing", () => {
     expect(alignSelection("abc", 1, 1, "xyz")).toBeNull();
     expect(alignSelection("a   b", 1, 3, "xyz")).toBeNull();
+  });
+});
+
+describe("word-level matching (lexicon learned from the manual)", () => {
+  const lex = getLexicon();
+  const p = SECTIONS_GENERAL.flatMap((s) => s.blocks).find((b) => b.type === "p" && b.text?.en?.startsWith("This manual describes"));
+  const cases = [
+    ["ar", "التي تثبت أن كل ضابط يعمل", "that prove each control is working"],
+    ["ar", "ويسمّي السجلات", "names the records"],
+    ["ar", "مطبخ الورقاء المركزي", "Al Warqa central (cloud) kitchen"],
+    ["ar", "سلامة الطعام المحضّر هنا", "keep the food prepared here safe"],
+    ["en", "the hazard analysis", "وتحليل المخاطر"],
+    ["en", "names the records", "ويسمّي السجلات"],
+    ["en", "keep the food prepared here safe", "تضمن سلامة الطعام المحضّر هنا"],
+  ];
+  test.each(cases)("%s «%s» → «%s»", (l, phrase, want) => {
+    const src = p.text[l];
+    const dst = p.text[l === "ar" ? "en" : "ar"];
+    const a = src.indexOf(phrase);
+    const m = alignSelection(src, a, a + phrase.length, dst, lex);
+    expect(m.kind).toBe("words");
+    expect(dst.slice(m.start, m.end)).toBe(want);
+  });
+
+  test("the lexicon is learned from the manual's own texts", () => {
+    expect(lex.size).toBeGreaterThan(1000);
   });
 });
 
