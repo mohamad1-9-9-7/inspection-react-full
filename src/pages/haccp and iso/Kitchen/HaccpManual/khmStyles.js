@@ -306,6 +306,11 @@ textarea.khm-input { min-height: 70px; resize: vertical; line-height: 1.6; }
 .khm-rte:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .khm-rte:empty::before { content: attr(data-placeholder); color: var(--ink-muted); }
 
+/* ── matching text (twin-language highlight) ── */
+::highlight(khm-match) { background-color: #fde047; color: #111827; }
+.khm-match-hint { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; margin-top: 8px; padding: 7px 10px; border-radius: 10px; background: #fefce8; border: 1px solid #fde68a; color: var(--ink-soft); font-weight: 700; }
+.khm-match-hint .txt { color: var(--ink); font-weight: 800; }
+
 /* ── content editor ── */
 .khm-ce-group { margin: 0 0 18px; }
 .khm-ce-group > h4 { margin: 0 0 8px; color: var(--accent-ink); font-weight: 1000; }

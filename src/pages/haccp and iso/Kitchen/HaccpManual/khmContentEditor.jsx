@@ -4,10 +4,11 @@
 // this section's change history. Saving is done by the page (fresh read →
 // applySectionEdit → PUT), so this component only collects the edit.
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { alignSelection } from "./khmAlign";
 import { L, tx } from "./khmBase";
 import { asPair, editableFields, extraKey, makeOv, pairComplete } from "./khmContent";
-import { RichEditor, RichToolbar } from "./khmRich";
+import { RichEditor, RichToolbar, editorOffset, editorRange, editorText, paintMatch } from "./khmRich";
 import { fmtDate } from "./khmBlocks";
 
 const T = {
@@ -41,6 +42,102 @@ const T = {
   history: L("Change history of this section", "سجل تغييرات هذا القسم"),
   nothingEditable: L("This section is generated from the register or the system and has no free text to edit.", "هذا القسم يُولَّد من السجل أو من النظام ولا يحتوي نصاً حراً للتعديل."),
 };
+
+const MT = {
+  title: { en: L("Matching English", "النص المقابل بالإنجليزية"), ar: L("Matching Arabic", "النص المقابل بالعربية") },
+  kind: {
+    exact: L("exact match", "مطابقة دقيقة"),
+    phrase: L("same part of the sentence", "نفس جزء الجملة"),
+    sentence: L("same sentence", "نفس الجملة"),
+    approx: L("approximate", "تقريبي"),
+  },
+  select: L("Select it", "حدّده"),
+};
+
+/** Which pair currently owns the painted highlight (only one at a time). */
+let matchOwner = null;
+
+/**
+ * The English + Arabic boxes of one text. Selecting words in one box finds
+ * and highlights the matching words in the other (khmAlign.js); "Select it"
+ * moves the selection there so the same format can be applied to both.
+ */
+function PairEditors({ pair, onChange, langOrder, resetKey, lang }) {
+  const t = (v) => tx(v, lang);
+  const refs = useRef({});
+  const me = useRef({});
+  const [match, setMatch] = useState(null);
+
+  useEffect(() => {
+    const owner = me.current;
+    const clear = () => {
+      if (matchOwner === owner) { paintMatch(null); matchOwner = null; }
+      setMatch((m) => (m ? null : m));
+    };
+    const onSel = () => {
+      const sel = window.getSelection();
+      const r = sel && sel.rangeCount ? sel.getRangeAt(0) : null;
+      const which = r && !r.collapsed
+        ? ["en", "ar"].find((k) => refs.current[k] && refs.current[k].contains(r.commonAncestorContainer))
+        : null;
+      if (!which) { clear(); return; }
+      const other = which === "en" ? "ar" : "en";
+      const src = refs.current[which];
+      const dst = refs.current[other];
+      const a = editorOffset(src, r.startContainer, r.startOffset);
+      const b = editorOffset(src, r.endContainer, r.endOffset);
+      const dText = editorText(dst);
+      const m = alignSelection(editorText(src), a, b, dText);
+      if (!m) { clear(); return; }
+      paintMatch(editorRange(dst, m.start, m.end));
+      matchOwner = owner;
+      setMatch({ lang: other, start: m.start, end: m.end, text: dText.slice(m.start, m.end), kind: m.kind });
+    };
+    document.addEventListener("selectionchange", onSel);
+    return () => {
+      document.removeEventListener("selectionchange", onSel);
+      if (matchOwner === owner) { paintMatch(null); matchOwner = null; }
+    };
+  }, []);
+
+  const selectMatch = () => {
+    const dst = refs.current[match.lang];
+    const r = dst && editorRange(dst, match.start, match.end);
+    if (!r) return;
+    dst.focus();
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(r);
+  };
+
+  return (
+    <>
+      <div className="khm-ce-langs">
+        {langOrder.map((lk) => (
+          <div key={lk} className="khm-ce-lang">
+            <span className="fs-xxs">{lk === "en" ? t(T.english) : t(T.arabic)}</span>
+            <RichEditor
+              value={pair[lk]}
+              resetKey={resetKey}
+              dir={lk === "ar" ? "rtl" : "ltr"}
+              domRef={(el) => { refs.current[lk] = el; }}
+              onChange={(html) => onChange(lk, html)}
+            />
+          </div>
+        ))}
+      </div>
+      {match ? (
+        <div className="khm-match-hint fs-xs" dir={lang === "ar" ? "rtl" : "ltr"}>
+          <span>🔗 <b>{t(MT.title[match.lang])}</b> · {t(MT.kind[match.kind])}:</span>
+          <span className="txt" dir={match.lang === "ar" ? "rtl" : "ltr"}>«{match.text}»</span>
+          <button type="button" className="khm-link fs-xs" onMouseDown={(e) => { e.preventDefault(); selectMatch(); }}>
+            {t(MT.select)}
+          </button>
+        </div>
+      ) : null}
+    </>
+  );
+}
 
 export default function ContentEditor({ lang, section, register, approved, saving, onCancel, onSave }) {
   const t = (v) => tx(v, lang);
@@ -173,19 +270,13 @@ export default function ContentEditor({ lang, section, register, approved, savin
                         <button type="button" className="khm-link fs-xs" onClick={() => restore(f)}>↺ {t(T.restore)}</button>
                       ) : null}
                     </div>
-                    <div className="khm-ce-langs">
-                      {langOrder.map((lk) => (
-                        <div key={lk} className="khm-ce-lang">
-                          <span className="fs-xxs">{lk === "en" ? t(T.english) : t(T.arabic)}</span>
-                          <RichEditor
-                            value={values[f.key][lk]}
-                            resetKey={`${f.key}:${resetKeys[f.key] || 0}`}
-                            dir={lk === "ar" ? "rtl" : "ltr"}
-                            onChange={(html) => setVal(f.key, lk, html)}
-                          />
-                        </div>
-                      ))}
-                    </div>
+                    <PairEditors
+                      lang={lang}
+                      pair={values[f.key]}
+                      langOrder={langOrder}
+                      resetKey={`${f.key}:${resetKeys[f.key] || 0}`}
+                      onChange={(lk, html) => setVal(f.key, lk, html)}
+                    />
                   </div>
                 );
               })}
@@ -211,19 +302,13 @@ export default function ContentEditor({ lang, section, register, approved, savin
                     {t(T.remove)}
                   </button>
                 </div>
-                <div className="khm-ce-langs">
-                  {langOrder.map((lk) => (
-                    <div key={lk} className="khm-ce-lang">
-                      <span className="fs-xxs">{lk === "en" ? t(T.english) : t(T.arabic)}</span>
-                      <RichEditor
-                        value={x[lk]}
-                        resetKey={`extra:${extraIds[i]}`}
-                        dir={lk === "ar" ? "rtl" : "ltr"}
-                        onChange={(html) => setExtra((a) => a.map((y, j) => (j === i ? { ...y, [lk]: html } : y)))}
-                      />
-                    </div>
-                  ))}
-                </div>
+                <PairEditors
+                  lang={lang}
+                  pair={x}
+                  langOrder={langOrder}
+                  resetKey={`extra:${extraIds[i]}`}
+                  onChange={(lk, html) => setExtra((a) => a.map((y, j) => (j === i ? { ...y, [lk]: html } : y)))}
+                />
               </div>
             ))}
             <button

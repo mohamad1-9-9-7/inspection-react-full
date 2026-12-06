@@ -178,8 +178,12 @@ export function RichToolbar({ lang }) {
  * jumps); reports sanitised HTML through onChange. `resetKey` forces a reload
  * of `value` (used by "restore original").
  */
-export function RichEditor({ value, onChange, dir, placeholder, resetKey, multiline = true }) {
+export function RichEditor({ value, onChange, dir, placeholder, resetKey, multiline = true, domRef }) {
   const ref = useRef(null);
+  const setRef = (el) => {
+    ref.current = el;
+    if (domRef) domRef(el);
+  };
 
   useEffect(() => {
     if (ref.current) ref.current.innerHTML = value || "";
@@ -207,7 +211,7 @@ export function RichEditor({ value, onChange, dir, placeholder, resetKey, multil
 
   return (
     <div
-      ref={ref}
+      ref={setRef}
       className="khm-rte"
       contentEditable
       suppressContentEditableWarning
@@ -222,4 +226,76 @@ export function RichEditor({ value, onChange, dir, placeholder, resetKey, multil
       onPaste={onPaste}
     />
   );
+}
+
+/* ───────────────────────── matching-text highlight ─────────────────────────
+   Text model of an editor: text nodes in order, each <br> counted as "\n".
+   Offsets from it feed khmAlign.alignSelection; the match is painted with the
+   CSS Custom Highlight API so the twin box's content is never modified. */
+
+function items(el) {
+  const out = [];
+  const walk = (node) => {
+    node.childNodes.forEach((ch) => {
+      if (ch.nodeType === 3) out.push({ node: ch, len: ch.nodeValue.length });
+      else if (ch.nodeName === "BR") out.push({ node: ch, len: 1, br: true });
+      else if (ch.nodeType === 1) walk(ch);
+    });
+  };
+  walk(el);
+  return out;
+}
+
+/** Plain text of an editor (line breaks as "\n"). */
+export function editorText(el) {
+  return items(el).map((it) => (it.br ? "\n" : it.node.nodeValue)).join("");
+}
+
+/** Text offset of a DOM point (container, offset) inside the editor. */
+export function editorOffset(el, container, offset) {
+  const point = document.createRange();
+  point.setStart(container, offset);
+  point.collapse(true);
+  let n = 0;
+  for (const it of items(el)) {
+    if (it.node === container && !it.br) return n + offset;
+    const r = document.createRange();
+    r.selectNode(it.node);
+    // This item starts at or after the point → everything before it is counted.
+    if (r.compareBoundaryPoints(Range.START_TO_START, point) >= 0) return n;
+    n += it.len;
+  }
+  return n;
+}
+
+/** DOM Range for text offsets [s, e) of the editor. */
+export function editorRange(el, s, e) {
+  const r = document.createRange();
+  let n = 0;
+  let started = false;
+  for (const it of items(el)) {
+    const next = n + it.len;
+    if (!started && s <= next && !(it.br && s === next)) {
+      if (it.br) r.setStartBefore(it.node);
+      else r.setStart(it.node, Math.max(0, s - n));
+      started = true;
+    }
+    if (started && e <= next) {
+      if (it.br) r.setEndBefore(it.node);
+      else r.setEnd(it.node, Math.max(0, e - n));
+      return r;
+    }
+    n = next;
+  }
+  if (started) r.setEnd(el, el.childNodes.length);
+  return started ? r : null;
+}
+
+const HL_NAME = "khm-match";
+export const matchSupported = () => typeof CSS !== "undefined" && !!CSS.highlights && typeof window !== "undefined" && typeof window.Highlight !== "undefined";
+
+export function paintMatch(range) {
+  if (!matchSupported()) return;
+  if (range) CSS.highlights.set(HL_NAME, new window.Highlight(range));
+  else CSS.highlights.delete(HL_NAME);
 }
