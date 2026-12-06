@@ -110,6 +110,7 @@ export const SECTION_ITEMS = {
       ]},
       { id: "kitchen",               icon: "🍽️", label: "Kitchen (المطبخ)", subItems: [
         { id: "kitchen.menu-nutrition", icon: "🔥", label: "Menu Calories & Nutrition" },
+        { id: "kitchen.haccp-manual",   icon: "📕", label: "Kitchen HACCP Manual" },
       ]},
       { id: "licenses-contracts",    icon: "📋", label: "Licenses & Contracts" },
       { id: "site-certificates",     icon: "📜", label: "Site Certificates" },

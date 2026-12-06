@@ -406,6 +406,9 @@ const MenuNutritionInput = lazy(() =>
 const MenuNutritionView = lazy(() =>
   import("./pages/haccp and iso/Kitchen/MenuNutrition/MenuNutritionView")
 );
+const KitchenHaccpManual = lazy(() =>
+  import("./pages/haccp and iso/Kitchen/HaccpManual/KitchenHaccpManual")
+);
 const MenuBookletPublic = lazy(() =>
   import("./pages/haccp and iso/Kitchen/MenuNutrition/MenuBookletPublic")
 );
@@ -2271,6 +2274,14 @@ export default function App() {
             <ProtectedRoute>
               <MenuNutritionInput />
             </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/haccp-iso/kitchen/haccp-manual"
+          element={
+            <SectionRoute section="iso" item="kitchen.haccp-manual">
+              <KitchenHaccpManual />
+            </SectionRoute>
           }
         />
         <Route

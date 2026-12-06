@@ -32,6 +32,19 @@ export const MODULES = [
     tags: ["ADG 10/2026", "EN / العربية"],
     ready: true,
   },
+  {
+    id: "haccp-manual",
+    permId: "kitchen.haccp-manual",
+    category: "haccp",
+    icon: "📕",
+    titleEn: "Kitchen HACCP Manual",
+    titleAr: "دليل HACCP للمطبخ",
+    subEn: "Al Warqa cloud kitchen — PRPs, 7 CCPs, 3 OPRPs, hazard analysis, flow charts & HACCP plan",
+    subAr: "مطبخ الورقاء السحابي — البرامج الأولية، 7 نقاط حرجة، 3 برامج تشغيلية، تحليل المخاطر، المخططات وخطة HACCP",
+    route: "/haccp-iso/kitchen/haccp-manual",
+    tags: ["FSM-CCP01", "Codex 2022", "EN / العربية"],
+    ready: true,
+  },
 ];
 
 /** Category labels — kept local to the hub (bilingual). */
@@ -40,6 +53,7 @@ const CATEGORY_LABEL = {
   recipes: { en: "Recipes", ar: "الوصفات" },
   records: { en: "Records", ar: "السجلات" },
   hygiene: { en: "Hygiene", ar: "النظافة" },
+  haccp: { en: "HACCP", ar: "HACCP" },
 };
 
 function categoryLabel(id, isAr) {

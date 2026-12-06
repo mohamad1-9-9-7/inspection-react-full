@@ -347,6 +347,7 @@ export const BRANCHES = [
       ["fsms_food_defense_item",          "Food Defense Plan (TACCP-VACCP)",    "Risk & Opportunity"],
       ["product_details",                 "Product Details & Specifications",   "Product & Kitchen"],
       ["kitchen_menu_nutrition_item",     "Kitchen Menu Calories & Nutrition",  "Product & Kitchen"],
+      ["kitchen_haccp_manual_register",   "Kitchen HACCP Manual Register",      "Product & Kitchen"],
       ["licenses_contracts",              "Licenses & Contracts",               "Licenses & Legal"],
       ["licenses_branches_config",        "Licenses — Branch List (config)",    "Licenses & Legal"],
       ["branch_certificates",             "Branch Certificates (SGS ISO/HACCP)", "Licenses & Legal"],

@@ -1,0 +1,358 @@
+// src/pages/haccp and iso/Kitchen/HaccpManual/KitchenHaccpManual.jsx
+// 📕 Kitchen HACCP Manual — Al Warqa Central (Cloud) Kitchen, POS 19.
+// A readable, searchable, printable manual built from data (khmSections*.js,
+// khmHaccp.js). People, dates and site details come from one server record
+// (khmRegister.js) edited from the page by users with "edit" on the ISO section.
+//
+// Route: /haccp-iso/kitchen/haccp-manual   (?s=<section id> deep-links)
+
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import mawashiLogo from "../../../../assets/almawashi-logo.jpg";
+import { canEdit, getCurrentUser } from "../../../../utils/perms";
+import { HaccpLangToggle } from "../../_shared/haccpI18n";
+import { useKitchenLang } from "../kitchenI18n";
+import { KHM_CHAPTERS, KHM_META, L, tx } from "./khmBase";
+import { SectionBody, sectionSearchText } from "./khmBlocks";
+import { isApproved, loadRegister, mergeRegister, saveRegister } from "./khmRegister";
+import RegisterEditor from "./khmRegisterEditor";
+import { SECTIONS_ANNEX } from "./khmSectionsAnnex";
+import { SECTIONS_GENERAL } from "./khmSectionsGeneral";
+import { SECTIONS_OPS } from "./khmSectionsOps";
+import { SECTIONS_SYSTEM } from "./khmSectionsSystem";
+import { KHM_CSS } from "./khmStyles";
+
+export const KHM_SECTIONS = [...SECTIONS_GENERAL, ...SECTIONS_OPS, ...SECTIONS_SYSTEM, ...SECTIONS_ANNEX];
+
+const FONT_KEY = "khm_font_px";
+const FONT_MIN = 14;
+const FONT_MAX = 21;
+const FONT_DEFAULT = 16;
+
+const T = {
+  back: L("← Kitchen", "→ المطبخ"),
+  search: L("Search the manual…", "ابحث في الدليل…"),
+  noResults: L("No section matches your search.", "لا يوجد قسم يطابق البحث."),
+  print: L("Print / PDF", "طباعة / PDF"),
+  edit: L("Edit register", "تعديل السجل"),
+  contents: L("Contents", "المحتويات"),
+  prev: L("Previous", "السابق"),
+  next: L("Next", "التالي"),
+  draft: L("Draft", "مسودة"),
+  approved: L("Approved", "معتمد"),
+  textSize: L("Text size", "حجم الخط"),
+  loading: L("Loading the register…", "جارٍ تحميل السجل…"),
+  loadFailed: L(
+    "Could not load the register from the server — showing default values. Editing is disabled until it loads.",
+    "تعذّر تحميل السجل من الخادم — تظهر القيم الافتراضية. التعديل معطّل حتى يتم التحميل."
+  ),
+  saved: L("Register saved ✔", "تم حفظ السجل ✔"),
+  saveFailed: L("Save failed — nothing was changed. Try again.", "فشل الحفظ — لم يتغيّر شيء. حاول مرة أخرى."),
+  issue: L("Issue", "الإصدار"),
+  rev: L("Rev", "المراجعة"),
+  page: L("Section", "القسم"),
+  of: L("of", "من"),
+};
+
+function readFontPx() {
+  try {
+    const v = Number(localStorage.getItem(FONT_KEY));
+    return v >= FONT_MIN && v <= FONT_MAX ? v : FONT_DEFAULT;
+  } catch {
+    return FONT_DEFAULT;
+  }
+}
+
+export default function KitchenHaccpManual() {
+  const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const { lang, toggle, dir } = useKitchenLang();
+  const t = useCallback((v) => tx(v, lang), [lang]);
+
+  const [fontPx, setFontPx] = useState(readFontPx);
+  const [query, setQuery] = useState("");
+  const [closed, setClosed] = useState({});
+  const [sideCollapsed, setSideCollapsed] = useState(true);
+  const [printing, setPrinting] = useState(false);
+
+  const [reg, setReg] = useState(() => mergeRegister(null));
+  const [serverId, setServerId] = useState(null);
+  const [regState, setRegState] = useState("loading"); // loading | ready | failed
+  const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [toast, setToast] = useState(null);
+
+  const mainRef = useRef(null);
+  const editable = canEdit("iso");
+
+  /* ── register ── */
+  useEffect(() => {
+    let alive = true;
+    loadRegister()
+      .then((r) => {
+        if (!alive) return;
+        setReg(r.register);
+        setServerId(r.serverId);
+        setRegState("ready");
+      })
+      .catch(() => alive && setRegState("failed"));
+    return () => { alive = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return undefined;
+    const id = setTimeout(() => setToast(null), 3200);
+    return () => clearTimeout(id);
+  }, [toast]);
+
+  const handleSave = async (draft) => {
+    setSaving(true);
+    try {
+      const u = getCurrentUser();
+      const reporter = u?.username || u?.name || "admin";
+      const id = await saveRegister(draft, serverId, reporter);
+      setServerId(id);
+      setReg(mergeRegister(draft));
+      setEditing(false);
+      setToast({ tone: "good", text: T.saved });
+    } catch {
+      setToast({ tone: "bad", text: T.saveFailed });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  /* ── font size ── */
+  useEffect(() => {
+    try { localStorage.setItem(FONT_KEY, String(fontPx)); } catch {}
+  }, [fontPx]);
+
+  /* ── current section (deep link ?s=) ── */
+  const currentId = params.get("s") && KHM_SECTIONS.some((s) => s.id === params.get("s"))
+    ? params.get("s")
+    : KHM_SECTIONS[0].id;
+  const index = KHM_SECTIONS.findIndex((s) => s.id === currentId);
+  const section = KHM_SECTIONS[index];
+
+  const open = useCallback(
+    (id) => {
+      setParams((p) => {
+        const next = new URLSearchParams(p);
+        next.set("s", id);
+        return next;
+      }, { replace: false });
+      setSideCollapsed(true);
+      if (mainRef.current) mainRef.current.scrollTop = 0;
+      if (window.innerWidth <= 960) window.scrollTo({ top: 0 });
+    },
+    [setParams]
+  );
+
+  const go = useCallback((route) => navigate(route), [navigate]);
+
+  /* ── search ── */
+  const searchIndex = useMemo(() => {
+    const m = {};
+    KHM_SECTIONS.forEach((s) => { m[s.id] = sectionSearchText(s); });
+    return m;
+  }, []);
+
+  const q = query.trim().toLowerCase();
+  const matches = useCallback((s) => !q || searchIndex[s.id].includes(q), [q, searchIndex]);
+
+  /* ── print ── */
+  const handlePrint = () => setPrinting(true);
+  useEffect(() => {
+    if (!printing) return undefined;
+    const done = () => setPrinting(false);
+    window.addEventListener("afterprint", done);
+    const id = setTimeout(() => window.print(), 120);
+    return () => {
+      clearTimeout(id);
+      window.removeEventListener("afterprint", done);
+    };
+  }, [printing]);
+
+  const ctx = { lang, reg, go, open, printing: false, sections: KHM_SECTIONS };
+  const printCtx = { ...ctx, printing: true };
+  const approved = isApproved(reg);
+  const chapterOf = (s) => KHM_CHAPTERS.find((c) => c.id === s.chapter);
+  const prev = KHM_SECTIONS[index - 1];
+  const next = KHM_SECTIONS[index + 1];
+
+  return (
+    <div className="khm khm-page" dir={dir} lang={lang} style={{ "--khm-px": `${fontPx}px` }}>
+      <style>{KHM_CSS}</style>
+
+      {/* ── top bar ── */}
+      <header className="khm-top">
+        <div className="khm-top-title">
+          <img src={mawashiLogo} alt="Al Mawashi" />
+          <div style={{ minWidth: 0 }}>
+            <b className="fs-md">📕 {t(KHM_META.title)}</b>
+            <span className="fs-xs">{t(KHM_META.site)}</span>
+          </div>
+        </div>
+        <div className="khm-tools">
+          <span className="khm-chip info fs-xs">{KHM_META.docNo}</span>
+          <span className="khm-chip fs-xs">{t(T.issue)} {reg.docIssue} · {t(T.rev)} {reg.docRevision}</span>
+          <span className={`khm-chip ${approved ? "good" : "oprp"} fs-xs`}>{approved ? `✔ ${t(T.approved)}` : `✎ ${t(T.draft)}`}</span>
+          <div className="khm-size" title={t(T.textSize)} aria-label={t(T.textSize)}>
+            <button type="button" onClick={() => setFontPx((v) => Math.max(FONT_MIN, v - 1))} disabled={fontPx <= FONT_MIN}>A−</button>
+            <span className="fs-xs">{fontPx}px</span>
+            <button type="button" onClick={() => setFontPx((v) => Math.min(FONT_MAX, v + 1))} disabled={fontPx >= FONT_MAX}>A+</button>
+          </div>
+          <HaccpLangToggle lang={lang} toggle={toggle} />
+          <button type="button" className="khm-btn" onClick={handlePrint}>🖨️ {t(T.print)}</button>
+          {editable ? (
+            <button
+              type="button"
+              className="khm-btn primary"
+              onClick={() => setEditing(true)}
+              disabled={regState !== "ready"}
+              title={regState === "failed" ? t(T.loadFailed) : undefined}
+            >
+              ✏️ {t(T.edit)}
+            </button>
+          ) : null}
+          <button type="button" className="khm-btn soft" onClick={() => navigate("/haccp-iso/kitchen")}>{t(T.back)}</button>
+        </div>
+      </header>
+
+      <div className="khm-body">
+        {/* ── sidebar ── */}
+        <aside className={`khm-side ${sideCollapsed ? "collapsed" : ""}`}>
+          <input
+            className="khm-search"
+            type="search"
+            value={query}
+            onChange={(e) => { setQuery(e.target.value); if (e.target.value) setSideCollapsed(false); }}
+            placeholder={t(T.search)}
+          />
+          <button
+            type="button"
+            className="khm-btn khm-side-toggle"
+            style={{ width: "100%", marginTop: 10 }}
+            onClick={() => setSideCollapsed((v) => !v)}
+          >
+            {sideCollapsed ? "☰" : "▲"} {t(T.contents)} — {section.id}
+          </button>
+          <nav className="khm-nav">
+            {KHM_CHAPTERS.map((ch) => {
+              const items = KHM_SECTIONS.filter((s) => s.chapter === ch.id && matches(s));
+              if (!items.length) return null;
+              const isClosed = !q && closed[ch.id] && ch.id !== section.chapter;
+              return (
+                <div key={ch.id} className="khm-chapter">
+                  <button
+                    type="button"
+                    className="khm-chapter-head fs-sm"
+                    onClick={() => setClosed((c) => ({ ...c, [ch.id]: !isClosed }))}
+                    aria-expanded={!isClosed}
+                  >
+                    <span aria-hidden="true">{ch.icon}</span>
+                    <span>{t(ch.title)}</span>
+                    <span className="count fs-xxs">{isClosed ? "▸" : "▾"} {items.length}</span>
+                  </button>
+                  {isClosed ? null : items.map((s) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      className={`khm-nav-item fs-sm ${s.id === currentId ? "active" : ""}`}
+                      onClick={() => open(s.id)}
+                      aria-current={s.id === currentId ? "page" : undefined}
+                    >
+                      <span className="no fs-xs">{s.id}</span>
+                      <span>{t(s.title)}</span>
+                    </button>
+                  ))}
+                </div>
+              );
+            })}
+            {q && !KHM_SECTIONS.some(matches) ? (
+              <p className="khm-p fs-sm" style={{ color: "#8a99ad", marginTop: 14 }}>{t(T.noResults)}</p>
+            ) : null}
+          </nav>
+        </aside>
+
+        {/* ── reading pane ── */}
+        <main className="khm-main" ref={mainRef}>
+          <div className="khm-main-inner">
+            {regState === "loading" ? (
+              <div className="khm-note info" style={{ marginBottom: 14 }}><span aria-hidden="true">⏳</span><span>{t(T.loading)}</span></div>
+            ) : regState === "failed" ? (
+              <div className="khm-note warn" style={{ marginBottom: 14 }}><span aria-hidden="true">⚠️</span><span>{t(T.loadFailed)}</span></div>
+            ) : null}
+
+            <div className="khm-docbar fs-xs">
+              <div className="ids">
+                <span>{chapterOf(section)?.icon} {t(chapterOf(section)?.title)}</span>
+                <span><b>{KHM_META.docNo}</b> · {t(T.issue)} <b>{reg.docIssue}</b> / {t(T.rev)} <b>{reg.docRevision}</b></span>
+              </div>
+              <span>{t(T.page)} {index + 1} {t(T.of)} {KHM_SECTIONS.length}</span>
+            </div>
+
+            <article className="khm-section" key={section.id}>
+              <div className="khm-section-head">
+                <span className="no fs-lg">{section.id}</span>
+                <h2 className="fs-xl">{t(section.title)}</h2>
+              </div>
+              <SectionBody section={section} ctx={ctx} />
+            </article>
+
+            <div className="khm-pager">
+              {prev ? (
+                <button type="button" onClick={() => open(prev.id)}>
+                  <span className="fs-xs">{dir === "rtl" ? "→" : "←"} {t(T.prev)}</span>
+                  <b className="fs-sm">{prev.id} · {t(prev.title)}</b>
+                </button>
+              ) : <span />}
+              {next ? (
+                <button type="button" className="next" onClick={() => open(next.id)}>
+                  <span className="fs-xs">{t(T.next)} {dir === "rtl" ? "←" : "→"}</span>
+                  <b className="fs-sm">{next.id} · {t(next.title)}</b>
+                </button>
+              ) : null}
+            </div>
+          </div>
+        </main>
+      </div>
+
+      {editing ? (
+        <RegisterEditor
+          lang={lang}
+          register={reg}
+          saving={saving}
+          onCancel={() => setEditing(false)}
+          onSave={handleSave}
+        />
+      ) : null}
+
+      {toast ? (
+        <div className="khm-toast fs-sm" style={{ color: toast.tone === "bad" ? "#be3455" : "#0b7c71" }}>{t(toast.text)}</div>
+      ) : null}
+
+      {/* ── whole manual, rendered only while printing ── */}
+      {printing ? (
+        <div className="khm-print-root khm" dir={dir} lang={lang}>
+          {KHM_SECTIONS.map((s) => (
+            <article key={s.id} className="khm-section">
+              <div className="khm-docbar fs-xs">
+                <div className="ids">
+                  <span><b>{KHM_META.docNo}</b> · {t(T.issue)} {reg.docIssue} / {t(T.rev)} {reg.docRevision}</span>
+                  <span>{t(KHM_META.site)}</span>
+                </div>
+                <span>{approved ? t(T.approved) : t(T.draft)}</span>
+              </div>
+              <div className="khm-section-head">
+                <span className="no fs-lg">{s.id}</span>
+                <h2 className="fs-xl">{t(s.title)}</h2>
+              </div>
+              <SectionBody section={s} ctx={printCtx} />
+            </article>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
