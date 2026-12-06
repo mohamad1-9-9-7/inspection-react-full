@@ -2,6 +2,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import API_BASE from "../../../../config/api";
 import { useStaffDirectory } from "../_shared/staffRegistry";
+import useDayTaken, { DayTakenNote } from "../_shared/useDayTaken";
 import { useFtrSignatures, FtrSignatureBlock } from "./ftr1Signatures";
 import { ItemCodeInput, ItemNameInput } from "../_shared/CodedProductField";
 
@@ -82,6 +83,8 @@ export default function FTR1CookingTemperatureLogInput() {
     return Array.isArray(d.rows) && d.rows.length ? d.rows : Array.from({ length: 3 }, () => emptyRow());
   });
   const [saving, setSaving] = useState(false);
+  // one report per day (_shared/useDayTaken)
+  const day = useDayTaken(TYPE, reportDate);
 
   /* ✅ Auto-save draft */
   useEffect(() => {
@@ -173,6 +176,8 @@ export default function FTR1CookingTemperatureLogInput() {
       if (res.key === "fail" && !String(r.correctiveAction || "").trim())
         rowErrors.push(`Row ${i}: limit not reached — write the corrective action (continue cooking and re-check).`);
     });
+    if (saving) return;
+    if (day.errors.length) return alert("⚠️ " + day.errors.join("\n"));
     if (rowErrors.length) return alert("⚠️ Please fix:\n\n- " + rowErrors.join("\n- "));
     if (sig.errors.length) return alert("⚠️ Please fix:\n\n- " + sig.errors.join("\n- "));
     const signed = sig.fields();
@@ -208,6 +213,7 @@ export default function FTR1CookingTemperatureLogInput() {
         body: JSON.stringify({ reporter: "ftr1", type: TYPE, payload }),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      day.markTaken(); // a second press must not file the same day again
       try { localStorage.removeItem(DRAFT_KEY); } catch {}
       alert("✅ تم الحفظ بنجاح!");
     } catch (e) {
@@ -258,6 +264,7 @@ export default function FTR1CookingTemperatureLogInput() {
           onChange={(e)=>setReportDate(e.target.value)}
           style={{ ...inputStyle, maxWidth: 220 }}
         />
+        <div><DayTakenNote day={day} date={reportDate} /></div>
       </div>
 
       {/* ===== Table ===== */}
@@ -349,7 +356,7 @@ export default function FTR1CookingTemperatureLogInput() {
 
       {/* أفعال */}
       <div style={{ display:"flex", gap:10, justifyContent:"flex-end", marginTop:14 }}>
-        <button onClick={handleSave} disabled={saving} style={btn("#1d4ed8")}>
+        <button onClick={handleSave} disabled={saving || day.taken || day.busy} style={btn("#1d4ed8")}>
           {saving ? "Saving…" : "💾 Save to Server"}
         </button>
       </div>

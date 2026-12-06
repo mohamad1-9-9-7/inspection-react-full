@@ -1,5 +1,7 @@
 // src/pages/monitor/branches/ftr2/FTR2Temperature.jsx
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo, useEffect, useRef } from "react";
+import { findDayRow } from "../_shared/useDayTaken";
+import { getReportById, payloadOf, reportId } from "../_shared/reportApi";
 
 const API_BASE =
   process.env.REACT_APP_API_URL || "https://inspection-server-4nvj.onrender.com";
@@ -70,6 +72,57 @@ export default function FTR2Temperature() {
   const [checkedBy, setCheckedBy] = useState(() => loadDraft().checkedBy || "");
   const [verifiedBy, setVerifiedBy] = useState(() => loadDraft().verifiedBy || "");
   const [opMsg, setOpMsg] = useState("");
+  /* One record per day (Dec 2026): 55 days had two or more records because
+     every Save POSTed a new one — the sheet is filled through the day, so the
+     staff saved after each round. Picking a date that already has a record
+     now OPENS it, and saving updates that record (PUT by id). */
+  const [recordId, setRecordId] = useState(null);
+  const [dayBusy, setDayBusy] = useState(false);
+  const [dayError, setDayError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const loadedRef = useRef(false); // form currently shows a server day
+
+  useEffect(() => {
+    let abort = false;
+    setRecordId(null);
+    setDayError("");
+    const d = String(reportDate || "").slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return undefined;
+    setDayBusy(true);
+    (async () => {
+      const row = await findDayRow("ftr2_temperature", d);
+      if (abort) return;
+      if (!row) {
+        // readings opened from another day must not ride along onto a new day
+        if (loadedRef.current) {
+          loadedRef.current = false;
+          setCoolers((prev) => prev.map((c) => ({ ...c, temps: {}, remarks: "" })));
+        }
+        return;
+      }
+      const id = reportId(row) || row.id;
+      const full = id ? await getReportById(id).catch(() => null) : null;
+      if (abort) return;
+      setRecordId(id || null);
+      const sp = payloadOf(full || row) || {};
+      // a local draft for this same day with readings is newer than the server copy
+      const draft = loadDraft();
+      const draftHasReadings =
+        draft.reportDate === d &&
+        (draft.coolers || []).some((c) => Object.entries(c?.temps || {}).some(([k, v]) => k !== "Corrective Action" && String(v ?? "").trim() !== ""));
+      if (!draftHasReadings) {
+        loadedRef.current = true;
+        if (Array.isArray(sp.coolers) && sp.coolers.length) {
+          setCoolers(sp.coolers.map((c) => ({ ...c, temps: { ...(c.temps || {}) }, remarks: c.remarks ?? c.temps?.["Corrective Action"] ?? "" })));
+        }
+        if (sp.checkedBy) setCheckedBy(sp.checkedBy);
+        if (sp.verifiedBy) setVerifiedBy(sp.verifiedBy);
+      }
+    })()
+      .catch(() => { if (!abort) setDayError("⚠️ Could not check this day on the server — saving is blocked until it loads."); })
+      .finally(() => { if (!abort) setDayBusy(false); });
+    return () => { abort = true; };
+  }, [reportDate]);
 
   const kpi = useMemo(() => calculateKPI(coolers), [coolers]);
 
@@ -126,7 +179,10 @@ export default function FTR2Temperature() {
 
   const handleSave = async () => {
     if (!reportDate) return alert("⚠️ الرجاء اختيار تاريخ التقرير أولًا");
+    if (saving || dayBusy) return;
+    if (dayError) return alert(dayError);
     try {
+      setSaving(true);
       setOpMsg("⏳ Saving...");
       const payload = {
         branch: "FTR 2",
@@ -137,18 +193,33 @@ export default function FTR2Temperature() {
         verifiedBy,
         savedAt: Date.now(),
       };
-      const res = await fetch(`${API_BASE}/api/reports`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ reporter: "ftr2", type: "ftr2_temperature", payload }),
-      });
+      const body = JSON.stringify({ reporter: "ftr2", type: "ftr2_temperature", payload });
+      const res = recordId
+        ? await fetch(`${API_BASE}/api/reports/${encodeURIComponent(recordId)}`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body,
+          })
+        : await fetch(`${API_BASE}/api/reports`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body,
+          });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      if (!recordId) {
+        // remember the new record so the next Save updates it
+        const j = await res.json().catch(() => null);
+        const newId = j?.report?.id ?? j?.id ?? j?.data?.id ?? null;
+        const row = newId ? null : await findDayRow("ftr2_temperature", String(reportDate).slice(0, 10)).catch(() => null);
+        setRecordId(newId || (row && (reportId(row) || row.id)) || null);
+      }
       try { localStorage.removeItem(DRAFT_KEY); } catch {}
-      setOpMsg("✅ Saved successfully!");
+      setOpMsg(recordId ? "✅ Saved — the day's report was updated." : "✅ Saved successfully!");
     } catch (e) {
       console.error(e);
       setOpMsg("❌ Failed to save.");
     } finally {
+      setSaving(false);
       setTimeout(() => setOpMsg(""), 4000);
     }
   };
@@ -194,6 +265,15 @@ export default function FTR2Temperature() {
           onChange={(e) => setReportDate(e.target.value)}
           style={{ padding: "6px 10px", borderRadius: 8, border: "1px solid #9aa4ae", background: "#fff" }}
         />
+        {dayBusy ? (
+          <span style={dayPill("#f1f5f9", "#475569")}>⏳ Checking this day…</span>
+        ) : dayError ? (
+          <span style={dayPill("#fef3c7", "#92400e")}>{dayError}</span>
+        ) : recordId ? (
+          <span style={dayPill("#dbeafe", "#1e40af")}>📝 This day's report is open — saving updates it</span>
+        ) : reportDate ? (
+          <span style={dayPill("#dcfce7", "#166534")}>✅ New report for this day</span>
+        ) : null}
       </div>
 
       {/* تعليمات */}
@@ -273,7 +353,9 @@ export default function FTR2Temperature() {
             <input value={verifiedBy} onChange={(e) => setVerifiedBy(e.target.value)}
                    placeholder="Enter name" style={miniInput} />
           </div>
-          <button onClick={handleSave} style={saveBtn}>💾 Save to Server</button>
+          <button onClick={handleSave} disabled={saving || dayBusy} style={{ ...saveBtn, opacity: saving || dayBusy ? 0.6 : 1 }}>
+            {saving ? "Saving…" : recordId ? "💾 Update day's report" : "💾 Save to Server"}
+          </button>
         </div>
       </div>
 
@@ -336,3 +418,5 @@ const saveBtn = {
   fontSize: "0.95rem",
   boxShadow: "0 6px 14px rgba(16,185,129,.3)",
 };
+
+const dayPill = (bg, color) => ({ alignSelf: "center", padding: "4px 10px", borderRadius: 999, fontWeight: 700, background: bg, color });

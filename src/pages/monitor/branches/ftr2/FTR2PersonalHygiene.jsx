@@ -61,6 +61,7 @@ export default function FTR2PersonalHygiene() {
   // حالة فحص تكرار التاريخ
   const [dateBusy, setDateBusy] = useState(false);
   const [dateTaken, setDateTaken] = useState(false);
+  const [saving, setSaving] = useState(false); // POST in flight
   const [dateError, setDateError] = useState("");
 
   const handleChange = (rowIndex, field, value) => {
@@ -172,6 +173,7 @@ export default function FTR2PersonalHygiene() {
   }, [date, checkedBy, verifiedByQA, dateTaken, entries]);
 
   const handleSave = async () => {
+    if (saving) return;
     if (validationErrors.length) {
       alert("⚠️ Please fix:\n\n- " + validationErrors.join("\n- "));
       return;
@@ -196,6 +198,7 @@ export default function FTR2PersonalHygiene() {
         unique_key: `ftr2_personal_hygiene_${toISODate(date)}`,
       };
 
+      setSaving(true);
       const res = await fetch(`${API_BASE}/api/reports`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -212,11 +215,14 @@ export default function FTR2PersonalHygiene() {
         }
         throw new Error(`HTTP ${res.status}`);
       }
+      // the day is filed now — a second press must not POST it again
+      setDateTaken(true);
       setOpMsg("✅ Saved successfully!");
     } catch (err) {
       console.error(err);
       setOpMsg(`❌ Failed to save. ${err?.message || ""}`);
     } finally {
+      setSaving(false);
       setTimeout(() => setOpMsg(""), 4000);
     }
   };
@@ -544,7 +550,7 @@ export default function FTR2PersonalHygiene() {
       <div style={{ textAlign: "center", marginTop: "1.5rem" }}>
         <button
           onClick={handleSave}
-          disabled={dateTaken || validationErrors.length > 0}
+          disabled={dateTaken || saving || validationErrors.length > 0}
           style={{
             padding: "10px 18px",
             background:

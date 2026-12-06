@@ -200,6 +200,7 @@ export default function FTR2CookingTemperatureLogInput() {
   }, [reportDate]);
 
   async function handleSave() {
+    if (saving) return;
     const entries = rows.filter((r) =>
       Object.values(r).some((v) => String(v || "").trim() !== "")
     );
@@ -255,6 +256,8 @@ export default function FTR2CookingTemperatureLogInput() {
         body: JSON.stringify({ reporter: "ftr2", type: TYPE, payload }), // reporter=ftr2
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      // the day is filed now — a second press must not POST it again
+      setDateTaken(true);
       try { localStorage.removeItem(DRAFT_KEY); } catch {}
       alert("✅ تم الحفظ بنجاح!\n✅ Saved successfully!");
       // بإمكانك هنا تصفير الحقول إذا رغبت

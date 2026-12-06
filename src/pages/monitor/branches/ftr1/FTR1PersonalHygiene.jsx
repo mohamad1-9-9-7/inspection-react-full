@@ -1,6 +1,7 @@
 // src/pages/monitor/branches/ftr1/FTR1PersonalHygiene.jsx
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import CncToggle from "../_shared/CncToggle";
+import useDayTaken, { DayTakenNote } from "../_shared/useDayTaken";
 import { useStaffDirectory } from "../_shared/staffRegistry";
 import { useFtrSignatures, FtrSignatureBlock } from "./ftr1Signatures";
 
@@ -144,15 +145,20 @@ export default function FTR1PersonalHygiene() {
     return errs;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [date, entries, staffLoading, byNo]);
-  const validationErrors = [...rowErrors, ...sig.errors];
+  // one report per day (_shared/useDayTaken)
+  const day = useDayTaken("ftr1_personal_hygiene", date);
+  const [saving, setSaving] = useState(false);
+  const validationErrors = [...rowErrors, ...day.errors, ...sig.errors];
 
   const handleSave = async () => {
+    if (saving) return;
     if (validationErrors.length) {
       alert("⚠️ Please fix:\n\n- " + validationErrors.join("\n- "));
       return;
     }
 
     try {
+      setSaving(true);
       setOpMsg("⏳ Saving...");
 
       const payload = {
@@ -182,11 +188,13 @@ export default function FTR1PersonalHygiene() {
       });
 
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      day.markTaken(); // a second press must not file the same day again
       setOpMsg("✅ Saved successfully!");
     } catch (err) {
       console.error(err);
       setOpMsg("❌ Failed to save.");
     } finally {
+      setSaving(false);
       setTimeout(() => setOpMsg(""), 4000);
     }
   };
@@ -270,6 +278,7 @@ export default function FTR1PersonalHygiene() {
               border: "1px solid #ccc",
             }}
           />
+          <div><DayTakenNote day={day} date={date} /></div>
         </div>
       </div>
 
@@ -497,6 +506,7 @@ export default function FTR1PersonalHygiene() {
       <div style={{ textAlign: "center", marginTop: "1.5rem" }}>
         <button
           onClick={handleSave}
+          disabled={saving}
           style={{
             padding: "10px 18px",
             background: validationErrors.length

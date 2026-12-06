@@ -1,6 +1,7 @@
 // src/pages/monitor/branches/ftr1/FTR1DailyCleanliness.jsx
 import React, { useMemo, useState } from "react";
 import CncToggle from "../_shared/CncToggle";
+import useDayTaken, { DayTakenNote } from "../_shared/useDayTaken";
 import { useStaffDirectory } from "../_shared/staffRegistry";
 import { useFtrSignatures, FtrSignatureBlock } from "./ftr1Signatures";
 
@@ -94,15 +95,20 @@ export default function FTR1DailyCleanliness() {
     if (!time) errs.push("Please enter Time.");
     return errs;
   }, [date, time]);
-  const validationErrors = [...baseErrors, ...sig.errors];
+  // one report per day (_shared/useDayTaken)
+  const day = useDayTaken("ftr1_daily_cleanliness", date);
+  const [saving, setSaving] = useState(false);
+  const validationErrors = [...baseErrors, ...day.errors, ...sig.errors];
 
   const handleSave = async () => {
+    if (saving) return;
     if (validationErrors.length) {
       alert("⚠️ Please fix:\n\n- " + validationErrors.join("\n- "));
       return;
     }
 
     try {
+      setSaving(true);
       setOpMsg("⏳ Saving...");
 
       const payload = {
@@ -131,11 +137,13 @@ export default function FTR1DailyCleanliness() {
       });
 
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      day.markTaken(); // a second press must not file the same day again
       setOpMsg("✅ Saved successfully!");
     } catch (err) {
       console.error(err);
       setOpMsg("❌ Failed to save.");
     } finally {
+      setSaving(false);
       setTimeout(() => setOpMsg(""), 4000);
     }
   };
@@ -196,6 +204,7 @@ export default function FTR1DailyCleanliness() {
             onChange={(e) => setDate(e.target.value)}
             style={{ padding: "6px 10px", borderRadius: 8, border: "1px solid #ccc" }}
           />
+          <div><DayTakenNote day={day} date={date} /></div>
         </div>
         <div>
           <label style={{ fontWeight: 600, marginRight: 8 }}>⏰ Time:</label>
@@ -333,6 +342,7 @@ export default function FTR1DailyCleanliness() {
       <div style={{ textAlign: "center", marginTop: 20 }}>
         <button
           onClick={handleSave}
+          disabled={saving}
           style={{
             background: validationErrors.length
               ? "linear-gradient(180deg,#94a3b8,#64748b)"

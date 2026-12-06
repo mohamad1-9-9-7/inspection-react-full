@@ -91,6 +91,7 @@ export default function FTR2DailyCleanliness() {
   // حالة فحص تكرار التاريخ
   const [dateBusy, setDateBusy] = useState(false);   // جاري التحقق؟
   const [dateTaken, setDateTaken] = useState(false); // هل اليوم محجوز؟
+  const [saving, setSaving] = useState(false);       // POST in flight
   const [dateError, setDateError] = useState("");    // رسالة خطأ في التحقق
 
   /* Fill every still-empty item with C — items already marked (NC too) stay. */
@@ -163,6 +164,7 @@ export default function FTR2DailyCleanliness() {
   }, [date]);
 
   const handleSave = async () => {
+    if (saving) return;
     if (!date)
       return alert(
         "⚠️ يرجى اختيار تاريخ التقرير.\n⚠️ Please select report date."
@@ -198,6 +200,7 @@ export default function FTR2DailyCleanliness() {
         unique_key: `ftr2_daily_cleanliness_${toISODate(date)}`,
       };
 
+      setSaving(true);
       const res = await fetch(`${API_BASE}/api/reports`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -209,11 +212,14 @@ export default function FTR2DailyCleanliness() {
       });
 
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      // the day is filed now — a second press used to POST it again (11 duplicate days)
+      setDateTaken(true);
       setOpMsg("✅ Saved successfully!");
     } catch (err) {
       console.error(err);
       setOpMsg("❌ Failed to save.");
     } finally {
+      setSaving(false);
       setTimeout(() => setOpMsg(""), 4000);
     }
   };
@@ -388,7 +394,7 @@ export default function FTR2DailyCleanliness() {
       <div style={{ textAlign: "center", marginTop: 20 }}>
         <button
           onClick={handleSave}
-          disabled={dateTaken}
+          disabled={dateTaken || saving}
           style={{
             background: "linear-gradient(180deg,#10b981,#059669)",
             color: "#fff",
