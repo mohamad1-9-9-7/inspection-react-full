@@ -311,6 +311,18 @@ textarea.khm-input { min-height: 70px; resize: vertical; line-height: 1.6; }
 .khm-match-hint { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; margin-top: 8px; padding: 7px 10px; border-radius: 10px; background: #fefce8; border: 1px solid #fde68a; color: var(--ink-soft); font-weight: 700; }
 .khm-match-hint .txt { color: var(--ink); font-weight: 800; }
 
+/* ── bookmarks ── */
+.khm-nav-row { display: flex; align-items: center; gap: 2px; }
+.khm-nav-row .khm-nav-item { flex: 1 1 auto; min-width: 0; }
+.khm-star { flex: 0 0 auto; width: 30px; height: 30px; border: none; background: transparent; border-radius: 8px; cursor: pointer; color: var(--ink-muted); opacity: .35; font-family: inherit; }
+.khm-nav-row:hover .khm-star, .khm-star:focus-visible { opacity: 1; }
+.khm-star:hover { background: var(--amber-soft); color: var(--amber); }
+.khm-star.on { opacity: 1; color: #eab308; }
+.khm-bm-group { padding-bottom: 8px; border-bottom: 1px dashed var(--line-strong); }
+.khm-bm-btn.on { background: #fef9c3; border-color: #fde047; color: #854d0e; }
+.khm-section-head .khm-bm-btn { margin-inline-start: auto; }
+.khm-section-head .khm-bm-btn + .khm-edit-btn { margin-inline-start: 0; }
+
 /* ── linked page pop-up ── */
 .khm-modal.khm-preview { width: min(1500px, 100%); height: calc(100vh - 32px); grid-template-rows: auto 1fr; }
 .khm-preview-body { position: relative; min-height: 0; background: var(--canvas); }

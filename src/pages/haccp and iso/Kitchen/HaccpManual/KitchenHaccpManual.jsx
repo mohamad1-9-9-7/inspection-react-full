@@ -18,6 +18,7 @@ import { applyOverrides, applySectionEdit, makeOv, sectionIsEdited } from "./khm
 import ContentEditor from "./khmContentEditor";
 import { RECORDABLE_BLOCKS } from "./khmInline";
 import RecordPreview from "./khmPreview";
+import { loadBookmarks, readCache, saveBookmarks, toggleId } from "./khmBookmarks";
 import { isApproved, loadRegister, mergeRegister, saveRegisterFresh } from "./khmRegister";
 import RegisterEditor from "./khmRegisterEditor";
 import { SECTIONS_ANNEX } from "./khmSectionsAnnex";
@@ -52,6 +53,11 @@ const T = {
     "تعذّر تحميل السجل من الخادم — تظهر القيم الافتراضية. التعديل معطّل حتى يتم التحميل."
   ),
   saved: L("Register saved ✔", "تم حفظ السجل ✔"),
+  bookmarks: L("Bookmarks", "العلامات"),
+  bmAdd: L("Bookmark this page", "ضع علامة على الصفحة"),
+  bmRemove: L("Remove bookmark", "إزالة العلامة"),
+  bmOn: L("Bookmarked", "معلّمة"),
+  bmFailed: L("Could not save the bookmark — try again.", "تعذّر حفظ العلامة — حاول مرة أخرى."),
   savedEdit: L("Changes saved and recorded in the amendment record ✔", "تم حفظ التعديلات وتسجيلها في سجل التعديلات ✔"),
   nothingChanged: L("Nothing changed — nothing was saved.", "لم يتغيّر شيء — لم يُحفظ شيء."),
   editSection: L("Edit this section", "تعديل هذا القسم"),
@@ -86,6 +92,27 @@ export default function KitchenHaccpManual() {
   const [editing, setEditing] = useState(false);
   const [editingSection, setEditingSection] = useState(null);
   const [preview, setPreview] = useState(null); // { route, title } — linked page in a pop-up
+
+  /* ── bookmarks (per account, server record; localStorage = cache) ── */
+  const bmUser = useMemo(() => {
+    const u = getCurrentUser();
+    return String(u?.username || u?.id || u?.name || "guest");
+  }, []);
+  const [bookmarks, setBookmarks] = useState(() => readCache(bmUser));
+  const bmServerId = useRef(null);
+  const bmLoaded = useRef(false);
+  useEffect(() => {
+    let alive = true;
+    loadBookmarks(bmUser)
+      .then((r) => {
+        if (!alive) return;
+        bmServerId.current = r.serverId;
+        bmLoaded.current = true;
+        setBookmarks(r.ids);
+      })
+      .catch(() => { bmLoaded.current = false; });
+    return () => { alive = false; };
+  }, [bmUser]);
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState(null);
 
@@ -164,6 +191,28 @@ export default function KitchenHaccpManual() {
       setSaving(false);
     }
   };
+
+  const toggleBookmark = useCallback(async (id) => {
+    const prev = bookmarks;
+    const next = toggleId(prev, id, KHM_SECTIONS.map((x) => x.id));
+    setBookmarks(next); // instant
+    try {
+      if (!bmLoaded.current) {
+        // Never overwrite a list we couldn't read: load it first.
+        const r = await loadBookmarks(bmUser);
+        bmServerId.current = r.serverId;
+        bmLoaded.current = true;
+        const merged = toggleId(r.ids, id, KHM_SECTIONS.map((x) => x.id));
+        setBookmarks(merged);
+        bmServerId.current = await saveBookmarks(bmUser, merged, bmServerId.current);
+        return;
+      }
+      bmServerId.current = await saveBookmarks(bmUser, next, bmServerId.current);
+    } catch {
+      setBookmarks(prev);
+      setToast({ tone: "bad", text: T.bmFailed });
+    }
+  }, [bookmarks, bmUser]);
 
   /* ── record one part of the register in place (site, approval, a table…) ── */
   const saveRegisterPart = useCallback(async (build) => {
@@ -300,6 +349,32 @@ export default function KitchenHaccpManual() {
             {sideCollapsed ? "☰" : "▲"} {t(T.contents)} — {section.id}
           </button>
           <nav className="khm-nav">
+            {bookmarks.length && !q ? (
+              <div className="khm-chapter khm-bm-group">
+                <div className="khm-chapter-head fs-sm" style={{ cursor: "default" }}>
+                  <span aria-hidden="true">⭐</span>
+                  <span>{t(T.bookmarks)}</span>
+                  <span className="count fs-xxs">{bookmarks.length}</span>
+                </div>
+                {bookmarks.map((id) => {
+                  const s = KHM_SECTIONS.find((x) => x.id === id);
+                  if (!s) return null;
+                  return (
+                    <div key={id} className="khm-nav-row">
+                      <button
+                        type="button"
+                        className={`khm-nav-item fs-sm ${s.id === currentId ? "active" : ""}`}
+                        onClick={() => open(s.id)}
+                      >
+                        <span className="no fs-xs">{s.id}</span>
+                        <span>{t(s.title)}</span>
+                      </button>
+                      <button type="button" className="khm-star on" onClick={() => toggleBookmark(s.id)} title={t(T.bmRemove)} aria-label={t(T.bmRemove)}>★</button>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : null}
             {KHM_CHAPTERS.map((ch) => {
               const items = KHM_SECTIONS.filter((s) => s.chapter === ch.id && matches(s));
               if (!items.length) return null;
@@ -316,18 +391,32 @@ export default function KitchenHaccpManual() {
                     <span>{t(ch.title)}</span>
                     <span className="count fs-xxs">{isClosed ? "▸" : "▾"} {items.length}</span>
                   </button>
-                  {isClosed ? null : items.map((s) => (
-                    <button
-                      key={s.id}
-                      type="button"
-                      className={`khm-nav-item fs-sm ${s.id === currentId ? "active" : ""}`}
-                      onClick={() => open(s.id)}
-                      aria-current={s.id === currentId ? "page" : undefined}
-                    >
-                      <span className="no fs-xs">{s.id}</span>
-                      <span>{t(s.title)}</span>
-                    </button>
-                  ))}
+                  {isClosed ? null : items.map((s) => {
+                    const marked = bookmarks.includes(s.id);
+                    return (
+                      <div key={s.id} className="khm-nav-row">
+                        <button
+                          type="button"
+                          className={`khm-nav-item fs-sm ${s.id === currentId ? "active" : ""}`}
+                          onClick={() => open(s.id)}
+                          aria-current={s.id === currentId ? "page" : undefined}
+                        >
+                          <span className="no fs-xs">{s.id}</span>
+                          <span>{t(s.title)}</span>
+                        </button>
+                        <button
+                          type="button"
+                          className={`khm-star ${marked ? "on" : ""}`}
+                          onClick={() => toggleBookmark(s.id)}
+                          title={t(marked ? T.bmRemove : T.bmAdd)}
+                          aria-label={t(marked ? T.bmRemove : T.bmAdd)}
+                          aria-pressed={marked}
+                        >
+                          {marked ? "★" : "☆"}
+                        </button>
+                      </div>
+                    );
+                  })}
                 </div>
               );
             })}
@@ -359,6 +448,14 @@ export default function KitchenHaccpManual() {
                 <span className="no fs-lg">{section.id}</span>
                 <h2 className="fs-xl">{t(section.title)}</h2>
                 {sectionIsEdited(section, reg.content) ? <span className="khm-chip oprp fs-xxs">✎ {t(T.edited)}</span> : null}
+                <button
+                  type="button"
+                  className={`khm-btn fs-sm khm-bm-btn ${bookmarks.includes(section.id) ? "on" : ""}`}
+                  onClick={() => toggleBookmark(section.id)}
+                  aria-pressed={bookmarks.includes(section.id)}
+                >
+                  {bookmarks.includes(section.id) ? `★ ${t(T.bmOn)}` : `☆ ${t(T.bmAdd)}`}
+                </button>
                 {editable ? (
                   <button
                     type="button"

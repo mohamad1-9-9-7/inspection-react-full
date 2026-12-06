@@ -348,6 +348,7 @@ export const BRANCHES = [
       ["product_details",                 "Product Details & Specifications",   "Product & Kitchen"],
       ["kitchen_menu_nutrition_item",     "Kitchen Menu Calories & Nutrition",  "Product & Kitchen"],
       ["kitchen_haccp_manual_register",   "Kitchen HACCP Manual Register",      "Product & Kitchen"],
+      ["kitchen_haccp_manual_bookmarks",  "Kitchen HACCP Manual Bookmarks",     "Product & Kitchen"],
       ["licenses_contracts",              "Licenses & Contracts",               "Licenses & Legal"],
       ["licenses_branches_config",        "Licenses — Branch List (config)",    "Licenses & Legal"],
       ["branch_certificates",             "Branch Certificates (SGS ISO/HACCP)", "Licenses & Legal"],
