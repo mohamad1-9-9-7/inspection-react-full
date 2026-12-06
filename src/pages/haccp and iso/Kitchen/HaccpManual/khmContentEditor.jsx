@@ -41,6 +41,10 @@ const T = {
     "الدرجات والقرارات وإجابات شجرة القرار لا تُعدَّل من هنا — تغيير تحليل المخاطر قرار لفريق HACCP."
   ),
   history: L("Change history of this section", "سجل تغييرات هذا القسم"),
+  dataTables: L(
+    "Data tables in this section (site details, approval, team lists, distribution…) are filled in on the page itself — use 📝 Record under each table.",
+    "جداول البيانات في هذا القسم (بيانات الموقع، الاعتماد، قوائم الفرق، التوزيع…) تُعبّأ في الصفحة نفسها — استخدم زر 📝 تسجيل تحت كل جدول."
+  ),
   nothingEditable: L("This section is generated from the register or the system and has no free text to edit.", "هذا القسم يُولَّد من السجل أو من النظام ولا يحتوي نصاً حراً للتعديل."),
 };
 
@@ -234,6 +238,9 @@ export default function ContentEditor({ lang, section, register, approved, savin
 
         <div className="khm-modal-body">
           {approved ? <div className="khm-note warn" style={{ marginBottom: 14 }}><span aria-hidden="true">⚠️</span><span>{t(T.approvedWarn)}</span></div> : null}
+          {section.blocks.some((b) => ["siteInfo", "approval", "cover", "register"].includes(b.type)) ? (
+            <div className="khm-note good" style={{ marginBottom: 14 }}><span aria-hidden="true">📝</span><span>{t(T.dataTables)}</span></div>
+          ) : null}
           {hasDataFields ? <div className="khm-note info" style={{ marginBottom: 14 }}><span aria-hidden="true">🔒</span><span>{t(T.locked)}</span></div> : null}
 
           {history.length ? (

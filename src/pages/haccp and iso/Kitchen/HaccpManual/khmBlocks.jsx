@@ -211,7 +211,7 @@ function cellValue(col, value, lang) {
   return col.type === "date" ? fmtDate(value) : dataText(value, lang);
 }
 
-function RegisterBlock({ block, ctx }) {
+export function RegisterBlock({ block, ctx }) {
   const def = REGISTER_TABLES[block.key];
   const rows = ctx.reg?.[block.key] || [];
   if (!def) return null;
@@ -243,7 +243,7 @@ function RegisterBlock({ block, ctx }) {
   );
 }
 
-function CoverBlock({ ctx }) {
+export function CoverBlock({ ctx }) {
   const { lang, reg } = ctx;
   const approved = isApproved(reg);
   const cells = [
@@ -273,13 +273,13 @@ function CoverBlock({ ctx }) {
   );
 }
 
-const APPROVAL_LABEL = {
+export const APPROVAL_LABEL = {
   prepared: L("Prepared by", "أعدّه"),
   reviewed: L("Reviewed by", "راجعه"),
   approved: L("Approved by", "اعتمده"),
 };
 
-function ApprovalBlock({ ctx }) {
+export function ApprovalBlock({ ctx }) {
   const a = ctx.reg?.approval || {};
   return (
     <div className="khm-approval">
@@ -315,7 +315,7 @@ function ApprovalLineBlock({ block, ctx }) {
   );
 }
 
-const SITE_FIELDS = [
+export const SITE_FIELDS = [
   ["legalName", L("Legal entity", "الكيان القانوني")],
   ["address", L("Address", "العنوان")],
   ["tradeLicence", L("Trade licence no.", "رقم الرخصة التجارية")],
@@ -325,7 +325,7 @@ const SITE_FIELDS = [
   ["hours", L("Operating hours", "ساعات التشغيل")],
 ];
 
-function SiteInfoBlock({ ctx }) {
+export function SiteInfoBlock({ ctx }) {
   const s = ctx.reg?.site || {};
   return (
     <Table
@@ -829,7 +829,7 @@ export const BLOCKS = {
 
 export function SectionBody({ section, ctx }) {
   return section.blocks.map((b, i) => {
-    const Comp = BLOCKS[b.type];
+    const Comp = ctx.blockOverrides?.[b.type] || BLOCKS[b.type];
     if (!Comp) return null;
     return (
       <div key={i} className="khm-block">

@@ -16,6 +16,7 @@ import { KHM_CHAPTERS, KHM_META, L, tx } from "./khmBase";
 import { SectionBody, sectionSearchText } from "./khmBlocks";
 import { applyOverrides, applySectionEdit, makeOv, sectionIsEdited } from "./khmContent";
 import ContentEditor from "./khmContentEditor";
+import { RECORDABLE_BLOCKS } from "./khmInline";
 import { isApproved, loadRegister, mergeRegister, saveRegisterFresh } from "./khmRegister";
 import RegisterEditor from "./khmRegisterEditor";
 import { SECTIONS_ANNEX } from "./khmSectionsAnnex";
@@ -162,6 +163,16 @@ export default function KitchenHaccpManual() {
     }
   };
 
+  /* ── record one part of the register in place (site, approval, a table…) ── */
+  const saveRegisterPart = useCallback(async (build) => {
+    const u = getCurrentUser();
+    const reporter = u?.username || u?.name || "admin";
+    const r = await saveRegisterFresh(build, reporter);
+    setServerId(r.serverId);
+    setReg(r.register);
+    setToast({ tone: "good", text: T.saved });
+  }, []);
+
   /* ── current section (deep link ?s=) ── */
   const currentId = params.get("s") && KHM_SECTIONS.some((s) => s.id === params.get("s"))
     ? params.get("s")
@@ -209,7 +220,12 @@ export default function KitchenHaccpManual() {
   }, [printing]);
 
   const ov = useMemo(() => makeOv(reg.content), [reg.content]);
-  const ctx = { lang, reg, go, open, ov, printing: false, sections: KHM_SECTIONS };
+  const ctx = {
+    lang, reg, go, open, ov, printing: false, sections: KHM_SECTIONS,
+    canRecord: editable && regState === "ready",
+    saveRegisterPart,
+    blockOverrides: RECORDABLE_BLOCKS,
+  };
   const printCtx = { ...ctx, printing: true };
   const approved = isApproved(reg);
   const chapterOf = (s) => KHM_CHAPTERS.find((c) => c.id === s.chapter);

@@ -311,6 +311,10 @@ textarea.khm-input { min-height: 70px; resize: vertical; line-height: 1.6; }
 .khm-match-hint { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; margin-top: 8px; padding: 7px 10px; border-radius: 10px; background: #fefce8; border: 1px solid #fde68a; color: var(--ink-soft); font-weight: 700; }
 .khm-match-hint .txt { color: var(--ink); font-weight: 800; }
 
+/* ── record in place ── */
+.khm-rec-bar { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+.khm-recording { border: 2px dashed var(--accent); border-radius: 14px; padding: 14px; background: #f8fbff; }
+
 /* ── content editor ── */
 .khm-ce-group { margin: 0 0 18px; }
 .khm-ce-group > h4 { margin: 0 0 8px; color: var(--accent-ink); font-weight: 1000; }
