@@ -19,6 +19,7 @@
 import API_BASE from "../../config/api";
 import { normalizeCode } from "../monitor/branches/_shared/ProductPicker";
 import { normalizeName } from "../monitor/branches/_shared/CodedProductField";
+import { lotsOf, shipmentNoOf, formatLotNo } from "./shipmentLots";
 
 /* ===== Report families ===== */
 
@@ -353,9 +354,12 @@ function fromShipments(rows, match) {
     const rawExp =
       firstDate(hitSamples, "expiryDate", "expiry", "bestBefore") ||
       firstDate(hitLines, "expiryDate", "expiry", "bestBefore");
-    out.push({
+    const baseId = row?.id || row?._id || `${date}-${out.length}`;
+    const shipmentNo = shipmentNoOf(row?.payload ? row : p);
+    const base = {
       kind: "shipment",
-      id: row?.id || row?._id || `${date}-${out.length}`,
+      id: baseId,
+      shipmentId: baseId,
       date,
       via,
       matchedName: hitSamples[0]?.prod.name || hitLines[0]?.prod.name || "",
@@ -379,6 +383,37 @@ function fromShipments(rows, match) {
       temperature: s(hitSamples[0]?.x?.temperature),
       inspectedBy: s(p.inspectedBy),
       refNo: s(p.refNo),
+      shipmentNo,
+    };
+
+    /* 🏷️ One card per LOT. The same product can arrive in one shipment with
+       two expiry dates (two lots) — they used to be folded into one card that
+       showed only the first date. Each lot of the traced product now becomes
+       its own hit with its own dates and kilos, numbered AM-SHP-000123-02. */
+    const myLots = lotsOf(p).filter((l) => match(l.code, l.name));
+    if (myLots.length <= 1) {
+      const l = myLots[0];
+      out.push(l ? { ...base, lotSeq: l.seq, lotNo: formatLotNo(shipmentNo, l.seq), lotCount: 1 } : base);
+      return;
+    }
+    myLots.forEach((l) => {
+      const firstOf = (v) => String(v || "").split(" ")[0];
+      const hasOwnKilos = !l.unassigned || l.weight || l.qty;
+      out.push({
+        ...base,
+        id: `${baseId}#${l.seq}`,
+        lotSeq: l.seq,
+        lotNo: formatLotNo(shipmentNo, l.seq),
+        lotCount: myLots.length,
+        qty: hasOwnKilos ? l.qty : qty,
+        weight: hasOwnKilos ? l.weight : weight,
+        // the kilos were entered for the product, not per expiry
+        qtyShared: !hasOwnKilos,
+        prodDate: normDate(firstOf(l.prodDate)) || base.prodDate,
+        expiryDate: normDate(firstOf(l.expiryDate)) || base.expiryDate,
+        prodDateRaw: dateOrRaw(l.prodDate) || base.prodDateRaw,
+        expiryDateRaw: dateOrRaw(l.expiryDate) || base.expiryDateRaw,
+      });
     });
   });
   return out;

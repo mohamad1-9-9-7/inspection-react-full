@@ -330,6 +330,15 @@ export const normalizeServerRecord = (rec) => {
     uniqueKey: p.uniqueKey || undefined,
     sequence: p.sequence || undefined,
     updatedAt: rec?.updatedAt || undefined,
+
+    // 🏷️ shipment number (server-allocated) + its frozen lots
+    refNo: p.refNo || undefined,
+    lots: Array.isArray(p.lots) ? p.lots : undefined,
+    // 🕒 who/when entered — admin-only stamp (utils/entryStamp.js)
+    _entry: p._entry || undefined,
+    reporter: rec?.reporter || undefined,
+    rowCreatedAt: rec?.created_at || undefined,
+    rowUpdatedAt: rec?.updated_at || undefined,
   };
 };
 
@@ -385,7 +394,9 @@ export async function upsertReportOnServer(record) {
   const baseHeaders = { "Content-Type": "application/json", Accept: "application/json", ...getAuthHeaders() };
 
   // لا نستخدم أي id محلي في عنوان الطلب
-  const { id, localId, serverId, ...clean } = record || {};
+  // row-level read-only fields never go back into the payload
+  // eslint-disable-next-line no-unused-vars
+  const { id, localId, serverId, reporter: _rep, rowCreatedAt, rowUpdatedAt, ...clean } = record || {};
 
   // نقبل معرّف مونغو (24 hex) أو معرّف Postgres الرقمي — كلاهما صالح للتحديث بالـ id
   const sid = serverId != null ? String(serverId) : "";

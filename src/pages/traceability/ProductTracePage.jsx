@@ -57,6 +57,8 @@ import {
 } from "./shipmentTrace";
 import { fetchLabelJobs, summarizeLabelJobs } from "../labels/labelLog";
 import { labelLink, canPrintLabels } from "../labels/labelLink";
+import API_BASE from "../../config/api";
+import { lotsOf, parseLotQuery, formatLotNo, shipmentNoOf, SHIPMENT_TYPE } from "./shipmentLots";
 
 /* ===== Palette (Soft Sky) ===== */
 const C = {
@@ -354,9 +356,10 @@ export default function ProductTracePage() {
     setFrom(r.months == null ? "" : monthsAgoYMD(r.months));
   };
 
-  const runTrace = useCallback(async () => {
-    const code = String(product.code || "").trim();
-    const name = String(product.name || "").trim();
+  const runTrace = useCallback(async (override) => {
+    const src = override || product;
+    const code = String(src.code || "").trim();
+    const name = String(src.name || "").trim();
     if (!code && !name) {
       setError("أدخل كود المنتج أولاً.");
       return;
@@ -365,7 +368,7 @@ export default function ProductTracePage() {
     if (abortRef.current) abortRef.current.abort();
     const ac = new AbortController();
     abortRef.current = ac;
-    const who = { code, name, from, to };
+    const who = { code, name, from: override ? override.from : from, to: override ? override.to : to };
 
     setBusy(true);
     setArrivals(null);
@@ -411,8 +414,66 @@ export default function ProductTracePage() {
   /* ── ② the shipments, oldest date last ── */
   const shipments = useMemo(() => {
     const list = [...(scoped?.shipments || [])];
-    return list.sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+    return list.sort((a, b) =>
+      String(b.date || "").localeCompare(String(a.date || "")) || (a.lotSeq || 0) - (b.lotSeq || 0));
   }, [scoped]);
+
+  /* 🏷️ Search by our own number: AM-SHP-000123 (the shipment) or
+     AM-SHP-000123-02 (one lot of it). Finds the shipment, takes the lot's
+     product, traces it from the shipment's date and opens that lot's card. */
+  const [lotQuery, setLotQuery] = useState(params.get("lot") || "");
+  const [lotBusy, setLotBusy] = useState(false);
+  const [pendingPick, setPendingPick] = useState(null);
+
+  const findLot = useCallback(async (text) => {
+    const q = parseLotQuery(text);
+    if (!q) { setError("اكتب رقم شحنة مثل AM-SHP-000123 أو رقم دفعة مثل AM-SHP-000123-02"); return; }
+    setError("");
+    setLotBusy(true);
+    try {
+      const res = await fetch(`${API_BASE}/api/reports?type=${SHIPMENT_TYPE}&limit=5000`, { headers: { Accept: "application/json" } });
+      const json = await res.json().catch(() => ({}));
+      const rows = Array.isArray(json) ? json : json?.data || [];
+      const row = rows.find((r) => String(r?.payload?.refNo || "").toUpperCase() === q.shipmentNo);
+      if (!row) { setError(`لا توجد شحنة بالرقم ${q.shipmentNo}`); return; }
+      const lots = lotsOf(row.payload);
+      const lot = q.seq != null ? lots.find((l) => Number(l.seq) === q.seq) : lots[0];
+      if (!lot) { setError(`الشحنة ${q.shipmentNo} لا تحوي الدفعة ${String(q.seq).padStart(2, "0")}`); return; }
+      const day = String(row.payload.createdDate || row.payload.date || "").slice(0, 10);
+      const next = { code: lot.code, name: lot.name, from: day, to: todayYMD() };
+      setProduct({ code: lot.code, name: lot.name });
+      setFrom(next.from); setTo(next.to); setRangeKey("custom");
+      setPendingPick({ shipmentId: String(row.id), seq: Number(lot.seq) });
+      const np = new URLSearchParams(params);
+      np.set("lot", formatLotNo(shipmentNoOf(row), lot.seq));
+      setParams(np, { replace: true });
+      await runTrace(next);
+    } catch (e) {
+      setError(String(e?.message || e));
+    } finally {
+      setLotBusy(false);
+    }
+  }, [params, setParams, runTrace]);
+
+  // open the lot the number pointed at, once its card exists
+  useEffect(() => {
+    if (!pendingPick || !shipments.length) return;
+    const hit =
+      shipments.find((sh) => String(sh.shipmentId) === pendingPick.shipmentId && Number(sh.lotSeq) === pendingPick.seq) ||
+      shipments.find((sh) => String(sh.shipmentId) === pendingPick.shipmentId);
+    if (hit) setPickedId(String(hit.id));
+    setPendingPick(null);
+  }, [shipments, pendingPick]);
+
+  // ?lot=AM-SHP-000123-02 opens straight onto that lot
+  const lotBootRef = useRef(false);
+  useEffect(() => {
+    if (lotBootRef.current) return;
+    lotBootRef.current = true;
+    const l = params.get("lot");
+    if (l && !params.get("code")) findLot(l);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const anchor = useMemo(
     () => shipments.find((sh) => String(sh.id) === pickedId) || null,
@@ -547,6 +608,28 @@ export default function ProductTracePage() {
             </button>
           </div>
 
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end", marginTop: 10, paddingTop: 10, borderTop: `1px dashed ${C.line}` }}>
+            <div style={{ flex: "1 1 260px", maxWidth: 380 }}>
+              <label className="tx-lbl" style={S.label}>🏷️ أو برقم الشحنة / الدفعة</label>
+              <input
+                value={lotQuery}
+                onChange={(e) => setLotQuery(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (!busy && !lotBusy) findLot(lotQuery); } }}
+                placeholder="AM-SHP-000123-02"
+                dir="ltr"
+                style={{ ...S.input, fontWeight: 800, letterSpacing: ".5px" }}
+              />
+            </div>
+            <button
+              type="button"
+              disabled={busy || lotBusy || !lotQuery.trim()}
+              onClick={() => findLot(lotQuery)}
+              style={{ ...S.btn(busy || lotBusy ? "#94a3b8" : "#312e81"), whiteSpace: "nowrap" }}
+            >
+              {lotBusy ? "…جارٍ البحث" : "🏷️ تتبّع الدفعة"}
+            </button>
+          </div>
+
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end", marginTop: 12 }}>
             {RANGES.map((r) => (
               <button
@@ -666,8 +749,16 @@ export default function ProductTracePage() {
                       >
                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
                           <span className="tx-mid" style={{ fontWeight: 1000, color: C.shipment }}>{fmtDMY(sh.date)}</span>
-                          <span className="tx-chip" style={S.chip("#eef2ff", C.brandDeep)}>{kg(sh.weight)}</span>
+                          <span className="tx-chip" style={S.chip("#eef2ff", C.brandDeep)}>{kg(sh.weight)}{sh.qtyShared ? " *" : ""}</span>
                         </div>
+                        {sh.lotNo ? (
+                          <div style={{ marginTop: 5, display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+                            <span className="tx-chip" dir="ltr" style={S.chip("#312e81", "#fff")}>🏷️ {sh.lotNo}</span>
+                            {sh.lotCount > 1 ? (
+                              <span className="tx-chip" style={S.chip("#fef3c7", "#92400e")}>دفعة {sh.lotSeq} من {sh.lotCount} في نفس الشحنة</span>
+                            ) : null}
+                          </div>
+                        ) : null}
                         <div style={{ fontWeight: 900, color: C.ink, marginTop: 5 }}>{sh.supplier || "بدون مورّد مسجّل"}</div>
                         <div className="tx-meta" style={{ color: C.muted, marginTop: 3, lineHeight: 1.8 }}>
                           {sh.invoiceNo ? `فاتورة ${sh.invoiceNo} · ` : ""}{sh.origin || "—"}
@@ -803,7 +894,14 @@ export default function ProductTracePage() {
                         <tr>
                           <th style={S.th}>مكان الاستلام</th><td style={S.td}>{anchor.location || "QCS"}</td>
                           <th style={S.th}>المفتّش</th><td style={S.td}>{anchor.inspectedBy || "—"}</td>
-                          <th style={S.th}>الرقم المرجعي</th><td style={S.td}>{anchor.refNo || "—"}</td>
+                          <th style={S.th}>رقم الشحنة</th><td style={{ ...S.td, fontWeight: 900, direction: "ltr", textAlign: "right" }}>{anchor.shipmentNo || anchor.refNo || "—"}</td>
+                        </tr>
+                        <tr>
+                          <th style={S.th}>رقم الدفعة</th>
+                          <td style={{ ...S.td, fontWeight: 1000, color: "#312e81", direction: "ltr", textAlign: "right" }}>{anchor.lotNo || "—"}</td>
+                          <th style={S.th}>دفعات المنتج بالشحنة</th>
+                          <td style={S.td}>{anchor.lotCount || 1}{anchor.qtyShared ? " — * الكمية مسجّلة للمنتج كاملاً، لا لكل دفعة" : ""}</td>
+                          <th style={S.th}></th><td style={S.td}></td>
                         </tr>
                       </tbody>
                     </table>

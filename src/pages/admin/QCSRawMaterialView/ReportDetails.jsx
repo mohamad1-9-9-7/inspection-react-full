@@ -12,6 +12,9 @@ import {
 } from "./viewUtils";
 import EmailSendModal from "../../shared/EmailSendModal";
 import EditReportModal from "./EditReportModal";
+import EntryStamp from "../../../components/EntryStamp";
+import { lotsOf, shipmentNoOf, formatLotNo } from "../../traceability/shipmentLots";
+import { isPendingRef } from "../../../utils/reportRef";
 import { qcsEmailConfig } from "../../monitor/branches/shipment_recc/qcsEmailConfig";
 import { isDeleteAllowedForBranch } from "../../settings/SecurityControlsTab";
 
@@ -850,6 +853,14 @@ export default function ReportDetails({
     }
   };
 
+  // ===== 🏷️ shipment number + lots =====
+  const shipmentNo = selectedReport ? shipmentNoOf(selectedReport) : "";
+  const shipLots = selectedReport ? lotsOf(selectedReport) : [];
+  const lotDmy = (v) =>
+    String(v || "").split(" ").filter(Boolean)
+      .map((d) => (/^\d{4}-\d{2}-\d{2}$/.test(d) ? d.split("-").reverse().join("/") : d))
+      .join(", ") || "-";
+
   // ===== Derived totals from product lines =====
   const lines = Array.isArray(selectedReport?.productLines) ? selectedReport.productLines : [];
 
@@ -1129,6 +1140,18 @@ export default function ReportDetails({
             </tbody>
           </table>
 
+          {/* ── 🏷️ Shipment number + 🕒 admin entry stamp ── */}
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", margin: "0 0 14px" }}>
+            <div
+              title="رقم الشحنة الداخلي — يعطيه السيرفر عند الحفظ"
+              style={{ background: "#312e81", color: "#fff", borderRadius: 12, padding: "8px 14px", fontWeight: 900, direction: "ltr" }}
+            >
+              🏷️ Shipment No. {shipmentNo || "—"}
+              {isPendingRef(shipmentNo) ? <span style={{ opacity: 0.75, fontWeight: 700 }}> (pending backfill)</span> : null}
+            </div>
+            <EntryStamp record={selectedReport} />
+          </div>
+
           {/* ── General Info ── */}
           <section style={{ marginBottom: "1.5rem" }}>
             <div className="qcs-section-hdr">📋 General Information</div>
@@ -1287,6 +1310,41 @@ export default function ReportDetails({
               </table>
             </div>
           </section>
+
+          {/* ── 🏷️ Lots: product + production + expiry inside this shipment ── */}
+          {shipLots.length > 0 && (
+            <section style={{ marginBottom: "1.5rem" }}>
+              <div className="qcs-section-hdr">🏷️ Lots (دفعات الشحنة) — {shipLots.length}</div>
+              <div style={{ overflowX: "auto", borderRadius: 12 }}>
+                <table className="qcs-modern-table" style={{ minWidth: "760px" }}>
+                  <thead>
+                    <tr>
+                      <th style={{ textAlign: "left" }}>Lot No.</th>
+                      <th style={{ textAlign: "left" }}>Item Code</th>
+                      <th style={{ textAlign: "left" }}>Product Name</th>
+                      <th style={{ textAlign: "center" }}>Production</th>
+                      <th style={{ textAlign: "center" }}>Expiry</th>
+                      <th style={{ textAlign: "center" }}>Qty (pcs)</th>
+                      <th style={{ textAlign: "center" }}>Weight (kg)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {shipLots.map((l) => (
+                      <tr key={`${l.productKey}#${l.datesKey}`}>
+                        <td style={{ fontWeight: 900, color: "#4338ca", whiteSpace: "nowrap" }}>{formatLotNo(shipmentNo, l.seq)}</td>
+                        <td style={{ fontWeight: 800, color: "#4f46e5" }}>{l.code || "-"}</td>
+                        <td>{l.name || "-"}</td>
+                        <td style={{ textAlign: "center" }}>{lotDmy(l.prodDate)}</td>
+                        <td style={{ textAlign: "center" }}>{lotDmy(l.expiryDate)}</td>
+                        <td style={{ textAlign: "center" }}>{l.qty || (l.unassigned ? "غير موزّع" : "-")}</td>
+                        <td style={{ textAlign: "center" }}>{l.weight ? show2(l.weight) : (l.unassigned ? "غير موزّع" : "-")}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
 
           {/* ── Product Lines ── */}
           <section style={{ marginBottom: "1.5rem" }}>

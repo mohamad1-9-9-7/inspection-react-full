@@ -16,6 +16,7 @@ import ThemeToggle from "./ThemeToggle";
 import AccessibilityMenu from "./AccessibilityMenu";
 import LanguageSwitcher from "./LanguageSwitcher";
 import AlertsBell from "./AlertsBell";
+import EntryLogButton from "./EntryLogButton";
 
 const CSS = `
 .top-tools {
@@ -68,6 +69,7 @@ export default function TopTools() {
     <div className="top-tools" role="toolbar" aria-label="Page tools">
       <style>{CSS}</style>
       <AlertsBell />
+      <EntryLogButton />
       <LanguageSwitcher />
       <AccessibilityMenu />
       <ThemeToggle />

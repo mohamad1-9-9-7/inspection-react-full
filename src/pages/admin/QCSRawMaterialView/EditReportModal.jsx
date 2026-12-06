@@ -9,6 +9,7 @@ import {
 } from "./viewUtils";
 import { ItemCodeInput, ItemNameInput } from "../../monitor/branches/_shared/CodedProductField";
 import MultiDateField from "../../monitor/branches/_shared/MultiDateField";
+import { computeLots } from "../../traceability/shipmentLots";
 
 /* ── numeric helper (same behaviour as ReportDetails) ── */
 const toNum = (v) => {
@@ -88,6 +89,7 @@ export default function EditReportModal({ report, onClose, onSave }) {
           name: l?.name ?? l?.productName ?? "",
           qty: l?.qty ?? l?.quantity ?? l?.pcs ?? l?.pieces ?? "",
           weight: l?.weight ?? l?.wt ?? l?.kg ?? l?.kgs ?? l?.weightKg ?? "",
+          lotKey: l?.lotKey ?? "",
         }))
       : []
   );
@@ -158,6 +160,7 @@ export default function EditReportModal({ report, onClose, onSave }) {
         name: String(l.name).trim(),
         qty: l.qty,
         weight: l.weight,
+        lotKey: l.lotKey || "",
       }));
 
     const next = {
@@ -167,6 +170,8 @@ export default function EditReportModal({ report, onClose, onSave }) {
       generalInfo: { ...report?.generalInfo, ...general },
       samples,
       productLines: cleanLines,
+      // lots keep their numbers; a new date set gets the next one
+      lots: computeLots(samples, cleanLines, report?.lots),
       inspectedBy: inspectedBy.trim(),
       verifiedBy: verifiedBy.trim(),
       notes,

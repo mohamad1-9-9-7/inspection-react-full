@@ -9,6 +9,7 @@ import { useShelfLife, expiryFromProduction, productionFromExpiry } from "../_sh
 import { isoDatesIn } from "../_shared/dateTokens";
 import { fetchBaseItems } from "../_shared/ProductPicker";
 import { useSupplierEvaluations } from "../_shared/supplierEvaluation";
+import { computeLots, productKeyOf, formatLotNo } from "../../../traceability/shipmentLots";
 import {
   sendToServer,
   listReportsByType,
@@ -25,6 +26,13 @@ import {
 } from "./qcsRawApi";
 
 /* ===== Helpers & Constants ===== */
+const LINE_GRID = "0.9fr 2fr 1.5fr 0.8fr 0.8fr auto";
+/** "2026-11-02 2026-11-05" → "02/11/2026, 05/11/2026" (raw text when not ISO) */
+const dmyList = (v) =>
+  String(v || "").split(" ").filter(Boolean)
+    .map((d) => (/^\d{4}-\d{2}-\d{2}$/.test(d) ? d.split("-").reverse().join("/") : d))
+    .join(", ") || "—";
+const lotDatesLabel = (l) => `P ${dmyList(l.prodDate)} · E ${dmyList(l.expiryDate)}`;
 const makeStableId = () =>
   (typeof crypto !== "undefined" && crypto.randomUUID)
     ? crypto.randomUUID()
@@ -76,6 +84,7 @@ const REQUIRED_LABELS = {
   slaughterDate: "Slaughter Date (العينات)",
   expiryDate: "Expiry Date (العينات)",
   lineProduct: "Product Lines",
+  lineLot: "Lot (Prod / Exp) on Product Lines",
 };
 
 // 🏷️ Brand and 🌍 Origin used to be free text, so one shipment could be filed
@@ -740,6 +749,37 @@ export default function QCSRawMaterialForm() {
     });
   }, [sampleProducts]);
 
+  /* 🏷️ Lots — one per product + production date + expiry date in this
+     shipment. The shipment number (AM-SHP-000123) comes from the server on
+     save; each lot is that number + "-01", "-02"… A product line weighs one
+     lot: when its product arrived with more than one date set the line has to
+     say which (lotKey), otherwise the kilos cannot be traced per expiry. */
+  const lots = useMemo(() => computeLots(samples, productLines), [samples, productLines]);
+  const lotsByProduct = useMemo(() => {
+    const m = new Map();
+    lots.forEach((l) => {
+      if (!m.has(l.productKey)) m.set(l.productKey, []);
+      m.get(l.productKey).push(l);
+    });
+    return m;
+  }, [lots]);
+  const lotChoicesOf = (row) => lotsByProduct.get(productKeyOf(row?.code, row?.name)) || [];
+
+  // a line whose lot left the samples (dates edited) loses its choice
+  useEffect(() => {
+    setProductLines((prev) => {
+      let changed = false;
+      const next = prev.map((r) => {
+        if (!r.lotKey) return r;
+        const choices = lotsByProduct.get(productKeyOf(r.code, r.name)) || [];
+        if (choices.some((l) => l.datesKey === r.lotKey)) return r;
+        changed = true;
+        return { ...r, lotKey: "" };
+      });
+      return changed ? next : prev;
+    });
+  }, [lotsByProduct]);
+
   const totalQtyCalc = useMemo(() => productLines.reduce((acc, r) => acc + sanitizeNum(r.qty), 0), [productLines]);
   const totalWeightCalc = useMemo(() => productLines.reduce((acc, r) => acc + sanitizeNum(r.weight), 0), [productLines]);
   const avgTemp = useMemo(() => avgOf(samples.map((s) => s.temperature)), [samples]);
@@ -920,9 +960,12 @@ export default function QCSRawMaterialForm() {
     if (samples.some((s) => !isoDatesIn(s.slaughterDate).length)) out.add("slaughterDate");
     if (samples.some((s) => !isoDatesIn(s.expiryDate).length)) out.add("expiryDate");
     if (productLines.some((l) => !String(l.name || "").trim())) out.add("lineProduct");
+    // a product that came with two date sets: each line must say which lot it weighs
+    if (productLines.some((l) => lotChoicesOf(l).length > 1 && !lotChoicesOf(l).some((x) => x.datesKey === l.lotKey))) out.add("lineLot");
 
     return out;
-  }, [generalInfo, inspectedBy, verifiedBy, shipmentType, createdDate, samples, productLines]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [generalInfo, inspectedBy, verifiedBy, shipmentType, createdDate, samples, productLines, lotsByProduct]);
 
   /* every SearchableSelect on the page wears the same skin */
   const pickerSkin = {
@@ -1220,6 +1263,8 @@ export default function QCSRawMaterialForm() {
       totalWeight,
       averageWeight,
       productLines,
+      // frozen lot list — product + prod/exp dates + kilos; numbered under refNo
+      lots: computeLots(samples, productLines),
       images,
       certificateUrl,
       certificateName,
@@ -1240,7 +1285,7 @@ export default function QCSRawMaterialForm() {
   function pickLineProduct(id, key) {
     const hit = sampleProducts.find((sp) => sp.key === key);
     setProductLines(prev =>
-      prev.map(r => (r.id === id ? { ...r, code: hit?.code ?? "", name: hit?.name ?? "" } : r))
+      prev.map(r => (r.id === id ? { ...r, code: hit?.code ?? "", name: hit?.name ?? "", lotKey: "" } : r))
     );
   }
   function addLine() { setProductLines(prev => [...prev, makeEmptyLine()]); }
@@ -1431,16 +1476,20 @@ export default function QCSRawMaterialForm() {
         saveLockRef.current = true;
         setSaveMsg("جارٍ الحفظ...");
         showToast("info", "جارٍ الحفظ...");
-        const { queued } = await sendToServer(
+        const { queued, report } = await sendToServer(
           buildReportPayload({ createdAt, createdDate: userDate, uniqueKey, sequence })
         );
         if (queued) {
           // No connection: the report waits on this device and is sent later.
           setSaveMsg("محفوظ على الجهاز — سيُرسل عند عودة الاتصال");
-          showToast("success", `📴 لا يوجد اتصال — حُفظ التقرير (${ymdToDMY(userDate)} · #${sequence}) على هذا الجهاز وسيُرسل تلقائيًا عند عودة الاتصال`);
+          showToast("success", `📴 لا يوجد اتصال — حُفظ التقرير (${ymdToDMY(userDate)} · #${sequence}) على هذا الجهاز وسيُرسل تلقائيًا عند عودة الاتصال — رقم الشحنة يُعطى عند الإرسال`);
         } else {
-          setSaveMsg("تم الحفظ — تقرير جديد جاهز");
-          showToast("success", `تم الحفظ ✅ (${ymdToDMY(userDate)} · #${sequence}) — تقرير جديد جاهز`);
+          // the shipment number is allocated by the server on insert
+          const shipNo = report?.payload?.refNo || "";
+          setSaveMsg(shipNo ? `تم الحفظ — رقم الشحنة ${shipNo}` : "تم الحفظ — تقرير جديد جاهز");
+          showToast("success", shipNo
+            ? `تم الحفظ ✅ رقم الشحنة ${shipNo} (${ymdToDMY(userDate)} · #${sequence}) — تقرير جديد جاهز`
+            : `تم الحفظ ✅ (${ymdToDMY(userDate)} · #${sequence}) — تقرير جديد جاهز`);
         }
         lastSaveTsRef.current = Date.now();
         startNewEntry();
@@ -1994,8 +2043,8 @@ export default function QCSRawMaterialForm() {
           <div style={{ marginTop: 14 }}>
             <label style={styles.label} className="qs-label">Product Lines</label>
             <div style={{ marginTop: 8 }}>
-              <div style={{ display: "grid", gridTemplateColumns: "0.9fr 2fr 1fr 1fr auto", gap: 8, marginBottom: 4, fontWeight: 800, color: "#475569", fontSize: ".85rem" }}>
-                <span>Item Code</span><span>Product Name</span><span>Qty (pcs)</span><span>Weight (kg)</span><span />
+              <div style={{ display: "grid", gridTemplateColumns: LINE_GRID, gap: 8, marginBottom: 4, fontWeight: 800, color: "#475569", fontSize: ".85rem" }}>
+                <span>Item Code</span><span>Product Name</span><span>Lot (Prod / Exp)</span><span>Qty (pcs)</span><span>Weight (kg)</span><span />
               </div>
               {sampleProducts.length === 0 && (
                 <div style={{ color: "#b45309", background: "#fffbeb", border: "1px solid #fde68a", borderRadius: 8, padding: "8px 12px", marginBottom: 8, fontWeight: 700, fontSize: ".85rem" }}>
@@ -2003,7 +2052,7 @@ export default function QCSRawMaterialForm() {
                 </div>
               )}
               {productLines.map((row) => (
-                <div key={row.id} style={{ display: "grid", gridTemplateColumns: "0.9fr 2fr 1fr 1fr auto", gap: 8, marginBottom: 8 }}>
+                <div key={row.id} style={{ display: "grid", gridTemplateColumns: LINE_GRID, gap: 8, marginBottom: 8 }}>
                   {/* A product line describes a product that was actually inspected
                       in the sample columns, so the code is picked from those
                       columns only — never free-typed from the whole catalog. */}
@@ -2031,6 +2080,32 @@ export default function QCSRawMaterialForm() {
                     title="اسم المنتج يأتي مع الكود من أعمدة العينات"
                     style={{ ...styles.input, background: "#f1f5f9", color: "#0f172a", fontWeight: 700 }}
                   />
+                  {(() => {
+                    /* the lot this line weighs: automatic when the product came
+                       with one date set, a required choice when it came with two */
+                    const choices = lotChoicesOf(row);
+                    if (choices.length <= 1) {
+                      const only = choices[0];
+                      return (
+                        <div style={{ ...styles.input, background: "#f8fafc", color: "#475569", fontWeight: 700, fontSize: ".8rem", display: "flex", alignItems: "center" }}>
+                          {only ? lotDatesLabel(only) : "—"}
+                        </div>
+                      );
+                    }
+                    return (
+                      <select
+                        value={row.lotKey || ""}
+                        onChange={(e) => updateLine(row.id, "lotKey", e.target.value)}
+                        title="هذا المنتج وصل بأكثر من تاريخ — اختر الدفعة التي يزنها هذا السطر"
+                        {...selectProps(`pl_lot_${row.id}`, !choices.some((l) => l.datesKey === row.lotKey))}
+                      >
+                        <option value="">— اختر الدفعة —</option>
+                        {choices.map((l) => (
+                          <option key={l.datesKey} value={l.datesKey}>Lot {String(l.seq).padStart(2, "0")} · {lotDatesLabel(l)}</option>
+                        ))}
+                      </select>
+                    );
+                  })()}
                   <input type="number" min="0" step="1" placeholder="Qty (pcs)" value={row.qty} onChange={(e) => updateLine(row.id, "qty", e.target.value)} onWheel={(e) => e.currentTarget.blur()} {...inputProps(`pl_qty_${row.id}`)} />
                   <input type="number" min="0" step="0.001" placeholder="Weight (kg)" value={row.weight} onChange={(e) => updateLine(row.id, "weight", e.target.value)} onWheel={(e) => e.currentTarget.blur()} {...inputProps(`pl_weight_${row.id}`)} />
                   <button type="button" onClick={() => removeLine(row.id)} style={{ ...styles.dangerButton, padding: "9px 14px" }} disabled={productLines.length <= 1}>Remove</button>
@@ -2038,6 +2113,43 @@ export default function QCSRawMaterialForm() {
               ))}
               <button type="button" onClick={addLine} style={styles.addButton}>➕ Add Line</button>
             </div>
+
+            {/* 🏷️ the lots this shipment will file under its number */}
+            {lots.length > 0 && (
+              <div style={{ marginTop: 14, border: "1px solid #c7d2fe", background: "#eef2ff", borderRadius: 12, padding: "10px 12px" }}>
+                <div style={{ fontWeight: 900, color: "#3730a3", marginBottom: 6 }}>
+                  🏷️ Lots in this shipment · دفعات الشحنة ({lots.length})
+                  <span style={{ fontWeight: 700, color: "#64748b", fontSize: ".8rem", marginInlineStart: 8 }}>
+                    رقم الشحنة يُعطى تلقائيًا عند الحفظ (AM-SHP-000123) وكل دفعة = الرقم + -01، -02…
+                  </span>
+                </div>
+                <div style={{ overflowX: "auto" }}>
+                  <table style={{ ...styles.table, minWidth: 620 }}>
+                    <thead>
+                      <tr>
+                        <th style={styles.th}>Lot</th><th style={styles.th}>Item Code</th><th style={styles.th}>Product</th>
+                        <th style={styles.th}>Production</th><th style={styles.th}>Expiry</th>
+                        <th style={styles.th}>Samples</th><th style={styles.th}>Qty</th><th style={styles.th}>Weight (kg)</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {lots.map((l) => (
+                        <tr key={l.productKey + l.datesKey}>
+                          <td style={{ ...styles.td, fontWeight: 900, color: "#4338ca" }}>{formatLotNo("SHP-…", l.seq)}</td>
+                          <td style={styles.td}>{l.code || "—"}</td>
+                          <td style={styles.td}>{l.name || "—"}</td>
+                          <td style={styles.td}>{dmyList(l.prodDate)}</td>
+                          <td style={styles.td}>{dmyList(l.expiryDate)}</td>
+                          <td style={styles.td}>{l.samples.join(", ")}</td>
+                          <td style={styles.td}>{l.unassigned && !l.qty ? "اختر الدفعة ↑" : l.qty || "—"}</td>
+                          <td style={styles.td}>{l.unassigned && !l.weight ? "اختر الدفعة ↑" : l.weight || "—"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Totals */}

@@ -3,6 +3,7 @@
 // without having to touch each call site individually.
 import { API_BASE, IMAGE_API_BASE } from "../config/api";
 import { windowRuleForType, canSeeFullHistory, filterRowsByWindow } from "./reportWindow";
+import { captureReportRows, isAdminViewer } from "./entryStamp";
 
 const ORIGINAL_FETCH = window.fetch.bind(window);
 const API_ORIGINS = [API_BASE, IMAGE_API_BASE].filter(Boolean);
@@ -294,6 +295,10 @@ window.fetch = function authFetch(input, init = {}) {
     }
     // Trim windowed report lists for non-privileged accounts.
     if (isReportRead(url, method)) {
+      // 🕒 admins: remember who entered each loaded report (TopTools entry log)
+      if (res.ok && isAdminViewer()) {
+        res.clone().json().then(captureReportRows).catch(() => {});
+      }
       return applyReportWindow(url, res);
     }
     return res;

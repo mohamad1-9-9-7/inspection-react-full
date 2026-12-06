@@ -17,6 +17,7 @@ export const REF_PREFIX = {
   returns: "RET",
   returns_customers: "CRT",
   qa_complaint:       "CMP",
+  qcs_raw_material:   "SHP", // QCS incoming shipment — lots are AM-SHP-000123-01
 };
 
 export const REF_PAD = 6;
