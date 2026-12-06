@@ -7,7 +7,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import API_BASE from "../../../config/api";
 import HaccpLinkBadge from "../FSMSManual/HaccpLinkBadge";
 import { useHaccpLang, HaccpLangToggle } from "../_shared/haccpI18n";
-import { branchLabel, loadLogUnits, logOfBranch } from "./calibrationLink";
+import { branchLabel, canonBranch, loadLogUnits, logOfBranch } from "./calibrationLink";
 
 const TYPE = "calibration_record";
 
@@ -18,7 +18,7 @@ const BRANCHES = [
   "Al Barsha Butchery",
   "Abu Dhabi Butchery",
   "Al Ain Butchery",
-  "Motor City",
+  "Al Warqa Kitchen",
 ];
 
 function addMonths(dateStr, months) {
@@ -169,7 +169,7 @@ export default function CalibrationInput() {
         const p = j?.report?.payload || j?.payload || j?.data?.payload;
         if (!p || typeof p !== "object") throw new Error("empty record");
         if (!alive) return;
-        setForm({ ...empty, ...p, fileUrls: p.fileUrls || [], fileNames: p.fileNames || [] });
+        setForm({ ...empty, ...p, branch: canonBranch(p.branch) || empty.branch, fileUrls: p.fileUrls || [], fileNames: p.fileNames || [] });
         setEditLoad("ok");
       })
       .catch(() => { if (alive) setEditLoad("error"); });

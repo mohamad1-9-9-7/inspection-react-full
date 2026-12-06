@@ -24,19 +24,30 @@ export const CALIB_LOGS = {
   "Abu Dhabi Butchery": { log: "pos10_temperature", code: "pos10", pos: "POS 10" },
   "Al Ain Butchery": { log: "pos11_temperature", code: "pos11", pos: "POS 11" },
   "Al Barsha Butchery": { log: "pos15_temperature", code: "pos15", pos: "POS 15" },
-  "Motor City": { log: "pos19_temperature_monitoring", code: "pos19", pos: "POS 19" },
+  "Al Warqa Kitchen": { log: "pos19_temperature_monitoring", code: "pos19", pos: "POS 19" },
 };
+/* POS 19 used to be called "Motor City"; it is now Al Warqa Kitchen. Records
+   and cold-room links saved under the old name still resolve: canonBranch()
+   maps it, and CALIB_LOGS keeps a hidden (non-enumerable) alias so pickers
+   built from Object.keys(CALIB_LOGS) show only the new name. */
+const BRANCH_ALIASES = { "motor city": "Al Warqa Kitchen" };
+export const canonBranch = (b) =>
+  BRANCH_ALIASES[String(b ?? "").toLowerCase().replace(/s+/g, " ").trim()] || b;
+Object.defineProperty(CALIB_LOGS, "Motor City", { value: CALIB_LOGS["Al Warqa Kitchen"], enumerable: false });
 /* Temperature logs a calibration can link to that are NOT cold-room sites.
    Kept apart because CALIB_LOGS also feeds the cold-rooms 3D branch picker. */
 export const CALIB_EXTRA_LOGS = {
   "Supervisor Food Truck": { log: "ftr1_temperature", code: "ftr1", pos: "FTR 1" },
 };
 const ALL_LOGS = { ...CALIB_LOGS, ...CALIB_EXTRA_LOGS };
-export const logOfBranch = (branch) => ALL_LOGS[branch] || null;
+export const logOfBranch = (branch) => ALL_LOGS[canonBranch(branch)] || null;
 export const branchOfLog = (log) =>
   Object.keys(ALL_LOGS).find((b) => ALL_LOGS[b].log === log) || "";
 /** "Abu Dhabi Butchery (POS 10)" — the stored value stays the plain name. */
-export const branchLabel = (b) => (ALL_LOGS[b] ? `${b} (${ALL_LOGS[b].pos})` : b);
+export const branchLabel = (raw) => {
+  const b = canonBranch(raw);
+  return ALL_LOGS[b] ? `${b} (${ALL_LOGS[b].pos})` : b;
+};
 export const DUE_SOON_DAYS = 30;
 
 const norm = (s) => String(s ?? "").toLowerCase().replace(/\s+/g, " ").trim();
@@ -77,7 +88,7 @@ export async function fetchCalibrations(signal) {
 export function calibrationForUnit(records, { branch, log, unitKey, label }) {
   const hits = (records || []).filter((r) => {
     const p = r?.payload || {};
-    if (norm(p.branch) !== norm(branch)) return false;
+    if (norm(canonBranch(p.branch)) !== norm(canonBranch(branch))) return false;
     const link = p.linkedUnit;
     if (link?.key) return norm(link.key) === norm(unitKey) && (!link.log || link.log === log);
     return !!label && nameKey(p.equipmentName) === nameKey(label);

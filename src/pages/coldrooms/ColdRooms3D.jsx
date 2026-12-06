@@ -24,6 +24,7 @@ import { localDate, timeLabel } from "../monitor/branches/qcs/coolerQuick";
 import {
   CALIB_LOGS,
   branchLabel,
+  canonBranch,
   calibrationForUnit,
   expiryStatus,
   fmtDay,
@@ -178,7 +179,7 @@ const CSS = `
 function RoomEditor({ room, t, ar, onCancel, onSave, saving }) {
   const [d, setD] = useState(() => ({ ...room, link: room.link ? { ...room.link } : null }));
   const [units, setUnits] = useState(null);
-  const branch = d.link?.branch || "";
+  const branch = canonBranch(d.link?.branch || "");
 
   useEffect(() => {
     if (!branch) { setUnits([]); return undefined; }

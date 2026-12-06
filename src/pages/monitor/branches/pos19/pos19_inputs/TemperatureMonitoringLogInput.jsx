@@ -26,8 +26,8 @@ import { todayDubai, usePos19CheckedBy, SignOffFooter } from "../_shared/pos19En
 import CalibrationExpiryBadge, { useCalibrations } from "../../../../haccp and iso/Calibration/CalibrationExpiryBadge";
 import { CALIB_LOGS } from "../../../../haccp and iso/Calibration/calibrationLink";
 
-// Calibration records name this site "Motor City" (calibrationLink.js).
-const CALIB_BRANCH = "Motor City";
+// Calibration records name this site "Al Warqa Kitchen" (old ones "Motor City", mapped in calibrationLink.js).
+const CALIB_BRANCH = "Al Warqa Kitchen";
 
 const TYPE     = "pos19_temperature_monitoring";
 const BRANCH   = "POS 19";

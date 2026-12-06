@@ -13,7 +13,7 @@ import API_BASE from "../../../config/api";
 import HaccpLinkBadge from "../FSMSManual/HaccpLinkBadge";
 import { useHaccpLang, HaccpLangToggle } from "../_shared/haccpI18n";
 import ImageLightbox, { Thumb, isImageUrl } from "../_shared/ImageLightbox";
-import { branchLabel } from "./calibrationLink";
+import { branchLabel, canonBranch } from "./calibrationLink";
 
 const TYPE = "calibration_record";
 const PREFS_KEY = "calib_view_prefs";
@@ -25,7 +25,7 @@ const BRANCHES = [
   "Al Barsha Butchery",
   "Abu Dhabi Butchery",
   "Al Ain Butchery",
-  "Motor City",
+  "Al Warqa Kitchen",
 ];
 
 const DAY = 86400000;
@@ -284,7 +284,9 @@ export default function CalibrationView() {
   useEffect(() => { load(); }, [load]);
 
   const rows = useMemo(() => items.map((rec) => {
-    const p = rec?.payload || {};
+    const raw = rec?.payload || {};
+    // old records say "Motor City" → shown, filtered and grouped as Al Warqa Kitchen
+    const p = raw.branch && canonBranch(raw.branch) !== raw.branch ? { ...raw, branch: canonBranch(raw.branch) } : raw;
     const urls = Array.isArray(p.fileUrls) ? p.fileUrls : [];
     const names = Array.isArray(p.fileNames) ? p.fileNames : [];
     const files = urls.filter(Boolean).map((url, i) => ({ url, name: names[i] || "" }));
