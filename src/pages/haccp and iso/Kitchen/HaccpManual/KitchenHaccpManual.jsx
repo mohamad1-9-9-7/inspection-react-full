@@ -24,10 +24,9 @@ import { KHM_CSS } from "./khmStyles";
 
 export const KHM_SECTIONS = [...SECTIONS_GENERAL, ...SECTIONS_OPS, ...SECTIONS_SYSTEM, ...SECTIONS_ANNEX];
 
-const FONT_KEY = "khm_font_px";
-const FONT_MIN = 14;
-const FONT_MAX = 21;
-const FONT_DEFAULT = 16;
+// Reading size: larger body text by default. The app-wide Aa menu (--app-fs)
+// still scales it; the per-page A−/A+ control was removed (it felt like zoom).
+const FONT_PX = 18;
 const SIDE_KEY = "khm_side_hidden";
 
 const T = {
@@ -43,7 +42,6 @@ const T = {
   next: L("Next", "التالي"),
   draft: L("Draft", "مسودة"),
   approved: L("Approved", "معتمد"),
-  textSize: L("Text size", "حجم الخط"),
   loading: L("Loading the register…", "جارٍ تحميل السجل…"),
   loadFailed: L(
     "Could not load the register from the server — showing default values. Editing is disabled until it loads.",
@@ -57,22 +55,12 @@ const T = {
   of: L("of", "من"),
 };
 
-function readFontPx() {
-  try {
-    const v = Number(localStorage.getItem(FONT_KEY));
-    return v >= FONT_MIN && v <= FONT_MAX ? v : FONT_DEFAULT;
-  } catch {
-    return FONT_DEFAULT;
-  }
-}
-
 export default function KitchenHaccpManual() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const { lang, toggle, dir } = useKitchenLang();
   const t = useCallback((v) => tx(v, lang), [lang]);
 
-  const [fontPx, setFontPx] = useState(readFontPx);
   const [query, setQuery] = useState("");
   const [closed, setClosed] = useState({});
   const [sideCollapsed, setSideCollapsed] = useState(true);
@@ -131,11 +119,6 @@ export default function KitchenHaccpManual() {
     }
   };
 
-  /* ── font size ── */
-  useEffect(() => {
-    try { localStorage.setItem(FONT_KEY, String(fontPx)); } catch {}
-  }, [fontPx]);
-
   /* ── current section (deep link ?s=) ── */
   const currentId = params.get("s") && KHM_SECTIONS.some((s) => s.id === params.get("s"))
     ? params.get("s")
@@ -190,7 +173,7 @@ export default function KitchenHaccpManual() {
   const next = KHM_SECTIONS[index + 1];
 
   return (
-    <div className="khm khm-page" dir={dir} lang={lang} style={{ "--khm-px": `${fontPx}px` }}>
+    <div className="khm khm-page" dir={dir} lang={lang} style={{ "--khm-px": `${FONT_PX}px` }}>
       <style>{KHM_CSS}</style>
 
       {/* ── top bar ── */}
@@ -215,11 +198,6 @@ export default function KitchenHaccpManual() {
           <span className="khm-chip info fs-xs">{KHM_META.docNo}</span>
           <span className="khm-chip fs-xs">{t(T.issue)} {reg.docIssue} · {t(T.rev)} {reg.docRevision}</span>
           <span className={`khm-chip ${approved ? "good" : "oprp"} fs-xs`}>{approved ? `✔ ${t(T.approved)}` : `✎ ${t(T.draft)}`}</span>
-          <div className="khm-size" title={t(T.textSize)} aria-label={t(T.textSize)}>
-            <button type="button" onClick={() => setFontPx((v) => Math.max(FONT_MIN, v - 1))} disabled={fontPx <= FONT_MIN}>A−</button>
-            <span className="fs-xs">{fontPx}px</span>
-            <button type="button" onClick={() => setFontPx((v) => Math.min(FONT_MAX, v + 1))} disabled={fontPx >= FONT_MAX}>A+</button>
-          </div>
           <HaccpLangToggle lang={lang} toggle={toggle} />
           <button type="button" className="khm-btn" onClick={handlePrint}>🖨️ {t(T.print)}</button>
           {editable ? (
