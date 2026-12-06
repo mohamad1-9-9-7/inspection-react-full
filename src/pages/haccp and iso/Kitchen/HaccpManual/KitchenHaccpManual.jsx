@@ -28,6 +28,7 @@ const FONT_KEY = "khm_font_px";
 const FONT_MIN = 14;
 const FONT_MAX = 21;
 const FONT_DEFAULT = 16;
+const SIDE_KEY = "khm_side_hidden";
 
 const T = {
   back: L("← Kitchen", "→ المطبخ"),
@@ -36,6 +37,8 @@ const T = {
   print: L("Print / PDF", "طباعة / PDF"),
   edit: L("Edit register", "تعديل السجل"),
   contents: L("Contents", "المحتويات"),
+  hideContents: L("Hide contents", "إخفاء القائمة"),
+  showContents: L("Show contents", "إظهار القائمة"),
   prev: L("Previous", "السابق"),
   next: L("Next", "التالي"),
   draft: L("Draft", "مسودة"),
@@ -73,6 +76,12 @@ export default function KitchenHaccpManual() {
   const [query, setQuery] = useState("");
   const [closed, setClosed] = useState({});
   const [sideCollapsed, setSideCollapsed] = useState(true);
+  const [sideHidden, setSideHidden] = useState(() => {
+    try { return localStorage.getItem(SIDE_KEY) === "1"; } catch { return false; }
+  });
+  useEffect(() => {
+    try { localStorage.setItem(SIDE_KEY, sideHidden ? "1" : "0"); } catch {}
+  }, [sideHidden]);
   const [printing, setPrinting] = useState(false);
 
   const [reg, setReg] = useState(() => mergeRegister(null));
@@ -194,6 +203,15 @@ export default function KitchenHaccpManual() {
           </div>
         </div>
         <div className="khm-tools">
+          <button
+            type="button"
+            className="khm-btn khm-side-btn"
+            onClick={() => setSideHidden((v) => !v)}
+            aria-expanded={!sideHidden}
+            title={t(sideHidden ? T.showContents : T.hideContents)}
+          >
+            {sideHidden ? "☰" : (dir === "rtl" ? "⇥" : "⇤")} {t(sideHidden ? T.showContents : T.hideContents)}
+          </button>
           <span className="khm-chip info fs-xs">{KHM_META.docNo}</span>
           <span className="khm-chip fs-xs">{t(T.issue)} {reg.docIssue} · {t(T.rev)} {reg.docRevision}</span>
           <span className={`khm-chip ${approved ? "good" : "oprp"} fs-xs`}>{approved ? `✔ ${t(T.approved)}` : `✎ ${t(T.draft)}`}</span>
@@ -219,7 +237,7 @@ export default function KitchenHaccpManual() {
         </div>
       </header>
 
-      <div className="khm-body">
+      <div className={`khm-body ${sideHidden ? "side-hidden" : ""}`}>
         {/* ── sidebar ── */}
         <aside className={`khm-side ${sideCollapsed ? "collapsed" : ""}`}>
           <input

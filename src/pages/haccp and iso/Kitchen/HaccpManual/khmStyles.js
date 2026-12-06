@@ -52,7 +52,9 @@ export const KHM_CSS = `
 .khm-body { display: grid; grid-template-columns: minmax(270px, 330px) minmax(0, 1fr); min-height: 0; }
 .khm-side { border-inline-end: 1px solid var(--line); background: #fbfdff; overflow-y: auto; padding: 16px 14px 40px; }
 .khm-main { overflow-y: auto; padding: 22px clamp(14px, 3vw, 48px) 80px; scroll-behavior: smooth; }
-.khm-main-inner { max-width: 1180px; margin: 0 auto; }
+.khm-main-inner { width: 100%; min-height: 100%; display: flex; flex-direction: column; }
+.khm-main-inner > .khm-section { flex: 1 0 auto; }
+.khm-side-btn { gap: 6px; }
 @media (max-width: 960px) {
   .khm-page { height: auto; min-height: 100vh; display: block; }
   .khm-body { display: block; }
@@ -60,7 +62,12 @@ export const KHM_CSS = `
   .khm-side.collapsed .khm-nav { display: none; }
   .khm-main { overflow: visible; }
 }
-@media (min-width: 961px) { .khm-side-toggle { display: none !important; } }
+@media (min-width: 961px) {
+  .khm-side-toggle { display: none !important; }
+  .khm-body.side-hidden { grid-template-columns: minmax(0, 1fr); }
+  .khm-body.side-hidden > .khm-side { display: none; }
+}
+@media (max-width: 960px) { .khm-side-btn { display: none !important; } }
 
 /* ── buttons & chips ── */
 .khm-btn {
