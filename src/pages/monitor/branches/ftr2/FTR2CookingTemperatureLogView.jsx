@@ -1,5 +1,6 @@
 // src/pages/monitor/branches/ftr2/FTR2CookingTemperatureLogView.jsx
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { DateTreeSidebar } from "../_shared/branchViewKit";
 import html2canvas from "html2canvas";
 import jsPDF from "jspdf";
 import API_BASE from "../../../../config/api";
@@ -300,52 +301,29 @@ export default function FTR2CookingTemperatureLogView() {
     }
   };
 
-  /* ===== شجرة التاريخ ===== */
-  const groupedReports = reports.reduce((acc, r) => {
-    const d = toDate(reportDateOf(r)); if (!d) return acc;
-    const y = d.getFullYear(); const m = String(d.getMonth()+1).padStart(2,"0"); const day = String(d.getDate()).padStart(2,"0");
-    acc[y] ??= {}; acc[y][m] ??= []; acc[y][m].push({ ...r, day, _dt:d.getTime() }); return acc;
-  }, {});
+  /* Items for the shared date tree (_shared/branchViewKit DateTreeSidebar). */
+  const treeItems = reports
+    .map((r, i) => {
+      const d = toDate(reportDateOf(r));
+      if (!d || isNaN(d)) return null;
+      const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      return { key: String(getId(r) ?? `${iso}-${i}`), dateISO: iso, label: iso.split("-").reverse().join("/"), data: r };
+    })
+    .filter(Boolean);
 
   return (
     <div style={{ display:"flex", gap:"1rem" }}>
-      {/* Sidebar */}
-      <div style={{ minWidth:"260px", background:"#f9f9f9", padding:"1rem", borderRadius:"10px", boxShadow:"0 3px 10px rgba(0,0,0,0.1)", height:"fit-content" }}>
-        <h4 style={{ marginBottom:"1rem", color:"#6d28d9", textAlign:"center" }}>🗓️ Saved Reports</h4>
-        {loading ? (
-          <p>⏳ Loading...</p>
-        ) : Object.keys(groupedReports).length === 0 ? (
-          <p>❌ No reports</p>
-        ) : (
-          <div>
-            {Object.entries(groupedReports).sort(([a],[b]) => Number(b)-Number(a)).map(([year, months], yi) => (
-              <details key={year} open={yi === 0}>
-                <summary style={{ fontWeight:"bold", marginBottom:"6px" }}>📅 Year {year}</summary>
-                {Object.entries(months).sort(([a],[b]) => Number(b)-Number(a)).map(([month, days], mi) => {
-                  const daysSorted = [...days].sort((x,y)=> y._dt - x._dt);
-                  return (
-                    <details key={month} open={yi === 0 && mi === 0} style={{ marginLeft:"1rem" }}>
-                      <summary style={{ fontWeight:500 }}>📅 Month {month}</summary>
-                      <ul style={{ listStyle:"none", paddingLeft:"1rem" }}>
-                        {daysSorted.map((r,i) => {
-                          const active = getId(selectedReport) && getId(selectedReport) === getId(r);
-                          return (
-                            <li key={i} onClick={() => { openRow(r); setEditMode(false); setDraft(null); }}
-                                style={{ padding:"6px 10px", marginBottom:"4px", borderRadius:"6px", cursor:"pointer",
-                                         background: active ? "#dcd6f7" : "#ecf0f1", color: active ? "#222" : "#333",
-                                         fontWeight:600, textAlign:"center" }}>
-                              {`${r.day}/${month}/${year}`}
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    </details>
-                  );
-                })}
-              </details>
-            ))}
-          </div>
-        )}
+      {/* Sidebar — shared date tree */}
+      <div style={{ width: 300, flexShrink: 0 }}>
+        <DateTreeSidebar
+          title="🗓️ Saved Reports"
+          items={treeItems}
+          activeKey={getId(selectedReport) != null ? String(getId(selectedReport)) : null}
+          onPick={(it) => { const r = it.data; openRow(r); setEditMode(false); setDraft(null); }}
+          loading={loading}
+          emptyText={"❌ No reports"}
+          maxHeight={560}
+        />
       </div>
 
       {/* Report display + Toolbar */}

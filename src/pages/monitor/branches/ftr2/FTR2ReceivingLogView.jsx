@@ -1,4 +1,5 @@
 // src/pages/monitor/branches/ftr2/FTR2ReceivingLogView.jsx
+import { DateTreeSidebar } from "../_shared/branchViewKit";
 import React, {
   useEffect,
   useMemo,
@@ -347,16 +348,15 @@ export default function FTR2ReceivingLogView() {
     finally { setLoadingList(false); if (e?.target) e.target.value = ""; }
   };
 
-  /* ===== Grouping ===== */
-  const groupedReports = useMemo(() =>
-    reportList.reduce((acc, r) => {
-      const d = getReportDate(r); if (isNaN(d)) return acc;
-      const y = d.getFullYear(), m = String(d.getMonth()+1).padStart(2,"0");
-      if (!acc[y]) acc[y] = {}; if (!acc[y][m]) acc[y][m] = [];
-      acc[y][m].push({ ...r, _dt: d.getTime() });
-      return acc;
-    }, {}),
-  [reportList]);
+  /* Items for the shared date tree (_shared/branchViewKit DateTreeSidebar). */
+  const treeItems = reportList
+    .map((r, i) => {
+      const d = getReportDate(r);
+      if (!d || isNaN(d)) return null;
+      const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      return { key: String(getId(r) ?? `${iso}-${i}`), dateISO: iso, label: iso.split("-").reverse().join("/"), data: r };
+    })
+    .filter(Boolean);
 
   /* ===== Styles ===== */
   const main     = { minWidth: 0, fontSize: 16 };
@@ -463,53 +463,15 @@ export default function FTR2ReceivingLogView() {
           </div>
         )}
 
-        <div className="ftr2-date-tree">
-        {loadingList ? <div className="ftr2-empty">Loading list...</div>
-          : Object.keys(groupedReports).length === 0 ? (
-            fetchError ? null : <div className="ftr2-empty">No reports saved yet.</div>
-          )
-          : Object.entries(groupedReports)
-              .sort(([a],[b]) => Number(b)-Number(a))
-              .map(([year, months], yi) => (
-                // ✅ بدون open — الشجرة مغلقة افتراضياً
-                <details key={year} open={yi === 0} className="ftr2-tree-year">
-                  <summary>
-                    <span>{year}</span>
-                    <b>{Object.values(months).reduce((sum, days) => sum + days.length, 0)}</b>
-                  </summary>
-                  {Object.entries(months)
-                    .sort(([a],[b]) => Number(b)-Number(a))
-                    .map(([month, days], mi) => (
-                      <details key={month} open={yi === 0 && mi === 0} className="ftr2-tree-month">
-                        <summary>
-                          <span>{new Date(Number(year), Number(month) - 1, 1).toLocaleDateString("en-GB", { month: "long", year: "numeric" })}</span>
-                          <b>{days.length}</b>
-                        </summary>
-                        <div className="ftr2-tree-list">
-                          {[...days].sort((a,b) => b._dt-a._dt).map((r, i) => {
-                            const isActive = getId(selectedReport) && getId(selectedReport) === getId(r);
-                            const d = getReportDate(r);
-                            const label = `${String(d.getDate()).padStart(2,"0")}/${String(d.getMonth()+1).padStart(2,"0")}/${d.getFullYear()}`;
-                            return (
-                              <button
-                                key={getId(r) || `${label}-${i}`}
-                                type="button"
-                                className={isActive ? "active" : ""}
-                                onClick={() => fetchFullReport(r)}
-                                disabled={loadingReport}
-                              >
-                                <span>{label}</span>
-                                <small>{r?.payload?.invoiceNo || r?.invoiceNo || "Saved report"}</small>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </details>
-                    ))}
-                </details>
-              ))
-        }
-        </div>
+        <DateTreeSidebar
+          title="🗓️ Saved Reports"
+          items={treeItems}
+          activeKey={getId(selectedReport) != null ? String(getId(selectedReport)) : null}
+          onPick={(it) => { const r = it.data; fetchFullReport(r); }}
+          loading={loadingList}
+          emptyText={fetchError ? "" : "No reports saved yet."}
+          maxHeight={560}
+        />
       </aside>
 
       {/* ===== Main ===== */}

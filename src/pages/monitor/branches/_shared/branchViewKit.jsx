@@ -693,144 +693,209 @@ export function DateTreeSidebar({
   const toggleMonth = (y, mo) =>
     setOpenMonths((p) => ({ ...p, [`${y}-${mo}`]: !p[`${y}-${mo}`] }));
 
-  const rowBtn = (layer, extra = {}) => ({
+  /* Dec 2026 redesign: the old tree was three stacked rainbow pills where a day
+     read "• 04/12/2026" — the year and month repeated on every row and you
+     couldn't tell day from month. Now: year row → "December 2026" row → a
+     calendar-style grid of day tiles (weekday + big day number). Two records
+     on one day are told apart by their save time instead of looking like a
+     mistake. Sizes go through classes because globals.css forces every
+     inline font-size to 14px (`#root *` loses to `#root .dtree-…`). */
+  const todayISO = (() => {
+    try {
+      return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Dubai" });
+    } catch {
+      return "";
+    }
+  })();
+  const isoParts = (iso) => {
+    const m = String(iso || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
+    return m ? { y: +m[1], mo: +m[2], d: +m[3] } : null;
+  };
+  const weekdayOf = (iso, style = "short") => {
+    const p = isoParts(iso);
+    if (!p) return "";
+    return new Date(Date.UTC(p.y, p.mo - 1, p.d)).toLocaleDateString("en-GB", { weekday: style, timeZone: "UTC" });
+  };
+  const fullDate = (iso) => {
+    const p = isoParts(iso);
+    return p ? `${weekdayOf(iso, "long")} ${p.d} ${monthLabel(String(p.mo).padStart(2, "0"))} ${p.y}` : String(iso || "");
+  };
+  const savedTime = (it) => {
+    const raw = it?.data?.created_at || it?.data?.createdAt;
+    const dt = raw ? new Date(raw) : null;
+    if (!dt || isNaN(dt)) return "";
+    try {
+      return dt.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Dubai" });
+    } catch {
+      return "";
+    }
+  };
+  // whatever the caller put in the label besides the date itself, e.g. "(3)"
+  const labelExtra = (it) => {
+    const s = String(it?.label || "").trim();
+    const rest = s.replace(/^\s*\d{1,4}[/.-]\d{1,2}[/.-]\d{1,4}\s*/, "").trim();
+    return rest === s && /^\d/.test(s) ? "" : rest;
+  };
+  const plural = (n) => `${n} ${n === 1 ? "report" : "reports"}`;
+
+  const C = {
+    ink: "#0f172a",
+    sub: "#64748b",
+    line: "#e2e8f0",
+    yearBg: "#1e293b",
+    monthBg: "#eef2ff",
+    monthInk: "#3730a3",
+    tileBg: "#ffffff",
+    active: "#4f46e5",
+    today: "#0ea5e9",
+    dup: "#b45309",
+  };
+
+  const headBtn = (bg, color, extra = {}) => ({
     display: "flex",
     alignItems: "center",
     justifyContent: "space-between",
     width: "100%",
-    padding: "10px 14px",
+    padding: "9px 12px",
     borderRadius: 10,
-    background: layer.bg,
-    border: layer.border,
-    color: layer.color,
-    boxShadow: layer.shadow,
+    background: bg,
+    color,
+    border: "none",
     cursor: "pointer",
-    fontWeight: 800,
-    fontSize: 15.5,
-    backdropFilter: "blur(8px)",
-    WebkitBackdropFilter: "blur(8px)",
-    transition: "transform .12s ease, box-shadow .12s ease",
+    textAlign: "start",
     ...extra,
   });
 
-  const badge = (n, color) => (
-    <span
-      style={{
-        fontSize: 13,
-        fontWeight: 800,
-        background: "rgba(255,255,255,0.65)",
-        border: `1px solid ${color}33`,
-        color,
-        borderRadius: 999,
-        padding: "1px 9px",
-        marginInlineStart: 6,
-      }}
-    >
-      {n}
-    </span>
-  );
-
   return (
     <div style={{ ...GLASS.card, padding: 12, height: "fit-content" }}>
+      <style>{`
+        #root .dtree-title{font-size:calc(16px * var(--app-fs,1)) !important;}
+        #root .dtree-year{font-size:calc(18px * var(--app-fs,1)) !important;}
+        #root .dtree-month{font-size:calc(15px * var(--app-fs,1)) !important;}
+        #root .dtree-small{font-size:calc(11.5px * var(--app-fs,1)) !important;}
+        #root .dtree-wd{font-size:calc(11px * var(--app-fs,1)) !important;}
+        #root .dtree-day{font-size:calc(20px * var(--app-fs,1)) !important;line-height:1.05;}
+        #root .dtree-tiny{font-size:calc(10.5px * var(--app-fs,1)) !important;}
+        .dtree-tile{transition:transform .1s ease, box-shadow .1s ease;}
+        .dtree-tile:hover{transform:translateY(-1px);box-shadow:0 4px 12px rgba(79,70,229,.18);}
+      `}</style>
       {topSlot}
-      <div
-        style={{
-          fontWeight: 900,
-          fontSize: 17,
-          marginBottom: 10,
-          display: "flex",
-          alignItems: "center",
-          gap: 6,
-          background: "linear-gradient(90deg,#6d28d9,#0284c7,#059669)",
-          WebkitBackgroundClip: "text",
-          backgroundClip: "text",
-          color: "transparent",
-        }}
-      >
+      <div className="dtree-title" style={{ fontWeight: 900, marginBottom: 10, color: C.ink }}>
         {title}
       </div>
 
       <div style={{ maxHeight, overflowY: "auto", paddingRight: 2 }}>
         {loading ? (
-          <div style={{ color: "#6b7280", fontSize: 14.5 }}>⏳ Loading…</div>
+          <div style={{ color: C.sub }}>⏳ Loading…</div>
         ) : Object.keys(grouped).length === 0 ? (
-          <div style={{ color: "#6b7280", fontSize: 14.5 }}>{emptyText}</div>
+          <div style={{ color: C.sub }}>{emptyText}</div>
         ) : (
           Object.entries(grouped).sort(([a], [b]) => String(b).localeCompare(String(a))).map(([year, months]) => {
             const yOpen = !!openYears[year];
-            const daysInYear = Object.values(months).reduce((s, arr) => s + arr.length, 0);
+            const inYear = Object.values(months).reduce((s, arr) => s + arr.length, 0);
             return (
-              <div key={year} style={{ marginBottom: 8 }}>
-                {/* 🟪 سنة */}
-                <button onClick={() => toggleYear(year)} style={rowBtn(SPECTRUM.year)} title={yOpen ? "Collapse" : "Expand"}>
-                  <span>
-                    📅 {year}
-                    {badge(daysInYear, SPECTRUM.year.color)}
+              <div key={year} style={{ marginBottom: 10 }}>
+                {/* Year */}
+                <button
+                  type="button"
+                  onClick={() => toggleYear(year)}
+                  style={headBtn(C.yearBg, "#fff")}
+                  title={yOpen ? "Collapse" : "Expand"}
+                >
+                  <span style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
+                    <b className="dtree-year">{year}</b>
+                    <span className="dtree-small" style={{ opacity: 0.75, fontWeight: 600 }}>{plural(inYear)}</span>
                   </span>
                   <span aria-hidden="true">{yOpen ? "▾" : "▸"}</span>
                 </button>
 
                 {yOpen && (
-                  <div
-                    style={{
-                      marginTop: 6,
-                      marginInlineStart: 10,
-                      paddingInlineStart: 8,
-                      borderInlineStart: "2px solid rgba(139,92,246,0.25)",
-                    }}
-                  >
+                  <div style={{ marginTop: 6, display: "grid", gap: 6 }}>
                     {Object.entries(months).sort(([a], [b]) => String(b).localeCompare(String(a))).map(([month, days]) => {
                       const mKey = `${year}-${month}`;
                       const mOpen = !!openMonths[mKey];
+                      // how many records share each date (to tell them apart)
+                      const perDate = {};
+                      for (const it of days) perDate[it.dateISO] = (perDate[it.dateISO] || 0) + 1;
+                      const seen = {};
                       return (
-                        <div key={mKey} style={{ marginBottom: 6 }}>
-                          {/* 🟦 شهر */}
+                        <div key={mKey}>
+                          {/* Month */}
                           <button
+                            type="button"
                             onClick={() => toggleMonth(year, month)}
-                            style={rowBtn(SPECTRUM.month, { fontWeight: 700, padding: "9px 13px" })}
+                            style={headBtn(C.monthBg, C.monthInk, { border: "1px solid #c7d2fe" })}
                             title={mOpen ? "Collapse" : "Expand"}
                           >
-                            <span>
-                              {monthLabel(month)}
-                              {badge(days.length, SPECTRUM.month.color)}
+                            <span style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
+                              <b className="dtree-month">{monthLabel(month)} {year}</b>
+                              <span className="dtree-small" style={{ color: C.sub, fontWeight: 600 }}>{plural(days.length)}</span>
                             </span>
                             <span aria-hidden="true">{mOpen ? "▾" : "▸"}</span>
                           </button>
 
                           {mOpen && (
-                            <ul
+                            <div
                               style={{
-                                listStyle: "none",
-                                padding: "6px 0 0 0",
-                                margin: 0,
-                                marginInlineStart: 10,
-                                paddingInlineStart: 8,
-                                borderInlineStart: "2px solid rgba(14,165,233,0.22)",
+                                display: "grid",
+                                gridTemplateColumns: "repeat(auto-fill, minmax(60px, 1fr))",
+                                gap: 6,
+                                padding: "8px 2px 4px",
                               }}
                             >
                               {days.map((it) => {
                                 const active = it.key === activeKey;
-                                const layer = active ? SPECTRUM.dayActive : SPECTRUM.day;
+                                const p = isoParts(it.dateISO);
+                                const n = perDate[it.dateISO] || 1;
+                                seen[it.dateISO] = (seen[it.dateISO] || 0) + 1;
+                                const isToday = it.dateISO.slice(0, 10) === todayISO;
+                                const time = n > 1 ? savedTime(it) : "";
+                                const extra = labelExtra(it);
+                                const sub = n > 1 ? (time || `${seen[it.dateISO]}/${n}`) : extra;
                                 return (
-                                  <li key={it.key} style={{ marginBottom: 5 }}>
-                                    {/* 🟩 يوم */}
-                                    <button
-                                      onClick={() => onPick(it)}
-                                      style={rowBtn(layer, {
-                                        fontWeight: active ? 900 : 700,
-                                        padding: "9px 13px",
-                                        justifyContent: "flex-start",
-                                        gap: 6,
-                                      })}
-                                      title={it.label}
-                                    >
-                                      <span aria-hidden="true">{active ? "📍" : "•"}</span>
-                                      <span>{it.label}</span>
-                                    </button>
-                                  </li>
+                                  <button
+                                    type="button"
+                                    key={it.key}
+                                    className="dtree-tile"
+                                    onClick={() => onPick(it)}
+                                    title={`${fullDate(it.dateISO)}${n > 1 ? ` — ${n} records this day${time ? `, saved ${time}` : ""}` : ""}${extra ? ` — ${extra}` : ""}`}
+                                    style={{
+                                      position: "relative",
+                                      display: "flex",
+                                      flexDirection: "column",
+                                      alignItems: "center",
+                                      justifyContent: "center",
+                                      gap: 1,
+                                      minHeight: 56,
+                                      padding: "5px 2px",
+                                      borderRadius: 10,
+                                      cursor: "pointer",
+                                      background: active ? C.active : C.tileBg,
+                                      color: active ? "#fff" : C.ink,
+                                      border: active
+                                        ? `1px solid ${C.active}`
+                                        : isToday
+                                        ? `2px solid ${C.today}`
+                                        : `1px solid ${C.line}`,
+                                      boxShadow: active ? "0 4px 14px rgba(79,70,229,.35)" : "none",
+                                    }}
+                                  >
+                                    <span className="dtree-wd" style={{ fontWeight: 700, color: active ? "#e0e7ff" : C.sub, textTransform: "uppercase" }}>
+                                      {weekdayOf(it.dateISO) || "—"}
+                                    </span>
+                                    <b className="dtree-day">{p ? String(p.d).padStart(2, "0") : "?"}</b>
+                                    {sub && (
+                                      <span
+                                        className="dtree-tiny"
+                                        style={{ fontWeight: 700, color: active ? "#fde68a" : n > 1 ? C.dup : C.sub, whiteSpace: "nowrap", maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis" }}
+                                      >
+                                        {sub}
+                                      </span>
+                                    )}
+                                  </button>
                                 );
                               })}
-                            </ul>
+                            </div>
                           )}
                         </div>
                       );

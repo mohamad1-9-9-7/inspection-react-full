@@ -1,5 +1,6 @@
 // src/pages/monitor/branches/ftr2/FTR2TemperatureView.jsx
 import React, { useEffect, useState, useRef, useMemo, useCallback } from "react";
+import { DateTreeSidebar } from "../_shared/branchViewKit";
 import html2canvas from "html2canvas";
 import jsPDF from "jspdf";
 import SignatureName from "../../../shared/SignatureName";
@@ -311,13 +312,15 @@ export default function FTR2TemperatureView() {
     finally { setLoading(false); if (e?.target) e.target.value = ""; }
   };
 
-  const groupedReports = reports.reduce((acc, r) => {
-    const d = toDate(r?.payload?.date); if (!d) return acc;
-    const y = d.getFullYear(), m = String(d.getMonth()+1).padStart(2,"0"), day = String(d.getDate()).padStart(2,"0");
-    acc[y] ??= {}; acc[y][m] ??= [];
-    acc[y][m].push({ ...r, day, _dt: d.getTime() });
-    return acc;
-  }, {});
+  /* Items for the shared date tree (_shared/branchViewKit DateTreeSidebar). */
+  const treeItems = reports
+    .map((r, i) => {
+      const d = toDate(r?.payload?.date);
+      if (!d || isNaN(d)) return null;
+      const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      return { key: String(getId(r) ?? `${iso}-${i}`), dateISO: iso, label: iso.split("-").reverse().join("/"), data: r };
+    })
+    .filter(Boolean);
 
   const times = (selectedReport?.payload?.times || [
     "4:00 AM","6:00 AM","8:00 AM","10:00 AM","12:00 PM","2:00 PM","4:00 PM","6:00 PM","8:00 PM",
@@ -334,37 +337,17 @@ export default function FTR2TemperatureView() {
   return (
     <div style={{ display: "flex", gap: "1rem" }}>
 
-      {/* Sidebar */}
-      <div style={{ minWidth: 260, background: "#f9f9f9", padding: "1rem", borderRadius: 10, boxShadow: "0 3px 10px rgba(0,0,0,0.1)", height: "fit-content" }}>
-        <h4 style={{ marginBottom: "1rem", color: "#6d28d9", textAlign: "center" }}>🗓️ Saved Reports</h4>
-        {loading ? <p>⏳ Loading...</p>
-          : Object.keys(groupedReports).length === 0 ? <p>❌ No reports</p>
-          : Object.entries(groupedReports)
-              .sort(([a],[b]) => Number(b)-Number(a))
-              .map(([year, months], yi) => (
-                <details key={year} open={yi === 0}>
-                  <summary style={{ fontWeight: "bold", marginBottom: 6, cursor: "pointer" }}>📅 {year}</summary>
-                  {Object.entries(months)
-                    .sort(([a],[b]) => Number(b)-Number(a))
-                    .map(([month, days], mi) => (
-                      <details key={month} open={yi === 0 && mi === 0} style={{ marginLeft: "1rem" }}>
-                        <summary style={{ fontWeight: 500, cursor: "pointer" }}>📅 {year}/{month}</summary>
-                        <ul style={{ listStyle: "none", paddingLeft: "1rem" }}>
-                          {[...days].sort((a,b) => b._dt-a._dt).map((r,i) => {
-                            const active = getId(selectedReport) && getId(selectedReport) === getId(r);
-                            return (
-                              <li key={i} onClick={() => setSelectedReport(r)}
-                                style={{ padding: "6px 10px", marginBottom: 4, borderRadius: 6, cursor: "pointer", background: active ? "#dcd6f7" : "#ecf0f1", color: active ? "#222" : "#333", fontWeight: 600, textAlign: "center" }}>
-                                {`${r.day}/${month}/${year}`}
-                              </li>
-                            );
-                          })}
-                        </ul>
-                      </details>
-                    ))}
-                </details>
-              ))
-        }
+      {/* Sidebar — shared date tree */}
+      <div style={{ width: 300, flexShrink: 0 }}>
+        <DateTreeSidebar
+          title="🗓️ Saved Reports"
+          items={treeItems}
+          activeKey={getId(selectedReport) != null ? String(getId(selectedReport)) : null}
+          onPick={(it) => { const r = it.data; setSelectedReport(r); }}
+          loading={loading}
+          emptyText={"❌ No reports"}
+          maxHeight={560}
+        />
       </div>
 
       {/* Main */}

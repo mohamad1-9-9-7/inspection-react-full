@@ -1,5 +1,6 @@
 // src/pages/monitor/branches/ftr2/FTR2PersonalHygieneView.jsx
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { DateTreeSidebar } from "../_shared/branchViewKit";
 import html2canvas from "html2canvas";
 import jsPDF from "jspdf";
 import SignatureName from "../../../shared/SignatureName";
@@ -207,19 +208,15 @@ export default function FTR2PersonalHygieneView() {
     }
   };
 
-  const groupedReports = useMemo(() => {
-    return reports.reduce((acc, r) => {
-      const date = getReportDate(r);
-      if (isNaN(date)) return acc;
-      const year = date.getFullYear();
-      const month = String(date.getMonth() + 1).padStart(2, "0");
-      const day = String(date.getDate()).padStart(2, "0");
-      acc[year] ??= {};
-      acc[year][month] ??= [];
-      acc[year][month].push({ ...r, day, _dt: date.getTime() });
-      return acc;
-    }, {});
-  }, [reports]);
+  /* Items for the shared date tree (_shared/branchViewKit DateTreeSidebar). */
+  const treeItems = reports
+    .map((r, i) => {
+      const d = getReportDate(r);
+      if (!d || isNaN(d)) return null;
+      const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      return { key: String(getId(r) ?? `${iso}-${i}`), dateISO: iso, label: iso.split("-").reverse().join("/"), data: r };
+    })
+    .filter(Boolean);
 
   const payload = selectedReport?.payload || {};
   const entries = Array.isArray(payload?.entries) ? payload.entries : [];
@@ -282,73 +279,17 @@ export default function FTR2PersonalHygieneView() {
         .ftr2-ph-view .action-toolbar button { display: inline-flex !important; visibility: visible !important; opacity: 1 !important; }
       `}</style>
 
-      {/* Sidebar */}
-      <div
-        style={{
-          minWidth: "260px",
-          background: "#f9f9f9",
-          padding: "1rem",
-          borderRadius: "10px",
-          boxShadow: "0 3px 10px rgba(0,0,0,0.1)",
-          height: "fit-content",
-        }}
-      >
-        <h4 style={{ marginBottom: "1rem", color: "#6d28d9", textAlign: "center" }}>
-          🗓️ Saved Reports
-        </h4>
-
-        {loading ? (
-          <p>⏳ Loading...</p>
-        ) : Object.keys(groupedReports).length === 0 ? (
-          <p>❌ No reports</p>
-        ) : (
-          <div>
-            {/* ✅ مطوية دائماً */}
-            {Object.entries(groupedReports)
-              .sort(([ya], [yb]) => Number(yb) - Number(ya))
-              .map(([year, months], yi) => (
-                <details key={year} open={yi === 0}>
-                  <summary style={{ fontWeight: "bold", marginBottom: "6px" }}>
-                    📅 Year {year}
-                  </summary>
-
-                  {Object.entries(months)
-                    .sort(([ma], [mb]) => Number(mb) - Number(ma))
-                    .map(([month, days], mi) => {
-                      const daysSorted = [...days].sort((a, b) => b._dt - a._dt);
-                      return (
-                        <details key={month} open={yi === 0 && mi === 0} style={{ marginLeft: "1rem" }}>
-                          <summary style={{ fontWeight: "500" }}>📅 Month {month}</summary>
-                          <ul style={{ listStyle: "none", paddingLeft: "1rem" }}>
-                            {daysSorted.map((r, i) => {
-                              const isActive = selectedReport && getId(selectedReport) === getId(r);
-                              return (
-                                <li
-                                  key={i}
-                                  onClick={() => openRow(r)}
-                                  style={{
-                                    padding: "6px 10px",
-                                    marginBottom: "4px",
-                                    borderRadius: "6px",
-                                    cursor: "pointer",
-                                    background: isActive ? "#6d28d9" : "#ecf0f1",
-                                    color: isActive ? "#fff" : "#333",
-                                    fontWeight: 600,
-                                    textAlign: "center",
-                                  }}
-                                >
-                                  {`${r.day}/${month}/${year}`}
-                                </li>
-                              );
-                            })}
-                          </ul>
-                        </details>
-                      );
-                    })}
-                </details>
-              ))}
-          </div>
-        )}
+      {/* Sidebar — shared date tree */}
+      <div style={{ width: 300, flexShrink: 0 }}>
+        <DateTreeSidebar
+          title="🗓️ Saved Reports"
+          items={treeItems}
+          activeKey={getId(selectedReport) != null ? String(getId(selectedReport)) : null}
+          onPick={(it) => { const r = it.data; openRow(r); }}
+          loading={loading}
+          emptyText={"❌ No reports"}
+          maxHeight={560}
+        />
       </div>
 
       {/* Report display */}

@@ -3,6 +3,7 @@ import React, { useEffect, useMemo, useRef, useState, useCallback } from "react"
 import html2canvas from "html2canvas";
 import jsPDF from "jspdf";
 import { canDelete } from "../../../../utils/perms";
+import { DateTreeSidebar } from "../_shared/branchViewKit";
 import { listReportDates, listReports, getReportById, getReportRowByDate, reportDateOf, payloadOf } from "../_shared/reportApi";
 
 const API_BASE =
@@ -76,30 +77,18 @@ export default function FTR2OilCalibrationView() {
     load();
   }, [load]);
 
-  // Group: Year -> Month -> [reports] (تصاعدي)
-  const grouped = useMemo(() => {
-    const acc = {};
-    for (const r of reports) {
-      const dt = safeDate(rowDate(r));
-      if (!dt) continue;
-      const y = String(dt.getFullYear());
-      const m = String(dt.getMonth() + 1).padStart(2, "0");
-      acc[y] ??= {};
-      acc[y][m] ??= [];
-      acc[y][m].push(r);
-    }
-    // داخل كل شهر: تصاعدي
-    Object.values(acc).forEach((months) => {
-      Object.values(months).forEach((arr) =>
-        arr.sort(
-          (a, b) =>
-            (safeDate(rowDate(a))?.getTime() || 0) -
-            (safeDate(rowDate(b))?.getTime() || 0)
-        )
-      );
-    });
-    return acc;
-  }, [reports]);
+  // Items for the shared date tree (newest first is handled by the tree).
+  const treeItems = useMemo(
+    () =>
+      reports
+        .map((r) => {
+          const iso = String(rowDate(r) || "").slice(0, 10);
+          return { key: String(getId(r) || iso), dateISO: iso, label: formatDate(iso), data: r };
+        })
+        .filter((it) => /^d{4}-d{2}-d{2}$/.test(it.dateISO)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [reports]
+  );
 
   // ترتيب قيود التقرير المختار تصاعديًا
   const sortedEntries = useMemo(() => {
@@ -258,123 +247,36 @@ export default function FTR2OilCalibrationView() {
 
   return (
     <div style={{ display: "flex", gap: "1rem" }}>
-      {/* Sidebar */}
-      <div
-        style={{
-          minWidth: "280px",
-          background: "#f9f9f9",
-          padding: "1rem",
-          borderRadius: "10px",
-          boxShadow: "0 3px 10px rgba(0,0,0,0.1)",
-          height: "fit-content",
-        }}
-      >
-        <h4
-          style={{
-            marginBottom: "0.5rem",
-            color: "#16a085",
-            textAlign: "center",
-          }}
-        >
-          📂 Saved Reports
-        </h4>
-
-        <div style={{ display: "flex", justifyContent: "center", marginBottom: 8 }}>
-          <button
-            onClick={load}
-            style={{
-              padding: "6px 10px",
-              borderRadius: 6,
-              background: "#0ea5e9",
-              color: "#fff",
-              fontWeight: 600,
-              border: "none",
-              cursor: "pointer",
-            }}
-            title="Refresh"
-          >
-            🔄 Refresh
-          </button>
-        </div>
-
-        {loading ? (
-          <p>⏳ Loading...</p>
-        ) : Object.keys(grouped).length === 0 ? (
-          <p>❌ No reports</p>
-        ) : (
-          <div>
-            {Object.entries(grouped)
-              .sort(([a], [b]) => Number(b) - Number(a)) // السنوات تنازلي
-              .map(([year, months], yi) => (
-                <details key={year} open={yi === 0}>
-                  <summary style={{ fontWeight: "bold", margin: "8px 0" }}>
-                    📅 Year {year}
-                  </summary>
-
-                  {Object.entries(months)
-                    .sort(([a], [b]) => Number(b) - Number(a)) // الأشهر تنازلي
-                    .map(([month, reportsInMonth]) => (
-                      <div
-                        key={month}
-                        style={{
-                          background: "#ecf0f1",
-                          borderRadius: 8,
-                          padding: "6px 8px",
-                          marginBottom: 6,
-                        }}
-                      >
-                        <div
-                          style={{
-                            fontWeight: 700,
-                            marginBottom: 6,
-                            display: "flex",
-                            justifyContent: "space_between",
-                            alignItems: "center",
-                          }}
-                        >
-                          <span>📂 Month {month}</span>
-                          <span style={{ fontSize: 12, color: "#555" }}>
-                            {reportsInMonth.length} item(s)
-                          </span>
-                        </div>
-
-                        {/* داخل الشهر: الأقدم أولًا */}
-                        {reportsInMonth.map((r) => {
-                          const isActive = getId(selectedReport) === getId(r);
-                          const dt = rowDate(r);
-                          return (
-                            <div
-                              key={getId(r) || dt || Math.random()}
-                              onClick={() => openRow(r)}
-                              style={{
-                                padding: "6px 10px",
-                                marginBottom: 4,
-                                borderRadius: 6,
-                                cursor: "pointer",
-                                background: isActive ? "#16a085" : "#ffffff",
-                                color: isActive ? "#fff" : "#333",
-                                border: "1px solid #e5e7eb",
-                                display: "flex",
-                                justifyContent: "space-between",
-                                fontWeight: 600,
-                              }}
-                              title={`Open report (${formatDate(dt)})`}
-                            >
-                              <span>📝 {formatDate(dt)}</span>
-                              {getId(r) ? (
-                                <span style={{ fontSize: 12, opacity: 0.8 }}>
-                                  ID: {String(getId(r)).slice(0, 6)}…
-                                </span>
-                              ) : null}
-                            </div>
-                          );
-                        })}
-                      </div>
-                    ))}
-                </details>
-              ))}
-          </div>
-        )}
+      {/* Sidebar — shared date tree */}
+      <div style={{ width: 300, flexShrink: 0 }}>
+        <DateTreeSidebar
+          title="📂 Saved Reports"
+          items={treeItems}
+          activeKey={getId(selectedReport) ? String(getId(selectedReport)) : null}
+          onPick={(it) => openRow(it.data)}
+          loading={loading}
+          emptyText="❌ No reports"
+          maxHeight={560}
+          topSlot={
+            <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 8 }}>
+              <button
+                onClick={load}
+                style={{
+                  padding: "6px 10px",
+                  borderRadius: 6,
+                  background: "#0ea5e9",
+                  color: "#fff",
+                  fontWeight: 600,
+                  border: "none",
+                  cursor: "pointer",
+                }}
+                title="Refresh"
+              >
+                🔄 Refresh
+              </button>
+            </div>
+          }
+        />
       </div>
 
       {/* Report Display */}
