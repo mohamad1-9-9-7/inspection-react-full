@@ -17,6 +17,7 @@ import { SectionBody, sectionSearchText } from "./khmBlocks";
 import { applyOverrides, applySectionEdit, makeOv, sectionIsEdited } from "./khmContent";
 import ContentEditor from "./khmContentEditor";
 import { RECORDABLE_BLOCKS } from "./khmInline";
+import RecordPreview from "./khmPreview";
 import { isApproved, loadRegister, mergeRegister, saveRegisterFresh } from "./khmRegister";
 import RegisterEditor from "./khmRegisterEditor";
 import { SECTIONS_ANNEX } from "./khmSectionsAnnex";
@@ -84,6 +85,7 @@ export default function KitchenHaccpManual() {
   const [regState, setRegState] = useState("loading"); // loading | ready | failed
   const [editing, setEditing] = useState(false);
   const [editingSection, setEditingSection] = useState(null);
+  const [preview, setPreview] = useState(null); // { route, title } — linked page in a pop-up
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState(null);
 
@@ -194,7 +196,9 @@ export default function KitchenHaccpManual() {
     [setParams]
   );
 
-  const go = useCallback((route) => navigate(route), [navigate]);
+  // Linked records / modules open in a pop-up over the manual, not a new page.
+  const go = useCallback((route, title) => setPreview({ route, title: tx(title, lang) || route }), [lang]);
+  const closePreview = useCallback(() => setPreview(null), []);
 
   /* ── search ── */
   const searchIndex = useMemo(() => {
@@ -407,6 +411,16 @@ export default function KitchenHaccpManual() {
           saving={saving}
           onCancel={() => setEditingSection(null)}
           onSave={handleContentSave}
+        />
+      ) : null}
+
+      {preview ? (
+        <RecordPreview
+          lang={lang}
+          route={preview.route}
+          title={preview.title}
+          onClose={closePreview}
+          onOpenFull={() => { const r = preview.route; setPreview(null); navigate(r); }}
         />
       ) : null}
 

@@ -203,7 +203,7 @@ function RecordLinks({ keys, ctx }) {
           key={k}
           type="button"
           className="khm-rec fs-xs"
-          onClick={() => ctx.go(r.route)}
+          onClick={() => ctx.go(r.route, r.title)}
           title={r.route}
         >
           📄 {tx(r.title, ctx.lang)}
@@ -799,7 +799,7 @@ function RecordsIndexBlock({ ctx }) {
           <span className="fs-xs">{r.ref || "—"}</span>,
           tx(freq, lang),
           tx(who, lang),
-          ctx.printing ? "" : <button type="button" className="khm-rec fs-xxs" onClick={() => ctx.go(r.route)}>{tx(L("Open", "فتح"), lang)} ↗</button>,
+          ctx.printing ? "" : <button type="button" className="khm-rec fs-xxs" onClick={() => ctx.go(r.route, r.title)}>{tx(L("Open", "فتح"), lang)} ↗</button>,
         ];
       })}
     />

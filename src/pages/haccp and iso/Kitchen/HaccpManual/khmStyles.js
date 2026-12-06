@@ -311,6 +311,12 @@ textarea.khm-input { min-height: 70px; resize: vertical; line-height: 1.6; }
 .khm-match-hint { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; margin-top: 8px; padding: 7px 10px; border-radius: 10px; background: #fefce8; border: 1px solid #fde68a; color: var(--ink-soft); font-weight: 700; }
 .khm-match-hint .txt { color: var(--ink); font-weight: 800; }
 
+/* ── linked page pop-up ── */
+.khm-modal.khm-preview { width: min(1500px, 100%); height: calc(100vh - 32px); grid-template-rows: auto 1fr; }
+.khm-preview-body { position: relative; min-height: 0; background: var(--canvas); }
+.khm-preview-body iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #fff; }
+.khm-preview-loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--ink-muted); font-weight: 800; }
+
 /* ── record in place ── */
 .khm-rec-bar { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 10px; }
 .khm-rec-bar.top { justify-content: flex-start; margin: 0 0 10px; flex-wrap: wrap; }
