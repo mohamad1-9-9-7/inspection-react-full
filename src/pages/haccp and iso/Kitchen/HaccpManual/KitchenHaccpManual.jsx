@@ -222,7 +222,9 @@ export default function KitchenHaccpManual() {
   const ov = useMemo(() => makeOv(reg.content), [reg.content]);
   const ctx = {
     lang, reg, go, open, ov, printing: false, sections: KHM_SECTIONS,
+    mayRecord: editable,
     canRecord: editable && regState === "ready",
+    registerState: regState,
     saveRegisterPart,
     blockOverrides: RECORDABLE_BLOCKS,
   };

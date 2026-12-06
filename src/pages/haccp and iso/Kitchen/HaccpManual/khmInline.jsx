@@ -13,7 +13,12 @@ import { APPROVAL_LABEL, ApprovalBlock, CoverBlock, RegisterBlock, SITE_FIELDS, 
 import { REGISTER_TABLES } from "./khmRegister";
 
 const T = {
-  record: L("Record", "تسجيل"),
+  record: L("Record data", "تسجيل البيانات"),
+  loading: L("Loading the register…", "جارٍ تحميل السجل…"),
+  notLoaded: L(
+    "The register could not be loaded from the server, so recording is disabled. Refresh the page; if it persists, check the connection.",
+    "تعذّر تحميل السجل من الخادم لذلك التسجيل معطّل. حدّث الصفحة؛ وإذا استمر افحص الاتصال."
+  ),
   save: L("Save", "حفظ"),
   saving: L("Saving…", "جارٍ الحفظ…"),
   cancel: L("Cancel", "إلغاء"),
@@ -40,23 +45,38 @@ const clone = (v) => JSON.parse(JSON.stringify(v ?? null));
  *  apply(latest, draft)  → next register built from the LATEST saved one
  *  Editor({draft, set})  → the inputs
  */
-function Recordable({ ctx, view, start, apply, Editor }) {
+function Recordable({ ctx, View, block, start, apply, Editor }) {
   const t = (v) => tx(v, ctx.lang);
   const [draft, setDraft] = useState(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
 
-  if (!ctx.canRecord || ctx.printing || !ctx.saveRegisterPart) return view;
+  // No permission, printing, or no saver → plain view.
+  if (ctx.printing || !ctx.saveRegisterPart || !ctx.mayRecord) return <View block={block} ctx={ctx} />;
+
+  // Permitted but the register isn't loaded: show the button disabled, with the reason.
+  if (!ctx.canRecord) {
+    const why = ctx.registerState === "failed" ? T.notLoaded : T.loading;
+    return (
+      <div>
+        <div className="khm-rec-bar top">
+          <button type="button" className="khm-btn primary fs-sm" disabled title={t(why)}>📝 {t(T.record)}</button>
+          <span className="fs-xs" style={{ color: ctx.registerState === "failed" ? "#be3455" : "#8a99ad", fontWeight: 800 }}>{t(why)}</span>
+        </div>
+        <View block={block} ctx={ctx} />
+      </div>
+    );
+  }
+
+  const begin = () => { setErr(""); setDraft(start(ctx.reg)); };
 
   if (draft == null) {
     return (
       <div>
-        {view}
-        <div className="khm-rec-bar">
-          <button type="button" className="khm-btn soft fs-sm" onClick={() => { setErr(""); setDraft(start(ctx.reg)); }}>
-            📝 {t(T.record)}
-          </button>
+        <div className="khm-rec-bar top">
+          <button type="button" className="khm-btn primary fs-sm" onClick={begin}>📝 {t(T.record)}</button>
         </div>
+        <View block={block} ctx={{ ...ctx, startRecord: begin }} />
       </div>
     );
   }
@@ -115,7 +135,8 @@ function SiteInfoRecord({ block, ctx }) {
   return (
     <Recordable
       ctx={ctx}
-      view={<SiteInfoBlock block={block} ctx={ctx} />}
+      View={SiteInfoBlock}
+      block={block}
       start={(reg) => clone(reg.site || {})}
       apply={(latest, d) => ({ ...latest, site: { ...latest.site, ...d } })}
       Editor={SiteEditor}
@@ -155,7 +176,8 @@ function ApprovalRecord({ block, ctx }) {
   return (
     <Recordable
       ctx={ctx}
-      view={<ApprovalBlock block={block} ctx={ctx} />}
+      View={ApprovalBlock}
+      block={block}
       start={(reg) => clone(reg.approval || {})}
       apply={(latest, d) => ({ ...latest, approval: { ...latest.approval, ...d } })}
       Editor={ApprovalEditor}
@@ -186,7 +208,8 @@ function CoverRecord({ block, ctx }) {
   return (
     <Recordable
       ctx={ctx}
-      view={<CoverBlock block={block} ctx={ctx} />}
+      View={CoverBlock}
+      block={block}
       start={(reg) => ({ docIssue: reg.docIssue, docRevision: reg.docRevision, issueDate: reg.issueDate })}
       apply={(latest, d) => ({ ...latest, ...d })}
       Editor={CoverEditor}
@@ -257,7 +280,8 @@ function RegisterRecord({ block, ctx }) {
   return (
     <Recordable
       ctx={ctx}
-      view={<RegisterBlock block={block} ctx={ctx} />}
+      View={RegisterBlock}
+      block={block}
       start={(reg) => clone(reg[block.key] || [])}
       apply={(latest, d) => ({ ...latest, [block.key]: d })}
       Editor={Editor}

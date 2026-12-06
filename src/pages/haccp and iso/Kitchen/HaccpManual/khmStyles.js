@@ -313,6 +313,9 @@ textarea.khm-input { min-height: 70px; resize: vertical; line-height: 1.6; }
 
 /* ── record in place ── */
 .khm-rec-bar { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+.khm-rec-bar.top { justify-content: flex-start; margin: 0 0 10px; flex-wrap: wrap; }
+.khm-empty-btn { border: 1.5px dashed var(--amber-line); background: var(--amber-soft); color: var(--amber); border-radius: 8px; padding: 3px 10px; cursor: pointer; font-family: inherit; font-weight: 800; font-style: normal; }
+.khm-empty-btn:hover { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-ink); }
 .khm-recording { border: 2px dashed var(--accent); border-radius: 14px; padding: 14px; background: #f8fbff; }
 
 /* ── content editor ── */

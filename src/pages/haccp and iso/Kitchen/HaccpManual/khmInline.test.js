@@ -31,7 +31,9 @@ const ctxFor = (over = {}) => ({
   go() {},
   open() {},
   sections: SECTIONS_GENERAL,
+  mayRecord: true,
   canRecord: true,
+  registerState: "ready",
   blockOverrides: RECORDABLE_BLOCKS,
   ...over,
 });
@@ -88,7 +90,24 @@ test("register table (HACCP team): add a row and save", async () => {
 
 test("without edit permission there is no Record button", () => {
   act(() => root.render(
-    <SectionBody section={sectionWith((b) => b.type === "siteInfo")} ctx={ctxFor({ canRecord: false, saveRegisterPart: jest.fn() })} />
+    <SectionBody section={sectionWith((b) => b.type === "siteInfo")} ctx={ctxFor({ mayRecord: false, canRecord: false, saveRegisterPart: jest.fn() })} />
   ));
   expect(buttons(/Record/)).toHaveLength(0);
+});
+
+test("clicking an empty value («not recorded yet») opens recording directly", async () => {
+  act(() => root.render(<SectionBody section={sectionWith((b) => b.type === "siteInfo")} ctx={ctxFor({ saveRegisterPart: jest.fn() })} />));
+  const empties = host.querySelectorAll(".khm-empty-btn");
+  expect(empties.length).toBeGreaterThan(0);
+  await click(empties[0]);
+  expect(inputFor("Telephone")).toBeTruthy();
+});
+
+test("register not loaded: the button is shown disabled with the reason", () => {
+  act(() => root.render(
+    <SectionBody section={sectionWith((b) => b.type === "siteInfo")} ctx={ctxFor({ canRecord: false, registerState: "failed", saveRegisterPart: jest.fn() })} />
+  ));
+  const btn = buttons(/Record/)[0];
+  expect(btn.disabled).toBe(true);
+  expect(host.textContent).toMatch(/could not be loaded/);
 });

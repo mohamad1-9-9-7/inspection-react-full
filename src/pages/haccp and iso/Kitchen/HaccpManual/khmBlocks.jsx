@@ -74,9 +74,23 @@ const T = {
   approvedOn: L("Approved", "معتمد"),
   toBeNamed: L("To be nominated", "يُحدَّد لاحقاً"),
   notSet: L("Not recorded yet", "لم يُسجَّل بعد"),
+  notSetClick: L("Not recorded yet — click to record", "لم يُسجَّل بعد — اضغط للتسجيل"),
+  add: L("Add", "إضافة"),
 };
 
 /* ───────────────────────── primitives ───────────────────────── */
+
+/** Empty value: a plain marker, or — where it can be recorded — a button that opens recording. */
+function Empty({ ctx, text }) {
+  if (ctx.startRecord) {
+    return (
+      <button type="button" className="khm-empty-btn" onClick={ctx.startRecord}>
+        ＋ {tx(text, ctx.lang)}
+      </button>
+    );
+  }
+  return <span className="empty">{tx(text, ctx.lang)}</span>;
+}
 
 function Table({ head, rows, firstBold = true, className = "" }) {
   return (
@@ -229,13 +243,13 @@ export function RegisterBlock({ block, ctx }) {
                 const blank = c.key === "name" || c.key === "holder" ? T.toBeNamed : null;
                 return (
                   <td key={c.key} className={j === 0 ? "first" : ""}>
-                    {v || (blank ? <span className="empty">{tx(blank, ctx.lang)}</span> : <span className="empty">—</span>)}
+                    {v || (blank ? <Empty ctx={ctx} text={blank} /> : ctx.startRecord ? <Empty ctx={ctx} text={T.add} /> : <span className="empty">—</span>)}
                   </td>
                 );
               })}
             </tr>
           )) : (
-            <tr><td colSpan={def.cols.length} className="center"><span className="empty">{tx(T.notSet, ctx.lang)}</span></td></tr>
+            <tr><td colSpan={def.cols.length} className="center"><Empty ctx={ctx} text={T.notSet} /></td></tr>
           )}
         </tbody>
       </table>
@@ -288,7 +302,7 @@ export function ApprovalBlock({ ctx }) {
         return (
           <div key={k} className="box">
             <span className="fs-xxs">{tx(APPROVAL_LABEL[k], ctx.lang)}</span>
-            <b className="fs-md">{p.name ? dataText(p.name, ctx.lang) : <span className="empty">{tx(T.toBeNamed, ctx.lang)}</span>}</b>
+            <b className="fs-md">{p.name ? dataText(p.name, ctx.lang) : <Empty ctx={ctx} text={T.toBeNamed} />}</b>
             <em className="fs-sm">{dataText(p.role, ctx.lang)}</em>
             <div className={`date fs-xs ${p.date ? "" : "pending"}`}>
               {p.date ? `✔ ${fmtDate(p.date)}` : tx(T.pending, ctx.lang)}
@@ -331,7 +345,7 @@ export function SiteInfoBlock({ ctx }) {
     <Table
       rows={SITE_FIELDS.map(([k, label]) => [
         tx(label, ctx.lang),
-        s[k] ? dataText(s[k], ctx.lang) : <span className="empty">{tx(T.notSet, ctx.lang)}</span>,
+        s[k] ? dataText(s[k], ctx.lang) : <Empty ctx={ctx} text={T.notSetClick} />,
       ])}
     />
   );
