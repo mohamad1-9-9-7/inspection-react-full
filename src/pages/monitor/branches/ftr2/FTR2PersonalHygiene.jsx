@@ -63,6 +63,7 @@ export default function FTR2PersonalHygiene() {
   const [dateTaken, setDateTaken] = useState(false);
   const [saving, setSaving] = useState(false); // POST in flight
   const [dateError, setDateError] = useState("");
+  const [dateRetry, setDateRetry] = useState(0);      // ↻ re-runs the day check
 
   const handleChange = (rowIndex, field, value) => {
     const updated = [...entries];
@@ -105,9 +106,9 @@ export default function FTR2PersonalHygiene() {
         if (!abort) {
           console.error(e);
           setDateError(
-            "⚠️ فشل التحقق من وجود تقرير لهذا اليوم. يمكن المتابعة لكن يُفضّل المراجعة لاحقًا."
+            "⛔ تعذّر التحقق من هذا اليوم على السيرفر — الحفظ مقفول حتى ينجح التحقق. / Could not check this day — saving is locked until the check succeeds."
           );
-          setDateTaken(false);
+          setDateTaken(false); // saving stays locked through dateError
         }
       } finally {
         if (!abort) setDateBusy(false);
@@ -118,7 +119,7 @@ export default function FTR2PersonalHygiene() {
     return () => {
       abort = true;
     };
-  }, [date]);
+  }, [date, dateRetry]);
 
   // ✅ Validation (مثل مشرف)
   const validationErrors = useMemo(() => {
@@ -174,6 +175,9 @@ export default function FTR2PersonalHygiene() {
 
   const handleSave = async () => {
     if (saving) return;
+    // fail closed: a failed or unfinished day check must not let a second report through
+    if (dateBusy) return alert("⏳ Checking whether this day already has a report…");
+    if (dateError) return alert(dateError);
     if (validationErrors.length) {
       alert("⚠️ Please fix:\n\n- " + validationErrors.join("\n- "));
       return;
@@ -318,7 +322,8 @@ export default function FTR2PersonalHygiene() {
               <span style={{ color: "#065f46", fontWeight: 600 }}>✅ التاريخ متاح للحفظ</span>
             )}
             {dateError && (
-              <span style={{ color: "#b45309", fontWeight: 600 }}>{dateError}</span>
+              <span style={{ color: "#b45309", fontWeight: 600 }}>{dateError}{" "}
+                <button type="button" onClick={() => setDateRetry((n) => n + 1)} style={{ marginInlineStart: 8, padding: "2px 10px", borderRadius: 8, border: "1px solid #b45309", background: "#fff7ed", color: "#b45309", fontWeight: 700, cursor: "pointer" }}>↻ Retry</button></span>
             )}
           </>
         )}
@@ -550,7 +555,7 @@ export default function FTR2PersonalHygiene() {
       <div style={{ textAlign: "center", marginTop: "1.5rem" }}>
         <button
           onClick={handleSave}
-          disabled={dateTaken || saving || validationErrors.length > 0}
+          disabled={dateTaken || saving || dateBusy || !!dateError || validationErrors.length > 0}
           style={{
             padding: "10px 18px",
             background:

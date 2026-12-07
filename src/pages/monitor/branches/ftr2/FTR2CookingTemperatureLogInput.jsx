@@ -80,6 +80,7 @@ export default function FTR2CookingTemperatureLogInput() {
   const [dateBusy, setDateBusy] = useState(false);   // جاري التحقق؟
   const [dateTaken, setDateTaken] = useState(false); // هل اليوم محجوز؟
   const [dateError, setDateError] = useState("");    // رسالة خطأ في التحقق
+  const [dateRetry, setDateRetry] = useState(0);      // ↻ re-runs the day check
 
   /* ===== ستايلات ===== */
   const gridStyle = useMemo(() => ({
@@ -186,9 +187,9 @@ export default function FTR2CookingTemperatureLogInput() {
         if (!abort) {
           console.error(e);
           setDateError(
-            "⚠️ فشل التحقق من وجود تقرير لهذا التاريخ. يمكن المتابعة لكن يُفضّل المراجعة لاحقًا."
+            "⛔ تعذّر التحقق من هذا اليوم على السيرفر — الحفظ مقفول حتى ينجح التحقق. / Could not check this day — saving is locked until the check succeeds."
           );
-          setDateTaken(false); // لا نمنع الحفظ إذا فشل التحقق، فقط تحذير
+          setDateTaken(false); // saving stays locked through dateError
         }
       } finally {
         if (!abort) setDateBusy(false);
@@ -197,10 +198,13 @@ export default function FTR2CookingTemperatureLogInput() {
 
     checkDuplicate();
     return () => { abort = true; };
-  }, [reportDate]);
+  }, [reportDate, dateRetry]);
 
   async function handleSave() {
     if (saving) return;
+    // fail closed: a failed or unfinished day check must not let a second report through
+    if (dateBusy) return alert("⏳ Checking whether this day already has a report…");
+    if (dateError) return alert(dateError);
     const entries = rows.filter((r) =>
       Object.values(r).some((v) => String(v || "").trim() !== "")
     );
@@ -326,7 +330,8 @@ export default function FTR2CookingTemperatureLogInput() {
             )}
             {dateError && (
               <span style={{ color: "#b45309", fontWeight: 600 }}>
-                {dateError}
+                {dateError}{" "}
+                <button type="button" onClick={() => setDateRetry((n) => n + 1)} style={{ marginInlineStart: 8, padding: "2px 10px", borderRadius: 8, border: "1px solid #b45309", background: "#fff7ed", color: "#b45309", fontWeight: 700, cursor: "pointer" }}>↻ Retry</button>
               </span>
             )}
           </>
@@ -416,7 +421,7 @@ export default function FTR2CookingTemperatureLogInput() {
       <div style={{ display:"flex", gap:10, justifyContent:"flex-end", marginTop:14 }}>
         <button
           onClick={handleSave}
-          disabled={saving || dateTaken}
+          disabled={saving || dateTaken || dateBusy || !!dateError}
           style={{
             ...btn("#1d4ed8"),
             cursor: (saving || dateTaken) ? "not-allowed" : "pointer",

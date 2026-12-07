@@ -93,6 +93,7 @@ export default function FTR2DailyCleanliness() {
   const [dateTaken, setDateTaken] = useState(false); // هل اليوم محجوز؟
   const [saving, setSaving] = useState(false);       // POST in flight
   const [dateError, setDateError] = useState("");    // رسالة خطأ في التحقق
+  const [dateRetry, setDateRetry] = useState(0);      // ↻ re-runs the day check
 
   /* Fill every still-empty item with C — items already marked (NC too) stay. */
   const markAllC = () =>
@@ -148,9 +149,9 @@ export default function FTR2DailyCleanliness() {
         if (!abort) {
           console.error(e);
           setDateError(
-            "⚠️ فشل التحقق من وجود تقرير لهذا التاريخ. يمكن المتابعة لكن يُفضّل المراجعة لاحقًا."
+            "⛔ تعذّر التحقق من هذا اليوم على السيرفر — الحفظ مقفول حتى ينجح التحقق. / Could not check this day — saving is locked until the check succeeds."
           );
-          setDateTaken(false); // لا نمنع الحفظ إذا فشل التحقق، فقط تحذير
+          setDateTaken(false); // saving stays locked through dateError
         }
       } finally {
         if (!abort) setDateBusy(false);
@@ -161,10 +162,13 @@ export default function FTR2DailyCleanliness() {
     return () => {
       abort = true;
     };
-  }, [date]);
+  }, [date, dateRetry]);
 
   const handleSave = async () => {
     if (saving) return;
+    // fail closed: a failed or unfinished day check must not let a second report through
+    if (dateBusy) return alert("⏳ Checking whether this day already has a report…");
+    if (dateError) return alert(dateError);
     if (!date)
       return alert(
         "⚠️ يرجى اختيار تاريخ التقرير.\n⚠️ Please select report date."
@@ -291,7 +295,8 @@ export default function FTR2DailyCleanliness() {
               )}
               {dateError && (
                 <span style={{ color: "#b45309", fontWeight: 600 }}>
-                  {dateError}
+                  {dateError}{" "}
+                <button type="button" onClick={() => setDateRetry((n) => n + 1)} style={{ marginInlineStart: 8, padding: "2px 10px", borderRadius: 8, border: "1px solid #b45309", background: "#fff7ed", color: "#b45309", fontWeight: 700, cursor: "pointer" }}>↻ Retry</button>
                 </span>
               )}
             </div>
@@ -394,7 +399,7 @@ export default function FTR2DailyCleanliness() {
       <div style={{ textAlign: "center", marginTop: 20 }}>
         <button
           onClick={handleSave}
-          disabled={dateTaken || saving}
+          disabled={dateTaken || saving || dateBusy || !!dateError}
           style={{
             background: "linear-gradient(180deg,#10b981,#059669)",
             color: "#fff",

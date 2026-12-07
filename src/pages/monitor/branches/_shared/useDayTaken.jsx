@@ -43,6 +43,7 @@ const dayHasReport = async (type, d) => !!(await findDayRow(type, d));
 export default function useDayTaken(type, date) {
   const d = String(date || "").slice(0, 10);
   const [state, setState] = useState({ busy: false, taken: false, error: "" });
+  const [attempt, setAttempt] = useState(0); // bumped by retry()
 
   useEffect(() => {
     if (!ISO.test(d)) {
@@ -57,9 +58,10 @@ export default function useDayTaken(type, date) {
         if (!abort) setState({ busy: false, taken: false, error: "Could not check this day on the server — try again." });
       });
     return () => { abort = true; };
-  }, [type, d]);
+  }, [type, d, attempt]);
 
   const markTaken = useCallback(() => setState((s) => ({ ...s, taken: true })), []);
+  const retry = useCallback(() => setAttempt((n) => n + 1), []);
 
   /* Messages a page can add to its validation list: saving stays blocked while
      the check runs, when it failed, and when the day already has a report. */
@@ -73,7 +75,7 @@ export default function useDayTaken(type, date) {
     ? ["This day already has a report — only one report per day. Open it from the reports screen to edit it."]
     : [];
 
-  return { ...state, markTaken, errors };
+  return { ...state, markTaken, retry, errors };
 }
 
 /* Small status line under the date picker. */
@@ -81,7 +83,13 @@ export function DayTakenNote({ day, date }) {
   if (!ISO.test(String(date || "").slice(0, 10))) return null;
   const pill = { display: "inline-block", marginTop: 6, padding: "4px 10px", borderRadius: 999, fontWeight: 700 };
   if (day.busy) return <span style={{ ...pill, background: "#f1f5f9", color: "#475569" }}>⏳ Checking this day…</span>;
-  if (day.error) return <span style={{ ...pill, background: "#fef3c7", color: "#92400e" }}>⚠️ {day.error}</span>;
+  if (day.error)
+    return (
+      <span style={{ ...pill, background: "#fef3c7", color: "#92400e" }}>
+        ⚠️ {day.error}{" "}
+        <button type="button" onClick={day.retry} style={{ marginInlineStart: 6, padding: "1px 8px", borderRadius: 8, border: "1px solid #92400e", background: "#fff", color: "#92400e", fontWeight: 700, cursor: "pointer" }}>↻ Retry</button>
+      </span>
+    );
   if (day.taken)
     return <span style={{ ...pill, background: "#fee2e2", color: "#991b1b" }}>⛔ This day already has a report</span>;
   return <span style={{ ...pill, background: "#dcfce7", color: "#166534" }}>✅ No report yet for this day</span>;
