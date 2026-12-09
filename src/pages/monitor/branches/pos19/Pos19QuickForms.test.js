@@ -19,6 +19,19 @@ test("sanitizer: 200–400 ppm passes, outside fails and needs a corrective acti
   expect(q("sanitizer").problem(bad)).toMatch(/200/);
 });
 
+test("veg: Peratek 60–80, chlorine (Sanitek) 50–100 ppm; desk row shape", () => {
+  const v = QUICK_FORMS.veg;
+  const per = v.compute({ sanitizer: "peratek", peratekConc: "60", chlorineConc: "50", postRinse: "yes" });
+  expect(per).toMatchObject({ sanitizer: "", peratekConc: "60", chlorineConc: "", postRinse: "" });
+  expect(v.problem(per)).toBe("");
+  expect(v.problem(v.compute({ sanitizer: "peratek", peratekConc: "30" }))).toMatch(/LOW/);
+  const cl = v.compute({ sanitizer: "chlorine", chlorineConc: "100", peratekConc: "60", postRinse: "yes" });
+  expect(cl).toMatchObject({ sanitizer: "chlorine", chlorineConc: "100", peratekConc: "" });
+  expect(v.problem(cl)).toBe("");
+  expect(v.problem(v.compute({ sanitizer: "chlorine", chlorineConc: "200" }))).toMatch(/HIGH/);
+  expect(v.problem(v.compute({ sanitizer: "chlorine", chlorineConc: "25" }))).toMatch(/LOW/);
+});
+
 test("oil: strip value gives the band and its action", () => {
   const r = q("oil").compute({ fryer: "F1", ffa: "5.0", time: "02:00 PM" });
   expect(r.status).toBe("bad");
@@ -53,6 +66,7 @@ const DESK = {
   reheating: "ReheatingLogInput.jsx",
   defrosting: "DefrostingRecordInput.jsx",
   blastFreezer: "BlastFreezerInput.jsx",
+  veg: "VegSanitationInput.jsx",
 };
 test.each(Object.entries(DESK))("%s: desk keep-list covers the phone fields", (key, file) => {
   const src = fs.readFileSync(path.join(__dirname, "pos19_inputs", file), "utf8");

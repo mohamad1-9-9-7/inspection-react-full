@@ -16,7 +16,7 @@ test("chlorine rows use their own reading and limits", () => {
   expect(concOf(row)).toBe("100");
   expect(concStatus("chlorine", "100").key).toBe("ok");
   expect(concStatus("chlorine", "25").key).toBe("low");
-  expect(concStatus("chlorine", "250").key).toBe("high");
+  expect(concStatus("chlorine", "200").key).toBe("high");
   expect(concStatus("chlorine", "")).toBeNull();
   expect(concText(row)).toBe("Chlorine 100 · rinsed ✓");
 });

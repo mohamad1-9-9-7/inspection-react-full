@@ -18,11 +18,16 @@
 // ───────────────────────────────────────────────────────────────────────────
 import React, { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ProductCodeInput, LockedName, nowTime12, todayDubai, BRANCH_LABEL } from "./_shared/pos19EntryKit";
+import { ProductCodeInput, LockedName, FoodItemInput, nowTime12, todayDubai, BRANCH_LABEL } from "./_shared/pos19EntryKit";
 import { applyToDay, readDayFresh, newRowId } from "./_shared/pos19Quick";
 import { useChainSuggestions } from "./_shared/cookChain";
 import { OIL_STRIPS, OIL_BANDS } from "./pos19_inputs/OilQualityMonitoringInput";
 import { diffMinutes, evaluateCCP } from "./pos19_inputs/BlastFreezerInput";
+import { PAA_STRIPS } from "./pos19_inputs/VegSanitationInput";
+import { CHLORINE, CHLORINE_STRIPS, CONTACT_TIMES, SANITIZERS, concOf, concStatus, sanitizerOf } from "./pos19_inputs/vegSanitizers";
+
+const isChlorine = (v) => v.sanitizer === "chlorine";
+const isPeratek = (v) => !isChlorine(v);
 
 const norm = (s) => String(s ?? "").trim();
 const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : null; };
@@ -76,6 +81,36 @@ export const QUICK_FORMS = {
     problem: (r) => (r.result === "Fail" ? "reading outside 200–400 ppm" : ""),
     caKey: "correctiveAction",
     summary: (r) => (r.actualConc ? `${r.actualConc} ppm · ${r.result}` : ""),
+  },
+
+  veg: {
+    title: "Fruit & Veg Sanitation (CCP)", icon: "🥬", type: "pos19_veg_sanitation_ccp", tab: "vegSanitation",
+    blank: { branch: "POS 19", formRef: "TELT/CK/QA/SR/1", entries: [] },
+    rowTitle: (r) => r.productDetails || "Batch",
+    start: [
+      { key: "sanitizer", label: "Sanitizer", kind: "choice", keep: true, initial: "chlorine",
+        options: [{ value: "peratek", label: "🧪 Peratek" }, { value: "chlorine", label: `💊 Chlorine (${CHLORINE.product})` }] },
+      { key: "item", kind: "item", label: "Fruit / vegetable", codeKey: "productDetailsCode", nameKey: "productDetails" },
+      { key: "quantitySanitized", label: "Quantity sanitized (kg)", kind: "text" },
+      { key: "contactTime", label: "Contact time", kind: "choice", show: isPeratek, options: CONTACT_TIMES.peratek },
+      { key: "contactTime", label: "Contact time", kind: "choice", show: isChlorine, options: CONTACT_TIMES.chlorine },
+      { key: "peratekConc", label: `PAA strip — ${SANITIZERS.peratek.min}–${SANITIZERS.peratek.max} ppm (read at 10 s)`, kind: "strip", show: isPeratek, strips: PAA_STRIPS },
+      { key: "chlorineConc", label: `Chlorine strip — ${CHLORINE.min}–${CHLORINE.max} ppm`, kind: "strip", show: isChlorine, strips: CHLORINE_STRIPS.map((value) => ({ value })) },
+      { key: "postRinse", label: "Rinsed with potable water after", kind: "choice", show: isChlorine, options: [{ value: "yes", label: "✓ Rinsed after" }] },
+      { key: "time", kind: "now" },
+    ],
+    steps: [],
+    // Desk rows: sanitizer "" = Peratek; only the chosen sanitizer's reading is kept.
+    compute: (r) => (isChlorine(r)
+      ? { ...r, peratekConc: "" }
+      : { ...r, sanitizer: "", chlorineConc: "", postRinse: "" }),
+    problem: (r) => {
+      const st = concStatus(sanitizerOf(r), concOf(r));
+      return st && st.key !== "ok" ? `${SANITIZERS[sanitizerOf(r)].label}: ${concOf(r)} ppm — ${st.label}` : "";
+    },
+    caKey: "remarks",
+    extraSlots: ["sanitizer"],
+    summary: (r) => [r.time, sanitizerOf(r) === "chlorine" ? "Chlorine" : "Peratek", concOf(r) !== "" && `${concOf(r)} ppm`, r.quantitySanitized && `${r.quantitySanitized} kg`].filter(Boolean).join(" · "),
   },
 
   oil: {
@@ -212,19 +247,28 @@ export const QUICK_FORMS = {
 export function quickSlots(key) {
   const f = QUICK_FORMS[key];
   if (!f) return [];
-  const keys = [...f.start, ...f.steps.flatMap((s) => s.fields)].flatMap((x) => (x.kind === "product" ? [x.codeKey, x.nameKey] : [x.key]));
-  return [...new Set([...keys, f.caKey])];
+  const keys = [...f.start, ...f.steps.flatMap((s) => s.fields)].flatMap((x) => (isPair(x) ? [x.codeKey, x.nameKey] : [x.key]));
+  return [...new Set([...keys, f.caKey, ...(f.extraSlots || [])])];
 }
 
 /* ═══════════════════════════════════════════════════════════════ engine */
 
-const stepDone = (row, step) => step.fields.filter((f) => !f.optional && f.kind !== "now" && f.kind !== "today").every((f) => norm(row[f.key]));
+/** product = catalog only (name locked); item = catalog or free text. */
+const isPair = (f) => f.kind === "product" || f.kind === "item";
+/** A field with show(values) is only asked when it returns true. */
+const shown = (f, v) => !f.show || f.show(v || {});
+const optKey = (o) => (typeof o === "object" ? o.value : o);
+const optLabel = (o) => (typeof o === "object" ? o.label : o);
+
+const stepDone = (row, step) => step.fields
+  .filter((f) => !f.optional && f.kind !== "now" && f.kind !== "today" && shown(f, row))
+  .every((f) => norm(isPair(f) ? row[f.nameKey] : row[f.key]));
 const nextStep = (spec, row) => spec.steps.findIndex((s) => !stepDone(row, s));
 
 function valuesFor(fields) {
   const v = {};
   fields.forEach((f) => {
-    if (f.kind === "product") { v[f.codeKey] = ""; v[f.nameKey] = ""; } else v[f.key] = f.initial || "";
+    if (isPair(f)) { v[f.codeKey] = ""; v[f.nameKey] = ""; } else if (!(f.key in v) || f.initial) v[f.key] = f.initial || "";
   });
   return v;
 }
@@ -242,8 +286,8 @@ function finish(spec, row, fields) {
 /** "" when the step can be saved, else what is missing. */
 function missing(fields, v) {
   for (const f of fields) {
-    if (f.optional || f.kind === "now" || f.kind === "today") continue;
-    if (f.kind === "product") { if (!norm(v[f.nameKey])) return "Pick the product (code or name)"; continue; }
+    if (f.optional || f.kind === "now" || f.kind === "today" || !shown(f, v)) continue;
+    if (isPair(f)) { if (!norm(v[f.nameKey])) return f.kind === "item" ? "Type or pick the item" : "Pick the product (code or name)"; continue; }
     if (!norm(v[f.key])) return `${f.label || f.key}: required`;
     if (f.kind === "temp" && num(v[f.key]) == null) return `${f.label}: type a number`;
   }
@@ -402,8 +446,17 @@ export function QuickFormScreen({ formKey }) {
 function Fields({ fields, values, onChange }) {
   return (
     <div style={{ display: "grid", gap: 8 }}>
-      {fields.map((f) => {
-        if (f.kind === "now" || f.kind === "today") return null;
+      {fields.map((f, n) => {
+        if (f.kind === "now" || f.kind === "today" || !shown(f, values)) return null;
+        if (f.kind === "item") {
+          return (
+            <div key={`${f.key}-${n}`}>
+              <Label>{f.label || "Item"}</Label>
+              <FoodItemInput value={values[f.nameKey] || ""} code={values[f.codeKey] || ""} style={INPUT}
+                onChange={(name, code) => onChange({ [f.nameKey]: name, [f.codeKey]: code })} />
+            </div>
+          );
+        }
         if (f.kind === "product") {
           return (
             <div key={f.key}>
@@ -417,18 +470,19 @@ function Fields({ fields, values, onChange }) {
         }
         if (f.kind === "choice") {
           return (
-            <div key={f.key}>
+            <div key={`${f.key}-${n}`}>
               <Label>{f.label}</Label>
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                 {f.options.map((o) => {
-                  const on = values[f.key] === o;
-                  const bad = o === "No";
+                  const val = optKey(o);
+                  const on = values[f.key] === val;
+                  const bad = val === "No";
                   return (
-                    <button key={o} type="button" onClick={() => onChange({ [f.key]: on ? "" : o })} style={{
+                    <button key={val} type="button" onClick={() => onChange({ [f.key]: on && !f.keep ? "" : val })} style={{
                       flex: "1 1 0", minWidth: 70, padding: "10px 8px", borderRadius: 10, fontWeight: 900, cursor: "pointer",
                       border: `1px solid ${on ? (bad ? "#dc2626" : "#16a34a") : "#cbd5e1"}`,
                       background: on ? (bad ? "#dc2626" : "#16a34a") : "#fff", color: on ? "#fff" : "#334155",
-                    }}>{o}</button>
+                    }}>{optLabel(o)}</button>
                   );
                 })}
               </div>
@@ -437,14 +491,14 @@ function Fields({ fields, values, onChange }) {
         }
         if (f.kind === "strip") {
           return (
-            <div key={f.key}>
+            <div key={`${f.key}-${n}`}>
               <Label>{f.label}</Label>
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                {OIL_STRIPS.map((s) => {
+                {(f.strips || OIL_STRIPS).map((s) => {
                   const on = String(values[f.key]) === s.value;
                   return (
-                    <button key={s.value} type="button" onClick={() => onChange({ [f.key]: on ? "" : s.value })} title={OIL_BANDS[s.band].label} style={{
-                      width: 52, height: 46, borderRadius: 10, background: s.color, color: "#fff", fontWeight: 900, cursor: "pointer",
+                    <button key={s.value} type="button" onClick={() => onChange({ [f.key]: on ? "" : s.value })} title={s.band ? OIL_BANDS[s.band].label : `${s.value} ppm`} style={{
+                      width: 52, height: 46, borderRadius: 10, background: s.color || "#e2e8f0", color: s.ink || (s.color ? "#fff" : "#0b1f4d"), fontWeight: 900, cursor: "pointer",
                       border: on ? "3px solid #0b1f4d" : "2px solid transparent", boxShadow: on ? "0 0 0 2px #fff inset" : "none",
                     }}>{s.value}</button>
                   );

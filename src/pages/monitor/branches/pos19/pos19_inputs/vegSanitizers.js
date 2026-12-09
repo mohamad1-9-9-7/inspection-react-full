@@ -2,25 +2,29 @@
 // Fruit & vegetable sanitizers of the Al Warqa kitchen (CCP-1).
 //
 //  • Peratek (peracetic acid) — primary. 60–80 ppm, PAA strip, no rinse.
-//  • Chlorine tablets — approved BACK-UP when Peratek is out of stock.
-//    1 tablet per 20 L of potable water; rinse with potable water BEFORE
-//    and AFTER sanitising; free chlorine checked with a chlorine strip.
+//  • Chlorine tablets — Sanitek chlorinated disinfection tablets (troclosene
+//    sodium, 1.7 g = 1,000 ppm available chlorine per litre), in use when
+//    Peratek is out. Label, salad wash: 1 tablet / 20 L (eaten the same day,
+//    ≈ 50 ppm) or 1 tablet / 10 L (longer shelf life, ≈ 100 ppm), SOAK 10 MIN.
+//    1 tablet / 5 L = 200 ppm is the SURFACE strength, too strong for produce.
+//    Kitchen rule: rinse with potable water BEFORE and AFTER; free chlorine
+//    checked with a chlorine strip. Fresh solution every 24 h or when dirty.
 //
 // Rows saved before the chlorine option have no `sanitizer` → Peratek.
 // The Peratek reading stays in `peratekConc` (old field name, kept so old
 // records and exports read the same); the chlorine reading is `chlorineConc`.
 
-// ⚠️ Chlorine critical limit + contact time: confirm against the tablet label.
 export const CHLORINE = {
-  dose: "1 tablet / 20 L",
+  product: "Sanitek",
+  dose: "1 tablet / 20 L (same-day) or 1 tablet / 10 L (longer shelf life)",
   min: 50,
-  max: 200,
-  contact: "2 min",
+  max: 100,
+  contact: "10 min",
 };
 
 export const SANITIZERS = {
   peratek: { key: "peratek", label: "Peratek", min: 60, max: 80, field: "peratekConc" },
-  chlorine: { key: "chlorine", label: "Chlorine tablets", min: CHLORINE.min, max: CHLORINE.max, field: "chlorineConc" },
+  chlorine: { key: "chlorine", label: "Chlorine tablets (Sanitek)", min: CHLORINE.min, max: CHLORINE.max, field: "chlorineConc" },
 };
 
 export const sanitizerOf = (row) => (row?.sanitizer === "chlorine" ? "chlorine" : "peratek");

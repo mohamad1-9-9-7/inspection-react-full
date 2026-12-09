@@ -86,6 +86,9 @@ function PaaStripPicker({ value, onChange }) {
   );
 }
 
+/** Row keys the phone screen writes (Pos19QuickForms "veg") — kept from the server on a desk save. */
+export const PHONE_SLOTS = ["sanitizer", "productDetails", "productDetailsCode", "quantitySanitized", "contactTime", "peratekConc", "chlorineConc", "postRinse", "time", "remarks"];
+
 const DEFAULT_TYPE     = "pos19_veg_sanitation_ccp";
 const DEFAULT_BRANCH   = "POS 19";
 const DEFAULT_FORM_REF = "TELT/CK/QA/SR/1";
@@ -106,8 +109,8 @@ const METHODOLOGY_NOTE =
   "Pre-Wash (Fruits & Veg wash with fresh water to remove dirt). " +
   "Disinfect (Soak Fruits & Veg in Peratek solution — contact time: hard skin 90 sec, soft skin 60 sec, leafy 3 min). " +
   "Drain the water. No rinsing required. " +
-  `BACK-UP when Peratek is out — Chlorine tablets: ${CHLORINE.dose} of potable water, rinse with potable water BEFORE and AFTER, ` +
-  `free chlorine ${CHLORINE.min}–${CHLORINE.max} ppm (chlorine strip), contact ${CHLORINE.contact}.`;
+  `When Peratek is out — Chlorine tablets (${CHLORINE.product}): ${CHLORINE.dose} of potable water, rinse with potable water BEFORE and AFTER, ` +
+  `free chlorine ${CHLORINE.min}–${CHLORINE.max} ppm (chlorine strip), soak ${CHLORINE.contact}; fresh solution every 24 h.`;
 
 function emptyRow() {
   return {
@@ -266,7 +269,10 @@ export default function VegSanitationInput({
     if (isPos19) {
       setSaving(true);
       try {
-        await savePos19Report({ type: TYPE, day, dateStatus, label: `Al Warqa Kitchen Veg Sanitation ${reportDate}`, payload });
+        await savePos19Report({
+          type: TYPE, day, dateStatus, label: `Al Warqa Kitchen Veg Sanitation ${reportDate}`, payload,
+          merge: { slots: PHONE_SLOTS, onMerged: (p) => setRows((p.entries || []).map((e) => ({ ...emptyRow(), ...e }))) },
+        });
       } finally { setSaving(false); }
       return;
     }
@@ -334,9 +340,9 @@ export default function VegSanitationInput({
           Any deviation requires re-sanitizing and a Corrective Action.
           {isPos19 && (
             <div style={{ marginTop: 6, paddingTop: 6, borderTop: "1px dashed #fcd34d" }}>
-              💊 <strong>Back-up when Peratek is out — Chlorine tablets:</strong> {CHLORINE.dose} of potable water,
-              free chlorine <b>{CHLORINE.min}–{CHLORINE.max} ppm</b> (chlorine strip), contact <b>{CHLORINE.contact}</b>.
-              Rinse with potable water <b>before and after</b>.
+              💊 <strong>When Peratek is out — Chlorine tablets ({CHLORINE.product}):</strong> {CHLORINE.dose} of potable water,
+              free chlorine <b>{CHLORINE.min}–{CHLORINE.max} ppm</b> (chlorine strip), soak <b>{CHLORINE.contact}</b>.
+              Rinse with potable water <b>before and after</b>. Fresh solution every 24 h or when dirty.
             </div>
           )}
         </div>
