@@ -21,6 +21,7 @@ import { ProductCodeInput, LockedName, nowTime12, todayDubai, BRANCH_LABEL } fro
 import { applyToDay, readDayFresh, newRowId } from "./_shared/pos19Quick";
 import { useChainSuggestions, CHAIN_TYPES } from "./_shared/cookChain";
 import { COOK_CATEGORIES } from "./pos19_inputs/CookingTemperatureMonitoringInput";
+import { HH_MAX, filledCount, nextSlot } from "./_shared/hotHoldingSlots";
 import { QuickFormScreen, QUICK_FORMS } from "./Pos19QuickForms";
 
 export const POS19_QUICK_PATH = "/monitor/pos19-quick";
@@ -41,7 +42,6 @@ const KINDS = {
   },
 };
 
-const SLOTS = ["t1", "t2", "t3", "t4"];
 const HOT_MIN = 60;
 const norm = (s) => String(s ?? "").trim();
 const linkOf = (kind, unit) => buildPublicUrl(`${POS19_QUICK_PATH}/${kind}/${encodeURIComponent(unit)}`);
@@ -151,7 +151,7 @@ function HotHoldingUnit({ unit, cfg }) {
       ...p,
       entries: [...(p.entries || []), {
         _rowId: newRowId(), _src: "qr", unit, foodItemCode: code, foodItem: name, targetTemp: "≥ 60°C", correctiveAction: "",
-        ...Object.fromEntries(SLOTS.flatMap((k) => [[`${k}_time`, ""], [`${k}_temp`, ""]])),
+        t1_time: "", t1_temp: "",
       }],
     })).then((ok) => ok && setPick({ code: "", name: "" }));
   };
@@ -167,8 +167,8 @@ function HotHoldingUnit({ unit, cfg }) {
       const i = list.findIndex((r) => r._rowId === id);
       if (i < 0) return p;
       const r = { ...list[i] };
-      const slot = SLOTS.find((k) => !norm(r[`${k}_temp`]));
-      if (!slot) throw new Error("All 4 readings of this product are already filled");
+      const slot = nextSlot(r);
+      if (!slot) throw new Error(`All ${HH_MAX} readings of this product are already filled`);
       r[`${slot}_time`] = nowTime12();
       r[`${slot}_temp`] = t;
       if (low) r.correctiveAction = [norm(r.correctiveAction), norm(notes[id])].filter(Boolean).join(" · ");
@@ -187,14 +187,14 @@ function HotHoldingUnit({ unit, cfg }) {
 
   return (
     <Shell title={`${cfg.icon} ${unit}`} subtitle={`Hot Holding · ${BRANCH_LABEL} · ${date}`} sheet="/monitor/pos19?tab=hotHoldingTemp">
-      <Note>Critical limit: hot-held food ≥ <b>{HOT_MIN}°C</b>. Check every 2 hours — up to 4 readings per product.</Note>
+      <Note>Critical limit: hot-held food ≥ <b>{HOT_MIN}°C</b>. Check every 2 hours — add a reading each time you check.</Note>
       {msg && <Note tone={/❌|⚠️/.test(msg) ? "bad" : "ok"}>{msg}</Note>}
       {day.error && <Note tone="bad">Could not load today's sheet: {day.error}</Note>}
       {day.loading && <Note>Loading…</Note>}
 
       {mine.map((r) => {
-        const filled = SLOTS.filter((k) => norm(r[`${k}_temp`]));
-        const full = filled.length === SLOTS.length;
+        const filled = Array.from({ length: filledCount(r) }, (_, k) => `t${k + 1}`);
+        const full = filled.length >= HH_MAX;
         const typed = parseFloat(temps[r._rowId]);
         const low = Number.isFinite(typed) && typed < HOT_MIN;
         return (
@@ -203,7 +203,8 @@ function HotHoldingUnit({ unit, cfg }) {
               {r.foodItemCode ? <span style={{ color: "#4f46e5" }}>{r.foodItemCode} · </span> : null}{r.foodItem}
             </div>
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap", margin: "8px 0" }}>
-              {SLOTS.map((k) => {
+              {filled.length === 0 && <span style={{ fontSize: 12, color: "#94a3b8", fontWeight: 700 }}>No reading yet</span>}
+              {filled.map((k) => {
                 const v = norm(r[`${k}_temp`]);
                 const bad = v && parseFloat(v) < HOT_MIN;
                 return (
@@ -217,7 +218,7 @@ function HotHoldingUnit({ unit, cfg }) {
               })}
             </div>
             {full ? (
-              <Note>All 4 readings are filled for today.</Note>
+              <Note>All {HH_MAX} readings are filled for today.</Note>
             ) : (
               <>
                 <div style={{ display: "flex", gap: 8 }}>

@@ -8,18 +8,15 @@ import { listReportDates, getReportByDate, invalidateReportDates } from "../_sha
 import SignatureName from "../../../../shared/SignatureName";
 import { canEdit, canDelete } from "../../../../../utils/perms";
 import { colorBtn, useRevealDate } from "../_shared/viewUi";
+import { HH_MAX, sheetSlotCount } from "../_shared/hotHoldingSlots";
 
 
 const TYPE     = "pos19_hot_holding_temperature";
 const BRANCH   = "POS 19";
 const FORM_REF = "FS-HACCP/POS19/HHT/07";
 
-const TIME_SLOTS = [
-  { key:"t1", label:"Reading 1" },
-  { key:"t2", label:"Reading 2" },
-  { key:"t3", label:"Reading 3" },
-  { key:"t4", label:"Reading 4" },
-];
+/* Readings t1…tN: as many columns as the busiest row (old records = 4). */
+const slotsFor = (n) => Array.from({ length: n }, (_, i) => ({ key: `t${i + 1}`, label: `Reading ${i + 1}` }));
 
 const safe = (v) => v ?? "";
 const getId = (r) => r?.id || r?._id || r?.payload?.id || r?.payload?._id;
@@ -29,7 +26,7 @@ const isFilledRow = (r={}) => Object.values(r).some(v=>String(v??"").trim()!==""
 
 function emptyRow(){
   const base={foodItem:"",targetTemp:"≥ 60°C",correctiveAction:"",checkedBy:""};
-  TIME_SLOTS.forEach(s=>{base[`${s.key}_time`]="";base[`${s.key}_temp`]="";});
+  base.t1_time="";base.t1_temp="";
   return base;
 }
 
@@ -44,6 +41,10 @@ export default function HotHoldingTemperatureLogView() {
   const [record,setRecord]                 = useState(null);
   const [editRows,setEditRows]             = useState([]);
   const [editing,setEditing]               = useState(false);
+  // editing shows one empty reading more, so a missed check can be added
+  const TIME_SLOTS = slotsFor(editing
+    ? Math.min(HH_MAX, sheetSlotCount(editRows) + 1)
+    : sheetSlotCount(record?.payload?.entries));
   const [allDates,setAllDates]             = useState([]);
   const [expandedYears,setExpandedYears]   = useState({});
   const [expandedMonths,setExpandedMonths] = useState({});

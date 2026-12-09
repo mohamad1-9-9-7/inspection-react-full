@@ -8,6 +8,7 @@ import {
   usePos19Day, savePos19Report, DayStatus, todayDubai,
   usePos19CheckedBy, SignOffFooter, ProductCodeInput, LockedName, Time12Input,
 } from "../_shared/pos19EntryKit";
+import { HH_MAX, HH_MERGE_SLOTS, filledCount } from "../_shared/hotHoldingSlots";
 
 /* ===== Draft (localStorage) ===== */
 const DRAFT_KEY = "pos19_hot_holding_temp_draft_v1";
@@ -25,13 +26,11 @@ const TYPE     = "pos19_hot_holding_temperature";
 const BRANCH   = "POS 19";
 const FORM_REF = "FS-HACCP/POS19/HHT/07";
 
-// فترات القياس
-const TIME_SLOTS = [
-  { key: "t1", label: "Reading 1" },
-  { key: "t2", label: "Reading 2" },
-  { key: "t3", label: "Reading 3" },
-  { key: "t4", label: "Reading 4" },
-];
+/* Readings: a row starts with ONE time + temperature; "+ Add time" adds the
+   next one (t2, t3 … up to HH_MAX). _shown = how many the row displays —
+   screen only, dropped on save. */
+const shownOf = (r) => Math.max(1, filledCount(r), r._shown || 0);
+const isLow = (v) => String(v ?? "").trim() !== "" && parseFloat(v) < 60;
 
 function emptyRow() {
   const base = {
@@ -41,7 +40,7 @@ function emptyRow() {
     correctiveAction: "",
     checkedBy: "",
   };
-  TIME_SLOTS.forEach(s => { base[`${s.key}_time`] = ""; base[`${s.key}_temp`] = ""; });
+  base.t1_time = ""; base.t1_temp = "";
   return base;
 }
 
@@ -117,6 +116,24 @@ export default function HotHoldingTemperatureLogInput() {
       return next;
     });
   }
+  function addTime(i) {
+    setRows((prev) => prev.map((r, idx) => (idx === i ? { ...r, _shown: Math.min(HH_MAX, shownOf(r) + 1) } : r)));
+  }
+  function removeTime(i, n) {
+    // drop reading n and move the later ones up, so there are no gaps
+    setRows((prev) => prev.map((r, idx) => {
+      if (idx !== i) return r;
+      const next = { ...r };
+      const last = shownOf(r);
+      for (let k = n; k < last; k += 1) {
+        next[`t${k}_time`] = r[`t${k + 1}_time`] || "";
+        next[`t${k}_temp`] = r[`t${k + 1}_temp`] || "";
+      }
+      next[`t${last}_time`] = ""; next[`t${last}_temp`] = "";
+      next._shown = Math.max(1, last - 1);
+      return next;
+    }));
+  }
   function addRow()    { setRows(prev => [...prev, emptyRow()]); }
   function removeRow(i){ setRows(prev => prev.filter((_, idx) => idx !== i)); }
 
@@ -126,10 +143,7 @@ export default function HotHoldingTemperatureLogInput() {
       <col key="food"   style={{ width: 190 }} />,
       <col key="target" style={{ width: 100 }} />,
     ];
-    TIME_SLOTS.forEach((_, i) => {
-      arr.push(<col key={`t${i}time`} style={{ width: 165 }} />);
-      arr.push(<col key={`t${i}temp`} style={{ width: 90 }} />);
-    });
+    arr.push(<col key="readings" style={{ width: 330 }} />);
     arr.push(<col key="ca"  style={{ width: 200 }} />);
     arr.push(<col key="del" style={{ width: 70 }} />);
     return arr;
@@ -152,14 +166,14 @@ export default function HotHoldingTemperatureLogInput() {
         label: `Al Warqa Kitchen Hot Holding ${reportDate}`,
         // readings taken on a phone (QR) since this sheet was opened are kept
         merge: {
-          slots: [...TIME_SLOTS.flatMap((s) => [`${s.key}_time`, `${s.key}_temp`]), "correctiveAction"],
+          slots: HH_MERGE_SLOTS,
           onMerged: (p) => setRows((p.entries || []).map((e) => ({ ...emptyRow(), ...e }))),
         },
         payload: {
           branch: BRANCH, formRef: FORM_REF, classification: "Official",
           section: "Kitchen", reportDate,
           // the viewer reads the checker per row
-          entries: entries.map((r) => ({ ...r, checkedBy: signed.checkedBy })),
+          entries: entries.map(({ _shown, ...r }) => ({ ...r, checkedBy: signed.checkedBy })),
           ...signed, verifiedBy,
         },
       });
@@ -200,22 +214,12 @@ export default function HotHoldingTemperatureLogInput() {
           <colgroup>{colDefs}</colgroup>
           <thead>
             <tr>
-              <th style={thCell} rowSpan={2}>Item Code</th>
-              <th style={thCell} rowSpan={2}>Food Item</th>
-              <th style={thCell} rowSpan={2}>Target{"\n"}Temp</th>
-              {TIME_SLOTS.map(s => (
-                <th key={s.key} style={thCell} colSpan={2}>{s.label}</th>
-              ))}
-              <th style={thCell} rowSpan={2}>Corrective{"\n"}Action</th>
-              <th style={thCell} rowSpan={2}>—</th>
-            </tr>
-            <tr>
-              {TIME_SLOTS.map(s => (
-                <React.Fragment key={s.key}>
-                  <th style={thCell}>Time</th>
-                  <th style={thCell}>Temp (°C)</th>
-                </React.Fragment>
-              ))}
+              <th style={thCell}>Item Code</th>
+              <th style={thCell}>Food Item</th>
+              <th style={thCell}>Target Temp</th>
+              <th style={thCell}>Readings (Time · °C)</th>
+              <th style={thCell}>Corrective Action</th>
+              <th style={thCell}>—</th>
             </tr>
           </thead>
           <tbody>
@@ -224,26 +228,32 @@ export default function HotHoldingTemperatureLogInput() {
                 <td style={tdCell}><ProductCodeInput code={r.foodItemCode || ""} name={r.foodItem} onChange={({ code, name }) => setRows(prev => prev.map((row, idx) => idx === i ? { ...row, foodItem: name, foodItemCode: code } : row))} style={inputStyle} /></td>
                 <td style={tdCell}><LockedName name={r.foodItem} /></td>
                 <td style={tdCell}><input type="text" value={r.targetTemp} onChange={e=>updateRow(i,"targetTemp",e.target.value)} style={inputStyle} /></td>
-                {TIME_SLOTS.map(s => (
-                  <React.Fragment key={s.key}>
-                    <td style={tdCell}><Time12Input value={r[`${s.key}_time`]} onChange={v=>updateRow(i,`${s.key}_time`,v)} /></td>
-                    <td style={{
-                      ...tdCell,
-                      background: r[`${s.key}_temp`] && parseFloat(r[`${s.key}_temp`]) < 60 ? "#fde8e8" : ""
-                    }}>
-                      <input
-                        type="number" step="0.1"
-                        value={r[`${s.key}_temp`]}
-                        onChange={e=>updateRow(i,`${s.key}_temp`,e.target.value)}
-                        style={{
-                          ...inputStyle,
-                          background: r[`${s.key}_temp`] && parseFloat(r[`${s.key}_temp`]) < 60 ? "#fde8e8" : "#fff"
-                        }}
-                        placeholder="°C"
-                      />
-                    </td>
-                  </React.Fragment>
-                ))}
+                <td style={{ ...tdCell, textAlign: "left" }}>
+                  <div style={{ display: "grid", gap: 4 }}>
+                    {Array.from({ length: shownOf(r) }, (_, k) => k + 1).map((n) => (
+                      <div key={n} style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                        <span style={{ minWidth: 18, fontWeight: 800, color: "#64748b" }}>{n}.</span>
+                        <Time12Input value={r[`t${n}_time`] || ""} onChange={(v) => updateRow(i, `t${n}_time`, v)} />
+                        <input
+                          type="number" step="0.1" placeholder="°C"
+                          value={r[`t${n}_temp`] || ""}
+                          onChange={(e) => updateRow(i, `t${n}_temp`, e.target.value)}
+                          style={{ ...inputStyle, width: 70, flex: "0 0 70px", background: isLow(r[`t${n}_temp`]) ? "#fde8e8" : "#fff" }}
+                        />
+                        {shownOf(r) > 1 && (
+                          <button type="button" onClick={() => removeTime(i, n)} title="Remove this reading"
+                            style={{ border: "none", background: "transparent", color: "#dc2626", fontWeight: 900, cursor: "pointer" }}>×</button>
+                        )}
+                      </div>
+                    ))}
+                    {shownOf(r) < HH_MAX && (
+                      <button type="button" onClick={() => addTime(i)}
+                        style={{ justifySelf: "start", border: "1px dashed #93c5fd", background: "#eff6ff", color: "#1d4ed8", borderRadius: 8, padding: "3px 10px", fontWeight: 800, cursor: "pointer", fontSize: 12 }}>
+                        + Add time
+                      </button>
+                    )}
+                  </div>
+                </td>
                 <td style={tdCell}><input type="text" value={r.correctiveAction} onChange={e=>updateRow(i,"correctiveAction",e.target.value)} style={inputStyle} placeholder="Action (if any)" /></td>
                 <td style={tdCell}><button onClick={()=>removeRow(i)} style={btnStyle("#dc2626")}>Del</button></td>
               </tr>

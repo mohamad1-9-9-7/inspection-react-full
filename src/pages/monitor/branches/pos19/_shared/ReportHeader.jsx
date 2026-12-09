@@ -89,6 +89,7 @@ const TITLE_AR = {
 
 const TERM_AR = {
   // short column words + limit-box labels (Dec 2026 sweep)
+  "Readings (Time · °C)": "القراءات (الوقت · °م)",
   "Emp. No": "الرقم الوظيفي",
   "Staff Name 🔒": "اسم الموظف 🔒",
   "C / NC": "مطابق / غير مطابق",
