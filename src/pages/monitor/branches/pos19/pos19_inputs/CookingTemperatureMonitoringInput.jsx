@@ -10,6 +10,7 @@
 // Each row also carries p1_name / p1_time / p1_temp / comment so sheets
 // opened by the older viewer and exports still show the product.
 import React, { useState } from "react";
+import { Link } from "react-router-dom";
 import ReportHeader from "../_shared/AlMawashiHeader";
 import useReportDateStatus from "../_shared/useReportDateStatus";
 import {
@@ -123,6 +124,11 @@ export default function CookingTemperatureMonitoringInput() {
         day,
         dateStatus,
         label: `Al Warqa Kitchen Cooking Record ${reportDate}`,
+        // products cooked and logged on a phone (QR) meanwhile are kept
+        merge: {
+          slots: ["endTime", "coreTemp", "recheckTemp", "correctiveAction"],
+          onMerged: (p) => setRows((p.entries || []).flatMap(splitLegacy)),
+        },
         payload: {
           branch: BRANCH, formRef: FORM_REF, classification: "Official",
           documentTitle: "Cooking Record",
@@ -293,6 +299,7 @@ export default function CookingTemperatureMonitoringInput() {
           {saving ? "Saving…" : day.editing ? "Update Cooking Record" : "Save Cooking Record"}
         </button>
         <DayStatus day={day} />
+        <Link to="/monitor/pos19-quick/cooking" title="Phone entry: scan the sticker on the grill / oven" style={{ background: "#fff", color: "#1d4ed8", border: "1px solid #bfdbfe", borderRadius: 10, padding: "8px 12px", fontWeight: 800, textDecoration: "none" }}>📱 QR stickers</Link>
       </div>
     </div>
   );

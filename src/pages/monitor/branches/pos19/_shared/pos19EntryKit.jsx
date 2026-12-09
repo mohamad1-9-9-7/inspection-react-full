@@ -21,6 +21,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { saveReport as outboxSave, newOutboxId, queuedMessage } from "../../../../../utils/reportOutbox";
 import { getReportByDate, reportId, invalidateReportDates, listReportDates } from "./reportsApi";
+import { readDayFresh, mergeEntries, withRowIds } from "./pos19Quick";
 import { useStaffDirectory } from "../../_shared/staffRegistry";
 import { makeEmployeeFinder } from "../../ftr1/ftr1Signatures";
 import { EmpNoField } from "../../ftr1/CreatorBadge";
@@ -131,10 +132,28 @@ export function usePos19Day(type, reportDate, { onLoad, onBlank } = {}) {
 /**
  * Save the sheet. `day` is the usePos19Day() result; `dateStatus` the
  * useReportDateStatus() result. Returns true when it was saved or queued.
+ *
+ * `merge` = { slots: [...] } for sheets that also take phone (QR) entries:
+ * the server copy is read first and the phone's rows / readings are kept
+ * (see pos19Quick.mergeEntries). A day the phone created meanwhile is
+ * updated instead of being filed twice.
  */
-export async function savePos19Report({ type, payload, day, dateStatus, label }) {
-  const merged = { ...(day?.base?.() || {}), ...payload, savedAt: Date.now() };
-  const id = day?.existingId || null;
+export async function savePos19Report({ type, payload, day, dateStatus, label, merge }) {
+  let merged = { ...(day?.base?.() || {}), ...payload, savedAt: Date.now() };
+  let id = day?.existingId || null;
+  if (merge && navigator.onLine !== false) {
+    try {
+      const fresh = await readDayFresh(type, merged.reportDate);
+      if (fresh) {
+        id = id || reportId(fresh);
+        merged = { ...(fresh.payload || {}), ...merged, entries: mergeEntries(merged.entries, fresh.payload?.entries, merge.slots) };
+      } else {
+        merged.entries = withRowIds(merged.entries || []);
+      }
+    } catch {
+      merged.entries = withRowIds(merged.entries || []);
+    }
+  }
   if (!id && !merged._outboxId) merged._outboxId = `${day?.sheetId || newOutboxId()}:${merged.reportDate || ""}`;
   try {
     const r = await outboxSave({
@@ -150,6 +169,7 @@ export async function savePos19Report({ type, payload, day, dateStatus, label })
     day?.setSaved?.(savedId, merged);
     invalidateReportDates(type);
     dateStatus?.refresh?.();
+    merge?.onMerged?.(merged);
     day?.flash?.(id ? "✅ Updated" : "✅ Saved");
     return true;
   } catch (err) {

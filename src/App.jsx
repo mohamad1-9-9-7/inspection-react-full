@@ -74,6 +74,7 @@ const QCSReport = lazy(() => import("./pages/monitor/branches/QCSReport"));
 /* 📱 QCS cooler quick entry — the page behind the QR sticker on each unit */
 const QcsCoolerQuick = lazy(() => import("./pages/monitor/branches/qcs/QcsCoolerQuick"));
 const BranchTempQuick = lazy(() => import("./pages/monitor/branches/qcs/BranchTempQuick"));
+const Pos19KitchenQuick = lazy(() => import("./pages/monitor/branches/pos19/Pos19KitchenQuick"));
 
 // 🆕 Internal Audit – Reports Viewer
 const InternalAuditReportsView = lazy(() =>
@@ -635,7 +636,7 @@ function ProtectedRoute({ children, allowExpired = false }) {
   }
   if (!isAuthed) {
     // A QR sticker scanned while signed out: come back to it after the sign-in.
-    if (pathname.startsWith("/monitor/qcs/coolers/quick") || pathname.startsWith("/monitor/branch-temp/") || pathname.startsWith("/car/driver/")) {
+    if (pathname.startsWith("/monitor/qcs/coolers/quick") || pathname.startsWith("/monitor/branch-temp/") || pathname.startsWith("/monitor/pos19-quick") || pathname.startsWith("/car/driver/")) {
       try { sessionStorage.setItem("afterLoginPath", pathname); } catch {}
     }
     return <Navigate to="/" replace />;
@@ -1288,6 +1289,19 @@ export default function App() {
           {/* 📱 حرارة الفروع من الجوال (POS 10/11/15/19, FTR 1) — الفرع من الرابط */}
           {["branch-temp/:branch", "branch-temp/:branch/:unit"].map((path) => (
             <Route key={path} path={path} element={<BranchTempRoute />} />
+          ))}
+
+          {/* 📱 مطبخ الورقاء (POS 19) من الجوال — QR على وحدة الحفظ الساخن / الشواية / الفرن */}
+          {["pos19-quick", "pos19-quick/:kind", "pos19-quick/:kind/:unit"].map((path) => (
+            <Route
+              key={path}
+              path={path}
+              element={
+                <SectionRoute section="daily" branch="POS 19">
+                  <BranchSuspense><Pos19KitchenQuick /></BranchSuspense>
+                </SectionRoute>
+              }
+            />
           ))}
 
           {/* 📱 حرارة البرادات من الجوال (QR على كل وحدة) */}
