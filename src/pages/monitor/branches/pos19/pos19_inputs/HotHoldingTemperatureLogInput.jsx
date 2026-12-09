@@ -6,7 +6,7 @@ import ReportHeader from "../_shared/AlMawashiHeader";
 import useReportDateStatus from "../_shared/useReportDateStatus";
 import {
   usePos19Day, savePos19Report, DayStatus, todayDubai,
-  usePos19CheckedBy, SignOffFooter, ProductCodeInput, LockedName, Time12Input,
+  usePos19CheckedBy, SignOffFooter, ProductCodeInput, LockedName, Time12Input, nowTime12,
 } from "../_shared/pos19EntryKit";
 import { HH_MAX, HH_MERGE_SLOTS, filledCount } from "../_shared/hotHoldingSlots";
 
@@ -60,7 +60,9 @@ export default function HotHoldingTemperatureLogInput() {
   });
   const [rows, setRows]             = useState(() => {
     const d = loadDraft();
-    return Array.isArray(d.rows) && d.rows.length ? d.rows : Array.from({ length: 5 }, () => emptyRow());
+    // an old draft may carry several empty rows — keep only rows with something typed
+    const typed = (Array.isArray(d.rows) ? d.rows : []).filter((r) => Object.entries(r || {}).some(([k, v]) => k !== "targetTemp" && k !== "_shown" && String(v ?? "").trim() !== ""));
+    return typed.length ? typed : [emptyRow()];
   });
   const [verifiedBy, setVerifiedBy] = useState(() => loadDraft().verifiedBy || "");
   const [saving, setSaving]         = useState(false);
@@ -72,12 +74,12 @@ export default function HotHoldingTemperatureLogInput() {
   const day = usePos19Day(TYPE, reportDate, {
     onLoad: (p) => {
       const list = Array.isArray(p.entries) ? p.entries.map((e) => ({ ...emptyRow(), ...e })) : [];
-      setRows(list.length ? list : Array.from({ length: 5 }, () => emptyRow()));
+      setRows(list.length ? list : [emptyRow()]);
       setVerifiedBy(p.verifiedBy || "");
       sig.load({ ...p, checkedBy: p.checkedBy || list.find((r) => r.checkedBy)?.checkedBy || "" });
     },
     onBlank: () => {
-      setRows(Array.from({ length: 5 }, () => emptyRow()));
+      setRows([emptyRow()]);
       setVerifiedBy("");
       sig.reset();
     },
@@ -95,18 +97,18 @@ export default function HotHoldingTemperatureLogInput() {
   }, [reportDate, rows, verifiedBy]);
 
   const thCell = {
-    border: "1px solid #1f3b70", padding: "6px 4px",
+    border: "1px solid #1e3a8a", padding: "10px 8px",
     textAlign: "center", whiteSpace: "pre-line",
-    fontWeight: 700, background: "#f5f8ff", color: "#0b1f4d",
+    fontWeight: 800, background: "#1e3a8a", color: "#fff", letterSpacing: ".02em",
   };
   const tdCell = {
-    border: "1px solid #1f3b70", padding: "6px 4px",
-    textAlign: "center", verticalAlign: "middle",
+    border: "1px solid #dbe3f4", padding: "10px 8px",
+    textAlign: "center", verticalAlign: "top",
   };
   const inputStyle = {
-    width: "100%", boxSizing: "border-box",
-    border: "1px solid #c7d2fe", borderRadius: 6,
-    padding: "4px 6px", display: "block", minWidth: 0,
+    width: "100%", boxSizing: "border-box", height: 40,
+    border: "1px solid #c7d2fe", borderRadius: 8,
+    padding: "0 10px", display: "block", minWidth: 0, background: "#fff",
   };
 
   function updateRow(idx, key, val) {
@@ -117,7 +119,11 @@ export default function HotHoldingTemperatureLogInput() {
     });
   }
   function addTime(i) {
-    setRows((prev) => prev.map((r, idx) => (idx === i ? { ...r, _shown: Math.min(HH_MAX, shownOf(r) + 1) } : r)));
+    setRows((prev) => prev.map((r, idx) => {
+      if (idx !== i) return r;
+      const n = Math.min(HH_MAX, shownOf(r) + 1);
+      return { ...r, _shown: n, [`t${n}_time`]: r[`t${n}_time`] || nowTime12() };
+    }));
   }
   function removeTime(i, n) {
     // drop reading n and move the later ones up, so there are no gaps
@@ -135,17 +141,17 @@ export default function HotHoldingTemperatureLogInput() {
     }));
   }
   function addRow()    { setRows(prev => [...prev, emptyRow()]); }
-  function removeRow(i){ setRows(prev => prev.filter((_, idx) => idx !== i)); }
+  function removeRow(i){ setRows(prev => (prev.length === 1 ? [emptyRow()] : prev.filter((_, idx) => idx !== i))); }
 
   const colDefs = useMemo(() => {
     const arr = [
-      <col key="code"   style={{ width: 100 }} />,
-      <col key="food"   style={{ width: 190 }} />,
+      <col key="code"   style={{ width: 140 }} />,
+      <col key="food"   style={{ width: 240 }} />,
       <col key="target" style={{ width: 100 }} />,
     ];
-    arr.push(<col key="readings" style={{ width: 330 }} />);
-    arr.push(<col key="ca"  style={{ width: 200 }} />);
-    arr.push(<col key="del" style={{ width: 70 }} />);
+    arr.push(<col key="readings" style={{ width: 430 }} />);
+    arr.push(<col key="ca"  style={{ width: 230 }} />);
+    arr.push(<col key="del" style={{ width: 64 }} />);
     return arr;
   }, []);
 
@@ -201,16 +207,10 @@ export default function HotHoldingTemperatureLogInput() {
         <div><strong>Critical Limit (CCP):</strong> Hot-held food must be maintained at <b>≥ 60°C continuously</b>. Check temperature at least <b>every 2 hours</b>. Any food held below 60°C for more than <b>2 hours</b> must be either reheated to ≥ 75°C or discarded — never returned to hot holding.</div>
       </div>
 
-      {/* Note strip */}
-      <div style={{ border:"1px solid #1f3b70", borderBottom:"none" }}>
-        <div style={{ ...thCell, background:"#e9f0ff" }}>
-          Critical Limit: Hot held food must be maintained at ≥ 60°C at all times
-        </div>
-      </div>
 
       {/* Table */}
-      <div style={{ overflowX:"auto" }}>
-        <table style={{ width:"100%", borderCollapse:"collapse", tableLayout:"fixed", fontSize:12 }}>
+      <div style={{ overflowX:"auto", borderRadius:12, border:"1px solid #dbe3f4", boxShadow:"0 6px 18px rgba(30,58,138,.08)" }}>
+        <table style={{ width:"100%", minWidth:1200, borderCollapse:"collapse", tableLayout:"fixed", fontSize:13 }}>
           <colgroup>{colDefs}</colgroup>
           <thead>
             <tr>
@@ -224,38 +224,48 @@ export default function HotHoldingTemperatureLogInput() {
           </thead>
           <tbody>
             {rows.map((r, i) => (
-              <tr key={i}>
+              <tr key={i} style={{ background: i % 2 ? "#f8fafc" : "#fff" }}>
                 <td style={tdCell}><ProductCodeInput code={r.foodItemCode || ""} name={r.foodItem} onChange={({ code, name }) => setRows(prev => prev.map((row, idx) => idx === i ? { ...row, foodItem: name, foodItemCode: code } : row))} style={inputStyle} /></td>
-                <td style={tdCell}><LockedName name={r.foodItem} /></td>
+                <td style={tdCell}><LockedName name={r.foodItem} style={{ height: 40, padding: "0 10px", borderRadius: 8 }} /></td>
                 <td style={tdCell}><input type="text" value={r.targetTemp} onChange={e=>updateRow(i,"targetTemp",e.target.value)} style={inputStyle} /></td>
                 <td style={{ ...tdCell, textAlign: "left" }}>
-                  <div style={{ display: "grid", gap: 4 }}>
-                    {Array.from({ length: shownOf(r) }, (_, k) => k + 1).map((n) => (
-                      <div key={n} style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                        <span style={{ minWidth: 18, fontWeight: 800, color: "#64748b" }}>{n}.</span>
-                        <Time12Input value={r[`t${n}_time`] || ""} onChange={(v) => updateRow(i, `t${n}_time`, v)} />
-                        <input
-                          type="number" step="0.1" placeholder="°C"
-                          value={r[`t${n}_temp`] || ""}
-                          onChange={(e) => updateRow(i, `t${n}_temp`, e.target.value)}
-                          style={{ ...inputStyle, width: 70, flex: "0 0 70px", background: isLow(r[`t${n}_temp`]) ? "#fde8e8" : "#fff" }}
-                        />
-                        {shownOf(r) > 1 && (
-                          <button type="button" onClick={() => removeTime(i, n)} title="Remove this reading"
-                            style={{ border: "none", background: "transparent", color: "#dc2626", fontWeight: 900, cursor: "pointer" }}>×</button>
-                        )}
-                      </div>
-                    ))}
+                  <div style={{ display: "grid", gap: 6 }}>
+                    {Array.from({ length: shownOf(r) }, (_, k) => k + 1).map((n) => {
+                      const t = r[`t${n}_temp`];
+                      const filled = String(t ?? "").trim() !== "";
+                      const low = isLow(t);
+                      const tone = !filled ? { bd: "#e2e8f0", bg: "#fff", fg: "#94a3b8" }
+                        : low ? { bd: "#fca5a5", bg: "#fef2f2", fg: "#b91c1c" } : { bd: "#86efac", bg: "#f0fdf4", fg: "#15803d" };
+                      return (
+                        <div key={n} style={{ display: "flex", alignItems: "center", gap: 8, padding: 6, borderRadius: 10, border: `1px solid ${tone.bd}`, background: tone.bg }}>
+                          <span style={{ flex: "0 0 26px", height: 26, borderRadius: 999, display: "grid", placeItems: "center", background: "#1e3a8a", color: "#fff", fontWeight: 900 }}>{n}</span>
+                          <Time12Input size="lg" value={r[`t${n}_time`] || ""} onChange={(v) => updateRow(i, `t${n}_time`, v)} style={{ flex: "1 1 170px" }} />
+                          <input
+                            type="number" step="0.1" placeholder="°C" inputMode="decimal"
+                            value={t || ""}
+                            onChange={(e) => updateRow(i, `t${n}_temp`, e.target.value)}
+                            style={{ ...inputStyle, width: 86, flex: "0 0 86px", textAlign: "center", fontWeight: 900, borderColor: low ? "#ef4444" : "#c7d2fe" }}
+                          />
+                          <span style={{ flex: "0 0 52px", textAlign: "center", fontWeight: 900, color: tone.fg }}>
+                            {!filled ? "—" : low ? "✗ LOW" : "✓ OK"}
+                          </span>
+                          {shownOf(r) > 1 && (
+                            <button type="button" onClick={() => removeTime(i, n)} title="Remove this reading"
+                              style={{ flex: "0 0 30px", height: 30, borderRadius: 8, border: "1px solid #fecaca", background: "#fff", color: "#dc2626", fontWeight: 900, cursor: "pointer" }}>×</button>
+                          )}
+                        </div>
+                      );
+                    })}
                     {shownOf(r) < HH_MAX && (
-                      <button type="button" onClick={() => addTime(i)}
-                        style={{ justifySelf: "start", border: "1px dashed #93c5fd", background: "#eff6ff", color: "#1d4ed8", borderRadius: 8, padding: "3px 10px", fontWeight: 800, cursor: "pointer", fontSize: 12 }}>
-                        + Add time
+                      <button type="button" onClick={() => addTime(i)} title="Adds a reading at the current time"
+                        style={{ justifySelf: "start", border: "1px dashed #60a5fa", background: "#eff6ff", color: "#1d4ed8", borderRadius: 10, padding: "8px 14px", fontWeight: 800, cursor: "pointer" }}>
+                        ＋ Add time
                       </button>
                     )}
                   </div>
                 </td>
-                <td style={tdCell}><input type="text" value={r.correctiveAction} onChange={e=>updateRow(i,"correctiveAction",e.target.value)} style={inputStyle} placeholder="Action (if any)" /></td>
-                <td style={tdCell}><button onClick={()=>removeRow(i)} style={btnStyle("#dc2626")}>Del</button></td>
+                <td style={tdCell}><textarea value={r.correctiveAction} onChange={e=>updateRow(i,"correctiveAction",e.target.value)} style={{ ...inputStyle, height: "auto", minHeight: 40, padding: "9px 10px", resize: "vertical" }} rows={2} placeholder="Action (if any)" /></td>
+                <td style={tdCell}><button type="button" onClick={()=>removeRow(i)} title="Delete this row" style={{ width: 40, height: 40, borderRadius: 10, border: "1px solid #fecaca", background: "#fff", color: "#dc2626", fontWeight: 900, cursor: "pointer" }}>🗑</button></td>
               </tr>
             ))}
           </tbody>

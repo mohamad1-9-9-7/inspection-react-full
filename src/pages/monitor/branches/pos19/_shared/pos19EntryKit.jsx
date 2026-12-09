@@ -546,16 +546,17 @@ const MINUTES = Array.from({ length: 60 }, (_, i) => pad2(i));
  * "02:05 PM"; an old "14:05" from the 24-hour box still opens correctly.
  * The ⏱ button stamps the current Dubai time.
  */
-export function Time12Input({ value = "", onChange, disabled = false, style }) {
+export function Time12Input({ value = "", onChange, disabled = false, style, size }) {
   const p = parseTime12(value);
   const set = (patch) => {
     const cur = p || { h: 12, m: "00", ap: "AM" };
     const n = { ...cur, ...patch };
     onChange(`${pad2(n.h)}:${n.m} ${n.ap}`);
   };
+  const lg = size === "lg";
   const sel = {
-    border: "1px solid #c7d2fe", borderRadius: 6, padding: "4px 2px", background: "#fff",
-    fontSize: 12, minWidth: 0, flex: "1 1 0", color: "#0b1f4d",
+    border: "1px solid #c7d2fe", borderRadius: lg ? 8 : 6, padding: lg ? "0 4px" : "4px 2px", background: "#fff",
+    fontSize: 12, minWidth: 0, flex: "1 1 0", color: "#0b1f4d", ...(lg ? { height: 40, fontWeight: 700 } : {}),
   };
   return (
     <div style={{ display: "flex", gap: 2, alignItems: "center", minWidth: 0, ...style }}>
