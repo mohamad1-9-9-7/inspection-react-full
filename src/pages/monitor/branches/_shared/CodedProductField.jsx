@@ -15,6 +15,8 @@
 // side matches a catalog entry, BOTH sides agree with the catalog.
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { usePopupPlace } from "./floatingPopup";
 import { useProductCatalog, normalizeCode } from "./ProductPicker";
 
 /** Some screens write the code into the name: "[22160] BONES - KG" from the
@@ -114,24 +116,27 @@ function recolorBorder(border, color) {
   return m ? `${m[1]} ${m[2]} ${color}` : `1px solid ${color}`;
 }
 
-/* ===== Shared suggestion popup ===== */
-function Suggest({ open, loading, results, sel, onPick, accent }) {
-  if (!open) return null;
-  return (
+/* ===== Shared suggestion popup =====
+   Drawn in a portal on <body> with position:fixed, placed under (or above,
+   when there is no room) the input. Inside a table wrapper with
+   overflow:auto/hidden an absolute popup was clipped and hid behind the
+   table — this was the case on many input sheets, returns and daily status. */
+function Suggest({ open, loading, results, sel, onPick, accent, anchorRef, popRef }) {
+  const place = usePopupPlace(open, anchorRef);
+  if (!open || !place || typeof document === "undefined") return null;
+  return createPortal(
     <div
+      ref={popRef}
       style={{
-        position: "absolute",
-        top: "calc(100% + 3px)",
-        left: 0,
-        minWidth: "100%",
+        position: "fixed",
+        ...place,
         width: "max-content",
         maxWidth: 380,
         background: "#fff",
         border: "1px solid #e2e8f0",
         borderRadius: 10,
         boxShadow: "0 10px 24px rgba(15,23,42,.14)",
-        zIndex: 90,
-        maxHeight: 240,
+        zIndex: 10050,
         overflowY: "auto",
         textAlign: "left",
       }}
@@ -166,19 +171,21 @@ function Suggest({ open, loading, results, sel, onPick, accent }) {
           </div>
         ))
       )}
-    </div>
+    </div>,
+    document.body,
   );
 }
 
 /* ===== Common behaviour for both boxes ===== */
 function useSuggestBox({ matches, onCommit }) {
   const boxRef = useRef(null);
+  const popRef = useRef(null); // the popup lives in a portal, outside boxRef
   const [open, setOpen] = useState(false);
   const [sel, setSel] = useState(0);
 
   useEffect(() => {
     const onDoc = (e) => {
-      if (boxRef.current && !boxRef.current.contains(e.target)) setOpen(false);
+      if (boxRef.current && !boxRef.current.contains(e.target) && !popRef.current?.contains(e.target)) setOpen(false);
     };
     document.addEventListener("mousedown", onDoc);
     return () => document.removeEventListener("mousedown", onDoc);
@@ -203,7 +210,7 @@ function useSuggestBox({ matches, onCommit }) {
     }
   };
 
-  return { boxRef, open, setOpen, sel, setSel, keyDown };
+  return { boxRef, popRef, open, setOpen, sel, setSel, keyDown };
 }
 
 const MAX_RESULTS = 25;
@@ -276,6 +283,8 @@ export function ItemCodeInput({
         }}
       />
       <Suggest
+        anchorRef={box.boxRef}
+        popRef={box.popRef}
         open={box.open}
         loading={loading}
         results={matches}
@@ -357,6 +366,8 @@ export function ItemNameInput({
         style={{ width: "100%", boxSizing: "border-box", ...style }}
       />
       <Suggest
+        anchorRef={box.boxRef}
+        popRef={box.popRef}
         open={box.open && !readOnly}
         loading={loading}
         results={matches}

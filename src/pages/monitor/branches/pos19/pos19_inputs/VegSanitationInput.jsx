@@ -5,7 +5,7 @@ import ReportHeader from "../_shared/AlMawashiHeader";
 import useReportDateStatus from "../_shared/useReportDateStatus";
 import {
   usePos19Day, savePos19Report, DayStatus, todayDubai, FoodItemInput,
-  usePos19CheckedBy, SignOffFooter, Time12Input, nowTime12,
+  usePos19CheckedBy, SignOffFooter, Time12Input, nowTime12, ProductCodeInput,
 } from "../_shared/pos19EntryKit";
 import {
   CHLORINE, CHLORINE_STRIPS, CONTACT_TIMES, SANITIZERS, concOf, concStatus, sanitizerOf,
@@ -204,6 +204,7 @@ export default function VegSanitationInput({
     ...(showTime ? [
       <col key="time" style={{ width: isPos19 ? 170 : 100 }} />,
     ] : []),
+    ...(isPos19 ? [<col key="code" style={{ width: 120 }} />] : []),
     <col key="prod"  style={{ width: 220 }} />,
     <col key="qty"   style={{ width: 130 }} />,
     <col key="ct"    style={{ width: 110 }} />,
@@ -356,7 +357,8 @@ export default function VegSanitationInput({
             <tr>
               <th style={thCell}>SL NO</th>
               {showTime && <th style={thCell}>Time</th>}
-              <th style={thCell}>RM / Product Details</th>
+              {isPos19 && <th style={thCell}>Item Code</th>}
+              <th style={thCell}>{isPos19 ? "Product" : "RM / Product Details"}</th>
               <th style={thCell}>Quantity Sanitized</th>
               <th style={thCell}>Contact Time</th>
               <th style={thCell}>{isPos19 ? "Sanitizer & Conc. — strip (ppm)" : "Conc. of Peratek (ppm)"}</th>
@@ -374,6 +376,12 @@ export default function VegSanitationInput({
                     {isPos19
                       ? <Time12Input value={r.time} onChange={(v) => updateRow(idx, "time", v)} />
                       : <input type="time" value={r.time} onChange={(e) => updateRow(idx, "time", e.target.value)} style={inputStyle} />}
+                  </td>
+                )}
+                {isPos19 && (
+                  <td style={tdCell}>
+                    <ProductCodeInput code={r.productDetailsCode || ""} name={r.productDetails} style={inputStyle} placeholder="Code"
+                      onChange={({ code, name }) => setRows((prev) => prev.map((row, i) => i === idx ? { ...row, productDetailsCode: code, productDetails: name || (code ? "" : row.productDetails) } : row))} />
                   </td>
                 )}
                 <td style={tdCell}>
@@ -398,7 +406,7 @@ export default function VegSanitationInput({
                     const setReading = (v) => setRows((prev) => prev.map((row, i) => i === idx ? { ...row, [field]: v, ...(v && !row.time ? { time: nowTime12() } : null) } : row));
                     // Switching sanitizer clears the other one's reading and contact time.
                     const setKind = (k) => k !== kind && setRows((prev) => prev.map((row, i) => i === idx
-                      ? { ...row, sanitizer: k === "chlorine" ? "chlorine" : "", peratekConc: "", chlorineConc: "", postRinse: "", contactTime: "" }
+                      ? { ...row, sanitizer: k === "chlorine" ? "chlorine" : "", peratekConc: "", chlorineConc: "", postRinse: "", contactTime: k === "chlorine" ? CONTACT_TIMES.chlorine[0] : "" }
                       : row));
                     return (
                       <>

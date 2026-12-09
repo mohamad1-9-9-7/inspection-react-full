@@ -26,7 +26,7 @@ test("veg: Peratek 60–80, chlorine (Sanitek) 50–100 ppm; desk row shape", ()
   expect(v.problem(per)).toBe("");
   expect(v.problem(v.compute({ sanitizer: "peratek", peratekConc: "30" }))).toMatch(/LOW/);
   const cl = v.compute({ sanitizer: "chlorine", chlorineConc: "100", peratekConc: "60", postRinse: "yes" });
-  expect(cl).toMatchObject({ sanitizer: "chlorine", chlorineConc: "100", peratekConc: "" });
+  expect(cl).toMatchObject({ sanitizer: "chlorine", chlorineConc: "100", peratekConc: "", contactTime: "10 min (chlorine)" });
   expect(v.problem(cl)).toBe("");
   expect(v.problem(v.compute({ sanitizer: "chlorine", chlorineConc: "200" }))).toMatch(/HIGH/);
   expect(v.problem(v.compute({ sanitizer: "chlorine", chlorineConc: "25" }))).toMatch(/LOW/);

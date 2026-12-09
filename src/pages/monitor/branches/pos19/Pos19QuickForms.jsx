@@ -93,16 +93,15 @@ export const QUICK_FORMS = {
       { key: "item", kind: "item", label: "Fruit / vegetable", codeKey: "productDetailsCode", nameKey: "productDetails" },
       { key: "quantitySanitized", label: "Quantity sanitized (kg)", kind: "text" },
       { key: "contactTime", label: "Contact time", kind: "choice", show: isPeratek, options: CONTACT_TIMES.peratek },
-      { key: "contactTime", label: "Contact time", kind: "choice", show: isChlorine, options: CONTACT_TIMES.chlorine },
       { key: "peratekConc", label: `PAA strip — ${SANITIZERS.peratek.min}–${SANITIZERS.peratek.max} ppm (read at 10 s)`, kind: "strip", show: isPeratek, strips: PAA_STRIPS },
-      { key: "chlorineConc", label: `Chlorine strip — ${CHLORINE.min}–${CHLORINE.max} ppm`, kind: "strip", show: isChlorine, strips: CHLORINE_STRIPS.map((value) => ({ value })) },
+      { key: "chlorineConc", label: `Chlorine strip — ${CHLORINE.min}–${CHLORINE.max} ppm · soak ${CHLORINE.contact}`, kind: "strip", show: isChlorine, strips: CHLORINE_STRIPS.map((value) => ({ value })) },
       { key: "postRinse", label: "Rinsed with potable water after", kind: "choice", show: isChlorine, options: [{ value: "yes", label: "✓ Rinsed after" }] },
       { key: "time", kind: "now" },
     ],
     steps: [],
     // Desk rows: sanitizer "" = Peratek; only the chosen sanitizer's reading is kept.
     compute: (r) => (isChlorine(r)
-      ? { ...r, peratekConc: "" }
+      ? { ...r, peratekConc: "", contactTime: CONTACT_TIMES.chlorine[0] }  // one fixed time (label: soak 10 min)
       : { ...r, sanitizer: "", chlorineConc: "", postRinse: "" }),
     problem: (r) => {
       const st = concStatus(sanitizerOf(r), concOf(r));

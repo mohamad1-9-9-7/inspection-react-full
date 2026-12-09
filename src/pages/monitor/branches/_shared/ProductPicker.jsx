@@ -10,6 +10,8 @@
 // the product name always comes from the shared catalog.
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { usePopupPlace } from "./floatingPopup";
 import { cachedProductMedia, fetchProductMedia, MEDIA_EVENT } from "../../../../utils/productMedia";
 
 export const CUSTOM_ITEMS_KEY = "returns_custom_items_v1";
@@ -290,7 +292,7 @@ export default function ProductPicker({
 
   useEffect(() => {
     const onDoc = (e) => {
-      if (boxRef.current && !boxRef.current.contains(e.target)) {
+      if (boxRef.current && !boxRef.current.contains(e.target) && !popRef.current?.contains(e.target)) {
         setOpen(false);
         setEditing(false);
         setQuery("");
@@ -299,6 +301,9 @@ export default function ProductPicker({
     document.addEventListener("mousedown", onDoc);
     return () => document.removeEventListener("mousedown", onDoc);
   }, []);
+
+  const popRef = useRef(null); // the list lives in a portal on <body>
+  const place = usePopupPlace(open && editing, boxRef, 260);
 
   const commit = (it) => {
     if (typeof onPick === "function") {
@@ -368,19 +373,19 @@ export default function ProductPicker({
         style={baseInput}
       />
 
-      {open && editing && (
+      {open && editing && place && createPortal(
         <div
+          ref={popRef}
           style={{
-            position: "absolute",
-            top: "calc(100% + 4px)",
-            left: 0,
-            right: 0,
+            position: "fixed",
+            ...place,
+            width: "max-content",
+            maxWidth: 420,
             background: "#fff",
             border: "1px solid #e2e8f0",
             borderRadius: 10,
             boxShadow: "0 10px 24px rgba(15,23,42,.12)",
-            zIndex: 80,
-            maxHeight: 260,
+            zIndex: 10050,
             overflowY: "auto",
           }}
         >
@@ -409,7 +414,8 @@ export default function ProductPicker({
               </div>
             ))
           )}
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );
