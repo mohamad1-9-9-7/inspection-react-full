@@ -516,7 +516,7 @@ export function Time12Input({ value = "", onChange, disabled = false, style }) {
  * The code is typed (or picked); the name follows from the catalog and is
  * locked. `onChange({ code, name })`.
  */
-export function ProductCodeInput({ code = "", name = "", onChange, style, placeholder = "Code" }) {
+export function ProductCodeInput({ code = "", name = "", onChange, style, placeholder = "Code or name" }) {
   const { byCode } = useCatalogIndex();
   return (
     <ItemCodeInput
@@ -524,6 +524,8 @@ export function ProductCodeInput({ code = "", name = "", onChange, style, placeh
       name={name}
       placeholder={placeholder}
       style={style}
+      matchNames
+      title="Type the item code or part of the product name, then pick from the list"
       // An unknown code clears the name — the name only ever comes from the catalog.
       onChange={({ code: c }) => {
         const hit = byCode.get(normalizeCatalogCode(c));
@@ -534,7 +536,7 @@ export function ProductCodeInput({ code = "", name = "", onChange, style, placeh
 }
 
 /** Read-only name box beside ProductCodeInput. */
-export function LockedName({ name = "", style, placeholder = "← type the code" }) {
+export function LockedName({ name = "", style, placeholder = "← code or name" }) {
   return (
     <input
       type="text"
@@ -542,7 +544,7 @@ export function LockedName({ name = "", style, placeholder = "← type the code"
       tabIndex={-1}
       value={name}
       placeholder={placeholder}
-      title={name ? "Filled from the item code (locked)" : "Type the item code — the name fills itself"}
+      title={name ? "Filled from the item code (locked)" : "Type the item code or product name — pick it from the list"}
       style={{
         width: "100%", boxSizing: "border-box", border: "1px solid #e2e8f0", borderRadius: 6,
         padding: "4px 6px", background: "#f1f5f9", color: "#0b1f4d", fontWeight: 700, cursor: "not-allowed",

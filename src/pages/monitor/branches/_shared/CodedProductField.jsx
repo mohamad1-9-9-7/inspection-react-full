@@ -223,14 +223,18 @@ export function ItemCodeInput({
   disabled = false,
   accent = "#2563eb",
   title,
+  matchNames = false, // also suggest by product name (staff who don't know the code)
 }) {
   const { items, loading, byCode } = useCatalogIndex();
 
   const matches = useMemo(() => {
     const q = normalizeCode(code);
     if (!q) return items.slice(0, MAX_RESULTS);
-    return items.filter((it) => normalizeCode(it.item_code).includes(q)).slice(0, MAX_RESULTS);
-  }, [items, code]);
+    const qn = matchNames ? normalizeName(code) : "";
+    return items
+      .filter((it) => normalizeCode(it.item_code).includes(q) || (qn && normalizeName(it.description).includes(qn)))
+      .slice(0, MAX_RESULTS);
+  }, [items, code, matchNames]);
 
   const commit = (it) => {
     if (typeof onChange === "function") onChange({ code: it.item_code || "", name: it.description || "" });
