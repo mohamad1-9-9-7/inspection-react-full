@@ -24,12 +24,16 @@ import { useChainSuggestions } from "./_shared/cookChain";
 import { OIL_STRIPS, OIL_BANDS } from "./pos19_inputs/OilQualityMonitoringInput";
 import { diffMinutes, evaluateCCP } from "./pos19_inputs/BlastFreezerInput";
 import { PAA_STRIPS } from "./pos19_inputs/VegSanitationInput";
+import { CUSTOMER_TYPES } from "./pos19_inputs/FinishedProductMonitoringInput";
+import { getCurrentUser } from "../../../../utils/perms";
 import { CHLORINE, CHLORINE_STRIPS, CONTACT_TIMES, SANITIZERS, concOf, concStatus, sanitizerOf } from "./pos19_inputs/vegSanitizers";
 
 const isChlorine = (v) => v.sanitizer === "chlorine";
 const isPeratek = (v) => !isChlorine(v);
 
 const norm = (s) => String(s ?? "").trim();
+/** The signed-in account, as shown on rows saved from a phone. */
+const accountName = () => { const u = getCurrentUser() || {}; return norm(u.displayName || u.name || u.fullName || u.username); };
 const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : null; };
 const YES_NO = ["Yes", "No"];
 
@@ -110,6 +114,30 @@ export const QUICK_FORMS = {
     caKey: "remarks",
     extraSlots: ["sanitizer"],
     summary: (r) => [r.time, sanitizerOf(r) === "chlorine" ? "Chlorine" : "Peratek", concOf(r) !== "" && `${concOf(r)} ppm`, r.quantitySanitized && `${r.quantitySanitized} kg`].filter(Boolean).join(" · "),
+  },
+
+  finished: {
+    title: "Finished Product Monitoring", icon: "📦", type: "pos19_finished_product_monitoring", tab: "finishedProduct",
+    blank: { branch: "POS 19", formRef: "TELT/QA/FP/1", entries: [] },
+    // several people fill it at once, each from their own phone — every row
+    // carries who saved it, and all rows land in the day's one checklist
+    stampUser: true,
+    rowTitle: (r) => r.productName || "Product",
+    start: [
+      { key: "product", kind: "product", codeKey: "productCode", nameKey: "productName" },
+      { key: "customerName", label: "Customer", kind: "choice", options: CUSTOMER_TYPES.map((c) => ({ value: c.value, label: c.label })) },
+      { key: "productionDate", label: "Production date", kind: "date", initial: () => todayDubai() },
+      { key: "expDate", label: "Expiry date", kind: "date" },
+      { key: "temp", label: "Temperature °C", kind: "temp" },
+      { key: "quantity", label: "Quantity", kind: "text" },
+      { key: "overallCondition", label: "Overall condition", kind: "choice", options: ["Acceptable", { value: "Not Acceptable", label: "Not Acceptable", bad: true }] },
+    ],
+    steps: [],
+    compute: (r) => ({ ...r, productNameCode: r.productCode }), // older viewers read the code here
+    problem: (r) => (r.overallCondition === "Not Acceptable" ? "condition Not Acceptable" : ""),
+    caKey: "remarks",
+    extraSlots: ["productNameCode", "enteredBy"],
+    summary: (r) => [r.quantity && `Qty ${r.quantity}`, r.temp !== "" && r.temp != null && `${r.temp}°C`, r.overallCondition, r.enteredBy && `by ${r.enteredBy}`].filter(Boolean).join(" · "),
   },
 
   oil: {
@@ -267,7 +295,8 @@ const nextStep = (spec, row) => spec.steps.findIndex((s) => !stepDone(row, s));
 function valuesFor(fields) {
   const v = {};
   fields.forEach((f) => {
-    if (isPair(f)) { v[f.codeKey] = ""; v[f.nameKey] = ""; } else if (!(f.key in v) || f.initial) v[f.key] = f.initial || "";
+    const init = typeof f.initial === "function" ? f.initial() : f.initial;
+    if (isPair(f)) { v[f.codeKey] = ""; v[f.nameKey] = ""; } else if (!(f.key in v) || init) v[f.key] = init || "";
   });
   return v;
 }
@@ -330,7 +359,7 @@ export function QuickFormScreen({ formKey }) {
   const addRow = () => {
     const miss = missing(spec.start, draft);
     if (miss) { setMsg("⚠️ " + miss); return; }
-    const row = finish(spec, { ...draft, _rowId: newRowId(), _src: "qr" }, spec.start);
+    const row = finish(spec, { ...draft, _rowId: newRowId(), _src: "qr", ...(spec.stampUser ? { enteredBy: accountName() } : {}) }, spec.start);
     const prob = spec.problem?.(row);
     if (prob && !norm(draft[spec.caKey])) { setMsg(`⚠️ ${prob} — write the corrective action`); return; }
     save("new", (p) => ({ ...p, entries: [...(p.entries || []), row] })).then((ok) => ok && setDraft(valuesFor(spec.start)));
@@ -475,7 +504,7 @@ function Fields({ fields, values, onChange }) {
                 {f.options.map((o) => {
                   const val = optKey(o);
                   const on = values[f.key] === val;
-                  const bad = val === "No";
+                  const bad = val === "No" || (typeof o === "object" && o.bad);
                   return (
                     <button key={val} type="button" onClick={() => onChange({ [f.key]: on && !f.keep ? "" : val })} style={{
                       flex: "1 1 0", minWidth: 70, padding: "10px 8px", borderRadius: 10, fontWeight: 900, cursor: "pointer",
@@ -503,6 +532,14 @@ function Fields({ fields, values, onChange }) {
                   );
                 })}
               </div>
+            </div>
+          );
+        }
+        if (f.kind === "date") {
+          return (
+            <div key={`${f.key}-${n}`}>
+              <Label>{f.label}</Label>
+              <input type="date" value={values[f.key] || ""} onChange={(e) => onChange({ [f.key]: e.target.value })} style={INPUT} />
             </div>
           );
         }

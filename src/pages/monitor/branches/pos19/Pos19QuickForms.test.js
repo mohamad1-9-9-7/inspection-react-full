@@ -32,6 +32,15 @@ test("veg: Peratek 60–80, chlorine (Sanitek) 50–100 ppm; desk row shape", ()
   expect(v.problem(v.compute({ sanitizer: "chlorine", chlorineConc: "25" }))).toMatch(/LOW/);
 });
 
+test("finished product: Not Acceptable needs a corrective action; code copied for old viewers", () => {
+  const f = QUICK_FORMS.finished;
+  const ok = f.compute({ productCode: "97101", productName: "Fattoush", overallCondition: "Acceptable" });
+  expect(ok.productNameCode).toBe("97101");
+  expect(f.problem(ok)).toBe("");
+  expect(f.problem({ overallCondition: "Not Acceptable" })).toMatch(/Not Acceptable/);
+  expect(f.stampUser).toBe(true);
+});
+
 test("oil: strip value gives the band and its action", () => {
   const r = q("oil").compute({ fryer: "F1", ffa: "5.0", time: "02:00 PM" });
   expect(r.status).toBe("bad");
@@ -67,6 +76,7 @@ const DESK = {
   defrosting: "DefrostingRecordInput.jsx",
   blastFreezer: "BlastFreezerInput.jsx",
   veg: "VegSanitationInput.jsx",
+  finished: "FinishedProductMonitoringInput.jsx",
 };
 test.each(Object.entries(DESK))("%s: desk keep-list covers the phone fields", (key, file) => {
   const src = fs.readFileSync(path.join(__dirname, "pos19_inputs", file), "utf8");
