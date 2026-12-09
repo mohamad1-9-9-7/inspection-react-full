@@ -20,7 +20,7 @@
 // ───────────────────────────────────────────────────────────────────────────
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { saveReport as outboxSave, newOutboxId, queuedMessage } from "../../../../../utils/reportOutbox";
-import { getReportByDate, reportId, invalidateReportDates } from "./reportsApi";
+import { getReportByDate, reportId, invalidateReportDates, listReportDates } from "./reportsApi";
 import { useStaffDirectory } from "../../_shared/staffRegistry";
 import { makeEmployeeFinder } from "../../ftr1/ftr1Signatures";
 import { EmpNoField } from "../../ftr1/CreatorBadge";
@@ -188,6 +188,62 @@ const PILL = {
   ok: { padding: "6px 10px", background: "#e0f2fe", color: "#075985", borderRadius: 8, fontSize: 12, fontWeight: 700 },
   btn: { background: "#fff", color: "#334155", border: "1px solid #e2e8f0", borderRadius: 8, padding: "6px 12px", fontWeight: 700, cursor: "pointer" },
 };
+
+/* ══════════════════════════════════════ Copy rows from the last sheet */
+
+/**
+ * The newest saved sheet of `type` dated BEFORE `reportDate` → its rows with
+ * only the identity fields (`keepKeys`: item name, section …). Results, ticks
+ * and remarks are never copied. Returns { date, rows } or null.
+ */
+export async function loadLastRows(type, reportDate, keepKeys, { rowsOf = (p) => p.entries } = {}) {
+  const dates = await listReportDates(type, { force: true });
+  const prev = dates.find((d) => d < reportDate);
+  if (!prev) return null;
+  const row = await getReportByDate(type, prev);
+  const list = Array.isArray(rowsOf(row?.payload || {})) ? rowsOf(row.payload) : [];
+  const rows = list
+    .map((r) => Object.fromEntries(keepKeys.map((k) => [k, r?.[k] ?? ""])))
+    .filter((r) => keepKeys.some((k) => norm(r[k])));
+  return rows.length ? { date: prev, rows } : null;
+}
+
+/**
+ * "📋 Copy from last sheet" — only on a NEW sheet. `onCopy(rows)` gets rows
+ * holding just `keepKeys`; the page merges them over its empty row shape.
+ */
+export function CopyLastButton({ type, reportDate, keepKeys, onCopy, day, rowsOf, style }) {
+  const [busy, setBusy] = useState(false);
+  if (day?.editing || day?.loading) return null;
+  const run = async () => {
+    setBusy(true);
+    try {
+      const last = await loadLastRows(type, reportDate, keepKeys, { rowsOf });
+      if (!last) { day?.flash?.("ℹ️ No earlier sheet to copy from", 3500); return; }
+      if (!window.confirm(`Copy ${last.rows.length} rows from ${last.date}?\n(names only — results stay empty)`)) return;
+      onCopy(last.rows);
+      day?.flash?.(`📋 Copied ${last.rows.length} rows from ${last.date}`, 4000);
+    } catch {
+      day?.flash?.("⚠️ Could not load the last sheet", 3500);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <button
+      type="button"
+      onClick={run}
+      disabled={busy}
+      title="Fill the rows (names / sections) from the last saved sheet — results stay empty"
+      style={{
+        background: "#fff", color: "#1d4ed8", border: "1px solid #bfdbfe", borderRadius: 10,
+        padding: "10px 14px", fontWeight: 800, cursor: busy ? "wait" : "pointer", ...style,
+      }}
+    >
+      {busy ? "⏳" : "📋"} Copy from last sheet
+    </button>
+  );
+}
 
 /* ══════════════════════════════════════ Checked by (FTR 1 pattern) */
 

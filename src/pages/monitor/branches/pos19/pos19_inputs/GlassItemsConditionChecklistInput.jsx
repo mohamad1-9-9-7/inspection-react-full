@@ -4,7 +4,7 @@ import ReportHeader from "../_shared/AlMawashiHeader";
 import useReportDateStatus from "../_shared/useReportDateStatus";
 import {
   usePos19Day, savePos19Report, DayStatus, todayDubai,
-  usePos19CheckedBy, CheckedByField, TickCell, tickAll, AllTickButton,
+  usePos19CheckedBy, CheckedByField, TickCell, tickAll, AllTickButton, CopyLastButton,
 } from "../_shared/pos19EntryKit";
 
 const TYPE    = "pos19_glass_items_condition";
@@ -31,6 +31,7 @@ function emptyRow() {
 }
 const blankRows = () => Array.from({ length: 5 }, () => emptyRow());
 const hasItem = (r) => !!String(r.glassItem || "").trim();
+const COPY_KEYS = ["glassItem", "section"];
 
 export default function GlassItemsConditionChecklistInput() {
   const [reportDate, setReportDate]       = useState(todayDubai);
@@ -183,6 +184,7 @@ export default function GlassItemsConditionChecklistInput() {
       {/* Toolbar */}
       <div style={{ display:"flex", gap:8, marginBottom:10, flexWrap:"wrap", alignItems:"center" }}>
         <AllTickButton onClick={markAll} />
+        <CopyLastButton type={TYPE} reportDate={reportDate} keepKeys={COPY_KEYS} day={day} onCopy={(list) => setRows(list.map((r) => ({ ...emptyRow(), ...r })))} />
         <button type="button" onClick={addRow} style={btnStyle("#10b981")}>+ Add Row</button>
         <div style={{ flex:1 }} />
         <DayStatus day={day} />

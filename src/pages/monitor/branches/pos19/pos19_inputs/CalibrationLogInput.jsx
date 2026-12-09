@@ -4,7 +4,7 @@ import { newOutboxId, queuedMessage, saveReport } from "../../../../../utils/rep
 import ReportHeader from "../_shared/AlMawashiHeader";
 import { getReportByDate, reportId, invalidateReportDates } from "../_shared/reportsApi";
 import useReportDateStatus from "../_shared/useReportDateStatus";
-import { usePos19CheckedBy, CheckedByField, usePos19EmployeeFinder, EmpNoCell, resolveEmpNames, unknownEmpErrors } from "../_shared/pos19EntryKit";
+import { usePos19CheckedBy, CheckedByField, usePos19EmployeeFinder, EmpNoCell, resolveEmpNames, unknownEmpErrors, CopyLastButton } from "../_shared/pos19EntryKit";
 
 /* This page's id for new records (see the save below). */
 const SHEET_ID = newOutboxId();
@@ -177,6 +177,7 @@ export default function CalibrationLogInput() {
 
       <div style={S.actions}>
         <button onClick={addRow} style={S.btnGhost} type="button">+ Add Row</button>
+        <CopyLastButton type={TYPE} reportDate={reportDate} keepKeys={["thermometerId", "thermometerType", "testMethod", "referenceTemp"]} day={{ editing: !!existingReport?.id, loading: loadingExisting, flash: (m) => { setLoadMsg(m); setTimeout(() => setLoadMsg((x) => (x === m ? "" : x)), 4000); } }} onCopy={(list) => setEntries(list.map((r) => ({ ...EMPTY_ROW(), ...r })))} style={{ padding: "8px 14px" }} />
         {existingReport?.id && (
           <button onClick={() => { if (window.confirm("Reset to a new blank record?")) resetToBlank(); }} style={S.btnGhost} type="button">🆕 New</button>
         )}

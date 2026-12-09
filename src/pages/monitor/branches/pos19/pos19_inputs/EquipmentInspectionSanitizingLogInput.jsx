@@ -5,7 +5,7 @@ import { useKitchenLang } from "../_shared/ReportHeader";
 import useReportDateStatus from "../_shared/useReportDateStatus";
 import {
   usePos19Day, savePos19Report, DayStatus, todayDubai,
-  usePos19CheckedBy, SignOffFooter, TwoChoice, tickAll, AllTickButton, TICK_OK, TICK_BAD,
+  usePos19CheckedBy, SignOffFooter, TwoChoice, tickAll, AllTickButton, TICK_OK, TICK_BAD, CopyLastButton,
 } from "../_shared/pos19EntryKit";
 
 
@@ -220,6 +220,7 @@ export default function EquipmentInspectionSanitizingLogInput() {
       {/* ── Action buttons ── */}
       <div style={{ display:"flex", gap:8, padding:"0 0 10px", alignItems:"center", flexWrap:"wrap" }}>
         <AllTickButton onClick={markAll} label={L("All √", "الكل √")} />
+        <CopyLastButton type={TYPE} reportDate={date} keepKeys={["equipment"]} day={day} onCopy={(list) => setRows(list.map((r) => ({ ...emptyRow(), ...r })))} />
         <div style={{ flex:1 }} />
         <DayStatus day={day} />
         <button onClick={addRow} style={actionBtn("#0ea5e9")}>{L("+ Add Row", "+ إضافة صف")}</button>
