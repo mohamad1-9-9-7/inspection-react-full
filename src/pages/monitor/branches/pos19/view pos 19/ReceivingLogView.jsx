@@ -2,7 +2,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import html2canvas from "html2canvas";
 import jsPDF from "jspdf";
-import unionLogo from "../../../../../assets/unioncoop-logo.png";
+import kitchenLogo from "../../../../../assets/almawashi-logo.jpg";
 import ReportHeader from "../_shared/ReportHeader";
 import API_BASE from "../../../../../config/api";
 import { listReportDates, getReportByDate, invalidateReportDates } from "../_shared/reportsApi";
@@ -354,7 +354,7 @@ export default function ReceivingLogView() {
       const footerFill   = "FCE4D6";
       const borderThin   = { style: "thin", color: { argb: "1F3B70" } };
 
-      const logoData = await loadImageDataURL(unionLogo);
+      const logoData = await loadImageDataURL(kitchenLogo);
       if (logoData) {
         const imgId = wb.addImage({ base64: logoData, extension: "png" });
         ws.addImage(imgId, {
@@ -366,7 +366,7 @@ export default function ReceivingLogView() {
       // Title (row 1)
       ws.mergeCells(1, 1, 1, 16);
       const r1 = ws.getCell(1, 1);
-      r1.value = "Union Coop — Al Warqa Kitchen | Receiving Log (Butchery)";
+      r1.value = "Al Warqa Kitchen | Receiving Log (Butchery)";
       r1.alignment = { horizontal: "center", vertical: "middle" };
       r1.font = { size: 14, bold: true };
       r1.fill = { type: "pattern", pattern: "solid", fgColor: { argb: lightBlue } };
@@ -524,7 +524,7 @@ export default function ReceivingLogView() {
       windowWidth: node.scrollWidth,
       windowHeight: node.scrollHeight,
     });
-    const logo = await loadImageDataURL(unionLogo);
+    const logo = await loadImageDataURL(kitchenLogo);
 
     const pdf = new jsPDF("l", "pt", "a4");
     const pageW = pdf.internal.pageSize.getWidth();
@@ -542,7 +542,7 @@ export default function ReceivingLogView() {
     pdf.setFont("helvetica", "bold");
     pdf.setFontSize(16);
     pdf.text(
-      `Union Coop — Al Warqa Kitchen | Receiving Log (Butchery) (${record?.payload?.reportDate || date})`,
+      `Al Warqa Kitchen | Receiving Log (Butchery) (${record?.payload?.reportDate || date})`,
       pageW / 2, 28,
       { align: "center" }
     );
@@ -576,7 +576,7 @@ export default function ReceivingLogView() {
         pdf.setFont("helvetica", "bold");
         pdf.setFontSize(16);
         pdf.text(
-          `Union Coop — Al Warqa Kitchen | Receiving Log (Butchery) (${record?.payload?.reportDate || date})`,
+          `Al Warqa Kitchen | Receiving Log (Butchery) (${record?.payload?.reportDate || date})`,
           pageW / 2, 28,
           { align: "center" }
         );
@@ -612,7 +612,7 @@ export default function ReceivingLogView() {
     <div style={{ background:"#fff", border:"1px solid #dbe3f4", borderRadius:12, padding:16, color:"#0b1f4d", direction:"ltr" }}>
       {/* Header */}
       <div style={{ display:"flex", alignItems:"center", gap:12, marginBottom:12 }}>
-        <img src={unionLogo} alt="Union Coop" style={{ width:56, height:56, objectFit:"contain" }} />
+        <img src={kitchenLogo} alt="Al Mawashi" style={{ width:56, height:56, objectFit:"contain" }} />
         <div style={{ fontWeight:800, fontSize:18 }}>
           Receiving Log (Butchery) — View (Al Warqa Kitchen)
         </div>

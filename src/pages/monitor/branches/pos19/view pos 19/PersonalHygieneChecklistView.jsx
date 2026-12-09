@@ -1,6 +1,6 @@
 // src/pages/monitor/branches/pos19/view pos 19/PersonalHygieneChecklistView.jsx
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import unionLogo from "../../../../../assets/unioncoop-logo.png";
+import kitchenLogo from "../../../../../assets/almawashi-logo.jpg";
 import html2canvas from "html2canvas";
 import jsPDF from "jspdf";
 import ReportHeader from "../_shared/ReportHeader";
@@ -304,7 +304,7 @@ async function exportXLSX() {
 
     // ====== الصفوف العلوية: الشعار + عنوان + معلومات النموذج ======
     // الشعار يسار الأعلى
-    const logoDataUrl = await loadImageDataURL(unionLogo); // موجودة عندك مسبقًا
+    const logoDataUrl = await loadImageDataURL(kitchenLogo); // موجودة عندك مسبقًا
     let logoId = null;
     if (logoDataUrl) {
       const base64 = logoDataUrl.split(",")[1]; // ExcelJS يحتاج base64 بدون الـ prefix
@@ -317,7 +317,7 @@ async function exportXLSX() {
     const lastCol = tableHeader.length;
     ws.mergeCells(2, 3, 2, lastCol);
     const titleCell = ws.getCell(2, 3);
-    titleCell.value = "Union Coop\nPersonal Hygiene Checklist";
+    titleCell.value = "Al Warqa Kitchen\nPersonal Hygiene Checklist";
     titleCell.alignment = { horizontal: "left", vertical: "middle", wrapText: true };
     titleCell.font = { bold: true, size: 16, color: { argb: BLACK } };
 
@@ -325,7 +325,7 @@ async function exportXLSX() {
     // نعمل جدول صغير في الأعمدة الأخيرة (يناسب اللقطة)
     const infoStartCol = lastCol - 4; // أربع أعمدة تقريبًا للمربع
     const infoRows = [
-      ["Form Ref. No", ":", "UC/HACCP/BR/F06"],
+      ["Form Ref. No", ":", record?.payload?.formRef || "FS-HACCP/POS19/HYG/05"],
       ["Section",      ":", safe(p.section)],
       ["Classification",":", safe(p.classification || "Official")],
     ];
@@ -492,7 +492,7 @@ async function exportXLSX() {
       windowWidth: node.scrollWidth,
       windowHeight: node.scrollHeight,
     });
-    const logoDataUrl = await loadImageDataURL(unionLogo);
+    const logoDataUrl = await loadImageDataURL(kitchenLogo);
 
     const pdf = new jsPDF("l", "pt", "a4");
     const pageW = pdf.internal.pageSize.getWidth();
@@ -511,7 +511,7 @@ async function exportXLSX() {
     pdf.setFont("helvetica", "bold");
     pdf.setFontSize(16);
     pdf.text(
-      `Union Coop — Al Warqa Kitchen | Personal Hygiene Checklist (${record?.payload?.reportDate || date})`,
+      `Al Warqa Kitchen | Personal Hygiene Checklist (${record?.payload?.reportDate || date})`,
       pageW / 2,
       28,
       { align: "center" }
@@ -552,7 +552,7 @@ async function exportXLSX() {
         pdf.setFont("helvetica", "bold");
         pdf.setFontSize(16);
         pdf.text(
-          `Union Coop — Al Warqa Kitchen | Personal Hygiene Checklist (${record?.payload?.reportDate || date})`,
+          `Al Warqa Kitchen | Personal Hygiene Checklist (${record?.payload?.reportDate || date})`,
           pageW / 2,
           28,
           { align: "center" }
@@ -599,7 +599,7 @@ async function exportXLSX() {
     >
       {/* Header */}
       <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 12 }}>
-        <img src={unionLogo} alt="Union Coop" style={{ width: 56, height: 56, objectFit: "contain" }} />
+        <img src={kitchenLogo} alt="Al Mawashi" style={{ width: 56, height: 56, objectFit: "contain" }} />
         <div style={{ fontWeight: 800, fontSize: 18 }}>
           Personal Hygiene Checklist — View (Al Warqa Kitchen)
         </div>
@@ -762,7 +762,7 @@ async function exportXLSX() {
                   { label: "Report Date", value: safe(record.payload?.reportDate) },
                   { label: "Section",     value: safe(record.payload?.section) },
                   { label: "Branch",      value: safe(record.payload?.branch) },
-                  { label: "Form Ref",    value: "UC/HACCP/BR/F06" },
+                  { label: "Form Ref",    value: safe(record.payload?.formRef || "FS-HACCP/POS19/HYG/05") },
                 ]}
               />
 

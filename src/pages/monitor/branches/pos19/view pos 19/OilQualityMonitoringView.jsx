@@ -2,7 +2,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import html2canvas from "html2canvas";
 import jsPDF from "jspdf";
-import unionLogo from "../../../../../assets/unioncoop-logo.png";
+import kitchenLogo from "../../../../../assets/almawashi-logo.jpg";
 import ReportHeader from "../_shared/ReportHeader";
 import API_BASE from "../../../../../config/api";
 import { listReportDates, getReportByDate, invalidateReportDates } from "../_shared/reportsApi";
@@ -285,14 +285,14 @@ export default function OilQualityMonitoringView() {
       ws.mergeCells(1,1,1,10);
       ws.getRow(1).height = 22;
 
-      const logoData = await loadImageDataURL(unionLogo);
+      const logoData = await loadImageDataURL(kitchenLogo);
       if (logoData && wb.addImage) {
         const imgId = wb.addImage({ base64: logoData, extension: "png" });
         ws.addImage(imgId, { tl: { col: 0, row: 0 }, ext: { width: 120, height: 45 } });
       }
 
       ws.mergeCells(2,8,2,10);
-      ws.getCell(2,8).value = `Form Ref: ${p.formRef || "UC/HACCP/BR/F15"}`;
+      ws.getCell(2,8).value = `Form Ref: ${p.formRef || "FS-HACCP/AWK/OIL/04"}`;
       ws.getCell(2,8).alignment = { horizontal: "right" };
       ws.mergeCells(3,8,3,10);
       ws.getCell(3,8).value = `Section: ${p.section || ""}`;
@@ -401,7 +401,7 @@ export default function OilQualityMonitoringView() {
 
     const node = reportRef.current;
     const canvas = await html2canvas(node, { scale: 2, windowWidth: node.scrollWidth, windowHeight: node.scrollHeight });
-    const logo = await loadImageDataURL(unionLogo);
+    const logo = await loadImageDataURL(kitchenLogo);
 
     const pdf = new jsPDF("p", "pt", "a4");
     const pageW = pdf.internal.pageSize.getWidth();
@@ -416,7 +416,7 @@ export default function OilQualityMonitoringView() {
     }
     pdf.setFont("helvetica", "bold");
     pdf.setFontSize(16);
-    pdf.text(`Union Coop — Oil Quality Monitoring (${record?.payload?.reportDate || date})`, pageW/2, 28, { align: "center" });
+    pdf.text(`Al Warqa Kitchen — Oil Quality Monitoring (${record?.payload?.reportDate || date})`, pageW/2, 28, { align: "center" });
 
     const usableW = pageW - margin*2;
     const availableH = pageH - (headerH + 10) - margin;
@@ -445,7 +445,7 @@ export default function OilQualityMonitoringView() {
         if (logo) pdf.addImage(logo, "PNG", margin, 10, 110, 110 * 0.5 * 0.9);
         pdf.setFont("helvetica", "bold");
         pdf.setFontSize(16);
-        pdf.text(`Union Coop — Oil Quality Monitoring (${record?.payload?.reportDate || date})`, pageW/2, 28, { align: "center" });
+        pdf.text(`Al Warqa Kitchen — Oil Quality Monitoring (${record?.payload?.reportDate || date})`, pageW/2, 28, { align: "center" });
       }
     }
 
@@ -500,14 +500,14 @@ export default function OilQualityMonitoringView() {
         color:"#fff", boxShadow:"0 6px 20px rgba(30,58,95,0.28)",
       }}>
         <div style={{ width:56, height:56, borderRadius:12, background:"#fff", display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0, boxShadow:"0 2px 6px rgba(0,0,0,0.15)" }}>
-          <img src={unionLogo} alt="Union Coop" style={{ width:46, height:46, objectFit:"contain" }} />
+          <img src={kitchenLogo} alt="Al Mawashi" style={{ width:46, height:46, objectFit:"contain" }} />
         </div>
         <div style={{ minWidth:0 }}>
           <div style={{ fontWeight:900, fontSize:19, letterSpacing:".01em" }}>Oil Quality Monitoring</div>
           <div style={{ fontSize:12.5, color:"#cbd8ea", marginTop:3, display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
             <span>🍳 Al Warqa Kitchen</span>
             <span style={{ opacity:0.5 }}>|</span>
-            <span style={{ background:"rgba(255,255,255,0.14)", borderRadius:20, padding:"2px 9px", fontWeight:700 }}>Form Ref: {safe(record?.payload?.formRef || "UC/HACCP/BR/F15")}</span>
+            <span style={{ background:"rgba(255,255,255,0.14)", borderRadius:20, padding:"2px 9px", fontWeight:700 }}>Form Ref: {safe(record?.payload?.formRef || "FS-HACCP/AWK/OIL/04")}</span>
           </div>
         </div>
         <div style={{ marginInlineStart:"auto", textAlign:"right", direction:"rtl" }}>
@@ -661,7 +661,7 @@ export default function OilQualityMonitoringView() {
                   fields={[
                     { label: "Report Date",    value: safe(record.payload?.reportDate) },
                     { label: "Branch",         value: safe(record.payload?.branch) },
-                    { label: "Form Ref",       value: safe(record.payload?.formRef || "UC/HACCP/BR/F15") },
+                    { label: "Form Ref",       value: safe(record.payload?.formRef || "FS-HACCP/AWK/OIL/04") },
                     { label: "Classification", value: safe(record.payload?.classification || "Official") },
                     { label: "Section",        value: safe(record.payload?.section || "") },
                   ]}

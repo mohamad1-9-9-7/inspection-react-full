@@ -1,6 +1,6 @@
 // src/pages/monitor/branches/pos19/pos19_views/CleaningProgrammeScheduleView.jsx
 import React, { useEffect, useMemo, useState } from "react";
-import unionLogo from "../../../../../assets/unioncoop-logo.png";
+import kitchenLogo from "../../../../../assets/almawashi-logo.jpg";
 import ReportHeader from "../_shared/ReportHeader";
 import API_BASE from "../../../../../config/api";
 import { canDelete } from "../../../../../utils/perms";
@@ -294,7 +294,7 @@ export default function CleaningProgrammeScheduleView() {
 
       // العنوان الرئيسي
       ws.mergeCells("A1:L1");
-      ws.getCell("A1").value = "UNION COOP";
+      ws.getCell("A1").value = "AL WARQA KITCHEN";
       ws.getCell("A1").font = { bold: true, size: 14 };
       ws.getCell("A1").alignment = { horizontal: "center", vertical: "middle" };
       ws.getRow(1).height = 22;
@@ -307,7 +307,7 @@ export default function CleaningProgrammeScheduleView() {
 
       // مربع اللوغو يسارًا A3:D9
       ws.mergeCells("A3:D9");
-      const dataUrl = await loadImageDataURL(unionLogo);
+      const dataUrl = await loadImageDataURL(kitchenLogo);
       if (dataUrl) {
         const base64 = dataUrl.split(",")[1];
         const imgId = wb.addImage({ base64, extension: "png" });
@@ -346,7 +346,7 @@ export default function CleaningProgrammeScheduleView() {
         }
         ws.getRow(r).height = 18;
       };
-      right(3, "Union Coop Form Ref. No:", payload.formRef || "UC/HACCP/BR/F13A-1");
+      right(3, "Form Ref. No:", payload.formRef || "FS-HACCP/POS19/CPS/15");
       right(
         4,
         "Cleaning Program Schedule (Butchery) — Classification :",
@@ -633,7 +633,7 @@ export default function CleaningProgrammeScheduleView() {
             title="CLEANING PROGRAMME SCHEDULE"
             subtitle="Cleaning Program Schedule (Butchery)"
             fields={[
-              { label: "Form Ref",       value: payload.formRef || "UC/HACCP/BR/F13A-1" },
+              { label: "Form Ref",       value: payload.formRef || "FS-HACCP/POS19/CPS/15" },
               { label: "Branch",         value: payload.branch || BRANCH },
               { label: "Classification", value: payload.classification || "Official" },
               { label: "Month",          value: normalizeMonth(payload.month) || "-" },

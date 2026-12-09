@@ -2,7 +2,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import html2canvas from "html2canvas";
 import jsPDF from "jspdf";
-import unionLogo from "../../../../../assets/unioncoop-logo.png";
+import kitchenLogo from "../../../../../assets/almawashi-logo.jpg";
 import ReportHeader from "../_shared/ReportHeader";
 import API_BASE from "../../../../../config/api";
 import { listReportDates, getReportByDate, invalidateReportDates } from "../_shared/reportsApi";
@@ -349,7 +349,7 @@ export default function GlassItemsConditionChecklistView() {
       // الصف 1: عنوان
       ws.mergeCells(1,1,1,COL_HEADERS.length);
       const r1 = ws.getCell(1,1);
-      r1.value = "Union Coop — Al Warqa Kitchen | Glass Items Condition Monitoring Checklist (Weekly)";
+      r1.value = "Al Warqa Kitchen | Glass Items Condition Monitoring Checklist (Weekly)";
       r1.alignment = { horizontal: "center", vertical: "middle" };
       r1.font = { size: 14, bold: true };
       r1.fill = { type: "pattern", pattern: "solid", fgColor: { argb: lightBlue } };
@@ -357,7 +357,7 @@ export default function GlassItemsConditionChecklistView() {
 
       // الشعار (A2:E5) — غير مانع للتصدير لو فشل
       try {
-        const dataUrl = await loadImageDataURL(unionLogo);
+        const dataUrl = await loadImageDataURL(kitchenLogo);
         if (dataUrl) {
           const base64 = dataUrl.split(",")[1];
           const imgId = wb.addImage({ base64, extension: "png" });
@@ -375,7 +375,7 @@ export default function GlassItemsConditionChecklistView() {
       // الميتا (يمين): الصفوف 2..6
       const meta = [
         ["Classification:", p.classification || "Official"],
-        ["Form Ref:",      p.formRef       || "UC/HACCP/BR/F29"],
+        ["Form Ref:",      p.formRef       || "FS-HACCP/POS19/GLS/03"],
         ["Branch:",        p.branch        || "POS 19"],
         ["Section:",       p.section       || ""],
         ["Date:",          p.reportDate    || ""],
@@ -505,7 +505,7 @@ export default function GlassItemsConditionChecklistView() {
       windowWidth: node.scrollWidth,
       windowHeight: node.scrollHeight,
     });
-    const logo = await loadImageDataURL(unionLogo);
+    const logo = await loadImageDataURL(kitchenLogo);
 
     const pdf = new jsPDF("l", "pt", "a4");
     const pageW = pdf.internal.pageSize.getWidth();
@@ -524,7 +524,7 @@ export default function GlassItemsConditionChecklistView() {
     pdf.setFont("helvetica", "bold");
     pdf.setFontSize(16);
     pdf.text(
-      `Union Coop — Al Warqa Kitchen | Glass Items Condition Monitoring Checklist (Weekly) (${record?.payload?.reportDate || date})`,
+      `Al Warqa Kitchen | Glass Items Condition Monitoring Checklist (Weekly) (${record?.payload?.reportDate || date})`,
       pageW / 2,
       28,
       { align: "center" }
@@ -563,7 +563,7 @@ export default function GlassItemsConditionChecklistView() {
         pdf.setFont("helvetica", "bold");
         pdf.setFontSize(16);
         pdf.text(
-          `Union Coop — Al Warqa Kitchen | Glass Items Condition Monitoring Checklist (Weekly) (${record?.payload?.reportDate || date})`,
+          `Al Warqa Kitchen | Glass Items Condition Monitoring Checklist (Weekly) (${record?.payload?.reportDate || date})`,
           pageW / 2,
           28,
           { align: "center" }
@@ -599,7 +599,7 @@ export default function GlassItemsConditionChecklistView() {
     <div style={{ background:"#fff", border:"1px solid #dbe3f4", borderRadius:12, padding:16, color:"#0b1f4d", direction:"ltr" }}>
       {/* Header */}
       <div style={{ display:"flex", alignItems:"center", gap:12, marginBottom:12 }}>
-        <img src={unionLogo} alt="Union Coop" style={{ width:56, height:56, objectFit:"contain" }} />
+        <img src={kitchenLogo} alt="Al Mawashi" style={{ width:56, height:56, objectFit:"contain" }} />
         <div style={{ fontWeight:800, fontSize:18 }}>
           Glass Items Condition Monitoring Checklist (Weekly) — View (Al Warqa Kitchen)
         </div>
@@ -738,7 +738,7 @@ export default function GlassItemsConditionChecklistView() {
                 fields={[
                   { label: "Report Date",    value: safe(record.payload?.reportDate) },
                   { label: "Branch",         value: safe(record.payload?.branch) },
-                  { label: "Form Ref",       value: safe(record.payload?.formRef || "UC/HACCP/BR/F29") },
+                  { label: "Form Ref",       value: safe(record.payload?.formRef || "FS-HACCP/POS19/GLS/03") },
                   { label: "Classification", value: safe(record.payload?.classification || "Official") },
                   { label: "Section",        value: safe(record.payload?.section) },
                 ]}
