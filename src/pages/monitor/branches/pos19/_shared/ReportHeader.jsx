@@ -88,6 +88,26 @@ const TITLE_AR = {
 };
 
 const TERM_AR = {
+  // short column words + limit-box labels (Dec 2026 sweep)
+  "Emp. No": "الرقم الوظيفي",
+  "Staff Name 🔒": "اسم الموظف 🔒",
+  "C / NC": "مطابق / غير مطابق",
+  "Notes:": "ملاحظات:",
+  "NOTE:": "ملاحظة:",
+  "Sanitizer & Conc. — strip (ppm)": "المعقّم والتركيز — شريط (ppm)",
+  "Critical Limit (CCP):": "الحد الحرج (CCP):",
+  "Critical Limits (CCP):": "الحدود الحرجة (CCP):",
+  "CCP — Critical Limit:": "CCP — الحد الحرج:",
+  "CCP — Critical Limits (HACCP):": "CCP — الحدود الحرجة (HACCP):",
+  "Acceptance Limit:": "حد القبول:",
+  "Important (PRP):": "مهم (PRP):",
+  "Acceptable Limits (HACCP — Dry Storage):": "الحدود المقبولة (HACCP — المخزن الجاف):",
+  "Critical Requirement (PRP/CCP):": "متطلب حرج (PRP/CCP):",
+  "Critical (Foreign-Object Hazard):": "حرج (خطر الأجسام الغريبة):",
+  "Critical (Physical & Biological Hazard):": "حرج (خطر فيزيائي وبيولوجي):",
+  "Sanitizing Methodology:": "طريقة التعقيم:",
+  "Test strip — %FFA in mg KOH/g.": "شريط الفحص — %FFA بوحدة mg KOH/g.",
+  "Tap a cell: (√) Satisfactory → (✗) Needs Improvement → empty": "اضغط على الخانة: (√) مرضٍ ← (✗) يحتاج تحسين ← فارغ",
   "Item Code": "كود الصنف",
   "Customer": "الزبون",
   "Verified by:": "تم التحقق بواسطة:",
