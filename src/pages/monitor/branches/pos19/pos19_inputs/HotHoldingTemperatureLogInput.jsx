@@ -1,5 +1,6 @@
 // src/pages/monitor/branches/pos19/pos19_inputs/HotHoldingTemperatureLogInput.jsx
 import React, { useEffect, useMemo, useState } from "react";
+import { useChainSuggestions, CookChainPanel, fillFirstEmpty, takenKeys } from "../_shared/cookChain";
 import ReportHeader from "../_shared/AlMawashiHeader";
 import useReportDateStatus from "../_shared/useReportDateStatus";
 import {
@@ -64,6 +65,8 @@ export default function HotHoldingTemperatureLogInput() {
   const [verifiedBy, setVerifiedBy] = useState(() => loadDraft().verifiedBy || "");
   const [saving, setSaving]         = useState(false);
 
+  const chain = useChainSuggestions([{ stage: "cooking" }, { stage: "reheating" }], reportDate);
+  const pickChain = (s) => setRows((p) => fillFirstEmpty(p, emptyRow, (r) => !String(r.foodItem || "").trim() && !String(r.foodItemCode || "").trim(), { foodItem: s.name, foodItemCode: s.code }));
   const sig = usePos19CheckedBy();
   /* The saved report always wins over the local draft. */
   const day = usePos19Day(TYPE, reportDate, {
@@ -160,6 +163,7 @@ export default function HotHoldingTemperatureLogInput() {
 
   return (
     <div style={{ background:"#fff", border:"1px solid #dbe3f4", borderRadius:12, padding:16, color:"#0b1f4d" }}>
+      <CookChainPanel {...chain} taken={takenKeys(rows, "foodItemCode", "foodItem")} onPick={pickChain} title="Cooked / reheated today" />
       <ReportHeader
         title="Hot Holding Temperature Monitoring Log Sheet"
         fields={[

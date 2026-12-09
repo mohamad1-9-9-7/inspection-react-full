@@ -1,5 +1,6 @@
 // src/pages/monitor/branches/pos19/pos19_inputs/CoolingLogInput.jsx
 import React, { useEffect, useRef, useState } from "react";
+import { useChainSuggestions, CookChainPanel, fillFirstEmpty, takenKeys } from "../_shared/cookChain";
 import { newOutboxId, queuedMessage, saveReport } from "../../../../../utils/reportOutbox";
 import ReportHeader from "../_shared/AlMawashiHeader";
 import { getReportByDate, reportId, invalidateReportDates } from "../_shared/reportsApi";
@@ -58,6 +59,8 @@ export default function CoolingLogInput() {
   const rowHasData = (r) => Object.values(r).some(v => String(v ?? "").trim() !== "");
   const chRow  = (i, key, val) => setEntries(p => { const n=[...p]; n[i]={...n[i], [key]:val}; return n; });
   const addRow = () => setEntries(p => [...p, EMPTY_ROW()]);
+  const chain = useChainSuggestions([{ stage: "cooking" }], reportDate);
+  const pickChain = (s) => setEntries((p) => fillFirstEmpty(p, EMPTY_ROW, (r) => !String(r.foodItem || "").trim() && !String(r.foodItemCode || "").trim(), { foodItem: s.name, foodItemCode: s.code, batchNo: s.batch, cookedTime: s.time, cookedTemp: s.temp }));
   const rmRow  = (i) => setEntries(p => p.length === 1 ? p : p.filter((_, idx) => idx !== i));
   const resetToBlank = () => { setEntries([EMPTY_ROW(), EMPTY_ROW(), EMPTY_ROW()]); sigRef.current.reset(); setVerifiedBy(""); setSection(""); setExistingReport(null); };
 
@@ -134,6 +137,7 @@ export default function CoolingLogInput() {
 
   return (
     <div style={S.wrap}>
+      <CookChainPanel {...chain} taken={takenKeys(entries, "foodItemCode", "foodItem")} onPick={pickChain} title="Cooked today" />
       <ReportHeader
         title="Cooling Temperature Log"
         titleAr="سجل تبريد الطعام المطهي"
