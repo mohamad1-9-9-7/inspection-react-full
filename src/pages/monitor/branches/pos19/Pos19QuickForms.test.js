@@ -1,0 +1,63 @@
+import fs from "fs";
+import path from "path";
+import { QUICK_FORMS, quickSlots } from "./Pos19QuickForms";
+
+jest.mock("../../../../config/api", () => ({ __esModule: true, default: "", API_BASE: "" }));
+// UI-only modules (catalog loader uses import.meta, which jest can't parse)
+jest.mock("../_shared/CodedProductField", () => ({
+  ItemNameInput: () => null, ItemCodeInput: () => null,
+  useCatalogIndex: () => ({ items: [], byCode: new Map(), byName: new Map() }), normalizeName: (s) => s,
+}));
+jest.mock("../_shared/ProductPicker", () => ({ normalizeCode: (s) => s }));
+
+const q = (k) => QUICK_FORMS[k];
+
+test("sanitizer: 200–400 ppm passes, outside fails and needs a corrective action", () => {
+  expect(q("sanitizer").compute({ actualConc: "250" }).result).toBe("Pass");
+  const bad = q("sanitizer").compute({ actualConc: "150" });
+  expect(bad.result).toBe("Fail");
+  expect(q("sanitizer").problem(bad)).toMatch(/200/);
+});
+
+test("oil: strip value gives the band and its action", () => {
+  const r = q("oil").compute({ fryer: "F1", ffa: "5.0", time: "02:00 PM" });
+  expect(r.status).toBe("bad");
+  expect(r.action).toMatch(/Discard/);
+  expect(q("oil").problem(r)).toBeTruthy();
+  expect(q("oil").problem(q("oil").compute({ ffa: "0.3" }))).toBe("");
+});
+
+test("blast chill: minutes and CCP from start/end", () => {
+  const ok = q("blastFreezer").compute({ cycleType: "Blast Chill", startTime: "01:00 PM", endTime: "02:10 PM", endTemp: "4" });
+  expect(ok.totalMinutes).toBe(70);
+  expect(ok.ccpMet).toBe("Yes");
+  const late = q("blastFreezer").compute({ cycleType: "Blast Chill", startTime: "01:00 PM", endTime: "03:00 PM", endTemp: "4" });
+  expect(late.ccpMet).toBe("No");
+  expect(q("blastFreezer").problem(late)).toMatch(/90/);
+});
+
+test("cooling / reheating / dry store limits", () => {
+  expect(q("cooling").problem({ check2hTemp: "25" })).toMatch(/21/);
+  expect(q("cooling").problem({ check2hTemp: "20", check6hTemp: "4" })).toBe("");
+  expect(q("reheating").problem({ finalTemp: "70" })).toMatch(/75/);
+  expect(q("dryStore").problem({ tempAM: "22", humidityAM: "65" })).toMatch(/humidity/);
+});
+
+/* The desk sheet keeps these fields from the server when it saves — every
+   field the phone writes must be in its list, or a desk save would drop it. */
+const DESK = {
+  dryStore: "DryStoreTempHumidityInput.jsx",
+  sanitizer: "SanitizerConcentrationVerificationInput.jsx",
+  oil: "OilQualityMonitoringInput.jsx",
+  cooling: "CoolingLogInput.jsx",
+  reheating: "ReheatingLogInput.jsx",
+  defrosting: "DefrostingRecordInput.jsx",
+  blastFreezer: "BlastFreezerInput.jsx",
+};
+test.each(Object.entries(DESK))("%s: desk keep-list covers the phone fields", (key, file) => {
+  const src = fs.readFileSync(path.join(__dirname, "pos19_inputs", file), "utf8");
+  const m = src.match(/PHONE_SLOTS = (\[[^\]]*\])/) || src.match(/merge: \{ slots: (\[[^\]]*\])/);
+  expect(m).toBeTruthy();
+  const desk = JSON.parse(m[1]);
+  quickSlots(key).forEach((k) => expect(desk).toContain(k));
+});

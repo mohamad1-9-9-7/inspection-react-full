@@ -24,18 +24,18 @@ const DOC_META = {
 };
 
 // CCP critical limits (matches company SOP FSM-QM/REC/CHR + TELT/CK/QA/BF/1)
-const CCP_LIMITS = {
+export const CCP_LIMITS = {
   chill:  { fromC: 60, toC: 5,   maxMinutes: 90,  cabinetMaxC: -25 },
   freeze: { fromC: 60, toC: -18, maxMinutes: 240, cabinetMaxC: -35 },
 };
 
 /** "02:05 PM" (or an old "14:05") → minutes after midnight. */
-function minutesOf(t) {
+export function minutesOf(t) {
   const p = parseTime12(t);
   if (!p) return NaN;
   return ((p.h % 12) + (p.ap === "PM" ? 12 : 0)) * 60 + Number(p.m);
 }
-function diffMinutes(start, end) {
+export function diffMinutes(start, end) {
   if (!start || !end) return "";
   const a = minutesOf(start);
   const b = minutesOf(end);
@@ -45,7 +45,7 @@ function diffMinutes(start, end) {
   return mins;
 }
 
-function evaluateCCP(row) {
+export function evaluateCCP(row) {
   const cycle = row.cycleType || "";
   const lim = CCP_LIMITS[cycle === "Blast Freeze" ? "freeze" : cycle === "Blast Chill" ? "chill" : null];
   if (!lim) return { ok: null, reason: "" };
@@ -195,6 +195,8 @@ export default function BlastFreezerInput() {
         day,
         dateStatus,
         label: `Al Warqa Kitchen Blast Freezer ${reportDate}`,
+        // rows / readings saved from the phone screen meanwhile are kept
+        merge: { slots: ["cycleType","productCode","productName","batchNo","quantity","startTemp","cabinetTemp","startTime","endTemp","endTime","totalMinutes","ccpMet","correctiveAction"], onMerged: (p) => setRows((p.entries || []).map((e) => ({ ...emptyRow(), ...e }))) },
         payload: {
           branch: BRANCH,
           formRef: FORM_REF,

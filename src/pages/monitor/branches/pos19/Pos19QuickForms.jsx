@@ -1,0 +1,521 @@
+// src/pages/monitor/branches/pos19/Pos19QuickForms.jsx
+// ───────────────────────────────────────────────────────────────────────────
+// 📱 Al Warqa Kitchen — phone screens for the READING sheets, from one engine.
+//
+//   /monitor/pos19-quick/form/:formKey
+//
+// Each sheet is a short spec:
+//   start  — the fields of a NEW row (one card on the phone)
+//   steps  — later steps on the SAME row (Cooling: 2-hour check → 6-hour
+//            check; Reheating / Defrosting / Blast: the end reading). An open
+//            row shows the first step that is not done yet.
+//   compute(row) — derived fields (result, status, minutes …)
+//   problem(row) — "" or why the row is out of limit (then the corrective
+//            action is required before saving)
+// "now" fields are stamped with the Dubai time on save, "today" with the date.
+// Every save = fresh read of the day's record → one change → save
+// (pos19Quick.applyToDay); the desk sheet keeps phone rows when it saves.
+// ───────────────────────────────────────────────────────────────────────────
+import React, { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { ProductCodeInput, LockedName, nowTime12, todayDubai, BRANCH_LABEL } from "./_shared/pos19EntryKit";
+import { applyToDay, readDayFresh, newRowId } from "./_shared/pos19Quick";
+import { useChainSuggestions } from "./_shared/cookChain";
+import { OIL_STRIPS, OIL_BANDS } from "./pos19_inputs/OilQualityMonitoringInput";
+import { diffMinutes, evaluateCCP } from "./pos19_inputs/BlastFreezerInput";
+
+const norm = (s) => String(s ?? "").trim();
+const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : null; };
+const YES_NO = ["Yes", "No"];
+
+/* ═══════════════════════════════════════════════════════════════ specs */
+
+export const QUICK_FORMS = {
+  dryStore: {
+    title: "Dry Store Temp & Humidity", icon: "📦", type: "pos19_dry_store_temp_humidity", tab: "dryStore",
+    blank: { branch: "POS 19", formRef: "TELT/CK/QA/DR/1", limits: { tempMaxC: 25, humidityMaxPct: 60 }, entries: [] },
+    rowTitle: (r, i) => `Check ${i + 1}`,
+    start: [
+      { key: "tempAM", label: "8:00 AM · Temp °C", kind: "temp", max: 25 },
+      { key: "humidityAM", label: "8:00 AM · Humidity %", kind: "temp", max: 60, unit: "%" },
+      { key: "stacked", label: "Items stacked on shelves", kind: "choice", options: YES_NO },
+      { key: "properLabel", label: "Proper labelling", kind: "choice", options: YES_NO },
+      { key: "clean", label: "Clean", kind: "choice", options: YES_NO },
+    ],
+    steps: [{
+      label: "2:00 PM reading",
+      fields: [
+        { key: "tempPM", label: "2:00 PM · Temp °C", kind: "temp", max: 25 },
+        { key: "humidityPM", label: "2:00 PM · Humidity %", kind: "temp", max: 60, unit: "%" },
+      ],
+    }],
+    problem: (r) => {
+      const p = [];
+      if ((num(r.tempAM) ?? -99) > 25 || (num(r.tempPM) ?? -99) > 25) p.push("temperature above 25°C");
+      if ((num(r.humidityAM) ?? -99) > 60 || (num(r.humidityPM) ?? -99) > 60) p.push("humidity above 60%");
+      if ([r.stacked, r.properLabel, r.clean].includes("No")) p.push("storage condition = No");
+      return p.join(", ");
+    },
+    caKey: "correctiveAction",
+    summary: (r) => [r.tempAM && `AM ${r.tempAM}°C / ${r.humidityAM || "—"}%`, r.tempPM && `PM ${r.tempPM}°C / ${r.humidityPM || "—"}%`].filter(Boolean).join(" · "),
+  },
+
+  sanitizer: {
+    title: "Sanitizer Concentration", icon: "🧴", type: "pos19_sanitizer_concentration", tab: "sanitizerConcentration",
+    blank: { branch: "POS 19", formRef: "FS-HACCP/POS19/SAN/08", classification: "Official", section: "Kitchen", entries: [] },
+    rowTitle: (r) => r.location || "Check",
+    start: [
+      { key: "location", label: "Location / sink / bucket", kind: "text" },
+      { key: "actualConc", label: "Reading (ppm) — 200–400", kind: "temp", min: 200, max: 400, unit: "ppm" },
+    ],
+    steps: [],
+    compute: (r) => {
+      const v = num(r.actualConc);
+      return { ...r, sanitizerType: r.sanitizerType || "PH 30", targetConc: r.targetConc || "200 ppm", result: v == null ? "" : v >= 200 && v <= 400 ? "Pass" : "Fail" };
+    },
+    problem: (r) => (r.result === "Fail" ? "reading outside 200–400 ppm" : ""),
+    caKey: "correctiveAction",
+    summary: (r) => (r.actualConc ? `${r.actualConc} ppm · ${r.result}` : ""),
+  },
+
+  oil: {
+    title: "Oil Quality (Test Strips)", icon: "🍟", type: "pos19_oil_quality_monitoring", tab: "oilQuality",
+    blank: { branch: "POS 19", formRef: "FS-HACCP/AWK/OIL/04", classification: "Official", method: "FFA test strips (%FFA in mg KOH/g)", section: "Kitchen", entries: [] },
+    rowTitle: (r) => r.fryer || "Fryer",
+    start: [
+      { key: "fryer", label: "Fryer", kind: "text" },
+      { key: "ffa", label: "Strip colour (%FFA)", kind: "strip" },
+      { key: "time", kind: "now" },
+    ],
+    steps: [],
+    compute: (r) => {
+      const band = OIL_STRIPS.find((s) => s.value === String(r.ffa))?.band || "";
+      const b = OIL_BANDS[band];
+      return {
+        ...r, status: band, action: r.action || b?.action || "",
+        result: [r.time, r.fryer, r.ffa !== "" ? `${r.ffa} %FFA${b ? ` — ${b.label}` : ""}` : "", r.remarks].filter((x) => norm(x)).join(" · "),
+      };
+    },
+    problem: (r) => (r.status === "bad" ? "BAD — discard & change the oil" : ""),
+    caKey: "remarks",
+    summary: (r) => (r.ffa !== "" ? `${r.ffa} %FFA · ${OIL_BANDS[r.status]?.label || ""} · ${r.time || ""}` : ""),
+  },
+
+  cooling: {
+    title: "Cooling Temperature Log", icon: "❄️", type: "pos19_cooling_log", tab: "cooling",
+    blank: { branch: "POS 19", formRef: "FS-HACCP/POS19/CL/01", section: "Kitchen", entries: [] },
+    rowTitle: (r) => r.foodItem || "Batch",
+    suggest: [{ stage: "cooking" }],
+    start: [
+      { key: "product", kind: "product", codeKey: "foodItemCode", nameKey: "foodItem" },
+      { key: "batchNo", label: "Batch (optional)", kind: "text", optional: true },
+      { key: "cookedTemp", label: "Start temp °C (out of cooking)", kind: "temp" },
+      { key: "cookedTime", kind: "now" },
+    ],
+    steps: [
+      { label: "2-hour check (≤ 21°C)", fields: [{ key: "check2hTemp", label: "Temp °C", kind: "temp", max: 21 }, { key: "check2hTime", kind: "now" }] },
+      {
+        label: "6-hour check (≤ 5°C)",
+        fields: [
+          { key: "check6hTemp", label: "Temp °C", kind: "temp", max: 5 },
+          { key: "destination", label: "Stored in (chiller …)", kind: "text", optional: true },
+          { key: "check6hTime", kind: "now" },
+        ],
+      },
+    ],
+    problem: (r) => [(num(r.check2hTemp) ?? -99) > 21 && "above 21°C at 2 h", (num(r.check6hTemp) ?? -99) > 5 && "above 5°C at 6 h"].filter(Boolean).join(", "),
+    caKey: "correctiveAction",
+    summary: (r) => [r.cookedTemp && `start ${r.cookedTemp}°C ${r.cookedTime || ""}`, r.check2hTemp && `2h ${r.check2hTemp}°C`, r.check6hTemp && `6h ${r.check6hTemp}°C`].filter(Boolean).join(" · "),
+  },
+
+  reheating: {
+    title: "Reheating Temperature Log", icon: "🔁", type: "pos19_reheating_log", tab: "reheating",
+    blank: { branch: "POS 19", formRef: "FS-HACCP/POS19/RH/01", section: "Kitchen", entries: [] },
+    rowTitle: (r) => r.foodItem || "Batch",
+    suggest: [{ stage: "cooling", daysBack: 1 }],
+    start: [
+      { key: "product", kind: "product", codeKey: "foodItemCode", nameKey: "foodItem" },
+      { key: "batchNo", label: "Batch (optional)", kind: "text", optional: true },
+      { key: "method", label: "Method", kind: "choice", options: ["Oven", "Stovetop", "Steamer", "Microwave", "Bain-marie", "Other"] },
+      { key: "initialTemp", label: "Start temp °C", kind: "temp" },
+      { key: "startTime", kind: "now" },
+    ],
+    steps: [{
+      label: "End (≥ 75°C)",
+      fields: [
+        { key: "finalTemp", label: "Final core temp °C", kind: "temp", min: 75 },
+        { key: "destination", label: "Served / hot holding …", kind: "text", optional: true },
+        { key: "endTime", kind: "now" },
+      ],
+    }],
+    problem: (r) => ((num(r.finalTemp) ?? 999) < 75 ? "final temperature below 75°C" : ""),
+    caKey: "correctiveAction",
+    summary: (r) => [r.initialTemp && `start ${r.initialTemp}°C ${r.startTime || ""}`, r.finalTemp && `end ${r.finalTemp}°C ${r.endTime || ""}`].filter(Boolean).join(" · "),
+  },
+
+  defrosting: {
+    title: "Defrosting Record", icon: "🧊", type: "pos19_defrosting_record", tab: "defrosting",
+    blank: { branch: "POS 19", formRef: "FS-HACCP/POS19/DFR/01", section: "Kitchen", entries: [] },
+    rowTitle: (r) => r.rawMaterial || "Item",
+    start: [
+      { key: "product", kind: "product", codeKey: "rawMaterialCode", nameKey: "rawMaterial" },
+      { key: "quantity", label: "Quantity", kind: "text", optional: true },
+      { key: "defrostTemp", label: "Defrost place temp °C (chiller ≤ 5)", kind: "temp", max: 5, optional: true },
+      { key: "startTemp", label: "Product start temp °C", kind: "temp" },
+      { key: "defStartDate", kind: "today" },
+      { key: "defStartTime", kind: "now" },
+    ],
+    steps: [{
+      label: "End of defrosting",
+      fields: [
+        { key: "endTemp", label: "Product end temp °C (≤ 5)", kind: "temp", max: 5 },
+        { key: "defEndDate", kind: "today" },
+        { key: "defEndTime", kind: "now" },
+      ],
+    }],
+    problem: (r) => [(num(r.endTemp) ?? -99) > 5 && "end temperature above 5°C", (num(r.defrostTemp) ?? -99) > 5 && "defrost place above 5°C"].filter(Boolean).join(", "),
+    caKey: "remarks",
+    summary: (r) => [r.startTemp && `start ${r.startTemp}°C ${r.defStartTime || ""}`, r.endTemp && `end ${r.endTemp}°C ${r.defEndDate || ""} ${r.defEndTime || ""}`].filter(Boolean).join(" · "),
+  },
+
+  blastFreezer: {
+    title: "Blast Freezer / Chiller Log", icon: "🌬️", type: "pos19_blast_freezer_ccp", tab: "blastFreezer",
+    blank: { branch: "POS 19", formRef: "TELT/CK/QA/BF/1", entries: [] },
+    rowTitle: (r) => r.productName || "Batch",
+    suggest: [{ stage: "cooking" }],
+    start: [
+      { key: "cycleType", label: "Cycle", kind: "choice", options: ["Blast Chill", "Blast Freeze"], initial: "Blast Chill" },
+      { key: "product", kind: "product", codeKey: "productCode", nameKey: "productName" },
+      { key: "batchNo", label: "Batch (optional)", kind: "text", optional: true },
+      { key: "quantity", label: "Quantity", kind: "text", optional: true },
+      { key: "startTemp", label: "Start temp °C", kind: "temp" },
+      { key: "cabinetTemp", label: "Cabinet temp °C", kind: "temp", optional: true },
+      { key: "startTime", kind: "now" },
+    ],
+    steps: [{
+      label: "End of cycle",
+      fields: [{ key: "endTemp", label: "End core temp °C", kind: "temp" }, { key: "endTime", kind: "now" }],
+    }],
+    compute: (r) => {
+      const d = diffMinutes(r.startTime, r.endTime);
+      const next = { ...r, totalMinutes: d === "" ? "" : d };
+      const { ok } = evaluateCCP(next);
+      return { ...next, ccpMet: norm(r.endTemp) ? (ok === true ? "Yes" : ok === false ? "No" : "") : "" };
+    },
+    problem: (r) => (r.ccpMet === "No" ? evaluateCCP(r).reason || "CCP not met" : ""),
+    caKey: "correctiveAction",
+    summary: (r) => [r.cycleType, r.startTemp && `start ${r.startTemp}°C ${r.startTime || ""}`, r.endTemp && `end ${r.endTemp}°C (${r.totalMinutes} min) · CCP ${r.ccpMet || "—"}`].filter(Boolean).join(" · "),
+  },
+};
+
+/** Keys the phone writes on a row — the desk merge takes these from the server. */
+export function quickSlots(key) {
+  const f = QUICK_FORMS[key];
+  if (!f) return [];
+  const keys = [...f.start, ...f.steps.flatMap((s) => s.fields)].flatMap((x) => (x.kind === "product" ? [x.codeKey, x.nameKey] : [x.key]));
+  return [...new Set([...keys, f.caKey])];
+}
+
+/* ═══════════════════════════════════════════════════════════════ engine */
+
+const stepDone = (row, step) => step.fields.filter((f) => !f.optional && f.kind !== "now" && f.kind !== "today").every((f) => norm(row[f.key]));
+const nextStep = (spec, row) => spec.steps.findIndex((s) => !stepDone(row, s));
+
+function valuesFor(fields) {
+  const v = {};
+  fields.forEach((f) => {
+    if (f.kind === "product") { v[f.codeKey] = ""; v[f.nameKey] = ""; } else v[f.key] = f.initial || "";
+  });
+  return v;
+}
+
+/** Fill "now"/"today" fields, run compute. */
+function finish(spec, row, fields) {
+  const r = { ...row };
+  fields.forEach((f) => {
+    if (f.kind === "now") r[f.key] = nowTime12();
+    if (f.kind === "today") r[f.key] = todayDubai();
+  });
+  return spec.compute ? spec.compute(r) : r;
+}
+
+/** "" when the step can be saved, else what is missing. */
+function missing(fields, v) {
+  for (const f of fields) {
+    if (f.optional || f.kind === "now" || f.kind === "today") continue;
+    if (f.kind === "product") { if (!norm(v[f.nameKey])) return "Pick the product (code or name)"; continue; }
+    if (!norm(v[f.key])) return `${f.label || f.key}: required`;
+    if (f.kind === "temp" && num(v[f.key]) == null) return `${f.label}: type a number`;
+  }
+  return "";
+}
+
+export function QuickFormScreen({ formKey }) {
+  const spec = QUICK_FORMS[formKey];
+  const date = todayDubai();
+  const [state, setState] = useState({ loading: true, entries: [], error: "" });
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState("");
+  const [draft, setDraft] = useState(() => valuesFor(spec.start));
+  const [stepVals, setStepVals] = useState({}); // rowId → values of its next step
+  const chain = useChainSuggestions(spec.suggest || [], date);
+
+  const load = useCallback(async () => {
+    setState((s) => ({ ...s, loading: true }));
+    try {
+      const row = await readDayFresh(spec.type, date);
+      setState({ loading: false, entries: Array.isArray(row?.payload?.entries) ? row.payload.entries : [], error: "" });
+    } catch (e) {
+      setState({ loading: false, entries: [], error: String(e?.message || e) });
+    }
+  }, [spec.type, date]);
+  useEffect(() => { load(); }, [load]);
+
+  const save = async (label, mutate) => {
+    setBusy(label); setMsg("");
+    try {
+      const r = await applyToDay({ type: spec.type, reportDate: date, blank: spec.blank, mutate, label: `Al Warqa Kitchen ${spec.title} ${date} (phone)` });
+      setMsg(r.queued ? r.message : `✅ Saved to today's ${spec.title}`);
+      await load();
+      return true;
+    } catch (e) {
+      setMsg("❌ " + (e?.message || e));
+      return false;
+    } finally { setBusy(""); }
+  };
+
+  const addRow = () => {
+    const miss = missing(spec.start, draft);
+    if (miss) { setMsg("⚠️ " + miss); return; }
+    const row = finish(spec, { ...draft, _rowId: newRowId(), _src: "qr" }, spec.start);
+    const prob = spec.problem?.(row);
+    if (prob && !norm(draft[spec.caKey])) { setMsg(`⚠️ ${prob} — write the corrective action`); return; }
+    save("new", (p) => ({ ...p, entries: [...(p.entries || []), row] })).then((ok) => ok && setDraft(valuesFor(spec.start)));
+  };
+
+  const saveStep = (row, step) => {
+    const id = row._rowId;
+    const v = { ...valuesFor(step.fields), ...(stepVals[id] || {}) };
+    const miss = missing(step.fields, v);
+    if (miss) { setMsg("⚠️ " + miss); return; }
+    const preview = finish(spec, { ...row, ...v }, step.fields);
+    const prob = spec.problem?.(preview);
+    const ca = norm(v[spec.caKey]);
+    if (prob && !ca && !norm(row[spec.caKey])) { setMsg(`⚠️ ${prob} — write the corrective action`); return; }
+    save(id, (p) => ({
+      ...p,
+      entries: (p.entries || []).map((e) => {
+        if (e._rowId !== id) return e;
+        const merged = finish(spec, { ...e, ...v, [spec.caKey]: [norm(e[spec.caKey]), ca].filter(Boolean).join(" · ") }, step.fields);
+        return merged;
+      }),
+    })).then((ok) => ok && setStepVals((s) => ({ ...s, [id]: {} })));
+  };
+
+  const rows = state.entries.map((r, i) => ({ r, i })).filter(({ r }) => r._rowId); // rows the phone can address
+  const open = rows.filter(({ r }) => spec.steps.length && nextStep(spec, r) >= 0);
+  const closed = state.entries.filter((r) => !open.some(({ r: o }) => o === r) && Object.values(r).some((x) => norm(typeof x === "object" ? "" : x)));
+  const draftProblem = spec.problem?.(finish(spec, draft, []));
+
+  return (
+    <Page title={`${spec.icon} ${spec.title}`} subtitle={`${BRANCH_LABEL} · ${date}`} sheet={`/monitor/pos19?tab=${spec.tab}`}>
+      {msg && <Note tone={/❌|⚠️/.test(msg) ? "bad" : "ok"}>{msg}</Note>}
+      {state.error && <Note tone="bad">Could not load today's sheet: {state.error}</Note>}
+      {state.loading && <Note>Loading…</Note>}
+
+      {open.map(({ r, i }) => {
+        const k = nextStep(spec, r);
+        const step = spec.steps[k];
+        const v = { ...valuesFor(step.fields), ...(stepVals[r._rowId] || {}) };
+        const prob = spec.problem?.(finish(spec, { ...r, ...v }, []));
+        return (
+          <Card key={r._rowId} accent="#f59e0b">
+            <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
+              <b style={{ color: "#0b1f4d" }}>{spec.rowTitle(r, i)}</b>
+              <span style={{ fontSize: 11, fontWeight: 900, color: "#b45309" }}>⏳ {step.label}</span>
+            </div>
+            <div style={{ fontSize: 12, color: "#64748b", margin: "2px 0 8px" }}>{spec.summary(r)}</div>
+            <Fields fields={step.fields} values={v} onChange={(patch) => setStepVals((s) => ({ ...s, [r._rowId]: { ...v, ...patch } }))} />
+            {prob && (
+              <TextBox label={`Corrective action — ${prob}`} value={v[spec.caKey] || ""} bad onChange={(t) => setStepVals((s) => ({ ...s, [r._rowId]: { ...v, [spec.caKey]: t } }))} />
+            )}
+            <button type="button" disabled={!!busy} onClick={() => saveStep(r, step)} style={{ ...BTN("#16a34a"), width: "100%", marginTop: 8 }}>
+              {busy === r._rowId ? "⏳" : `💾 Save ${step.label}`}
+            </button>
+          </Card>
+        );
+      })}
+
+      <Card accent="#2563eb">
+        <b style={{ color: "#0b1f4d" }}>＋ New entry</b>
+        {spec.suggest && chain.items.length > 0 && (
+          <div style={{ margin: "8px 0" }}>
+            <div style={{ fontSize: 12, fontWeight: 800, color: "#64748b", marginBottom: 4 }}>💡 From earlier sheets</div>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+              {chain.items.map((s, n) => {
+                const pf = spec.start.find((f) => f.kind === "product");
+                return (
+                  <button key={`${s.code}-${s.name}-${n}`} type="button" style={CHIP}
+                    onClick={() => setDraft((d) => ({ ...d, [pf.codeKey]: s.code, [pf.nameKey]: s.name, ...(s.batch && "batchNo" in d ? { batchNo: s.batch } : {}) }))}>
+                    ＋ {s.name}{s.batch ? ` · ${s.batch}` : ""}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+        <div style={{ marginTop: 8 }}>
+          <Fields fields={spec.start} values={draft} onChange={(patch) => setDraft((d) => ({ ...d, ...patch }))} />
+        </div>
+        {draftProblem && (
+          <TextBox label={`Corrective action — ${draftProblem}`} value={draft[spec.caKey] || ""} bad onChange={(t) => setDraft((d) => ({ ...d, [spec.caKey]: t }))} />
+        )}
+        <button type="button" disabled={!!busy} onClick={addRow} style={{ ...BTN("#2563eb"), width: "100%", marginTop: 8 }}>
+          {busy === "new" ? "⏳" : "💾 Save"}
+        </button>
+        {spec.start.some((f) => f.kind === "now") && <div style={{ fontSize: 12, color: "#64748b", marginTop: 6 }}>The time is stamped when you save.</div>}
+      </Card>
+
+      {closed.length > 0 && (
+        <Card>
+          <b style={{ color: "#0b1f4d" }}>Done today ({closed.length})</b>
+          {closed.slice().reverse().map((r, n) => {
+            const prob = spec.problem?.(r);
+            return (
+              <div key={r._rowId || n} style={{ padding: "6px 0", borderTop: "1px solid #f1f5f9" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 13 }}>
+                  <b>{spec.rowTitle(r, state.entries.indexOf(r))}</b>
+                  <span style={{ fontWeight: 900, fontSize: 11, color: prob ? "#b91c1c" : "#15803d" }}>{prob ? "✗ out of limit" : "✓"}</span>
+                </div>
+                <div style={{ fontSize: 11, color: "#64748b" }}>{spec.summary(r)}</div>
+              </div>
+            );
+          })}
+        </Card>
+      )}
+    </Page>
+  );
+}
+
+/* ═══════════════════════════════════════════════════════════════ inputs */
+
+function Fields({ fields, values, onChange }) {
+  return (
+    <div style={{ display: "grid", gap: 8 }}>
+      {fields.map((f) => {
+        if (f.kind === "now" || f.kind === "today") return null;
+        if (f.kind === "product") {
+          return (
+            <div key={f.key}>
+              <Label>Product (code or name)</Label>
+              <div style={{ display: "grid", gridTemplateColumns: "120px 1fr", gap: 6 }}>
+                <ProductCodeInput code={values[f.codeKey] || ""} name={values[f.nameKey] || ""} onChange={({ code, name }) => onChange({ [f.codeKey]: code, [f.nameKey]: name })} style={INPUT} />
+                <LockedName name={values[f.nameKey] || ""} style={{ padding: "10px 8px" }} />
+              </div>
+            </div>
+          );
+        }
+        if (f.kind === "choice") {
+          return (
+            <div key={f.key}>
+              <Label>{f.label}</Label>
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                {f.options.map((o) => {
+                  const on = values[f.key] === o;
+                  const bad = o === "No";
+                  return (
+                    <button key={o} type="button" onClick={() => onChange({ [f.key]: on ? "" : o })} style={{
+                      flex: "1 1 0", minWidth: 70, padding: "10px 8px", borderRadius: 10, fontWeight: 900, cursor: "pointer",
+                      border: `1px solid ${on ? (bad ? "#dc2626" : "#16a34a") : "#cbd5e1"}`,
+                      background: on ? (bad ? "#dc2626" : "#16a34a") : "#fff", color: on ? "#fff" : "#334155",
+                    }}>{o}</button>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        }
+        if (f.kind === "strip") {
+          return (
+            <div key={f.key}>
+              <Label>{f.label}</Label>
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                {OIL_STRIPS.map((s) => {
+                  const on = String(values[f.key]) === s.value;
+                  return (
+                    <button key={s.value} type="button" onClick={() => onChange({ [f.key]: on ? "" : s.value })} title={OIL_BANDS[s.band].label} style={{
+                      width: 52, height: 46, borderRadius: 10, background: s.color, color: "#fff", fontWeight: 900, cursor: "pointer",
+                      border: on ? "3px solid #0b1f4d" : "2px solid transparent", boxShadow: on ? "0 0 0 2px #fff inset" : "none",
+                    }}>{s.value}</button>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        }
+        if (f.kind === "temp") {
+          const n = num(values[f.key]);
+          const bad = n != null && ((f.max != null && n > f.max) || (f.min != null && n < f.min));
+          return (
+            <div key={f.key}>
+              <Label>{f.label}</Label>
+              <input type="number" inputMode="decimal" step="0.1" placeholder={f.unit || "°C"} value={values[f.key] || ""}
+                onChange={(e) => onChange({ [f.key]: e.target.value })}
+                style={{ ...INPUT, fontSize: 22, fontWeight: 900, textAlign: "center", borderColor: bad ? "#ef4444" : "#c7d2fe", background: bad ? "#fef2f2" : "#fff" }} />
+            </div>
+          );
+        }
+        return <TextBox key={f.key} label={f.label} value={values[f.key] || ""} onChange={(t) => onChange({ [f.key]: t })} />;
+      })}
+    </div>
+  );
+}
+
+function TextBox({ label, value, onChange, bad }) {
+  return (
+    <div style={{ marginTop: 8 }}>
+      <Label bad={bad}>{label}</Label>
+      <input value={value} onChange={(e) => onChange(e.target.value)} style={{ ...INPUT, borderColor: bad ? "#ef4444" : "#c7d2fe" }} />
+    </div>
+  );
+}
+const Label = ({ children, bad }) => <div style={{ fontSize: 12, fontWeight: 800, color: bad ? "#b91c1c" : "#475569", marginBottom: 4 }}>{children}</div>;
+
+/* ═══════════════════════════════════════════════════════════════ chrome */
+
+function Page({ title, subtitle, sheet, children }) {
+  return (
+    <div style={{ minHeight: "100vh", background: "#f0f7ff", padding: "16px 12px 40px" }}>
+      <div style={{ maxWidth: 560, margin: "0 auto" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 10 }}>
+          <div>
+            <div style={{ fontWeight: 900, fontSize: 20, color: "#0b1f4d" }}>{title}</div>
+            <div style={{ fontSize: 12, color: "#475569", fontWeight: 700 }}>{subtitle}</div>
+          </div>
+          <div style={{ display: "flex", gap: 6 }}>
+            <Link to="/monitor/pos19-quick" style={{ ...CHIP, textDecoration: "none" }}>Forms</Link>
+            <Link to={sheet} style={{ ...CHIP, textDecoration: "none" }}>Sheet</Link>
+          </div>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+function Card({ children, accent }) {
+  return (
+    <div style={{ background: "#fff", border: "1px solid #dbe3f4", borderLeft: accent ? `4px solid ${accent}` : undefined, borderRadius: 14, padding: 14, marginBottom: 10, boxShadow: "0 2px 10px rgba(15,23,42,.05)" }}>
+      {children}
+    </div>
+  );
+}
+function Note({ tone, children }) {
+  const c = tone === "bad" ? ["#fef2f2", "#b91c1c", "#fecaca"] : tone === "ok" ? ["#f0fdf4", "#15803d", "#bbf7d0"] : ["#eff6ff", "#1e3a8a", "#bfdbfe"];
+  return <div style={{ background: c[0], color: c[1], border: `1px solid ${c[2]}`, borderRadius: 10, padding: "8px 12px", fontSize: 13, fontWeight: 700, marginBottom: 10 }}>{children}</div>;
+}
+
+const INPUT = { width: "100%", boxSizing: "border-box", border: "1px solid #c7d2fe", borderRadius: 10, padding: "10px 12px", fontSize: 16, background: "#fff" };
+const BTN = (bg) => ({ background: bg, color: "#fff", border: "none", borderRadius: 10, padding: "12px 16px", fontWeight: 900, fontSize: 15, cursor: "pointer" });
+const CHIP = { background: "#fff", border: "1px solid #bfdbfe", borderRadius: 999, padding: "6px 12px", fontWeight: 800, fontSize: 13, cursor: "pointer", color: "#0b1f4d" };
+
+export default QuickFormScreen;

@@ -129,6 +129,8 @@ export default function OilQualityMonitoringInput() {
         day,
         dateStatus,
         label: `Al Warqa Kitchen Oil Quality ${reportDate}`,
+        // rows / readings saved from the phone screen meanwhile are kept
+        merge: { slots: ["fryer","ffa","time","status","action","result","remarks"], onMerged: (p) => setRows((p.entries || []).map((e) => ({ ...emptyRow(), ...e }))) },
         payload: {
           branch: BRANCH,
           formRef: FORM_REF,

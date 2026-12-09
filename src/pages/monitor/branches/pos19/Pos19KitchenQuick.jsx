@@ -21,6 +21,7 @@ import { ProductCodeInput, LockedName, nowTime12, todayDubai, BRANCH_LABEL } fro
 import { applyToDay, readDayFresh, newRowId } from "./_shared/pos19Quick";
 import { useChainSuggestions, CHAIN_TYPES } from "./_shared/cookChain";
 import { COOK_CATEGORIES } from "./pos19_inputs/CookingTemperatureMonitoringInput";
+import { QuickFormScreen, QUICK_FORMS } from "./Pos19QuickForms";
 
 export const POS19_QUICK_PATH = "/monitor/pos19-quick";
 
@@ -81,6 +82,14 @@ const cookCompat = (r) => {
 export default function Pos19KitchenQuick() {
   const { kind, unit } = useParams();
   const cfg = KINDS[kind];
+  if (kind === "form") {
+    const spec = QUICK_FORMS[unit];
+    if (!spec) return <Hub />;
+    if (!canReport("POS 19", spec.tab, "input")) {
+      return <Shell><Note tone="bad">You don't have access to the {spec.title} sheet.</Note></Shell>;
+    }
+    return <QuickFormScreen formKey={unit} />;
+  }
   if (!kind || !cfg) return <Hub />;
   if (!canReport("POS 19", cfg.reportId, "input")) {
     return <Shell><Note tone="bad">You don't have access to the {cfg.title} sheet.</Note></Shell>;
@@ -404,11 +413,23 @@ function Hub({ kind }) {
 
   const allow = reportTabFilter("POS 19", "input");
   const forms = kind ? [] : POS19_FORMS.filter((f) => allow(f.key));
+  const quick = kind ? [] : Object.entries(QUICK_FORMS).filter(([, q]) => allow(q.tab));
 
   return (
     <Shell title="📱 Kitchen QR entry" subtitle={`${BRANCH_LABEL} — scan the sticker on the unit`}>
       <style>{`@media print { .k-noprint { display:none !important } .k-sheet { display:grid !important } body { background:#fff } }`}</style>
       <div className="k-noprint">
+        {quick.length > 0 && (
+          <Card>
+            <div style={{ fontWeight: 900, marginBottom: 4 }}>⚡ Quick phone screens</div>
+            <div style={{ fontSize: 12, color: "#64748b", marginBottom: 8 }}>Enter only the reading — the time is stamped and the limits are checked.</div>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+              {quick.map(([k, q]) => (
+                <Link key={k} to={`${POS19_QUICK_PATH}/form/${k}`} style={{ ...CHIP, textDecoration: "none", color: "#1d4ed8" }}>{q.icon} {q.title}</Link>
+              ))}
+            </div>
+          </Card>
+        )}
         {forms.length > 0 && (
           <Card>
             <div style={{ fontWeight: 900, marginBottom: 4 }}>📋 All kitchen forms</div>
@@ -469,6 +490,14 @@ function Hub({ kind }) {
             <div style={{ fontSize: 11, marginTop: 6 }}>scan to open the forms</div>
           </div>
         )}
+        {quick.map(([k, q]) => (
+          <div key={`q-${k}`} style={{ border: "2px solid #0b1f4d", borderRadius: 12, padding: 12, textAlign: "center", breakInside: "avoid" }}>
+            <div style={{ fontWeight: 900 }}>{q.icon} Quick entry</div>
+            <div style={{ fontWeight: 900, fontSize: 15, margin: "4px 0 8px" }}>{q.title}</div>
+            <QRCodeSVG value={buildPublicUrl(`${POS19_QUICK_PATH}/form/${k}`)} size={150} level="M" />
+            <div style={{ fontSize: 11, marginTop: 6 }}>{BRANCH_LABEL} · scan to record</div>
+          </div>
+        ))}
         {stickers.map((s) => (
           <div key={`${s.kind}-${s.unit}`} style={{ border: "2px solid #0b1f4d", borderRadius: 12, padding: 12, textAlign: "center", breakInside: "avoid" }}>
             <div style={{ fontWeight: 900 }}>{KINDS[s.kind].icon} {KINDS[s.kind].title}</div>

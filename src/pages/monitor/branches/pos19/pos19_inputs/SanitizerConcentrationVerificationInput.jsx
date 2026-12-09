@@ -132,6 +132,8 @@ export default function SanitizerConcentrationVerificationInput({
           day,
           dateStatus,
           label: `${BRANCH} Sanitizer ${reportDate}`,
+          // rows / readings saved from the phone screen meanwhile are kept
+          merge: { slots: ["location","actualConc","sanitizerType","targetConc","result","correctiveAction"], onMerged: (p) => setRows((p.entries || []).map((e) => ({ ...emptyRow(), ...e }))) },
           payload: {
             branch: BRANCH, formRef: FORM_REF, classification: "Official",
             section, reportDate,

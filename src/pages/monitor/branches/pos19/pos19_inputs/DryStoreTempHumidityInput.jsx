@@ -116,6 +116,8 @@ export default function DryStoreTempHumidityInput() {
         day,
         dateStatus,
         label: `POS 19 Dry Store ${reportDate}`,
+        // rows / readings saved from the phone screen meanwhile are kept
+        merge: { slots: ["tempAM","humidityAM","stacked","properLabel","clean","tempPM","humidityPM","correctiveAction"], onMerged: (p) => setRows((p.entries || []).map((e) => ({ ...emptyRow(), ...e }))) },
         payload: {
           branch: BRANCH,
           formRef: FORM_REF,

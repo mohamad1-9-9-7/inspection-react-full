@@ -4,7 +4,11 @@ import { newOutboxId, queuedMessage, saveReport } from "../../../../../utils/rep
 import ReportHeader from "../_shared/AlMawashiHeader";
 import { getReportByDate, reportId, invalidateReportDates } from "../_shared/reportsApi";
 import useReportDateStatus from "../_shared/useReportDateStatus";
+import { readDayFresh, mergeEntries, withRowIds } from "../_shared/pos19Quick";
 import { usePos19CheckedBy, SignOffFooter, ProductCodeInput, LockedName, Time12Input } from "../_shared/pos19EntryKit";
+
+/* Fields the phone screen (Pos19QuickForms) writes — kept on a desk save. */
+const PHONE_SLOTS = ["rawMaterialCode","rawMaterial","quantity","defrostTemp","startTemp","defStartDate","defStartTime","endTemp","defEndDate","defEndTime","remarks"];
 
 /* This page's id for new records (see the save below). */
 const SHEET_ID = newOutboxId();
@@ -104,20 +108,28 @@ export default function DefrostingRecordInput() {
     if (sig.errors.length) { alert("⚠️ " + sig.errors.join("\n")); return; }
     setSaving(true);
     try {
+      // phone (QR) rows / readings saved since this sheet was opened are kept
+      let freshId = null;
+      let merged = withRowIds(cleanEntries);
+      try {
+        const fresh = await readDayFresh(TYPE, reportDate);
+        if (fresh) { freshId = reportId(fresh); merged = mergeEntries(cleanEntries, fresh.payload?.entries, PHONE_SLOTS); }
+      } catch { /* offline: save what is on screen */ }
+      const recId = existingReport?.id || freshId || null;
       const payload = {
         branch: BRANCH, formRef: FORM_REF, reportDate, section: "Kitchen",
-        entries: cleanEntries, ...sig.fields(), verifiedBy,
+        entries: merged, ...sig.fields(), verifiedBy,
         savedAt: Date.now(),
       };
       // PUT on the existing id (never DELETE+POST: a failed POST would lose the report)
       // Without a connection the report waits on this device and is sent
       // later (utils/reportOutbox.js).
-      if (!existingReport?.id && !payload._outboxId) payload._outboxId = `${SHEET_ID}:${payload.reportDate}`;
+      if (!recId && !payload._outboxId) payload._outboxId = `${SHEET_ID}:${payload.reportDate}`;
       let saved = null;
       try {
         const r = await saveReport({
           body: { reporter: "pos19", type: TYPE, payload },
-          id: existingReport?.id || null,
+          id: recId,
           label: `Al Warqa Kitchen Defrosting Record ${payload.reportDate || ""}`,
         });
         if (r.queued) { setLoadMsg(queuedMessage("ar")); setTimeout(() => setLoadMsg(""), 6000); return; }
@@ -126,11 +138,12 @@ export default function DefrostingRecordInput() {
         if (err?.status === 409) { alert("⚠️ يوجد تقرير محفوظ لنفس التاريخ. عدّله من شاشة العرض (View)."); dateStatus.refresh(); return; }
         throw err;
       }
-      const savedId = reportId(saved) ?? existingReport?.id ?? null;
+      const savedId = reportId(saved) ?? recId;
+      setEntries(merged.map((r) => ({ ...EMPTY_ROW(), ...r })));
       setExistingReport({ id: savedId, savedAt: payload.savedAt });
       invalidateReportDates(TYPE);
       dateStatus.refresh();
-      setLoadMsg(existingReport?.id ? "✅ Updated" : "✅ Saved");
+      setLoadMsg(recId ? "✅ Updated" : "✅ Saved");
       setTimeout(() => setLoadMsg(""), 2500);
     } catch (e) {
       alert("❌ Save failed: " + (e?.message || String(e)));
