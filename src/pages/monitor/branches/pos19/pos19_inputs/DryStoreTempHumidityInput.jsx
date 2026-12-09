@@ -1,8 +1,11 @@
 // src/pages/monitor/branches/pos19/pos19_inputs/DryStoreTempHumidityInput.jsx
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import ReportHeader from "../_shared/AlMawashiHeader";
 import useReportDateStatus from "../_shared/useReportDateStatus";
-import { usePos19Day, savePos19Report, DayStatus, todayDubai } from "../_shared/pos19EntryKit";
+import {
+  usePos19Day, savePos19Report, DayStatus, todayDubai,
+  usePos19CheckedBy, SignOffFooter, usePos19EmployeeFinder, EmpNoCell, resolveEmpNames, unknownEmpErrors,
+} from "../_shared/pos19EntryKit";
 
 const TYPE     = "pos19_dry_store_temp_humidity";
 const BRANCH   = "POS 19";
@@ -35,6 +38,7 @@ function emptyRow() {
     clean: "",         // Yes / No
     correctiveAction: "",
     monitoredBy: "",
+    monitoredByEmpNo: "",
   };
 }
 
@@ -44,12 +48,23 @@ export default function DryStoreTempHumidityInput() {
   const ROW_COUNT = 15;
   const [rows, setRows] = useState(() => Array.from({ length: ROW_COUNT }, () => emptyRow()));
   const [saving, setSaving] = useState(false);
+  const sig = usePos19CheckedBy();
+  const sigRef = useRef(sig);
+  sigRef.current = sig;
+  const [verifiedBy, setVerifiedBy] = useState("");
+  const staff = usePos19EmployeeFinder();
   const day = usePos19Day(TYPE, reportDate, {
     onLoad: (p) => {
       const list = Array.isArray(p.entries) ? p.entries.map((e) => ({ ...emptyRow(), ...e })) : [];
       setRows(list.length ? list : Array.from({ length: ROW_COUNT }, () => emptyRow()));
+      sigRef.current.load(p);
+      setVerifiedBy(p.verifiedBy || "");
     },
-    onBlank: () => setRows(Array.from({ length: ROW_COUNT }, () => emptyRow())),
+    onBlank: () => {
+      setRows(Array.from({ length: ROW_COUNT }, () => emptyRow()));
+      sigRef.current.reset();
+      setVerifiedBy("");
+    },
   });
   const dateStatus = useReportDateStatus(TYPE, reportDate, { editing: day.editing });
 
@@ -80,11 +95,18 @@ export default function DryStoreTempHumidityInput() {
   function addRow() { setRows((prev) => [...prev, emptyRow()]); }
 
   async function handleSave() {
-    const entries = rows.filter((r) =>
-      Object.values(r).some((v) => String(v || "").trim() !== "")
+    const entries = resolveEmpNames(
+      rows.filter((r) => Object.values(r).some((v) => String(v || "").trim() !== "")),
+      "monitoredBy",
+      staff
     );
     if (entries.length === 0) {
       alert("لا يوجد بيانات للحفظ.");
+      return;
+    }
+    const errs = [...sig.errors, ...unknownEmpErrors(entries, "monitoredBy", staff, "Monitored by")];
+    if (errs.length) {
+      alert("⚠️ " + errs.join("\n"));
       return;
     }
     try {
@@ -102,6 +124,8 @@ export default function DryStoreTempHumidityInput() {
           reportDate,
           month: monthText,
           entries,
+          ...sig.fields(),
+          verifiedBy,
         },
       });
     } finally {
@@ -222,7 +246,18 @@ export default function DryStoreTempHumidityInput() {
                     </select>
                   </td>
                   <td style={tdCell}><input type="text" value={r.correctiveAction} onChange={(e) => updateRow(idx, "correctiveAction", e.target.value)} style={inputStyle} /></td>
-                  <td style={tdCell}><input type="text" value={r.monitoredBy} onChange={(e) => updateRow(idx, "monitoredBy", e.target.value)} style={inputStyle} /></td>
+                  <td style={tdCell}>
+                    <EmpNoCell
+                      empNo={r.monitoredByEmpNo}
+                      name={r.monitoredBy}
+                      finder={staff}
+                      onChange={({ empNo, name }) => setRows((prev) => {
+                        const next = [...prev];
+                        next[idx] = { ...next[idx], monitoredByEmpNo: empNo, monitoredBy: name };
+                        return next;
+                      })}
+                    />
+                  </td>
                 </tr>
               );
             })}
@@ -233,6 +268,8 @@ export default function DryStoreTempHumidityInput() {
       <div style={{ marginTop: 8 }}>
         <button onClick={addRow} style={{ ...btn("#0ea5e9"), padding: "6px 10px", fontSize: 12 }}>+ Add Row</button>
       </div>
+
+      <SignOffFooter sig={sig} verifiedBy={verifiedBy} setVerifiedBy={setVerifiedBy} />
 
       <div style={{ display: "flex", gap: 8, marginTop: 16, flexWrap: "wrap" }}>
         <button onClick={handleSave} disabled={saving || day.loading || dateStatus.blocked} style={btn("#2563eb")}>

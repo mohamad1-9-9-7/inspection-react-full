@@ -4,7 +4,7 @@ import { newOutboxId, queuedMessage, saveReport } from "../../../../../utils/rep
 import ReportHeader from "../_shared/AlMawashiHeader";
 import { getReportByDate, reportId, invalidateReportDates } from "../_shared/reportsApi";
 import useReportDateStatus from "../_shared/useReportDateStatus";
-import { usePos19CheckedBy, CheckedByField } from "../_shared/pos19EntryKit";
+import { usePos19CheckedBy, CheckedByField, usePos19EmployeeFinder, EmpNoCell, resolveEmpNames, unknownEmpErrors } from "../_shared/pos19EntryKit";
 
 /* This page's id for new records (see the save below). */
 const SHEET_ID = newOutboxId();
@@ -27,6 +27,7 @@ const EMPTY_ROW = () => ({
   status: "",
   correctiveAction: "",
   calibratedBy: "",
+  calibratedByEmpNo: "",
   nextDueDate: "",
 });
 
@@ -41,7 +42,7 @@ const HELP = {
   reading:         "Actual temperature reading shown by the thermometer.",
   status:          "Pass if |reading − reference| ≤ 1°C, otherwise Fail.",
   correctiveAction:"What was done if the test failed (re-calibrate, remove from service, replace).",
-  calibratedBy:    "Name of the person who performed the calibration check.",
+  calibratedBy:    "Employee number of the person who performed the calibration check — the name fills itself.",
   nextDueDate:     "Date for the next calibration check (typically weekly for probe thermometers).",
 };
 
@@ -56,6 +57,7 @@ export default function CalibrationLogInput() {
   const [reportDate, setReportDate] = useState(today());
   const [entries, setEntries]       = useState([EMPTY_ROW(), EMPTY_ROW()]);
   const sig = usePos19CheckedBy();
+  const staff = usePos19EmployeeFinder();
   const sigRef = useRef(sig);
   sigRef.current = sig;
   const [verifiedBy, setVerifiedBy] = useState("");
@@ -116,9 +118,10 @@ export default function CalibrationLogInput() {
   }, [reportDate]);
 
   async function save() {
-    const cleanEntries = entries.filter(rowHasReal);
+    const cleanEntries = resolveEmpNames(entries.filter(rowHasReal), "calibratedBy", staff);
     if (!cleanEntries.length) { alert("Please fill at least one row before saving."); return; }
-    if (sig.errors.length) { alert("⚠️ " + sig.errors.join("\n")); return; }
+    const errs = [...sig.errors, ...unknownEmpErrors(cleanEntries, "calibratedBy", staff, "Calibrated by")];
+    if (errs.length) { alert("⚠️ " + errs.join("\n")); return; }
     setSaving(true);
     try {
       const payload = { branch: BRANCH, formRef: FORM_REF, reportDate, entries: cleanEntries, ...sig.fields(), verifiedBy, savedAt: Date.now() };
@@ -241,7 +244,7 @@ export default function CalibrationLogInput() {
                     }}>{r.status || "—"}</span>
                   </td>
                   <td style={S.td}><input value={r.correctiveAction} onChange={e=>chRow(i,"correctiveAction",e.target.value)} style={S.input} title={HELP.correctiveAction}/></td>
-                  <td style={S.td}><input value={r.calibratedBy} onChange={e=>chRow(i,"calibratedBy",e.target.value)} style={S.input} title={HELP.calibratedBy}/></td>
+                  <td style={S.td} title={HELP.calibratedBy}><EmpNoCell empNo={r.calibratedByEmpNo} name={r.calibratedBy} finder={staff} onChange={({ empNo, name }) => setEntries(p => { const n=[...p]; n[i] = { ...n[i], calibratedByEmpNo: empNo, calibratedBy: name }; return n; })}/></td>
                   <td style={S.td}><input type="date" value={r.nextDueDate} onChange={e=>chRow(i,"nextDueDate",e.target.value)} style={S.input} title={HELP.nextDueDate}/></td>
                   <td style={S.td}><button onClick={()=>rmRow(i)} style={S.btnDel} disabled={entries.length===1} type="button">×</button></td>
                 </tr>

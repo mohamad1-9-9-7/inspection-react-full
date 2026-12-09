@@ -17,7 +17,8 @@ import API_BASE from "../../../../../config/api";
 import { newOutboxId } from "../../../../../utils/reportOutbox";
 import { invalidateReportDates, reportId } from "../_shared/reportsApi";
 import { useStaffDirectory } from "../../_shared/staffRegistry";
-import { savePos19Report, todayDubai, useCheckedBy, SignOffFooter } from "../_shared/pos19EntryKit";
+import { savePos19Report, todayDubai, useCheckedBy, SignOffFooter, EmpNoCell, resolveEmpNames, unknownEmpErrors } from "../_shared/pos19EntryKit";
+import { makeEmployeeFinder } from "../../ftr1/ftr1Signatures";
 
 const TYPE     = "pos19_cleaning_programme_schedule";
 const BRANCH   = "POS 19";
@@ -383,15 +384,22 @@ export default function CleaningProgrammeScheduleInput() {
     setOpenMethods((s) => { const n = new Set(s); if (n.has(idx)) n.delete(idx); else n.add(idx); return n; });
 
   const doneCount = rows.filter(isDone).length;
-  const staffNames = useMemo(
-    () => (directory.staff || []).filter((s) => s.active !== false).map((s) => s.name).filter(Boolean),
-    [directory.staff]
+  const staff = useMemo(
+    () => ({ find: makeEmployeeFinder(directory.byNo), loading: !!directory.loading }),
+    [directory.byNo, directory.loading]
   );
+  const setPerson = (idx, field, { empNo, name }) =>
+    setRows((prev) => prev.map((r, i) => (i === idx ? { ...r, [`${field}EmpNo`]: empNo, [field]: name } : r)));
   const shown = rows.map((r, idx) => ({ r, idx })).filter(({ r }) => !onlyOpen || !isDone(r));
 
   /* ── save ── */
   async function handleSave() {
-    if (sig.errors.length) { alert("⚠️ " + sig.errors.join("\n")); return; }
+    const errs = [
+      ...sig.errors,
+      ...unknownEmpErrors(rows, "cleanedBy", staff, "Cleaned by"),
+      ...unknownEmpErrors(rows, "monitoredBy", staff, "Monitored by"),
+    ];
+    if (errs.length) { alert("⚠️ " + errs.join("\n")); return; }
     setSaving(true);
     try {
       const day = {
@@ -418,7 +426,7 @@ export default function CleaningProgrammeScheduleInput() {
           reportDate: `${month}-01`,
           createdAtClient: `${month}-01T00:00:00+04:00`,
           standard: STANDARD,
-          schedule: rows.map((r) => ({ ...r, month })),
+          schedule: resolveEmpNames(resolveEmpNames(rows, "cleanedBy", staff), "monitoredBy", staff).map((r) => ({ ...r, month })),
           ...sig.fields(),
           verifiedBy,
         },
@@ -473,7 +481,7 @@ export default function CleaningProgrammeScheduleInput() {
         {!loading && msg && <span style={existingId ? PILL.edit : PILL.ok}>{msg}</span>}
       </div>
 
-      <datalist id="cps-staff">{staffNames.map((n) => <option key={n} value={n} />)}</datalist>
+
 
       {/* Table */}
       <div style={{ overflowX: "auto" }}>
@@ -542,10 +550,10 @@ export default function CleaningProgrammeScheduleInput() {
                     </button>
                   </td>
                   <td style={tdCell}>
-                    <input list="cps-staff" value={r.cleanedBy || ""} onChange={(e) => updateRow(idx, "cleanedBy", e.target.value)} placeholder="Name" style={inputStyle} />
+                    <EmpNoCell empNo={r.cleanedByEmpNo || ""} name={r.cleanedBy || ""} finder={staff} onChange={(v) => setPerson(idx, "cleanedBy", v)} />
                   </td>
                   <td style={tdCell}>
-                    <input list="cps-staff" value={r.monitoredBy || ""} onChange={(e) => updateRow(idx, "monitoredBy", e.target.value)} placeholder="Name" style={inputStyle} />
+                    <EmpNoCell empNo={r.monitoredByEmpNo || ""} name={r.monitoredBy || ""} finder={staff} onChange={(v) => setPerson(idx, "monitoredBy", v)} />
                   </td>
                 </tr>
               );

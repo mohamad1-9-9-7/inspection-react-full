@@ -244,6 +244,85 @@ export function CheckedByField({ sig, label = "Checked by:" }) {
   );
 }
 
+/**
+ * Employee-number lookup for per-row name cells: `find(no)` → { name } | null.
+ * One Staff Directory read per page.
+ */
+export function usePos19EmployeeFinder() {
+  const dir = useStaffDirectory();
+  return { find: makeEmployeeFinder(dir.byNo), loading: !!dir.loading };
+}
+
+/**
+ * Compact table cell: employee number → locked name underneath. Stored as two
+ * row fields (`<field>EmpNo` and `<field>` = the name). A row saved before this
+ * change has only a typed name: it is shown until a number is entered.
+ * `onChange({ empNo, name })`.
+ */
+export function EmpNoCell({ empNo = "", name = "", finder, onChange, disabled = false }) {
+  const no = norm(empNo);
+  const hit = no && finder ? finder.find(no) : null;
+  const unknown = !!no && finder && !finder.loading && !hit;
+  const shown = hit ? hit.name : no ? "" : name;
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
+      <input
+        type="text"
+        inputMode="numeric"
+        disabled={disabled}
+        placeholder="Emp. No."
+        value={empNo}
+        onChange={(e) => {
+          const v = e.target.value;
+          const h = norm(v) && finder ? finder.find(v) : null;
+          onChange({ empNo: v, name: h ? h.name : "" });
+        }}
+        title={unknown ? "Employee number not found in the Staff Directory" : "Employee number — the name fills itself"}
+        style={{
+          width: "100%", boxSizing: "border-box", borderRadius: 6, padding: "3px 4px", textAlign: "center",
+          fontWeight: 700, fontSize: 12, minWidth: 0,
+          border: `1px solid ${unknown ? "#ef4444" : "#c7d2fe"}`, background: unknown ? "#fef2f2" : "#fff",
+        }}
+      />
+      <span
+        title={shown || ""}
+        style={{
+          fontSize: 11, fontWeight: 700, color: unknown ? "#dc2626" : "#0b1f4d", minHeight: 14,
+          overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
+        }}
+      >
+        {shown ? `🔒 ${shown}` : unknown ? "Not found" : ""}
+      </span>
+    </div>
+  );
+}
+
+/**
+ * Re-resolve every row's name from its number just before saving (the
+ * directory may have loaded after the number was typed).
+ */
+export function resolveEmpNames(rows, field, finder) {
+  const k = `${field}EmpNo`;
+  return rows.map((r) => {
+    const no = norm(r?.[k]);
+    if (!no || !finder) return r;
+    const hit = finder.find(no);
+    return hit ? { ...r, [field]: hit.name } : r;
+  });
+}
+
+/** Rows whose number is typed but not in the directory → error lines. */
+export function unknownEmpErrors(rows, field, finder, label) {
+  if (!finder || finder.loading) return [];
+  const k = `${field}EmpNo`;
+  const bad = [];
+  rows.forEach((r, i) => {
+    const no = norm(r?.[k]);
+    if (no && !finder.find(no)) bad.push(`${label} (row ${i + 1}): employee number "${no}" was not found.`);
+  });
+  return bad;
+}
+
 /* ══════════════════════════════════════ √ / ✗ tap cells */
 
 const NEXT = { "": TICK_OK, [TICK_OK]: TICK_BAD, [TICK_BAD]: "" };
