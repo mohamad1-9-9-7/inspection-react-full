@@ -401,6 +401,58 @@ const normalizeTerm = (value) =>
     .replace(/\s+/g, " ")
     .trim();
 
+/* Dropdown option texts (<option>) — kept apart from TERM_AR so a word can
+   read differently as a column header and as a choice. */
+const OPTION_AR = {
+  "Yes": "نعم",
+  "No": "لا",
+  "Pass": "ناجح",
+  "Fail": "فاشل",
+  "Acceptable": "مقبول",
+  "Not Acceptable": "غير مقبول",
+  "AM": "ص",
+  "PM": "م",
+  "Blast Chill": "تبريد سريع",
+  "Blast Freeze": "تجميد سريع",
+  "Digital probe": "مسبار رقمي",
+  "Infrared (IR)": "أشعة تحت الحمراء (IR)",
+  "Dial / bimetal": "ميناء / ثنائي المعدن",
+  "Data logger": "مسجّل بيانات",
+  "Other": "أخرى",
+  "Ice bath": "حمام ثلج",
+  "Boiling water": "ماء مغلي",
+  "Reference thermometer": "ميزان حرارة مرجعي",
+  "Red meat — whole cuts": "لحم أحمر — قطع كاملة",
+  "Poultry": "دواجن",
+  "Minced / burger / kebab": "مفروم / برغر / كباب",
+  "Fish / seafood": "سمك / مأكولات بحرية",
+  "Rice / grains / veg": "أرز / حبوب / خضار",
+  "Grill": "شواية",
+  "Oven": "فرن",
+  "Deep fry": "قلي عميق",
+  "Pan fry": "قلي بالمقلاة",
+  "Boil": "سلق",
+  "Steam": "بخار",
+  "Braise / stew": "طهي بطيء / يخنة",
+  "Stovetop": "موقد",
+  "Steamer": "جهاز بخار",
+  "Microwave": "مايكروويف",
+  "Bain-marie": "بان ماري",
+  "Continue use": "استمر بالاستخدام",
+  "Filter oil & re-test": "صفِّ الزيت وأعد الفحص",
+  "Top-up not allowed — change oil": "ممنوع الإضافة — غيّر الزيت",
+  "Discard & change oil": "تخلّص من الزيت وغيّره",
+  "Cooking": "طبخ",
+  "Cooling": "تبريد",
+  "Reheating": "إعادة تسخين",
+  "Chilled": "مبرّد",
+  "Frozen": "مجمّد",
+  "90 sec (hard-skin)": "90 ثانية (قشرة صلبة)",
+  "60 sec (soft-skin)": "60 ثانية (قشرة طرية)",
+  "3 min (leafy)": "3 دقائق (ورقيات)",
+  "10 min (chlorine)": "10 دقائق (كلور)",
+};
+
 function getArabicTerm(value) {
   const raw = String(value || "").trim();
   if (!raw || /[\u0600-\u06FF]/.test(raw)) return "";
@@ -420,8 +472,34 @@ export function useKitchenLang() {
   return lang === "ar" ? "ar" : "en";
 }
 
+const optEn = new WeakMap(); // text node → its English text
+
+/* <option> texts: each text node on its own ("Poultry" + " (≥82°C)"), and the
+   English text pinned as the value first, so a choice without a value prop
+   still saves in English. */
+function applyOptionLang(root, lang) {
+  root.querySelectorAll("option").forEach((op) => {
+    if (lang === "ar" && !op.hasAttribute("value")) op.setAttribute("value", op.textContent);
+    op.childNodes.forEach((n) => {
+      if (n.nodeType !== 3) return;
+      if (lang === "ar") {
+        const en = optEn.has(n) ? optEn.get(n) : n.data;
+        const t = en.trim();
+        const ar = t && !/[؀-ۿ]/.test(t) ? OPTION_AR[t] || getArabicTerm(t) : "";
+        if (!ar) return;
+        optEn.set(n, en);
+        n.data = en.replace(t, ar);
+      } else if (optEn.has(n)) {
+        n.data = optEn.get(n);
+        optEn.delete(n);
+      }
+    });
+  });
+}
+
 export function applyKitchenLang(root, lang) {
   if (!root) return;
+  applyOptionLang(root, lang);
   root.querySelectorAll("th, label, strong").forEach((el) => {
     const nodes = Array.from(el.childNodes);
     if (!nodes.length || nodes.some((n) => n.nodeType !== 3)) return; // text-only cells
