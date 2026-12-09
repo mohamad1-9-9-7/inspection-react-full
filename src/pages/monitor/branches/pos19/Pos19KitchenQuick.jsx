@@ -15,7 +15,8 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
 import { buildPublicUrl } from "../../../../config/publicOrigin";
-import { canReport } from "../../../../utils/reportPerms";
+import { canReport, reportTabFilter } from "../../../../utils/reportPerms";
+import { POS19_FORMS } from "./POS19Layout";
 import { ProductCodeInput, LockedName, nowTime12, todayDubai, BRANCH_LABEL } from "./_shared/pos19EntryKit";
 import { applyToDay, readDayFresh, newRowId } from "./_shared/pos19Quick";
 import { useChainSuggestions, CHAIN_TYPES } from "./_shared/cookChain";
@@ -401,10 +402,39 @@ function Hub({ kind }) {
     [kinds.join("|")] // eslint-disable-line react-hooks/exhaustive-deps
   );
 
+  const allow = reportTabFilter("POS 19", "input");
+  const forms = kind ? [] : POS19_FORMS.filter((f) => allow(f.key));
+
   return (
     <Shell title="📱 Kitchen QR entry" subtitle={`${BRANCH_LABEL} — scan the sticker on the unit`}>
       <style>{`@media print { .k-noprint { display:none !important } .k-sheet { display:grid !important } body { background:#fff } }`}</style>
       <div className="k-noprint">
+        {forms.length > 0 && (
+          <Card>
+            <div style={{ fontWeight: 900, marginBottom: 4 }}>📋 All kitchen forms</div>
+            <div style={{ fontSize: 12, color: "#64748b", marginBottom: 8 }}>Every sheet opens in phone layout — each row is a card.</div>
+            {[["daily", "Daily"], ["asNeeded", "As needed"]].map(([g, label]) => {
+              const list = forms.filter((f) => f.group === g);
+              if (!list.length) return null;
+              return (
+                <div key={g} style={{ marginBottom: 8 }}>
+                  <div style={{ fontSize: 11, fontWeight: 900, color: "#94a3b8", textTransform: "uppercase", letterSpacing: ".06em", margin: "6px 0" }}>{label}</div>
+                  <div style={{ display: "grid", gap: 6 }}>
+                    {list.map((f) => (
+                      <Link key={f.key} to={`/monitor/pos19?tab=${f.key}`} style={{
+                        display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, textDecoration: "none",
+                        padding: "10px 12px", borderRadius: 10, border: "1px solid #e2e8f0", borderLeft: `4px solid ${f.accent || "#2563eb"}`, color: "#0b1f4d", fontWeight: 800,
+                      }}>
+                        <span>{f.title}</span>
+                        <span style={{ fontSize: 11, color: "#94a3b8", fontWeight: 700, whiteSpace: "nowrap" }}>{f.cadence} ›</span>
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </Card>
+        )}
         {kinds.map((k) => (
           <Card key={k}>
             <div style={{ fontWeight: 900, marginBottom: 8 }}>{KINDS[k].icon} {KINDS[k].title}</div>
@@ -431,6 +461,14 @@ function Hub({ kind }) {
       </div>
 
       <div className="k-sheet" style={{ display: "none", gridTemplateColumns: "repeat(3, 1fr)", gap: 16, marginTop: 12 }}>
+        {!kind && (
+          <div style={{ border: "2px solid #0b1f4d", borderRadius: 12, padding: 12, textAlign: "center", breakInside: "avoid" }}>
+            <div style={{ fontWeight: 900 }}>📋 All kitchen forms</div>
+            <div style={{ fontWeight: 900, fontSize: 18, margin: "4px 0 8px" }}>{BRANCH_LABEL}</div>
+            <QRCodeSVG value={buildPublicUrl(POS19_QUICK_PATH)} size={150} level="M" />
+            <div style={{ fontSize: 11, marginTop: 6 }}>scan to open the forms</div>
+          </div>
+        )}
         {stickers.map((s) => (
           <div key={`${s.kind}-${s.unit}`} style={{ border: "2px solid #0b1f4d", borderRadius: 12, padding: 12, textAlign: "center", breakInside: "avoid" }}>
             <div style={{ fontWeight: 900 }}>{KINDS[s.kind].icon} {KINDS[s.kind].title}</div>

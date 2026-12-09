@@ -4,10 +4,11 @@
 
 import React, { useEffect, useMemo, useState, useRef, useCallback, Suspense, lazy } from "react";
 import { reportTabFilter } from "../../../../utils/reportPerms";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { getPerms } from "../../../../utils/perms";
 import { useNavLayout, NavLayoutSettings } from "./_shared/navLayout";
 import { useKitchenLang } from "./_shared/ReportHeader";
+import PhoneCards from "./_shared/PhoneCards";
 import {
   FiActivity,
   FiAlertTriangle,
@@ -176,6 +177,9 @@ function Highlight({ text, tokens }) {
 
 /* Only the forms this account was given (per-report permissions). The inner
    component's TABS is that filtered list (it shadows the module-level one). */
+/** Every input sheet (key, group, titles, accent) — for the phone hub. */
+export const POS19_FORMS = TABS.map(({ key, group, title, titleAr, accent, cadence }) => ({ key, group, title, titleAr, accent, cadence }));
+
 export default function POS19Layout() {
   const allowed = useMemo(() => {
     const allow = reportTabFilter("POS 19", "input");
@@ -518,6 +522,9 @@ function POS19LayoutInner({ TABS }) {
             </span>
           </div>
           <div className="k19-topbar-right">
+            <Link to="/monitor/pos19-quick" className="k19-date-chip" title={T("All forms on the phone + QR stickers", "كل النماذج على الجوال + ملصقات QR")} style={{ textDecoration: "none" }}>
+              📱 {T("Phone / QR", "الجوال / QR")}
+            </Link>
             <div className="k19-date-chip">
               <FiClock size={13} />
               {today}
@@ -540,7 +547,7 @@ function POS19LayoutInner({ TABS }) {
               <span>{T("Loading…", "جارٍ التحميل…")}</span>
             </div>
           }>
-            <ActiveComp />
+            <PhoneCards><ActiveComp /></PhoneCards>
           </Suspense>
         </section>
       </main>
