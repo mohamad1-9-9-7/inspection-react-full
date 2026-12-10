@@ -2,6 +2,7 @@
 // FTR 1 — Daily Viewer Hub (unified design).
 import React, { lazy } from "react";
 import BranchDailyView from "../_shared/BranchDailyView";
+import { lazyRejectionView } from "../_shared/receivingRejectionTabs";
 import BranchDashboard from "../_shared/BranchDashboard";
 
 const FTR1TemperatureView            = lazy(() => import("./FTR1TemperatureView"));
@@ -10,6 +11,7 @@ const FTR1OilCalibrationView         = lazy(() => import("./FTR1OilCalibrationVi
 const FTR1PersonalHygieneView        = lazy(() => import("./FTR1PersonalHygieneView"));
 const FTR1ReceivingLogView           = lazy(() => import("./FTR1ReceivingLogView"));
 const FTR1CookingTemperatureLogView  = lazy(() => import("./FTR1CookingTemperatureLogView"));
+const ReceivingRejectionView = lazyRejectionView("FTR 1", "ftr1");
 
 const DASH_TYPES = [
   { type: "ftr1_temperature",             key: "temperature", icon: "🌡️",    titleEn: "Temperature Log",     titleAr: "سجل الحرارة",         accent: "#3b82f6" },
@@ -17,6 +19,7 @@ const DASH_TYPES = [
   { type: "ftr1_oil_calibration",         key: "oil",         icon: "🛢️",    titleEn: "Oil Calibration",     titleAr: "معايرة الزيت",        accent: "#f59e0b" },
   { type: "ftr1_personal_hygiene",        key: "hygiene",     icon: "🧑‍🔬", titleEn: "Personal Hygiene",    titleAr: "النظافة الشخصية",     accent: "#0ea5e9" },
   { type: "ftr1_receiving_log_butchery",  key: "receiving",   icon: "🚚",     titleEn: "Receiving Log",       titleAr: "سجل الاستلام",         accent: "#a855f7" },
+  { type: "ftr1_receiving_rejection", key: "rejection", icon: "🚫", titleEn: "Receiving Rejection", titleAr: "رفض استلام المنتج", accent: "#dc2626" },
   { type: "ftr1_cooking_temperature_log", key: "cook",        icon: "🍳",     titleEn: "Cooking Temperature", titleAr: "حرارة الطبخ",         accent: "#e11d48" },
 ];
 
@@ -29,6 +32,7 @@ const TABS = [
   { key: "oil",          icon: "🛢️",    label: "Oil Calibration", labelAr: "معايرة الزيت",      element: <FTR1OilCalibrationView /> },
   { key: "hygiene",      icon: "🧑‍🔬", label: "Personal Hygiene", labelAr: "النظافة الشخصية",    element: <FTR1PersonalHygieneView /> },
   { key: "receiving",    icon: "🚚",     label: "Receiving Log", labelAr: "سجل الاستلام",        element: <FTR1ReceivingLogView /> },
+  { key: "rejection", icon: "🚫", label: "Receiving Rejection", labelAr: "رفض استلام المنتج", element: <ReceivingRejectionView /> },
   { key: "cook",         icon: "🍳",     label: "Cooking Temperature", labelAr: "حرارة الطبخ",  element: <FTR1CookingTemperatureLogView /> },
 ];
 

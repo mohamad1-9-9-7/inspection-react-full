@@ -26,6 +26,7 @@ import qcs_visitor_checklist from "./qcs_visitor_checklist";
 import qcs_staff_sickness    from "./qcs_staff_sickness";
 import qcs_employee_return_to_work from "./qcs_employee_return_to_work";
 import qcs_product_rejection from "./qcs_product_rejection";
+import receiving_rejection from "./receiving_rejection";
 import ftr1_preloading       from "./ftr1_preloading";
 import ftr2_preloading       from "./ftr2_preloading";
 
@@ -173,6 +174,14 @@ const CUSTOM = {
   "qcs_staff_sickness":                     qcs_staff_sickness,
   "qcs_employee_return_to_work":            qcs_employee_return_to_work,
   "qcs_product_rejection":                  qcs_product_rejection,
+  // Receiving Rejection — one shared layout for every branch
+  "pos6_receiving_rejection":               receiving_rejection,
+  "pos10_receiving_rejection":              receiving_rejection,
+  "pos11_receiving_rejection":              receiving_rejection,
+  "pos15_receiving_rejection":              receiving_rejection,
+  "pos19_receiving_rejection":              receiving_rejection,
+  "ftr1_receiving_rejection":               receiving_rejection,
+  "ftr2_receiving_rejection":               receiving_rejection,
 
   /* FTR 1 / FTR 2 */
   "ftr1_temperature":                       ftr1_temperature,

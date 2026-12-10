@@ -3,6 +3,9 @@
 // Incoming shipments are a QCS-only form (QCS → qcs-raw-material-inspection).
 import React, { lazy } from "react";
 import BranchInputLayout from "../_shared/BranchInputLayout";
+import { lazyRejectionInput } from "../_shared/receivingRejectionTabs";
+
+const ReceivingRejectionInput = lazyRejectionInput("POS 10", "pos10");
 
 const POS10PersonalHygiene     = lazy(() => import("./POS10PersonalHygiene"));
 const POS10DailyCleaning       = lazy(() => import("./POS10DailyCleaning"));
@@ -26,6 +29,7 @@ const config = {
     { key: "temperature",  label: "🌡️ Temperature",        Component: POS10TemperatureInput,       loadingText: "Loading Temperature…" },
     { key: "traceability", label: "🧬 Traceability Log",   Component: POS10TraceabilityLogInput,   loadingText: "Loading Traceability Log…" },
     { key: "receiving",    label: "📥 Receiving Log",      Component: POS10ReceivingLogInput,      loadingText: "Loading Receiving Log…" },
+    { key: "rejection", label: "🚫 Receiving Rejection", Component: ReceivingRejectionInput, loadingText: "Loading Receiving Rejection…" },
     { key: "pest",         label: "🪲 Pest Control",       Component: POS10PestControlInput,       loadingText: "Loading Pest Control…" },
     { key: "sanitizer",    label: "🧴 Sanitizer Concentration", Component: POS10SanitizerInput,     loadingText: "Loading Sanitizer Concentration…" },
     { key: "equipment", label: "🧪 Equipment Inspection & Sanitizing", Component: () => <EquipmentInspectionInput reportType="pos10_equipment_inspection" branch="POS 10" reporter="pos10" />, loadingText: "Loading Equipment Inspection…" },

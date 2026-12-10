@@ -5,12 +5,14 @@
 import React, { lazy, useState } from "react";
 import BranchSidebarHub from "../_shared/BranchSidebarHub";
 import { useLang } from "./pos6I18n";
+import { lazyRejectionInput } from "../_shared/receivingRejectionTabs";
 
 const PersonalHygieneInput   = lazy(() => import("./POS6PersonalHygieneInput"));
 const CleaningChecklistInput = lazy(() => import("./POS6CleaningChecklistInput"));
 const ReceivingLogInput      = lazy(() => import("./POS6ReceivingLogInput"));
 const CoolersInput           = lazy(() => import("./POS6CoolersTemperatureInput"));
 const EquipmentInspection    = lazy(() => import("./POS6EquipmentInspectionInput"));
+const ReceivingRejection     = lazyRejectionInput("POS 6", "pos6");
 
 /* ===== Icons (same stroke set as the Production hub) ===== */
 const Icon = ({ children, size = 20 }) => (
@@ -24,6 +26,7 @@ const IconHygiene   = (p) => <Icon {...p}><circle cx="12" cy="7" r="4" /><path d
 const IconCleaning  = (p) => <Icon {...p}><path d="M3 21h18" /><rect x="7" y="13" width="10" height="8" rx="1" /><path d="M12 13V3" /><path d="M9 6h6" /></Icon>;
 const IconEquipment = (p) => <Icon {...p}><path d="M9 3h6l1 4 3 2v6l-3 2-1 4H9l-1-4-3-2V9l3-2z" /><circle cx="12" cy="12" r="3" /></Icon>;
 const IconReceiving = (p) => <Icon {...p}><path d="M12 3v12" /><path d="M7 10l5 5 5-5" /><path d="M4 19h16" /></Icon>;
+const IconReject    = (p) => <Icon {...p}><circle cx="12" cy="12" r="9" /><path d="M5.6 5.6l12.8 12.8" /></Icon>;
 const IconCooler    = (p) => <Icon {...p}><rect x="5" y="2" width="14" height="20" rx="2" /><path d="M5 11h14" /><path d="M9 6v2" /><path d="M9 15v2" /></Icon>;
 
 const TAB_DEFS = [
@@ -31,6 +34,7 @@ const TAB_DEFS = [
   { key: "cleaning",  titleKey: "tab_cleaning",  subKey: "tab_cleaning_sub",  Icon: IconCleaning,  accent: "#22c55e", render: () => <CleaningChecklistInput /> },
   { key: "equipment", titleKey: "tab_equipment", subKey: "tab_equipment_sub", Icon: IconEquipment, accent: "#f59e0b", render: () => <EquipmentInspection /> },
   { key: "receiving", titleKey: "tab_receiving", subKey: "tab_receiving_sub", Icon: IconReceiving, accent: "#f97316", render: () => <ReceivingLogInput /> },
+  { key: "rejection", titleKey: "tab_rejection", subKey: "tab_rejection_sub", Icon: IconReject,    accent: "#dc2626", render: () => <ReceivingRejection /> },
   { key: "coolers",   titleKey: "tab_coolers",   subKey: "tab_coolers_sub",   Icon: IconCooler,    accent: "#0284c7", render: () => <CoolersInput /> },
 ];
 

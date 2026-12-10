@@ -5,6 +5,9 @@ import BranchDailyView from "../_shared/BranchDailyView";
 import BranchDashboard from "../_shared/BranchDashboard";
 import FTR2UnifiedReportView from "./FTR2UnifiedReportView";
 import FTR2ReceivingLogView from "./FTR2ReceivingLogView";
+import { lazyRejectionView } from "../_shared/receivingRejectionTabs";
+
+const ReceivingRejectionView = lazyRejectionView("FTR 2", "ftr2");
 
 const DASH_TYPES = [
   { type: "ftr2_temperature", key: "temperature", icon: "🌡️", titleEn: "Temperature Log", titleAr: "Temperature Log", accent: "#3b82f6" },
@@ -12,6 +15,7 @@ const DASH_TYPES = [
   { type: "ftr2_oil_calibration", key: "oil", icon: "🛢️", titleEn: "Oil Calibration", titleAr: "Oil Calibration", accent: "#f59e0b" },
   { type: "ftr2_personal_hygiene", key: "hygiene", icon: "🧑‍🔬", titleEn: "Personal Hygiene", titleAr: "Personal Hygiene", accent: "#0ea5e9" },
   { type: "ftr2_receiving_log_butchery", key: "receiving", icon: "🚚", titleEn: "Receiving Log", titleAr: "Receiving Log", accent: "#a855f7" },
+  { type: "ftr2_receiving_rejection", key: "rejection", icon: "🚫", titleEn: "Receiving Rejection", titleAr: "Receiving Rejection", accent: "#dc2626" },
   { type: "ftr2_cooking_temperature_log", key: "cook", icon: "🍳", titleEn: "Cooking Temperature", titleAr: "Cooking Temperature", accent: "#e11d48" },
 ];
 
@@ -86,6 +90,12 @@ const TABS = [
     icon: "🚚",
     label: "Receiving Log",
     element: <FTR2ReceivingLogView />,
+  },
+  {
+    key: "rejection",
+    icon: "🚫",
+    label: "Receiving Rejection",
+    element: <ReceivingRejectionView />,
   },
   {
     key: "cook",

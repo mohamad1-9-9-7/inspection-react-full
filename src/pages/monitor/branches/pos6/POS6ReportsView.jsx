@@ -10,6 +10,9 @@ import { DOCS, EQUIPMENT_SLOTS, TYPES, equipmentSlotLabel } from "./pos6Api";
 import { RANGES, isOutOfRange, readingVerdict } from "./pos6CoolerRanges";
 import { vehicleTempSummary } from "../_shared/vehicleTemp";
 import RemarkPhotos from "../_shared/RemarkPhotos";
+import { lazyRejectionView } from "../_shared/receivingRejectionTabs";
+
+const ReceivingRejectionView = lazyRejectionView("POS 6", "pos6");
 
 /* Every sheet shows the document number its paper form carries, so a record in
    the archive names the controlled document it belongs to — the same way the
@@ -201,6 +204,7 @@ const DASH_TYPES = [
   { type: TYPES.cleaningChecklist,   key: "cleaning",  icon: "🧹",     titleEn: "Cleaning Checklist",   titleAr: "قائمة النظافة",          accent: "#22c55e" },
   { type: TYPES.equipmentInspection, key: "equipment", icon: "🧪",     titleEn: "Equipment Inspection", titleAr: "فحص المعدات",            accent: "#f59e0b" },
   { type: TYPES.receivingLog,        key: "receiving", icon: "📥",     titleEn: "Receiving Log",        titleAr: "سجل الاستلام",           accent: "#f97316" },
+  { type: "pos6_receiving_rejection", key: "rejection", icon: "🚫",     titleEn: "Receiving Rejection",  titleAr: "رفض استلام المنتج",      accent: "#dc2626" },
   { type: TYPES.coolers,             key: "coolers",   icon: "🌡️",    titleEn: "Coolers Temperatures", titleAr: "درجات حرارة البرادات",   accent: "#0284c7" },
 ];
 
@@ -234,6 +238,9 @@ const TABS = [
       title="Receiving Log" titleAr="سجل استلام البضائع"
       columnsOf={receivingColumns}
       meta={receivingMeta} />
+  },
+  { key: "rejection", icon: "🚫", label: "Receiving Rejection", labelAr: "رفض استلام المنتج",
+    element: <ReceivingRejectionView />
   },
   { key: "coolers", icon: "🌡️", label: "Coolers Temperatures", labelAr: "سجل درجات حرارة البرادات",
     element: <POS6CoolersView />

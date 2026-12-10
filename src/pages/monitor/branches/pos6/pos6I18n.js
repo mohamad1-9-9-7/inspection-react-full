@@ -22,6 +22,8 @@ export const POS6_STR = {
   tab_equipment_sub:  { en: "Condition & sanitizing log", ar: "سجل الحالة والتعقيم" },
   tab_receiving:      { en: "Receiving Log",           ar: "سجل الاستلام" },
   tab_receiving_sub:  { en: "Incoming goods inspection", ar: "فحص البضائع الواردة" },
+  tab_rejection:      { en: "Receiving Rejection",     ar: "رفض استلام المنتج" },
+  tab_rejection_sub:  { en: "Products refused on arrival", ar: "منتجات مرفوضة عند الاستلام" },
   tab_coolers:        { en: "Coolers Temperatures",    ar: "درجات حرارة البرادات" },
   tab_coolers_sub:    { en: "Chillers & freezers log", ar: "سجل البرادات والمجمدات" },
 

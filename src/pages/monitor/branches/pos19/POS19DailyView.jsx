@@ -2,6 +2,7 @@
 // POS 19 — Daily Viewer Hub (unified design عبر BranchDailyView — تبويبات أفقية فوق)
 import React, { lazy } from "react";
 import BranchDailyView from "../_shared/BranchDailyView";
+import { lazyRejectionView } from "../_shared/receivingRejectionTabs";
 import BranchDashboard from "../_shared/BranchDashboard";
 
 // ✅ Personal Hygiene View
@@ -54,6 +55,7 @@ const DSView   = lazy(() => import("./view pos 19/DryStoreTempHumidityView"));
 const SSView   = lazy(() => import("../qcs/StaffSicknessView"));
 // ✅ Employee Return to Work View (نفس نموذج QCS)
 const ERTWView = lazy(() => import("../qcs/EmployeeReturnToWorkView"));
+const ReceivingRejectionView = lazyRejectionView("POS 19", "pos19");
 
 /* ── Overview — today's status per report type, read from the server.
    The old overview read a "pos19_reports" localStorage key that nothing has
@@ -67,6 +69,7 @@ const DASH_TYPES = [
   { type: "pos19_oil_quality_monitoring",       key: "oilQuality",             icon: "🛢️", titleEn: "Oil Quality",                 titleAr: "جودة الزيت",                    accent: "#ca8a04" },
   { type: "pos19_personal_hygiene",             key: "personalHygiene",        icon: "🧑‍🔬", titleEn: "Personal Hygiene",          titleAr: "النظافة الشخصية",               accent: "#0ea5e9" },
   { type: "pos19_receiving_log_butchery",       key: "receivingLog",           icon: "📦", titleEn: "Receiving Log",               titleAr: "سجل الاستلام",                  accent: "#a855f7" },
+  { type: "pos19_receiving_rejection", key: "receivingRejection", icon: "🚫", titleEn: "Receiving Rejection", titleAr: "رفض استلام المنتج", accent: "#dc2626" },
   { type: "pos19_sanitizer_concentration",      key: "sanitizerConcentration", icon: "🧴", titleEn: "Sanitizer Concentration",     titleAr: "تركيز المطهر",                  accent: "#0891b2" },
   { type: "pos19_temperature_monitoring",       key: "temperatureMonitoring",  icon: "🌡️", titleEn: "Coolers & Freezer",           titleAr: "المبردات والفريزر",          accent: "#3b82f6" },
   { type: "pos19_traceability_log",             key: "traceability",           icon: "🔗", titleEn: "Traceability Log",            titleAr: "سجل التتبع",                    accent: "#8b5cf6" },
@@ -96,6 +99,7 @@ const TABS = [
   { key: "oilQuality",             icon: "🛢️", label: "Oil Quality (Test Strips)",                 labelAr: "مراقبة جودة الزيت",               element: <OilView />,   loaderLabel: "Oil Quality" },
   { key: "personalHygiene",        icon: "🧑‍🔬", label: "Personal Hygiene Checklist",          labelAr: "قائمة النظافة الشخصية",           element: <PHView />,    loaderLabel: "Personal Hygiene" },
   { key: "receivingLog",           icon: "📦", label: "Receiving Log",                          labelAr: "سجل الاستلام",                    element: <RLView />,    loaderLabel: "Receiving Log" },
+  { key: "receivingRejection", icon: "🚫", label: "Receiving Rejection", labelAr: "رفض استلام المنتج", element: <ReceivingRejectionView /> },
   { key: "sanitizerConcentration", icon: "🧴", label: "Sanitizer Concentration Log",            labelAr: "سجل تركيز المطهر",                element: <SCVView />,   loaderLabel: "Sanitizer Concentration" },
   { key: "temperatureMonitoring",  icon: "🌡️", label: "Coolers & Freezer Temperature",          labelAr: "درجات حرارة المبردات والفريزر",         element: <TMLView />,   loaderLabel: "Temperature Monitoring" },
   { key: "traceability",           icon: "🔗", label: "Traceability Log",                       labelAr: "سجل التتبع",                      element: <TRLView />,   loaderLabel: "Traceability Log" },

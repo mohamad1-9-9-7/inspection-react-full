@@ -3,6 +3,9 @@
 // sidebar list, active tab in ?tab=, one form loaded at a time.
 import React, { lazy } from "react";
 import BranchInputLayout from "../_shared/BranchInputLayout";
+import { lazyRejectionInput } from "../_shared/receivingRejectionTabs";
+
+const ReceivingRejectionInput = lazyRejectionInput("FTR 2", "ftr2");
 
 const FTR2PersonalHygiene            = lazy(() => import("./FTR2PersonalHygiene"));
 const FTR2DailyCleanliness           = lazy(() => import("./FTR2DailyCleanliness"));
@@ -25,6 +28,7 @@ const config = {
     { key: "temp",      label: "🌡️ Temperature",          Component: FTR2Temperature,                loadingText: "Loading Temperature…" },
     { key: "oil",       label: "🛢️ Oil Calibration",      Component: FTR2OilCalibration,             loadingText: "Loading Oil Calibration…" },
     { key: "receiving", label: "🚚 Receiving Log",        Component: FTR2ReceivingLog,               loadingText: "Loading Receiving Log…" },
+    { key: "rejection", label: "🚫 Receiving Rejection", Component: ReceivingRejectionInput, loadingText: "Loading Receiving Rejection…" },
     { key: "cooklog",     label: "🍳 Cooking Temp Log",     Component: FTR2CookingTemperatureLogInput, loadingText: "Loading Cooking Temp Log…" },
   ],
 };

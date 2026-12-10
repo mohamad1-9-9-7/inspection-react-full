@@ -2,6 +2,9 @@
 // POS 15 — Input Tabs (FTR1-style). يستخدم المكوّن المشترك BranchInputLayout.
 import React, { lazy } from "react";
 import BranchInputLayout from "../_shared/BranchInputLayout";
+import { lazyRejectionInput } from "../_shared/receivingRejectionTabs";
+
+const ReceivingRejectionInput = lazyRejectionInput("POS 15", "pos15");
 
 const POS15PersonalHygiene             = lazy(() => import("./POS15PersonalHygiene"));
 const POS15DailyCleaning               = lazy(() => import("./POS15DailyCleaning"));
@@ -35,6 +38,7 @@ const config = {
     { key: "daily",        label: "🧹 Daily Cleaning",                       Component: POS15DailyCleaning,              loadingText: "Loading Daily Cleaning…" },
     { key: "temperature",  label: "🌡️ Temperature",                          Component: POS15TemperatureInput,           loadingText: "Loading Temperature…" },
     { key: "receiving",    label: "📥 Receiving Log",                        Component: POS15ReceivingLogInput,          loadingText: "Loading Receiving Log…" },
+    { key: "rejection", label: "🚫 Receiving Rejection", Component: ReceivingRejectionInput, loadingText: "Loading Receiving Rejection…" },
     { key: "traceability", label: "🧬 Traceability Log",                     Component: POS15TraceabilityLogInput,       loadingText: "Loading Traceability Log…" },
     { key: "equip_sanit",  label: "🧪 Equipment Inspection & Sanitizing",   Component: POS15EquipInspectSanitizingInput, loadingText: "Loading Equipment Inspection & Sanitizing…" },
     { key: "pest",         label: "🪲 Pest Control",                         Component: POS15PestControlInput,           loadingText: "Loading Pest Control…" },

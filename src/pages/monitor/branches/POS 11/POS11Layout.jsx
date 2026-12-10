@@ -2,6 +2,9 @@
 // POS 11 — Input Tabs (FTR1-style). يستخدم المكوّن المشترك BranchInputLayout.
 import React, { lazy } from "react";
 import BranchInputLayout from "../_shared/BranchInputLayout";
+import { lazyRejectionInput } from "../_shared/receivingRejectionTabs";
+
+const ReceivingRejectionInput = lazyRejectionInput("POS 11", "pos11");
 
 const POS11PersonalHygiene      = lazy(() => import("./POS11PersonalHygiene"));
 const POS11DailyCleaning        = lazy(() => import("./POS11DailyCleaning"));
@@ -25,6 +28,7 @@ const config = {
     { key: "temperature",  label: "🌡️ Temperature",        Component: POS11TemperatureInput,       loadingText: "Loading Temperature…" },
     { key: "traceability", label: "🧬 Traceability Log",   Component: POS11TraceabilityLogInput,   loadingText: "Loading Traceability Log…" },
     { key: "receiving",    label: "📥 Receiving Log",      Component: POS11ReceivingLogInput,      loadingText: "Loading Receiving Log…" },
+    { key: "rejection", label: "🚫 Receiving Rejection", Component: ReceivingRejectionInput, loadingText: "Loading Receiving Rejection…" },
     { key: "pest",         label: "🪲 Pest Control",       Component: POS11PestControlInput,       loadingText: "Loading Pest Control…" },
     { key: "sanitizer",    label: "🧴 Sanitizer Concentration", Component: POS11SanitizerInput,     loadingText: "Loading Sanitizer Concentration…" },
     { key: "equipment", label: "🧪 Equipment Inspection & Sanitizing", Component: () => <EquipmentInspectionInput reportType="pos11_equipment_inspection" branch="POS 11" reporter="pos11" />, loadingText: "Loading Equipment Inspection…" },

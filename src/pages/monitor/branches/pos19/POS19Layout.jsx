@@ -4,6 +4,7 @@
 
 import React, { useEffect, useMemo, useState, useRef, useCallback, Suspense, lazy } from "react";
 import { reportTabFilter } from "../../../../utils/reportPerms";
+import { lazyRejectionInput } from "../_shared/receivingRejectionTabs";
 import { Link, useSearchParams } from "react-router-dom";
 import { getPerms } from "../../../../utils/perms";
 import { useNavLayout, NavLayoutSettings } from "./_shared/navLayout";
@@ -38,6 +39,7 @@ const HotHoldingTemperatureLogInput = lazy(() => import("./pos19_inputs/HotHoldi
 const OilQualityMonitoringInput = lazy(() => import("./pos19_inputs/OilQualityMonitoringInput"));
 const PersonalHygieneChecklistInput = lazy(() => import("./pos19_inputs/PersonalHygieneChecklistInput"));
 const ReceivingLogInput = lazy(() => import("./pos19_inputs/ReceivingLogInput"));
+const ReceivingRejectionInput = lazyRejectionInput("POS 19", "pos19");
 const SanitizerConcentrationVerificationInput = lazy(() => import("./pos19_inputs/SanitizerConcentrationVerificationInput"));
 const TemperatureMonitoringLogInput = lazy(() => import("./pos19_inputs/TemperatureMonitoringLogInput"));
 const TraceabilityLogInput = lazy(() => import("./pos19_inputs/TraceabilityLogInput"));
@@ -101,6 +103,7 @@ const TABS = [
 
   // ── As needed ──
   { key: "receivingLog", group: "asNeeded", title: "Receiving Log", titleAr: "سجل الاستلام", cadence: "Per Delivery", cadenceAr: "لكل استلام", Icon: FiTruck, accent: "#7c3aed", Comp: ReceivingLogInput },
+  { key: "receivingRejection", group: "asNeeded", title: "Receiving Rejection", titleAr: "رفض استلام المنتج", cadence: "Per Rejection", cadenceAr: "لكل رفض", Icon: FiAlertTriangle, accent: "#dc2626", Comp: ReceivingRejectionInput },
   { key: "traceability", group: "asNeeded", title: "Traceability Log", titleAr: "سجل التتبع", cadence: "Per Batch", cadenceAr: "لكل دفعة", Icon: FiLink, accent: "#a855f7", Comp: TraceabilityLogInput },
   { key: "reheating", group: "asNeeded", title: "Reheating Temperature Log", titleAr: "سجل حرارة إعادة التسخين", cadence: "Per Batch", cadenceAr: "لكل دفعة", Icon: FiThermometer, accent: "#fb923c", Comp: ReheatingLogInput },
   { key: "cooling", group: "asNeeded", title: "Cooling Temperature Log", titleAr: "سجل حرارة التبريد", cadence: "Per Batch", cadenceAr: "لكل دفعة", Icon: FiThermometer, accent: "#3b82f6", Comp: CoolingLogInput },

@@ -71,6 +71,7 @@ const POS_10_11 = [
   r("temperature",  "Temperature",                       "temperature",  "temperature"),
   r("traceability", "Traceability Log",                  "traceability", "traceability"),
   r("receiving",    "Receiving Log",                     "receiving",    "receiving"),
+  r("rejection",    "Receiving Rejection",               "rejection",    "rejection"),
   r("pest",         "Pest Control",                      "pest",         "pest"),
   r("sanitizer",    "Sanitizer Concentration",           "sanitizer",    "sanitizer"),
   r("equipment",    "Equipment Inspection & Sanitizing", "equipment",    "equipment"),
@@ -78,7 +79,7 @@ const POS_10_11 = [
 ];
 
 const POS19_KEYS = [
-  ["receivingLog", "Receiving Log"], ["traceability", "Traceability Log"],
+  ["receivingLog", "Receiving Log"], ["receivingRejection", "Receiving Rejection"], ["traceability", "Traceability Log"],
   ["finishedProduct", "Finished Product Monitoring"], ["temperatureMonitoring", "Temperature Monitoring Log"],
   ["foodTempVerification", "Food Temperature Verification"], ["cookingTemperature", "Cooking Temperature Record"],
   ["hotHoldingTemp", "Hot Holding Temperature Log"], ["reheating", "Reheating Temperature Log"],
@@ -100,6 +101,7 @@ const ftr = (cookInput) => [
   r("temperature", "Temperature",         "temp",      "temperature"),
   r("oil",         "Oil Calibration",     "oil",       "oil"),
   r("receiving",   "Receiving Log",       "receiving", "receiving"),
+  r("rejection",   "Receiving Rejection", "rejection", "rejection"),
   r("cook",        "Cooking Temperature", cookInput,   "cook"),
   OVERVIEW, CERTS,
 ];
@@ -118,6 +120,7 @@ Object.assign(BRANCH_REPORTS, {
     r("cleaning",  "Cleaning Checklist",    "cleaning",  "cleaning"),
     r("equipment", "Equipment Inspection",  "equipment", "equipment"),
     r("receiving", "Receiving Log",         "receiving", "receiving"),
+    r("rejection", "Receiving Rejection",   "rejection", "rejection"),
     r("coolers",   "Coolers Temperatures",  "coolers",   "coolers"),
     OVERVIEW, CERTS,
   ],
@@ -128,6 +131,7 @@ Object.assign(BRANCH_REPORTS, {
     r("cleanliness",  "Daily Cleaning",                    "daily",        "cleanliness"),
     r("temperature",  "Temperature",                       "temperature",  "temperature"),
     r("receiving",    "Receiving Log",                     "receiving",    "receiving"),
+    r("rejection",    "Receiving Rejection",               "rejection",    "rejection"),
     r("traceability", "Traceability Log",                  "traceability", "traceability"),
     r("equip_sanit",  "Equipment Inspection & Sanitizing", "equip_sanit",  "equip_sanit"),
     r("pest",         "Pest Control",                      "pest",         "pest"),
