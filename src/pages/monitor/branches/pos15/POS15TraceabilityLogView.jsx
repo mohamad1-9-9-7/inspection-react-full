@@ -10,8 +10,9 @@ import {
   DateTreeSidebar,
   SidebarLayout,
   EmptyState,
+  recordTreeItems,
 } from "../_shared/branchViewKit";
-import { listReportDates, getReportRowByDate, reportDateOf } from "../_shared/reportApi";
+import { listReportDates, getReportRowByDate, getReportById, reportDateOf } from "../_shared/reportApi";
 import { escapeHtml } from "../../../../utils/escapeHtml";
 
 /* "22000 · NAME" — the item code glued to its product name, so one cell
@@ -88,6 +89,10 @@ export default function POS15TraceabilityLogView() {
   const [editVerifiedBy, setEditVerifiedBy] = useState("");
   const [editReportDate, setEditReportDate] = useState("");
   const [allDates, setAllDates] = useState([]);
+  // One tree item per record: a day with two records used to open only the
+  // newest. pickedId = the record chosen in the tree ("" = newest of `date`).
+  const [index, setIndex] = useState([]);
+  const [pickedId, setPickedId] = useState("");
 
   async function fetchAllDates() {
     try {
@@ -96,14 +101,16 @@ export default function POS15TraceabilityLogView() {
       const uniq = Array.from(new Set(rows.map((r) => reportDateOf(r)).filter(Boolean)))
         .sort((a, b) => String(b).localeCompare(String(a)));
       setAllDates(uniq);
+      setIndex(rows);
       // Nothing opens by default; the user picks a date from the tree.
     } catch (e) { console.warn("Failed to fetch dates", e); }
   }
 
-  async function fetchRecord(d = date) {
+  async function fetchRecord(d = date, id = pickedId) {
     setLoading(true); setErr(""); setRecord(null);
     try {
-      const match = await getReportRowByDate(TYPE, d);
+      let match = id ? await getReportById(id).catch(() => null) : null;
+      if (!match) match = await getReportRowByDate(TYPE, d);
       setRecord(match);
       const rows = Array.from({ length: 12 }, (_, i) => {
         const e = match?.payload?.entries?.[i];
@@ -119,14 +126,9 @@ export default function POS15TraceabilityLogView() {
   }
 
   useEffect(() => { fetchAllDates(); }, []);
-  useEffect(() => { if (date) fetchRecord(date); }, [date]);
+  useEffect(() => { if (date) fetchRecord(date, pickedId); }, [date, pickedId]);
 
-  const treeItems = useMemo(() =>
-    allDates.map(d => {
-      const n = normYMD(d);
-      return n ? { key: d, dateISO: n.iso, label: formatDMY(n.iso), data: d } : null;
-    }).filter(Boolean),
-  [allDates]);
+  const treeItems = useMemo(() => recordTreeItems(index, (r) => normYMD(reportDateOf(r))?.iso), [index]);
 
   const askPass = (label = "") => (window.prompt(`${label}\nEnter password:`) || "") === "9999";
 
@@ -151,7 +153,7 @@ export default function POS15TraceabilityLogView() {
       setLoading(true);
       const postRes = await fetch(rid ? `${API_BASE}/api/reports/${encodeURIComponent(rid)}` : `${API_BASE}/api/reports`, { method: rid ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reporter: "pos15", type: TYPE, payload }) });
       if (!postRes.ok) throw new Error(`HTTP ${postRes.status}`);
-      alert("✅ Changes saved"); setEditing(false); await fetchAllDates(); setDate(editReportDate); await fetchRecord(editReportDate);
+      alert("✅ Changes saved"); setEditing(false); await fetchAllDates(); setPickedId(rid ? String(rid) : ""); setDate(editReportDate); await fetchRecord(editReportDate, rid ? String(rid) : "");
     } catch (e) { console.error(e); alert("❌ Saving failed.\n" + String(e?.message || e)); }
     finally { setLoading(false); }
   }
@@ -167,7 +169,7 @@ export default function POS15TraceabilityLogView() {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       alert("✅ Deleted"); await fetchAllDates();
       const next = allDates.find((d) => d !== record?.payload?.reportDate) || todayDubai;
-      setDate(next);
+      setPickedId(""); setDate(next);
     } catch (e) { console.error(e); alert("❌ Delete failed."); }
     finally { setLoading(false); }
   }
@@ -225,7 +227,7 @@ export default function POS15TraceabilityLogView() {
       setLoading(true);
       const res = await fetch(`${API_BASE}/api/reports`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reporter: "pos15", type: TYPE, payload }) });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      alert("✅ Imported and saved"); setDate(payload.reportDate); await fetchAllDates(); await fetchRecord(payload.reportDate);
+      alert("✅ Imported and saved"); setPickedId(""); setDate(payload.reportDate); await fetchAllDates(); await fetchRecord(payload.reportDate, "");
     } catch (e) { console.error(e); alert("❌ Invalid JSON or save failed"); }
     finally { if (fileInputRef.current) fileInputRef.current.value = ""; setLoading(false); }
   }
@@ -285,8 +287,8 @@ export default function POS15TraceabilityLogView() {
         sidebar={
           <DateTreeSidebar
             items={treeItems}
-            activeKey={date}
-            onPick={(it) => setDate(it.data)}
+            activeKey={pickedId || null}
+            onPick={(it) => { setPickedId(String(getId(it.data) || "")); setDate(it.dateISO); }}
             loading={loading && !allDates.length}
           />
         }

@@ -10,8 +10,9 @@ import {
   DateTreeSidebar,
   SidebarLayout,
   EmptyState,
+  recordTreeItems,
 } from "../_shared/branchViewKit";
-import { listReportDates, getReportRowByDate, reportDateOf } from "../_shared/reportApi";
+import { listReportDates, getReportRowByDate, getReportById, reportDateOf } from "../_shared/reportApi";
 import { escapeHtml } from "../../../../utils/escapeHtml";
 
 const DEFAULT_TYPE   = "pos15_equipment_inspection";
@@ -72,6 +73,10 @@ export default function POS15EquipmentInspectionSanitizingLogView({
   const [editing, setEditing] = useState(false);
   const [editRows, setEditRows] = useState([]);
   const [allDates, setAllDates] = useState([]);
+  // One tree item per record: a day with two records used to open only the
+  // newest. pickedId = the record chosen in the tree ("" = newest of `date`).
+  const [index, setIndex] = useState([]);
+  const [pickedId, setPickedId] = useState("");
 
   async function fetchAllDates() {
     try {
@@ -80,14 +85,16 @@ export default function POS15EquipmentInspectionSanitizingLogView({
       const uniq = Array.from(new Set(rows.map((r) => reportDateOf(r)).filter(Boolean)))
         .sort((a, b) => String(b).localeCompare(String(a)));
       setAllDates(uniq);
+      setIndex(rows);
       // Nothing opens by default; the user picks a date from the tree.
     } catch (e) { console.warn("Failed to fetch dates", e); }
   }
 
-  async function fetchRecord(d = date) {
+  async function fetchRecord(d = date, id = pickedId) {
     setLoading(true); setErr(""); setRecord(null); setEditRows([]);
     try {
-      const match = await getReportRowByDate(reportType, d);
+      let match = id ? await getReportById(id).catch(() => null) : null;
+      if (!match) match = await getReportRowByDate(reportType, d);
       if (match?.payload) match.payload.formRef = FORM_REF;
       setRecord(match);
       const rows = match?.payload?.entries ?? [];
@@ -98,14 +105,9 @@ export default function POS15EquipmentInspectionSanitizingLogView({
   }
 
   useEffect(() => { fetchAllDates(); }, []);
-  useEffect(() => { if (date) fetchRecord(date); }, [date]);
+  useEffect(() => { if (date) fetchRecord(date, pickedId); }, [date, pickedId]);
 
-  const treeItems = useMemo(() =>
-    allDates.map(d => {
-      const n = normYMD(d);
-      return n ? { key: d, dateISO: n.iso, label: formatDMY(n.iso), data: d } : null;
-    }).filter(Boolean),
-  [allDates]);
+  const treeItems = useMemo(() => recordTreeItems(index, (r) => normYMD(reportDateOf(r))?.iso), [index]);
 
   const askPass = (label = "") => (window.prompt(`${label}\nEnter password:`) || "") === "9999";
 
@@ -130,7 +132,7 @@ export default function POS15EquipmentInspectionSanitizingLogView({
       if (rid) { try { await fetch(`${API_BASE}/api/reports/${encodeURIComponent(rid)}`, { method: "DELETE" }); } catch (e) { console.warn("DELETE ignored:", e); } }
       const postRes = await fetch(`${API_BASE}/api/reports`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reporter, type: reportType, payload }) });
       if (!postRes.ok) throw new Error(`HTTP ${postRes.status}`);
-      alert("✅ Changes saved"); setEditing(false); await fetchRecord(payload.reportDate); await fetchAllDates();
+      alert("✅ Changes saved"); setEditing(false); await fetchRecord(payload.reportDate, ""); await fetchAllDates();
     } catch (e) { console.error(e); alert("❌ Saving failed.\n" + String(e?.message || e)); }
     finally { setLoading(false); }
   }
@@ -147,7 +149,7 @@ export default function POS15EquipmentInspectionSanitizingLogView({
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       alert("✅ Deleted"); await fetchAllDates();
       const next = allDates.find((d) => d !== record?.payload?.reportDate) || todayDubai;
-      setDate(next);
+      setPickedId(""); setDate(next);
     } catch (e) { console.error(e); alert("❌ Delete failed."); }
     finally { setLoading(false); }
   }
@@ -198,7 +200,7 @@ export default function POS15EquipmentInspectionSanitizingLogView({
       payload.formRef = FORM_REF; setLoading(true);
       const res = await fetch(`${API_BASE}/api/reports`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reporter, type: reportType, payload }) });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      alert("✅ Imported and saved"); setDate(payload.reportDate); await fetchAllDates(); await fetchRecord(payload.reportDate);
+      alert("✅ Imported and saved"); setPickedId(""); setDate(payload.reportDate); await fetchAllDates(); await fetchRecord(payload.reportDate, "");
     } catch (e) { console.error(e); alert("❌ Invalid JSON or save failed"); }
     finally { if (fileInputRef.current) fileInputRef.current.value = ""; setLoading(false); }
   }
@@ -251,8 +253,8 @@ export default function POS15EquipmentInspectionSanitizingLogView({
         sidebar={
           <DateTreeSidebar
             items={treeItems}
-            activeKey={date}
-            onPick={(it) => setDate(it.data)}
+            activeKey={pickedId || null}
+            onPick={(it) => { setPickedId(String(getId(it.data) || "")); setDate(it.dateISO); }}
             loading={loading && !allDates.length}
           />
         }

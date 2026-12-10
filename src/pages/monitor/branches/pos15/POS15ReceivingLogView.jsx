@@ -8,8 +8,9 @@ import {
   DateTreeSidebar,
   SidebarLayout,
   EmptyState,
+  recordTreeItems,
 } from "../_shared/branchViewKit";
-import { listReportDates, listReports, getReportRowByDate, reportDateOf, payloadOf } from "../_shared/reportApi";
+import { listReportDates, listReports, getReportRowByDate, getReportById, reportDateOf, payloadOf } from "../_shared/reportApi";
 import mawashiLogo from "../../../../assets/almawashi-logo.jpg";
 import { escapeHtml } from "../../../../utils/escapeHtml";
 import { vehicleTempSummary, vehicleTempValue, applyVehicleTemp } from "../_shared/vehicleTemp";
@@ -173,6 +174,10 @@ export default function POS15ReceivingLogView() {
   const [editing, setEditing] = useState(false);
   const [editVerifiedBy, setEditVerifiedBy] = useState("");
   const [allDates, setAllDates] = useState([]);
+  // One tree item per record: a day with two records used to open only the
+  // newest. pickedId = the record chosen in the tree ("" = newest of `date`).
+  const [index, setIndex] = useState([]);
+  const [pickedId, setPickedId] = useState("");
   const [historicalReports, setHistoricalReports] = useState([]);
   const [historicalLoaded, setHistoricalLoaded] = useState(false);
   const [historicalLoading, setHistoricalLoading] = useState(false);
@@ -191,6 +196,7 @@ export default function POS15ReceivingLogView() {
       const uniq = Array.from(new Set(rows.map((r) => reportDateOf(r)).filter(Boolean)))
         .sort((a, b) => String(b).localeCompare(String(a)));
       setAllDates(uniq);
+      setIndex(rows);
       // Cross-day search data is heavy; reset it so it reloads on next search.
       setHistoricalLoaded(false);
       // Nothing opens by default; the user picks a date from the tree.
@@ -204,10 +210,14 @@ export default function POS15ReceivingLogView() {
     setHistoricalLoading(true);
     try {
       const rows = await listReports(TYPE);
+      // One entry per distinct record. Keyed by date alone, a day holding two
+      // deliveries in two records lost the older one from the search; a
+      // byte-identical re-save (double tap) still collapses into one.
       const uniqueReports = Array.from(
         rows.reduce((map, r) => {
           const p = payloadOf(r);
-          if (p?.reportDate && !map.has(p.reportDate)) map.set(p.reportDate, p);
+          const k = p?.reportDate ? `${p.reportDate}|${JSON.stringify(p.entries || [])}` : "";
+          if (k && !map.has(k)) map.set(k, p);
           return map;
         }, new Map()).values()
       );
@@ -217,13 +227,14 @@ export default function POS15ReceivingLogView() {
     finally { setHistoricalLoading(false); }
   }
 
-  async function fetchRecord(d = date) {
+  async function fetchRecord(d = date, id = pickedId) {
     setLoading(true); setErr(""); setRecord(null);
     setSearchQuery("");
     setSupplierFilter("all"); setItemFilter("all"); setCountryFilter("all");
     setComplianceFilter("all"); setResultSort("original");
     try {
-      const match = await getReportRowByDate(TYPE, d);
+      let match = id ? await getReportById(id).catch(() => null) : null;
+      if (!match) match = await getReportRowByDate(TYPE, d);
       setRecord(match);
       const rows = Array.from({ length: 15 }, (_, i) => match?.payload?.entries?.[i] || emptyRow());
       setEditRows(rows);
@@ -235,19 +246,14 @@ export default function POS15ReceivingLogView() {
   }
 
   useEffect(() => { fetchAllDates(); }, []);
-  useEffect(() => { if (date) fetchRecord(date); }, [date]);
+  useEffect(() => { if (date) fetchRecord(date, pickedId); }, [date, pickedId]);
   // Pull the heavy cross-day payloads only when the search panel is opened.
   useEffect(() => {
     if (showAdvancedSearch && !historicalLoaded) loadHistorical();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showAdvancedSearch, historicalLoaded]);
 
-  const treeItems = useMemo(() =>
-    allDates.map(d => {
-      const n = normYMD(d);
-      return n ? { key: d, dateISO: n.iso, label: formatDMY(n.iso), data: d } : null;
-    }).filter(Boolean),
-  [allDates]);
+  const treeItems = useMemo(() => recordTreeItems(index, (r) => normYMD(reportDateOf(r))?.iso), [index]);
 
   const filledEntries = useMemo(
     () => (record?.payload?.entries || []).filter(isFilledRow),
@@ -255,14 +261,14 @@ export default function POS15ReceivingLogView() {
   );
 
   const historicalEntries = useMemo(() =>
-    historicalReports.flatMap((report) =>
+    historicalReports.flatMap((report, reportIndex) =>
       (Array.isArray(report?.entries) ? report.entries : [])
         .filter(isFilledRow)
         .map((entry, entryIndex) => ({
           ...entry,
           __reportDate: report.reportDate,
           __reportVerifiedBy: report.verifiedBy || "",
-          __historyKey: `${report.reportDate}_${entryIndex}`,
+          __historyKey: `${report.reportDate}_${reportIndex}_${entryIndex}`,
         }))
     ),
   [historicalReports]);
@@ -366,7 +372,7 @@ export default function POS15ReceivingLogView() {
           });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       alert("✅ Changes saved"); setEditing(false);
-      await fetchRecord(payload.reportDate); await fetchAllDates();
+      await fetchRecord(payload.reportDate, rid ? String(rid) : ""); await fetchAllDates();
     } catch (e) { console.error(e); alert("❌ Saving failed.\n" + String(e?.message || e)); }
     finally { setLoading(false); }
   }
@@ -383,7 +389,7 @@ export default function POS15ReceivingLogView() {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       alert("✅ Deleted"); await fetchAllDates();
       const next = allDates.find((d) => d !== record?.payload?.reportDate) || todayDubai;
-      setDate(next);
+      setPickedId(""); setDate(next);
     } catch (e) { console.error(e); alert("❌ Delete failed."); }
     finally { setLoading(false); }
   }
@@ -473,7 +479,7 @@ export default function POS15ReceivingLogView() {
       setLoading(true);
       const res = await fetch(`${API_BASE}/api/reports`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reporter: "pos15", type: TYPE, payload }) });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      alert("✅ Imported and saved"); setDate(payload.reportDate); await fetchAllDates(); await fetchRecord(payload.reportDate);
+      alert("✅ Imported and saved"); setPickedId(""); setDate(payload.reportDate); await fetchAllDates(); await fetchRecord(payload.reportDate, "");
     } catch (e) { console.error(e); alert("❌ Invalid JSON or save failed"); }
     finally { if (fileInputRef.current) fileInputRef.current.value = ""; setLoading(false); }
   }
@@ -535,8 +541,8 @@ export default function POS15ReceivingLogView() {
         sidebar={
           <DateTreeSidebar
             items={treeItems}
-            activeKey={date}
-            onPick={(it) => setDate(it.data)}
+            activeKey={pickedId || null}
+            onPick={(it) => { setPickedId(String(getId(it.data) || "")); setDate(it.dateISO); }}
             loading={loading && !allDates.length}
           />
         }

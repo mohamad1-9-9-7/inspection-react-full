@@ -76,6 +76,37 @@ export const formatDMY = (iso) => {
   return m ? `${m[3]}/${m[2]}/${m[1]}` : iso;
 };
 
+/* One Date Tree item per RECORD, not per date. A day can hold two records
+   (two deliveries, a re-save); a tree keyed by date opened only the newest
+   and the other was unreachable. `rows` are index rows ({ id, reportDate,
+   created_at }); `dateOf` resolves a row's YYYY-MM-DD. When a day has more
+   than one record, each label carries its save time (Dubai) to tell them
+   apart. item.key = record id (falls back to the date), item.data = the row. */
+export function recordTreeItems(rows = [], dateOf = (r) => r?.reportDate) {
+  const dated = rows
+    .map((row) => ({ row, iso: String(dateOf(row) || "").slice(0, 10) }))
+    .filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x.iso));
+  const perDay = {};
+  dated.forEach((x) => { perDay[x.iso] = (perDay[x.iso] || 0) + 1; });
+  const timeOf = (row) => {
+    const v = row?.created_at || row?.createdAt;
+    if (!v) return "";
+    try {
+      return new Date(v).toLocaleTimeString("en-GB", { timeZone: "Asia/Dubai", hour: "2-digit", minute: "2-digit" });
+    } catch { return ""; }
+  };
+  return dated.map(({ row, iso }, i) => {
+    const id = getId(row);
+    const t = perDay[iso] > 1 ? timeOf(row) : "";
+    return {
+      key: id != null && id !== "" ? String(id) : `${iso}#${i}`,
+      dateISO: iso,
+      label: t ? `${formatDMY(iso)} · ${t}` : formatDMY(iso),
+      data: row,
+    };
+  });
+}
+
 export const isFilledRow = (r = {}) =>
   Object.values(r).some((v) => String(v ?? "").trim() !== "");
 
