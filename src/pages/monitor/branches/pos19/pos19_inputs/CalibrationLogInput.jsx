@@ -4,10 +4,13 @@ import { newOutboxId, queuedMessage, saveReport } from "../../../../../utils/rep
 import ReportHeader from "../_shared/AlMawashiHeader";
 import { getReportByDate, reportId, invalidateReportDates } from "../_shared/reportsApi";
 import useReportDateStatus from "../_shared/useReportDateStatus";
+import { readDayFresh, mergeEntries, withRowIds } from "../_shared/pos19Quick";
 import { usePos19CheckedBy, CheckedByField, usePos19EmployeeFinder, EmpNoCell, resolveEmpNames, unknownEmpErrors, CopyLastButton } from "../_shared/pos19EntryKit";
 
 /* This page's id for new records (see the save below). */
 const SHEET_ID = newOutboxId();
+/** Row keys the phone screen writes (Pos19QuickForms "calibration") — kept from the server on a desk save. */
+const PHONE_SLOTS = ["thermometerId", "thermometerType", "testMethod", "referenceTemp", "reading", "status", "nextDueDate", "correctiveAction", "calibratedBy"];
 
 
 const TYPE     = "pos19_calibration_log";
@@ -31,8 +34,8 @@ const EMPTY_ROW = () => ({
   nextDueDate: "",
 });
 
-const TYPES        = ["Digital probe", "Infrared (IR)", "Dial / bimetal", "Data logger", "Other"];
-const TEST_METHODS = ["Ice bath", "Boiling water", "Reference thermometer"];
+export const THERMO_TYPES = ["Digital probe", "Infrared (IR)", "Dial / bimetal", "Data logger", "Other"];
+export const TEST_METHODS = ["Ice bath", "Boiling water", "Reference thermometer"];
 
 const HELP = {
   thermometerId:   "Unique ID / serial number printed on the thermometer.",
@@ -47,7 +50,7 @@ const HELP = {
 };
 
 // Auto-compute pass/fail
-function autoStatus(reading, reference) {
+export function autoStatus(reading, reference) {
   const r = parseFloat(reading), ref = parseFloat(reference);
   if (isNaN(r) || isNaN(ref)) return "";
   return Math.abs(r - ref) <= 1 ? "Pass" : "Fail";
@@ -124,16 +127,28 @@ export default function CalibrationLogInput() {
     if (errs.length) { alert("⚠️ " + errs.join("\n")); return; }
     setSaving(true);
     try {
-      const payload = { branch: BRANCH, formRef: FORM_REF, reportDate, entries: cleanEntries, ...sig.fields(), verifiedBy, savedAt: Date.now() };
+      // thermometers checked on a phone (QR) since this sheet was opened are kept
+      let mergedEntries = withRowIds(cleanEntries);
+      let targetId = existingReport?.id || null;
+      if (navigator.onLine !== false) {
+        try {
+          const fresh = await readDayFresh(TYPE, reportDate);
+          if (fresh) {
+            mergedEntries = mergeEntries(cleanEntries, fresh.payload?.entries, PHONE_SLOTS);
+            targetId = targetId || reportId(fresh);
+          }
+        } catch { /* offline-ish: save what is on screen */ }
+      }
+      const payload = { branch: BRANCH, formRef: FORM_REF, reportDate, entries: mergedEntries, ...sig.fields(), verifiedBy, savedAt: Date.now() };
       // PUT on the existing id (never DELETE+POST: a failed POST would lose the report)
       // Without a connection the report waits on this device and is sent
       // later (utils/reportOutbox.js).
-      if (!existingReport?.id && !payload._outboxId) payload._outboxId = `${SHEET_ID}:${payload.reportDate}`;
+      if (!targetId && !payload._outboxId) payload._outboxId = `${SHEET_ID}:${payload.reportDate}`;
       let saved = null;
       try {
         const r = await saveReport({
           body: { reporter: "pos19", type: TYPE, payload },
-          id: existingReport?.id || null,
+          id: targetId,
           label: `POS 19 Calibration Log ${payload.reportDate || ""}`,
         });
         if (r.queued) { setLoadMsg(queuedMessage("ar")); setTimeout(() => setLoadMsg(""), 6000); return; }
@@ -142,11 +157,12 @@ export default function CalibrationLogInput() {
         if (err?.status === 409) { alert("⚠️ يوجد تقرير محفوظ لنفس التاريخ. عدّله من شاشة العرض (View)."); dateStatus.refresh(); return; }
         throw err;
       }
-      const savedId = reportId(saved) ?? existingReport?.id ?? null;
+      const savedId = reportId(saved) ?? targetId ?? null;
       setExistingReport({ id: savedId, savedAt: payload.savedAt });
+      setEntries(mergedEntries.map((r) => ({ ...EMPTY_ROW(), ...r })));
       invalidateReportDates(TYPE);
       dateStatus.refresh();
-      setLoadMsg(existingReport?.id ? "✅ Updated" : "✅ Saved");
+      setLoadMsg(targetId ? "✅ Updated" : "✅ Saved");
       setTimeout(() => setLoadMsg(""), 2500);
     } catch (e) {
       alert("❌ Save failed: " + (e?.message || String(e)));
@@ -225,7 +241,7 @@ export default function CalibrationLogInput() {
                   <td style={S.td}>
                     <select value={r.thermometerType} onChange={e=>chRow(i,"thermometerType",e.target.value)} style={S.input} title={HELP.thermometerType}>
                       <option value="">—</option>
-                      {TYPES.map(t => <option key={t} value={t}>{t}</option>)}
+                      {THERMO_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
                     </select>
                   </td>
                   <td style={S.td}>

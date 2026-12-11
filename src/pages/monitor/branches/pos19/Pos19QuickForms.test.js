@@ -1,6 +1,6 @@
 import fs from "fs";
 import path from "path";
-import { QUICK_FORMS, quickSlots } from "./Pos19QuickForms";
+import { QUICK_FORMS, quickSlots, currentSlot, slotStartHour } from "./Pos19QuickForms";
 import { TAB_TO_QUICK, phonePathOf } from "./_shared/PhoneQrPanel";
 
 jest.mock("../../../../config/api", () => ({ __esModule: true, default: "", API_BASE: "" }));
@@ -78,6 +78,10 @@ const DESK = {
   blastFreezer: "BlastFreezerInput.jsx",
   veg: "VegSanitationInput.jsx",
   finished: "FinishedProductMonitoringInput.jsx",
+  glass: "GlassItemsConditionChecklistInput.jsx",
+  wooden: "WoodenItemsConditionChecklistInput.jsx",
+  calibration: "CalibrationLogInput.jsx",
+  equipment: "EquipmentInspectionSanitizingLogInput.jsx",
 };
 test.each(Object.entries(DESK))("%s: desk keep-list covers the phone fields", (key, file) => {
   const src = fs.readFileSync(path.join(__dirname, "pos19_inputs", file), "utf8");
@@ -102,5 +106,34 @@ test("QR bar: every phone form is reachable from its sheet tab; other sheets ope
   expect(TAB_TO_QUICK).toEqual(fromForms);
   expect(phonePathOf("dryStore").path).toBe("/monitor/pos19-quick/form/dryStore");
   expect(phonePathOf("hotHoldingTemp").perUnit).toBe(true);
-  expect(phonePathOf("glassItemsCondition").path).toBe("/monitor/pos19?tab=glassItemsCondition");
+  expect(phonePathOf("glassItemsCondition").path).toBe("/monitor/pos19-quick/form/glass");
+  expect(phonePathOf("cleaningProgramme").path).toBe("/monitor/pos19?tab=cleaningProgramme");
+});
+
+test("glass / wooden: any ✗ needs a corrective action; checker stamped from the phone", () => {
+  expect(q("glass").problem({ inGoodRepair: "√", noBreakage: "√", cleanDry: "√" })).toBe("");
+  expect(q("glass").problem({ inGoodRepair: "√", noBreakage: "✗" })).toBeTruthy();
+  expect(q("wooden").problem({ structurallyOK: "✗" })).toBeTruthy();
+  expect(q("glass").stampUser).toBe("checkedBy");
+});
+
+test("calibration: reference from the method, pass within ±1°C", () => {
+  const c = q("calibration");
+  expect(c.compute({ testMethod: "Ice bath", reading: "0.8" })).toMatchObject({ referenceTemp: "0", status: "Pass" });
+  const boil = c.compute({ testMethod: "Boiling water", reading: "97.5" });
+  expect(boil).toMatchObject({ referenceTemp: "100", status: "Fail" });
+  expect(c.problem(boil)).toMatch(/1°C/);
+  expect(c.compute({ testMethod: "Reference thermometer", referenceTemp: "60", reading: "60.5" }).status).toBe("Pass");
+});
+
+test("equipment grid: the slot running now is chosen (wraps past midnight)", () => {
+  const slots = QUICK_FORMS.equipment.grid.slots;
+  expect(slotStartHour("12-1 AM")).toBe(0);
+  expect(slotStartHour("12-1 PM")).toBe(12);
+  expect(slotStartHour("4-5 PM")).toBe(16);
+  expect(currentSlot(slots, 9)).toBe("s_8_9_AM");
+  expect(currentSlot(slots, 13)).toBe("s_12_1_PM");
+  expect(currentSlot(slots, 23)).toBe("s_8_9_PM");
+  expect(currentSlot(slots, 0)).toBe("s_12_1_AM");
+  expect(currentSlot(slots, 5)).toBe("s_12_1_AM");
 });

@@ -27,6 +27,10 @@ export const TAB_TO_QUICK = {
   reheating: "reheating",
   defrosting: "defrosting",
   blastFreezer: "blastFreezer",
+  glassItemsCondition: "glass",
+  woodenItemsCondition: "wooden",
+  calibration: "calibration",
+  equipmentInspection: "equipment",
 };
 
 /** Sheets whose stickers go on each unit — the panel links to that sticker page. */

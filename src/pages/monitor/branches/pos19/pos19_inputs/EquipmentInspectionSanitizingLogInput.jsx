@@ -13,13 +13,15 @@ const TYPE     = "pos19_equipment_inspection";
 const BRANCH   = "POS 19";
 const FORM_REF = "FS-HACCP/KTCH/EQP/02";
 
-const SLOTS = [
+export const EQUIP_SLOTS = [
   { key: "s_8_9_AM",  label: "8-9 AM",  labelAr: "8-9 صباحًا" },
   { key: "s_12_1_PM", label: "12-1 PM", labelAr: "12-1 ظهرًا" },
   { key: "s_4_5_PM",  label: "4-5 PM",  labelAr: "4-5 مساءً" },
   { key: "s_8_9_PM",  label: "8-9 PM",  labelAr: "8-9 مساءً" },
   { key: "s_12_1_AM", label: "12-1 AM", labelAr: "12-1 صباحًا" },
 ];
+/** Row keys the phone screen writes (Pos19QuickForms) — kept from the server on a desk save. */
+const PHONE_SLOTS = ["s_8_9_AM", "s_12_1_PM", "s_4_5_PM", "s_8_9_PM", "s_12_1_AM", "correctiveAction", "equipment", "checkedByRow"];
 
 function emptyRow(name = "") {
   const base = {
@@ -29,12 +31,12 @@ function emptyRow(name = "") {
     correctiveAction: "",
     checkedByRow: "",
   };
-  SLOTS.forEach(s => (base[s.key] = ""));
+  EQUIP_SLOTS.forEach(s => (base[s.key] = ""));
   return base;
 }
 
 // Al Warqa Kitchen food-contact equipment (rows stay editable; + Add Row for more).
-const DEFAULT_EQUIP = [
+export const DEFAULT_EQUIP = [
   "Cutting Boards (colour-coded), Knives",
   "Worktop Tables, Weighing Scale",
   "Slicer, Grater, Food Processor / Mixer",
@@ -131,7 +133,7 @@ export default function EquipmentInspectionSanitizingLogInput() {
   const dateStatus = useReportDateStatus(TYPE, date, { editing: day.editing });
   const hasEquip = (r) => !!String(r.equipment || "").trim();
   const markAll = () => setRows((prev) =>
-    tickAll(prev, SLOTS.map((s) => s.key), hasEquip).map((r) => (hasEquip(r) ? {
+    tickAll(prev, EQUIP_SLOTS.map((s) => s.key), hasEquip).map((r) => (hasEquip(r) ? {
       ...r,
       freeFromDamage: r.freeFromDamage || "Yes",
       freeFromBrokenPieces: r.freeFromBrokenPieces || "Yes",
@@ -141,7 +143,7 @@ export default function EquipmentInspectionSanitizingLogInput() {
     <col key="equip"      style={{ width: 280 }} />,
     <col key="freeDamage" style={{ width: 140 }} />,
     <col key="freeBroken" style={{ width: 160 }} />,
-    ...SLOTS.map((_, i) => <col key={`s${i}`} style={{ width: 96 }} />),
+    ...EQUIP_SLOTS.map((_, i) => <col key={`s${i}`} style={{ width: 96 }} />),
     <col key="corr"       style={{ width: 220 }} />,
     <col key="actions"    style={{ width: 70  }} />,
   ], []);
@@ -162,7 +164,7 @@ export default function EquipmentInspectionSanitizingLogInput() {
       const hasRisk =
         r.freeFromDamage === "No" ||
         r.freeFromBrokenPieces === "No" ||
-        SLOTS.some(s => r[s.key] === "✗");
+        EQUIP_SLOTS.some(s => r[s.key] === "✗");
       if (hasRisk && !r.correctiveAction.trim()) {
         alert(L("A row has ✗ or No without a corrective action — please fill it in.", "يوجد صف فيه ✗ أو «لا» بدون إجراء تصحيحي — الرجاء تعبئته."));
         return;
@@ -177,10 +179,12 @@ export default function EquipmentInspectionSanitizingLogInput() {
         day,
         dateStatus,
         label: `Al Warqa Kitchen Equipment Inspection ${date}`,
+        // slot ticks saved from a phone (QR) since this sheet was opened are kept
+        merge: { slots: PHONE_SLOTS, onMerged: (p) => setRows((p.entries || []).map((e) => ({ ...emptyRow(), ...e }))) },
         payload: {
           branch: BRANCH, formRef: FORM_REF, classification,
           section: "Kitchen", reportDate: date,
-          slots: SLOTS.map(s => s.key),
+          slots: EQUIP_SLOTS.map(s => s.key),
           // the viewer reads the checker per row
           entries: rows.map(r => ({ ...r, checkedByRow: signed.checkedBy })),
           ...signed,
@@ -244,7 +248,7 @@ export default function EquipmentInspectionSanitizingLogInput() {
               <th style={thCell}>{L("Equipment", "المعدات")}</th>
               <th style={thCell}>{L("Free from damage", "خالٍ من التلف")}</th>
               <th style={thCell}>{L("Free from broken metal / plastic", "خالٍ من المعدن أو البلاستيك المكسور")}</th>
-              {SLOTS.map(s => <th key={s.key} style={thCell}>{L(s.label, s.labelAr)}</th>)}
+              {EQUIP_SLOTS.map(s => <th key={s.key} style={thCell}>{L(s.label, s.labelAr)}</th>)}
               <th style={thCell}>{L("Corrective Action (if any)", "الإجراء التصحيحي (إن وجد)")}</th>
               <th style={thCell}>—</th>
             </tr>
@@ -254,7 +258,7 @@ export default function EquipmentInspectionSanitizingLogInput() {
               const risky =
                 r.freeFromDamage === "No" ||
                 r.freeFromBrokenPieces === "No" ||
-                SLOTS.some(s => r[s.key] === "✗");
+                EQUIP_SLOTS.some(s => r[s.key] === "✗");
               const rowBg = i % 2 === 0 ? C.white : "#f8faff";
               return (
                 <tr key={i}>
@@ -267,7 +271,7 @@ export default function EquipmentInspectionSanitizingLogInput() {
                   <td style={{ ...tdCell, background:rowBg }}>
                     <TwoChoice value={r.freeFromBrokenPieces} onChange={(v)=>updateCell(i,"freeFromBrokenPieces",v)} options={YES_NO} />
                   </td>
-                  {SLOTS.map(s => (
+                  {EQUIP_SLOTS.map(s => (
                     <td key={s.key} style={{ ...tdCell, background: r[s.key]==="√"?"#dcfce7" : r[s.key]==="✗"?"#fee2e2" : rowBg }}>
                       <TwoChoice value={r[s.key]} onChange={(v)=>updateCell(i,s.key,v)} options={TICKS} />
                     </td>

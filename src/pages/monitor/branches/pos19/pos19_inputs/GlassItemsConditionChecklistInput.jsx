@@ -11,12 +11,14 @@ const TYPE    = "pos19_glass_items_condition";
 const BRANCH  = "POS 19";
 const FORM_REF = "FS-HACCP/POS19/GLS/03";
 
-const LEGEND_COLS = [
+export const LEGEND_COLS = [
   { key: "inGoodRepair", label: "In good repair and condition" },
   { key: "noBreakage",   label: "No signs of glass breakage" },
   { key: "cleanDry",     label: "Visibly clean and dry" },
 ];
 const TICK_KEYS = LEGEND_COLS.map((c) => c.key);
+/** Row keys the phone screen writes (Pos19QuickForms) — kept from the server on a desk save. */
+const PHONE_SLOTS = ["glassItem", "section", "inGoodRepair", "noBreakage", "cleanDry", "correctiveAction", "checkedBy"];
 
 function emptyRow() {
   return {
@@ -142,6 +144,8 @@ export default function GlassItemsConditionChecklistInput() {
         day,
         dateStatus,
         label: `POS 19 Glass Items ${reportDate}`,
+        // rows checked on a phone (QR) since this sheet was opened are kept
+        merge: { slots: PHONE_SLOTS, onMerged: (p) => setRows((p.entries || []).map((e) => ({ ...emptyRow(), ...e }))) },
         payload: {
           branch: BRANCH,
           formRef: FORM_REF,
@@ -150,7 +154,7 @@ export default function GlassItemsConditionChecklistInput() {
           month: monthText,
           section: "Kitchen",
           // the viewer reads the checker per row
-          entries: entries.map((r) => ({ ...r, checkedBy: signed.checkedBy })),
+          entries: entries.map((r) => ({ ...r, checkedBy: r._src === "qr" && r.checkedBy ? r.checkedBy : signed.checkedBy })),
           ...signed,
           verifiedBy,
           revDate,

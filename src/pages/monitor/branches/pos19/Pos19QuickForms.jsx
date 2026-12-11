@@ -18,7 +18,7 @@
 // ───────────────────────────────────────────────────────────────────────────
 import React, { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ProductCodeInput, LockedName, FoodItemInput, nowTime12, todayDubai, BRANCH_LABEL } from "./_shared/pos19EntryKit";
+import { ProductCodeInput, LockedName, FoodItemInput, nowTime12, todayDubai, BRANCH_LABEL, TICK_OK, TICK_BAD, loadLastRows } from "./_shared/pos19EntryKit";
 import { applyToDay, readDayFresh, newRowId } from "./_shared/pos19Quick";
 import { useChainSuggestions } from "./_shared/cookChain";
 import { OIL_STRIPS, OIL_BANDS } from "./pos19_inputs/OilQualityMonitoringInput";
@@ -27,6 +27,10 @@ import { PAA_STRIPS } from "./pos19_inputs/VegSanitationInput";
 import { CUSTOMER_TYPES } from "./pos19_inputs/FinishedProductMonitoringInput";
 import { getCurrentUser } from "../../../../utils/perms";
 import { CHLORINE, CHLORINE_STRIPS, CONTACT_TIMES, SANITIZERS, concOf, concStatus, sanitizerOf } from "./pos19_inputs/vegSanitizers";
+import { LEGEND_COLS as GLASS_COLS } from "./pos19_inputs/GlassItemsConditionChecklistInput";
+import { CHECK_COLS as WOOD_COLS } from "./pos19_inputs/WoodenItemsConditionChecklistInput";
+import { THERMO_TYPES, TEST_METHODS, autoStatus } from "./pos19_inputs/CalibrationLogInput";
+import { EQUIP_SLOTS, DEFAULT_EQUIP } from "./pos19_inputs/EquipmentInspectionSanitizingLogInput";
 
 const isChlorine = (v) => v.sanitizer === "chlorine";
 const isPeratek = (v) => !isChlorine(v);
@@ -36,6 +40,10 @@ const norm = (s) => String(s ?? "").trim();
 const accountName = () => { const u = getCurrentUser() || {}; return norm(u.displayName || u.name || u.fullName || u.username); };
 const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : null; };
 const YES_NO = ["Yes", "No"];
+/** √ / ✗ as the desk sheets store them. */
+const TICKS = [{ value: TICK_OK, label: "✓ OK" }, { value: TICK_BAD, label: "✗ Not OK", bad: true }];
+/** YYYY-MM-DD + n days. */
+const addDays = (iso, n) => { const d = new Date(`${iso}T00:00:00Z`); if (Number.isNaN(d.getTime())) return ""; d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 
 /* ═══════════════════════════════════════════════════════════════ specs */
 
@@ -271,6 +279,80 @@ export const QUICK_FORMS = {
     caKey: "correctiveAction",
     summary: (r) => [r.cycleType, r.startTemp && `start ${r.startTemp}°C ${r.startTime || ""}`, r.endTemp && `end ${r.endTemp}°C (${r.totalMinutes} min) · CCP ${r.ccpMet || "—"}`].filter(Boolean).join(" · "),
   },
+  glass: {
+    title: "Glass Items Condition", icon: "🥛", type: "pos19_glass_items_condition", tab: "glassItemsCondition",
+    blank: { branch: "POS 19", formRef: "FS-HACCP/POS19/GLS/03", classification: "Official", section: "Kitchen", entries: [] },
+    stampUser: "checkedBy",
+    recent: { key: "glassItem", also: ["section"] },
+    rowTitle: (r) => r.glassItem || "Glass item",
+    start: [
+      { key: "glassItem", label: "Glass item", kind: "text" },
+      { key: "section", label: "Section / location", kind: "text", optional: true },
+      ...GLASS_COLS.map((c) => ({ key: c.key, label: c.label, kind: "choice", options: TICKS })),
+    ],
+    steps: [],
+    problem: (r) => (GLASS_COLS.some((c) => r[c.key] === TICK_BAD) ? "a check is ✗" : ""),
+    caKey: "correctiveAction",
+    extraSlots: ["checkedBy"],
+    summary: (r) => [r.section, GLASS_COLS.every((c) => r[c.key] === TICK_OK) ? "all ✓" : GLASS_COLS.filter((c) => r[c.key] === TICK_BAD).map((c) => `✗ ${c.label}`).join(", "), r.checkedBy && `by ${r.checkedBy}`].filter(Boolean).join(" · "),
+  },
+
+  wooden: {
+    title: "Wooden Items Condition", icon: "🪵", type: "pos19_wooden_items_condition", tab: "woodenItemsCondition",
+    blank: { branch: "POS 19", formRef: "FS-HACCP/POS19/WOD/11", classification: "Official", section: "Kitchen", entries: [] },
+    stampUser: "checkedBy",
+    recent: { key: "woodenItem", also: ["section"] },
+    rowTitle: (r) => r.woodenItem || "Wooden item",
+    start: [
+      { key: "woodenItem", label: "Wooden item", kind: "text" },
+      { key: "section", label: "Section / location", kind: "text", optional: true },
+      ...WOOD_COLS.map((c) => ({ key: c.key, label: c.label, kind: "choice", options: TICKS })),
+    ],
+    steps: [],
+    problem: (r) => (WOOD_COLS.some((c) => r[c.key] === TICK_BAD) ? "a check is ✗" : ""),
+    caKey: "correctiveAction",
+    extraSlots: ["checkedBy"],
+    summary: (r) => [r.section, WOOD_COLS.every((c) => r[c.key] === TICK_OK) ? "all ✓" : WOOD_COLS.filter((c) => r[c.key] === TICK_BAD).map((c) => `✗ ${c.label}`).join(", "), r.checkedBy && `by ${r.checkedBy}`].filter(Boolean).join(" · "),
+  },
+
+  calibration: {
+    title: "Thermometer Calibration", icon: "🌡️", type: "pos19_calibration_log", tab: "calibration",
+    blank: { branch: "POS 19", formRef: "FS-HACCP/POS19/CAL/01", entries: [] },
+    stampUser: "calibratedBy",
+    recent: { key: "thermometerId", also: ["thermometerType", "testMethod"] },
+    rowTitle: (r) => r.thermometerId || "Thermometer",
+    start: [
+      { key: "thermometerId", label: "Thermometer ID / serial", kind: "text" },
+      { key: "thermometerType", label: "Type", kind: "choice", options: THERMO_TYPES },
+      { key: "testMethod", label: "Test method", kind: "choice", keep: true, initial: "Ice bath", options: TEST_METHODS },
+      { key: "referenceTemp", label: "Reference °C", kind: "temp", show: (v) => v.testMethod === "Reference thermometer" },
+      { key: "reading", label: "Thermometer reading °C (pass = within ±1°C)", kind: "temp" },
+      { key: "nextDueDate", label: "Next check due", kind: "date", optional: true, initial: () => addDays(todayDubai(), 7) },
+    ],
+    steps: [],
+    compute: (r) => {
+      const referenceTemp = r.testMethod === "Ice bath" ? "0" : r.testMethod === "Boiling water" ? "100" : r.referenceTemp;
+      return { ...r, referenceTemp, status: autoStatus(r.reading, referenceTemp) };
+    },
+    problem: (r) => (r.status === "Fail" ? `reading ${r.reading}°C is more than 1°C from ${r.referenceTemp}°C` : ""),
+    caKey: "correctiveAction",
+    extraSlots: ["status", "calibratedBy"],
+    summary: (r) => [r.thermometerType, r.reading !== "" && r.reading != null && `${r.reading}°C vs ${r.referenceTemp}°C`, r.status, r.calibratedBy && `by ${r.calibratedBy}`].filter(Boolean).join(" · "),
+  },
+
+  equipment: {
+    title: "Equipment Inspection & Sanitizing", icon: "🔪", type: "pos19_equipment_inspection", tab: "equipmentInspection",
+    blank: { branch: "POS 19", formRef: "FS-HACCP/KTCH/EQP/02", classification: "Official", section: "Kitchen", slots: EQUIP_SLOTS.map((s) => s.key), entries: [] },
+    // one fixed list of equipment × time slots: the phone ticks one slot for every item
+    grid: { nameKey: "equipment", names: DEFAULT_EQUIP, slots: EQUIP_SLOTS, byKey: "checkedByRow" },
+    rowTitle: (r) => r.equipment || "Equipment",
+    start: [],
+    steps: [],
+    problem: (r) => (EQUIP_SLOTS.some((s) => r[s.key] === TICK_BAD) ? "a check is ✗" : ""),
+    caKey: "correctiveAction",
+    extraSlots: [...EQUIP_SLOTS.map((s) => s.key), "equipment", "checkedByRow"],
+    summary: () => "",
+  },
 };
 
 /** Keys the phone writes on a row — the desk merge takes these from the server. */
@@ -325,7 +407,12 @@ function missing(fields, v) {
   return "";
 }
 
+/** Row sheets add / complete one row; grid sheets (fixed list × time slots) tick one slot for every item. */
 export function QuickFormScreen({ formKey }) {
+  return QUICK_FORMS[formKey]?.grid ? <GridFormScreen formKey={formKey} /> : <RowFormScreen formKey={formKey} />;
+}
+
+function RowFormScreen({ formKey }) {
   const spec = QUICK_FORMS[formKey];
   const date = todayDubai();
   const [state, setState] = useState({ loading: true, entries: [], error: "" });
@@ -345,6 +432,17 @@ export function QuickFormScreen({ formKey }) {
     }
   }, [spec.type, date]);
   useEffect(() => { load(); }, [load]);
+
+  // names from the last saved sheet (glass / wooden items, thermometers) — one tap instead of typing
+  const [recent, setRecent] = useState([]);
+  useEffect(() => {
+    if (!spec.recent) return undefined;
+    let alive = true;
+    loadLastRows(spec.type, date, [spec.recent.key, ...(spec.recent.also || [])])
+      .then((r) => { if (alive) setRecent(r?.rows || []); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [spec.type, spec.recent, date]);
 
   const save = async (label, mutate) => {
     setBusy(label); setMsg("");
@@ -439,6 +537,25 @@ export function QuickFormScreen({ formKey }) {
             </div>
           </div>
         )}
+        {spec.recent && (() => {
+          const k = spec.recent.key;
+          const done = new Set(state.entries.map((e) => norm(e[k]).toLowerCase()));
+          const left = recent.filter((r) => norm(r[k]) && !done.has(norm(r[k]).toLowerCase()));
+          if (!left.length) return null;
+          return (
+            <div style={{ margin: "8px 0" }}>
+              <div style={{ fontSize: 12, fontWeight: 800, color: "#64748b", marginBottom: 4 }}>💡 Not checked yet today (from the last sheet)</div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                {left.map((r, n) => (
+                  <button key={`${r[k]}-${n}`} type="button" style={{ ...CHIP, ...(norm(draft[k]) === norm(r[k]) ? { background: "#1d4ed8", color: "#fff" } : {}) }}
+                    onClick={() => setDraft((d) => ({ ...d, ...Object.fromEntries(Object.entries(r).filter(([, v]) => norm(v))) }))}>
+                    ＋ {r[k]}
+                  </button>
+                ))}
+              </div>
+            </div>
+          );
+        })()}
         <div style={{ marginTop: 8 }}>
           <Fields fields={spec.start} values={draft} onChange={(patch) => setDraft((d) => ({ ...d, ...patch }))} />
         </div>
@@ -468,6 +585,161 @@ export function QuickFormScreen({ formKey }) {
           })}
         </Card>
       )}
+    </Page>
+  );
+}
+
+/* ═══════════════════════════════════════════════════════════════ grid */
+
+/** Dubai hour (0-23). */
+const dubaiHour = () => {
+  try { return Number(new Date().toLocaleString("en-GB", { timeZone: "Asia/Dubai", hour: "2-digit", hour12: false })) % 24; }
+  catch { return new Date().getHours(); }
+};
+/** First hour of a slot label such as "8-9 AM" / "12-1 AM" (24h). */
+export function slotStartHour(label) {
+  const m = String(label || "").match(/^(\d{1,2})\s*-\s*\d{1,2}\s*(AM|PM)$/i);
+  if (!m) return null;
+  let h = Number(m[1]) % 12;
+  const pm = m[2].toUpperCase() === "PM";
+  // "12-1 AM" starts at midnight; "12-1 PM" at noon
+  if (pm) h += 12;
+  return h;
+}
+/** The slot running now = the latest one that has started (wraps past midnight). */
+export function currentSlot(slots, hour = dubaiHour()) {
+  const list = slots.map((s) => ({ s, h: slotStartHour(s.label) })).filter((x) => x.h != null);
+  if (!list.length) return slots[0]?.key || "";
+  const started = list.filter((x) => x.h <= hour).sort((a, b) => b.h - a.h);
+  return (started[0] || list.slice().sort((a, b) => b.h - a.h)[0]).s.key;
+}
+
+/**
+ * Phone screen for a fixed list × time slots (Equipment Inspection):
+ * pick the slot (the current one is chosen), tap ✓ / ✗ for every item, save.
+ * A day with no record yet starts from the default list.
+ */
+function GridFormScreen({ formKey }) {
+  const spec = QUICK_FORMS[formKey];
+  const g = spec.grid;
+  const date = todayDubai();
+  const [state, setState] = useState({ loading: true, entries: [], error: "" });
+  const [slot, setSlot] = useState(() => currentSlot(g.slots));
+  const [ticks, setTicks] = useState({}); // name → √ / ✗ for the chosen slot
+  const [cas, setCas] = useState({});     // name → corrective action
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    setState((s) => ({ ...s, loading: true }));
+    try {
+      const row = await readDayFresh(spec.type, date);
+      setState({ loading: false, entries: Array.isArray(row?.payload?.entries) ? row.payload.entries : [], error: "" });
+    } catch (e) {
+      setState({ loading: false, entries: [], error: String(e?.message || e) });
+    }
+  }, [spec.type, date]);
+  useEffect(() => { load(); }, [load]);
+
+  const names = (state.entries.length ? state.entries.map((e) => norm(e[g.nameKey])) : g.names).filter(Boolean);
+  // what is already saved for this slot shows as the starting ticks
+  useEffect(() => {
+    const t = {};
+    state.entries.forEach((e) => { const n = norm(e[g.nameKey]); if (n && e[slot]) t[n] = e[slot]; });
+    setTicks(t);
+    setCas({});
+  }, [state.entries, slot, g.nameKey]);
+
+  const slotLabel = g.slots.find((s) => s.key === slot)?.label || slot;
+  const bad = names.filter((n) => ticks[n] === TICK_BAD);
+  const missingCa = bad.filter((n) => !norm(cas[n]) && !norm(state.entries.find((e) => norm(e[g.nameKey]) === n)?.[spec.caKey]));
+  const filled = names.filter((n) => ticks[n]).length;
+
+  const save = async () => {
+    if (!filled) { setMsg("⚠️ Tick at least one item"); return; }
+    if (missingCa.length) { setMsg(`⚠️ ${missingCa[0]}: ✗ — write the corrective action`); return; }
+    setBusy(true); setMsg("");
+    const who = accountName();
+    try {
+      const r = await applyToDay({
+        type: spec.type, reportDate: date, blank: spec.blank, label: `Al Warqa Kitchen ${spec.title} ${date} (phone)`,
+        mutate: (p) => {
+          const base = Array.isArray(p.entries) && p.entries.length
+            ? p.entries
+            : g.names.map((n) => ({ [g.nameKey]: n, _src: "qr" }));
+          const entries = base.map((e) => {
+            const n = norm(e[g.nameKey]);
+            const row = e._rowId ? { ...e } : { ...e, _rowId: newRowId() };
+            if (!ticks[n]) return row;
+            row[slot] = ticks[n];
+            const ca = norm(cas[n]);
+            if (ca) row[spec.caKey] = [norm(row[spec.caKey]), `${slotLabel}: ${ca}`].filter(Boolean).join(" · ");
+            if (g.byKey && who) row[g.byKey] = who;
+            return row;
+          });
+          return { ...p, entries };
+        },
+      });
+      setMsg(r.queued ? r.message : `✅ ${slotLabel} saved to today's ${spec.title}`);
+      await load();
+    } catch (e) {
+      setMsg("❌ " + (e?.message || e));
+    } finally { setBusy(false); }
+  };
+
+  return (
+    <Page title={`${spec.icon} ${spec.title}`} subtitle={`${BRANCH_LABEL} · ${date}`} sheet={`/monitor/pos19?tab=${spec.tab}`}>
+      {msg && <Note tone={/❌|⚠️/.test(msg) ? "bad" : "ok"}>{msg}</Note>}
+      {state.error && <Note tone="bad">Could not load today's sheet: {state.error}</Note>}
+      {state.loading && <Note>Loading…</Note>}
+
+      <Card accent="#2563eb">
+        <Label>Time slot</Label>
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+          {g.slots.map((s) => {
+            const on = s.key === slot;
+            const doneCount = state.entries.filter((e) => e[s.key]).length;
+            return (
+              <button key={s.key} type="button" onClick={() => setSlot(s.key)} style={{
+                flex: "1 1 0", minWidth: 80, padding: "10px 6px", borderRadius: 10, fontWeight: 900, cursor: "pointer",
+                border: `1px solid ${on ? "#1d4ed8" : "#cbd5e1"}`, background: on ? "#1d4ed8" : "#fff", color: on ? "#fff" : "#334155",
+              }}>
+                {s.label}{doneCount ? <div style={{ fontSize: 11, fontWeight: 700, opacity: 0.85 }}>✓ {doneCount}</div> : null}
+              </button>
+            );
+          })}
+        </div>
+        <button type="button" onClick={() => setTicks(Object.fromEntries(names.map((n) => [n, ticks[n] === TICK_BAD ? TICK_BAD : TICK_OK])))}
+          style={{ ...BTN("#16a34a"), width: "100%", marginTop: 10 }}>✓ All OK</button>
+      </Card>
+
+      {names.map((n) => {
+        const v = ticks[n] || "";
+        return (
+          <Card key={n} accent={v === TICK_BAD ? "#dc2626" : v ? "#16a34a" : undefined}>
+            <div style={{ fontWeight: 900, color: "#0b1f4d", marginBottom: 8 }}>{n}</div>
+            <div style={{ display: "flex", gap: 6 }}>
+              {TICKS.map((o) => {
+                const on = v === o.value;
+                return (
+                  <button key={o.value} type="button" onClick={() => setTicks((t) => ({ ...t, [n]: on ? "" : o.value }))} style={{
+                    flex: "1 1 0", padding: "12px 8px", borderRadius: 10, fontWeight: 900, cursor: "pointer",
+                    border: `1px solid ${on ? (o.bad ? "#dc2626" : "#16a34a") : "#cbd5e1"}`,
+                    background: on ? (o.bad ? "#dc2626" : "#16a34a") : "#fff", color: on ? "#fff" : "#334155",
+                  }}>{o.label}</button>
+                );
+              })}
+            </div>
+            {v === TICK_BAD && (
+              <TextBox label="Corrective action" bad={!norm(cas[n])} value={cas[n] || ""} onChange={(t) => setCas((c) => ({ ...c, [n]: t }))} />
+            )}
+          </Card>
+        );
+      })}
+
+      <button type="button" disabled={busy} onClick={save} style={{ ...BTN("#2563eb"), width: "100%" }}>
+        {busy ? "⏳" : `💾 Save ${slotLabel} (${filled}/${names.length})`}
+      </button>
     </Page>
   );
 }

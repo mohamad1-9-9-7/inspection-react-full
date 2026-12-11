@@ -22,7 +22,8 @@ export const newRowId = () => `r${Date.now().toString(36)}${Math.random().toStri
 /** Give every row a `_rowId` (rows from before this change have none). */
 export const withRowIds = (rows) => rows.map((r) => (r?._rowId ? r : { ...r, _rowId: newRowId() }));
 
-const nameOf = (r) => norm(r?.foodItem || r?.productName).toLowerCase();
+/** What a row is about — matches an old desk row (no _rowId) to the server row in the same place. */
+const nameOf = (r) => norm(r?.foodItem || r?.productName || r?.equipment || r?.glassItem || r?.woodenItem || r?.thermometerId).toLowerCase();
 
 /**
  * Merge the server's rows into the desk sheet's rows before a save.
