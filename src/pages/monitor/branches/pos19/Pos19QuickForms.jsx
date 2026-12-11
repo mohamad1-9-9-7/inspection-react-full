@@ -42,6 +42,8 @@ const YES_NO = ["Yes", "No"];
 export const QUICK_FORMS = {
   dryStore: {
     title: "Dry Store Temp & Humidity", icon: "📦", type: "pos19_dry_store_temp_humidity", tab: "dryStore",
+    // the signed-in account goes in the sheet's "Monitored By" column
+    stampUser: "monitoredBy",
     blank: { branch: "POS 19", formRef: "TELT/CK/QA/DR/1", limits: { tempMaxC: 25, humidityMaxPct: 60 }, entries: [] },
     rowTitle: (r, i) => `Check ${i + 1}`,
     start: [
@@ -66,6 +68,7 @@ export const QUICK_FORMS = {
       return p.join(", ");
     },
     caKey: "correctiveAction",
+    extraSlots: ["monitoredBy"],
     summary: (r) => [r.tempAM && `AM ${r.tempAM}°C / ${r.humidityAM || "—"}%`, r.tempPM && `PM ${r.tempPM}°C / ${r.humidityPM || "—"}%`].filter(Boolean).join(" · "),
   },
 
@@ -359,7 +362,7 @@ export function QuickFormScreen({ formKey }) {
   const addRow = () => {
     const miss = missing(spec.start, draft);
     if (miss) { setMsg("⚠️ " + miss); return; }
-    const row = finish(spec, { ...draft, _rowId: newRowId(), _src: "qr", ...(spec.stampUser ? { enteredBy: accountName() } : {}) }, spec.start);
+    const row = finish(spec, { ...draft, _rowId: newRowId(), _src: "qr", ...(spec.stampUser ? { [spec.stampUser === true ? "enteredBy" : spec.stampUser]: accountName() } : {}) }, spec.start);
     const prob = spec.problem?.(row);
     if (prob && !norm(draft[spec.caKey])) { setMsg(`⚠️ ${prob} — write the corrective action`); return; }
     save("new", (p) => ({ ...p, entries: [...(p.entries || []), row] })).then((ok) => ok && setDraft(valuesFor(spec.start)));

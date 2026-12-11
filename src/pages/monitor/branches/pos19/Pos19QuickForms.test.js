@@ -85,3 +85,13 @@ test.each(Object.entries(DESK))("%s: desk keep-list covers the phone fields", (k
   const desk = JSON.parse(m[1]);
   quickSlots(key).forEach((k) => expect(desk).toContain(k));
 });
+
+test("dry store: limits need a corrective action; phone stamps Monitored By and the desk keeps it", () => {
+  const d = QUICK_FORMS.dryStore;
+  expect(d.problem({ tempAM: "24", humidityAM: "55", stacked: "Yes" })).toBe("");
+  expect(d.problem({ tempAM: "26" })).toMatch(/25/);
+  expect(d.problem({ humidityPM: "65" })).toMatch(/60/);
+  expect(d.problem({ clean: "No" })).toMatch(/No/);
+  expect(d.stampUser).toBe("monitoredBy");
+  expect(quickSlots("dryStore")).toEqual(expect.arrayContaining(["tempAM", "humidityPM", "correctiveAction", "monitoredBy"]));
+});
