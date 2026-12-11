@@ -730,3 +730,25 @@
   font-weight: 900;
   text-align: start;
 }
+
+/* tables with a column spec (Personal Hygiene…): headers wrap instead of one
+   endless line, answers centred like the paper sheet, a row number first */
+.ftr2-report-view .ftr2-spec-table th {
+  white-space: normal;
+  vertical-align: bottom;
+  min-width: 90px;
+}
+.ftr2-report-view .ftr2-spec-table th,
+.ftr2-report-view .ftr2-spec-table td {
+  text-align: center !important;
+  border-inline-end: 1px solid #eef2f6;
+}
+.ftr2-report-view .ftr2-spec-table th:nth-child(2),
+.ftr2-report-view .ftr2-spec-table td:nth-child(2) {
+  text-align: start !important;
+}
+.ftr2-report-view .ftr2-spec-table .ftr2-sno {
+  width: 44px;
+  min-width: 44px;
+  color: #64748b;
+}

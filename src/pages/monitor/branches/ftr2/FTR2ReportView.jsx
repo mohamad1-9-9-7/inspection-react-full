@@ -19,6 +19,23 @@ const DASH_TYPES = [
   { type: "ftr2_cooking_temperature_log", key: "cook", icon: "🍳", titleEn: "Cooking Temperature", titleAr: "Cooking Temperature", accent: "#e11d48" },
 ];
 
+/* Same order as the paper sheet / input form. Older records (before the
+   "Fit for food handling" change) carry the two health columns as C/NC. */
+const HYGIENE_COLUMNS = [
+  { key: "name", label: "Employee Name", always: true },
+  { key: "Nails", label: "Nails" },
+  { key: "Hair", label: "Hair" },
+  { key: "Not wearing Jewelry", label: "Not wearing Jewelry" },
+  { key: "Wearing Clean Cloth/Hair Net/Hand Glove/Face masks/Shoe", label: "Clean Cloth / Hair Net / Gloves / Mask / Shoes" },
+  { key: "Communicable Disease", label: "Communicable Disease" },
+  { key: "Open wounds/sores & cut", label: "Open Wounds / Sores & Cuts" },
+  { key: "fitForFoodHandling", label: "Fit for Food Handling?" },
+  { key: "reasonCommunicableDisease", label: "If No: Communicable Disease" },
+  { key: "reasonOpenWound", label: "If No: Open Wound" },
+  { key: "reasonOther", label: "If No: Other" },
+  { key: "remarks", label: "Remarks / Corrective Action" },
+];
+
 const TABS = [
   {
     key: "overview",
@@ -82,6 +99,7 @@ const TABS = [
         title="Personal Hygiene"
         documentTitle="Personal Hygiene Checklist"
         accent="#0ea5e9"
+        columns={HYGIENE_COLUMNS}
       />
     ),
   },

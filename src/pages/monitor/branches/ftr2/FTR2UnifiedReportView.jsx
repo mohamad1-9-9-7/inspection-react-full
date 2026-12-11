@@ -111,7 +111,7 @@ function renderValue(value) {
 function pickSummaryFields(payload) {
   const skip = new Set([
     // already in the document strip above the summary
-    "branch", "reportDate", "date", "verifiedBy", "documentNo", "docNo",
+    "branch", "reportDate", "date", "verifiedBy", "verifiedByQA", "documentNo", "docNo",
     // bookkeeping nobody reading the report needs
     "uniqueKey", "id", "_id", "type", "reporter", "company_id", "companyId", "_demo",
     "entries",
@@ -124,6 +124,7 @@ function pickSummaryFields(payload) {
     "attachments",
     "files",
     "_outboxId", // offline outbox bookkeeping
+    "_entry", // who/when/device stamp of the entry screen
     "payload",
   ]);
   // stored keys vary in spelling (uniqueKey / unique_key / UniqueKey)
@@ -205,9 +206,41 @@ function columnLabel(key) {
   return humanize(key);
 }
 
-function TableBlock({ name, rows }) {
-  const columns = columnsForRows(rows);
-  if (!columns.length) return null;
+/* A row the form saved with nothing typed in it (the input sheet starts with
+   blank lines) — it used to show as a line of dashes. */
+function isBlankRow(row) {
+  if (!row || typeof row !== "object" || row.isSection) return false;
+  return Object.entries(row).every(([key, value]) => {
+    if (LAYOUT_KEYS.has(key)) return true;
+    if (value && typeof value === "object") return isBlankRow(value);
+    return value === null || value === undefined || String(value).trim() === "";
+  });
+}
+
+/* Postgres JSONB re-orders keys (shortest first), so the generic column order
+   comes out scrambled ("Hair, Name, Nails…"). A type can pass its own columns:
+   [{ key, label, always? }] — empty columns still drop unless `always`. */
+function columnsFromSpec(spec, rows) {
+  return spec
+    .filter((col) => col.always || rows.some((row) => {
+      const v = getCellValue(row, col.key);
+      return v !== null && v !== undefined && String(v).trim() !== "";
+    }))
+    .map((col) => col.key);
+}
+
+/* Non-conformity / unfit answers stand out in red. */
+function cellTone(value) {
+  const s = String(value ?? "").trim().toLowerCase();
+  if (s === "nc" || s === "no") return { color: "#b91c1c", fontWeight: 900 };
+  return undefined;
+}
+
+function TableBlock({ name, rows: allRows, spec }) {
+  const rows = allRows.filter((row) => !isBlankRow(row));
+  const columns = spec ? columnsFromSpec(spec, rows) : columnsForRows(rows);
+  const labelOf = (key) => spec?.find((col) => col.key === key)?.label || columnLabel(key);
+  if (!columns.length || !rows.length) return null;
 
   return (
     <section className="ftr2-block">
@@ -216,10 +249,11 @@ function TableBlock({ name, rows }) {
         <span>{rows.length} row{rows.length === 1 ? "" : "s"}</span>
       </div>
       <div className="ftr2-table-wrap">
-        <table className="ftr2-data-table">
+        <table className={`ftr2-data-table${spec ? " ftr2-spec-table" : ""}`}>
           <thead>
             <tr>
-              {columns.map((key) => <th key={key}>{columnLabel(key)}</th>)}
+              {spec && <th className="ftr2-sno">#</th>}
+              {columns.map((key) => <th key={key}>{labelOf(key)}</th>)}
             </tr>
           </thead>
           <tbody>
@@ -227,13 +261,17 @@ function TableBlock({ name, rows }) {
               row?.isSection ? (
                 // a section heading of the paper form, not an answer row
                 <tr key={index} className="ftr2-sec-row">
-                  <td colSpan={columns.length}>
+                  <td colSpan={columns.length + (spec ? 1 : 0)}>
                     {[row.secNo, row.section || row.item || row.title].filter(Boolean).join(" · ")}
                   </td>
                 </tr>
               ) : (
                 <tr key={index}>
-                  {columns.map((key) => <td key={key}>{renderValue(getCellValue(row, key))}</td>)}
+                  {spec && <td className="ftr2-sno">{index + 1}</td>}
+                  {columns.map((key) => {
+                    const v = getCellValue(row, key);
+                    return <td key={key} style={cellTone(v)}>{renderValue(v)}</td>;
+                  })}
                 </tr>
               )
             ))}
@@ -247,7 +285,7 @@ function TableBlock({ name, rows }) {
 function DetailsBlock({ payload }) {
   const nested = Object.entries(payload || {})
     .filter(([, value]) => value && typeof value === "object" && !Array.isArray(value))
-    .filter(([key]) => !["payload"].includes(key))
+    .filter(([key]) => !["payload", "_entry"].includes(key))
     .slice(0, 6);
 
   if (!nested.length) return null;
@@ -283,6 +321,7 @@ export default function FTR2UnifiedReportView({
   title,
   documentTitle,
   accent = "#0f766e",
+  columns: columnSpec, // optional [{ key, label, always? }] for the entries table
 }) {
   const [reports, setReports] = useState([]);
   const [selectedId, setSelectedId] = useState("");
@@ -352,10 +391,14 @@ export default function FTR2UnifiedReportView({
   function exportCsv() {
     if (!selectedReport) return;
     const firstTable = tables[0];
-    const rows = firstTable?.[1] || [payload];
-    const columns = firstTable ? columnsForRows(rows) : pickSummaryFields(payload).map(([key]) => key);
+    const spec = firstTable?.[0] === "entries" ? columnSpec : undefined;
+    const rows = firstTable ? firstTable[1].filter((row) => !isBlankRow(row)) : [payload];
+    const columns = firstTable
+      ? (spec ? columnsFromSpec(spec, rows) : columnsForRows(rows))
+      : pickSummaryFields(payload).map(([key]) => key);
+    const labelOf = (key) => spec?.find((col) => col.key === key)?.label || columnLabel(key);
     const csvRows = [
-      columns.map(columnLabel),
+      columns.map(labelOf),
       ...rows.map((row) => columns.map((key) => cleanValue(getCellValue(row, key)))),
     ];
     const csv = csvRows
@@ -488,7 +531,7 @@ export default function FTR2UnifiedReportView({
                 </div>
                 <div>
                   <span>Verified by</span>
-                  <strong>{payload.verifiedBy || payload.checkedBy || "-"}</strong>
+                  <strong>{payload.verifiedBy || payload.verifiedByQA || "-"}</strong>
                 </div>
               </section>
 
@@ -503,7 +546,9 @@ export default function FTR2UnifiedReportView({
                 </section>
               )}
 
-              {tables.map(([name, rows]) => <TableBlock key={name} name={name} rows={rows} />)}
+              {tables.map(([name, rows]) => (
+                <TableBlock key={name} name={name} rows={rows} spec={name === "entries" ? columnSpec : undefined} />
+              ))}
               <DetailsBlock payload={payload} />
             </>
           )}
