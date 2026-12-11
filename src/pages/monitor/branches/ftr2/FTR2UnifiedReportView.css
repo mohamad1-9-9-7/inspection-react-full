@@ -743,8 +743,8 @@
   text-align: center !important;
   border-inline-end: 1px solid #eef2f6;
 }
-.ftr2-report-view .ftr2-spec-table th:nth-child(2),
-.ftr2-report-view .ftr2-spec-table td:nth-child(2) {
+/* the name / item column (spec col with always: true) reads left-aligned */
+.ftr2-report-view .ftr2-spec-table .ftr2-start {
   text-align: start !important;
 }
 .ftr2-report-view .ftr2-spec-table .ftr2-sno {

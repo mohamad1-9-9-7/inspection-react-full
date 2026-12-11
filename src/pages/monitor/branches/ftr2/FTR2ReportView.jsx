@@ -36,6 +36,54 @@ const HYGIENE_COLUMNS = [
   { key: "remarks", label: "Remarks / Corrective Action" },
 ];
 
+/* Temperature: one column per reading time, in clock order. The times come
+   from the record (payload.times, plus any an older sheet used), because the
+   generic order put 11:00 AM and 8:00 AM after 10:00 PM. */
+const clockMinutes = (t) => {
+  const m = String(t).match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+  if (!m) return Infinity;
+  return ((Number(m[1]) % 12) + (m[3].toUpperCase() === "PM" ? 12 : 0)) * 60 + Number(m[2]);
+};
+const temperatureColumns = (payload) => {
+  const times = new Set(Array.isArray(payload?.times) ? payload.times : []);
+  (payload?.coolers || []).forEach((c) => Object.keys(c?.temps || {}).forEach((t) => times.add(t)));
+  const ordered = [...times].filter((t) => t !== "Corrective Action").sort((a, b) => clockMinutes(a) - clockMinutes(b));
+  return [
+    { key: "name", label: "Cooler", always: true },
+    ...ordered.map((t) => ({ key: `temps.${t}`, label: t, get: (row) => row?.temps?.[t] })),
+    { key: "remarks", label: "Remarks", get: (row) => row?.remarks || row?.temps?.["Corrective Action"] },
+  ];
+};
+
+/* Daily Cleanliness: Sl-No is the item letter (a, b, c…) under its section
+   heading, as on the sheet — not separate "Sec no" / "Section" columns. */
+const CLEANLINESS_COLUMNS = [
+  { key: "subLetter", label: "Sl-No" },
+  { key: "item", label: "General Cleaning", always: true },
+  { key: "status", label: "C / NC" },
+  { key: "observation", label: "Observation" },
+  { key: "informed", label: "Informed To" },
+  { key: "remarks", label: "Remarks & CA" },
+];
+
+const OIL_COLUMNS = [
+  { key: "date", label: "Date", always: true },
+  { key: "result", label: "Evaluation Results" },
+  { key: "action", label: "Corrective Action" },
+  { key: "checkedBy", label: "Checked By" },
+  { key: "verifiedBy", label: "Verified By" },
+];
+
+const COOKING_COLUMNS = [
+  { key: "date", label: "Date" },
+  { key: "timeOfCooking", label: "Time of Cooking" },
+  { key: "foodName", label: "Name of the Food", always: true },
+  { key: "coreTemp", label: "Core Temp (°C)" },
+  { key: "holdTime", label: "Time" },
+  { key: "correctiveAction", label: "Corrective Action" },
+  { key: "checkedBy", label: "Checked By" },
+];
+
 const TABS = [
   {
     key: "overview",
@@ -60,6 +108,7 @@ const TABS = [
         title="Temperature Log"
         documentTitle="Temperature Control Record"
         accent="#3b82f6"
+        columns={temperatureColumns}
       />
     ),
   },
@@ -73,6 +122,7 @@ const TABS = [
         title="Daily Cleanliness"
         documentTitle="Daily Cleanliness Checklist"
         accent="#22c55e"
+        columns={CLEANLINESS_COLUMNS}
       />
     ),
   },
@@ -86,6 +136,7 @@ const TABS = [
         title="Oil Calibration"
         documentTitle="Oil Calibration Record"
         accent="#f59e0b"
+        columns={OIL_COLUMNS}
       />
     ),
   },
@@ -100,6 +151,7 @@ const TABS = [
         documentTitle="Personal Hygiene Checklist"
         accent="#0ea5e9"
         columns={HYGIENE_COLUMNS}
+        rowNumbers
       />
     ),
   },
@@ -125,6 +177,8 @@ const TABS = [
         title="Cooking Temperature"
         documentTitle="Cooking Temperature Log"
         accent="#e11d48"
+        columns={COOKING_COLUMNS}
+        rowNumbers
       />
     ),
   },

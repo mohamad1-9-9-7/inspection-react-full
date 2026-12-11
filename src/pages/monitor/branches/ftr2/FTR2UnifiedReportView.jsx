@@ -223,10 +223,17 @@ function isBlankRow(row) {
 function columnsFromSpec(spec, rows) {
   return spec
     .filter((col) => col.always || rows.some((row) => {
-      const v = getCellValue(row, col.key);
+      if (row?.isSection) return false;
+      const v = specCellValue(spec, row, col.key);
       return v !== null && v !== undefined && String(v).trim() !== "";
     }))
     .map((col) => col.key);
+}
+
+/* A spec column may compute its value (`get`) instead of reading a key. */
+function specCellValue(spec, row, key) {
+  const col = spec?.find((c) => c.key === key);
+  return col?.get ? col.get(row) : getCellValue(row, key);
 }
 
 /* Non-conformity / unfit answers stand out in red. */
@@ -236,24 +243,27 @@ function cellTone(value) {
   return undefined;
 }
 
-function TableBlock({ name, rows: allRows, spec }) {
+function TableBlock({ name, rows: allRows, spec, numbered }) {
   const rows = allRows.filter((row) => !isBlankRow(row));
+  let rowNo = 0; // counts answer rows only, not section headings
   const columns = spec ? columnsFromSpec(spec, rows) : columnsForRows(rows);
   const labelOf = (key) => spec?.find((col) => col.key === key)?.label || columnLabel(key);
+  const startOf = (key) => (spec?.find((col) => col.key === key)?.always ? "ftr2-start" : undefined);
   if (!columns.length || !rows.length) return null;
+  const dataRows = rows.filter((row) => !row?.isSection).length;
 
   return (
     <section className="ftr2-block">
       <div className="ftr2-block-head">
         <h4>{humanize(name)}</h4>
-        <span>{rows.length} row{rows.length === 1 ? "" : "s"}</span>
+        <span>{dataRows} row{dataRows === 1 ? "" : "s"}</span>
       </div>
       <div className="ftr2-table-wrap">
-        <table className={`ftr2-data-table${spec ? " ftr2-spec-table" : ""}`}>
+        <table className={`ftr2-data-table${spec ? " ftr2-spec-table" : ""}${numbered ? " ftr2-numbered" : ""}`}>
           <thead>
             <tr>
-              {spec && <th className="ftr2-sno">#</th>}
-              {columns.map((key) => <th key={key}>{labelOf(key)}</th>)}
+              {numbered && <th className="ftr2-sno">#</th>}
+              {columns.map((key) => <th key={key} className={startOf(key)}>{labelOf(key)}</th>)}
             </tr>
           </thead>
           <tbody>
@@ -261,16 +271,16 @@ function TableBlock({ name, rows: allRows, spec }) {
               row?.isSection ? (
                 // a section heading of the paper form, not an answer row
                 <tr key={index} className="ftr2-sec-row">
-                  <td colSpan={columns.length + (spec ? 1 : 0)}>
+                  <td colSpan={columns.length + (numbered ? 1 : 0)}>
                     {[row.secNo, row.section || row.item || row.title].filter(Boolean).join(" · ")}
                   </td>
                 </tr>
               ) : (
                 <tr key={index}>
-                  {spec && <td className="ftr2-sno">{index + 1}</td>}
+                  {numbered && <td className="ftr2-sno">{++rowNo}</td>}
                   {columns.map((key) => {
-                    const v = getCellValue(row, key);
-                    return <td key={key} style={cellTone(v)}>{renderValue(v)}</td>;
+                    const v = spec ? specCellValue(spec, row, key) : getCellValue(row, key);
+                    return <td key={key} className={startOf(key)} style={cellTone(v)}>{renderValue(v)}</td>;
                   })}
                 </tr>
               )
@@ -321,7 +331,10 @@ export default function FTR2UnifiedReportView({
   title,
   documentTitle,
   accent = "#0f766e",
-  columns: columnSpec, // optional [{ key, label, always? }] for the entries table
+  // optional [{ key, label, always?, get? }] — or (payload) => that — for the
+  // record's main table (the first one found); rowNumbers adds a # column.
+  columns: columnSpec,
+  rowNumbers = false,
 }) {
   const [reports, setReports] = useState([]);
   const [selectedId, setSelectedId] = useState("");
@@ -365,6 +378,8 @@ export default function FTR2UnifiedReportView({
   const payload = selectedReport?.payload || {};
   const summary = pickSummaryFields(payload);
   const tables = findTables(payload);
+  const mainSpec = typeof columnSpec === "function" ? columnSpec(payload) : columnSpec;
+  const mainTable = tables[0]?.[0];
   // Items for the shared date tree (same design on every FTR 1 / FTR 2 view).
   const treeItems = useMemo(
     () =>
@@ -391,7 +406,7 @@ export default function FTR2UnifiedReportView({
   function exportCsv() {
     if (!selectedReport) return;
     const firstTable = tables[0];
-    const spec = firstTable?.[0] === "entries" ? columnSpec : undefined;
+    const spec = firstTable ? mainSpec : undefined;
     const rows = firstTable ? firstTable[1].filter((row) => !isBlankRow(row)) : [payload];
     const columns = firstTable
       ? (spec ? columnsFromSpec(spec, rows) : columnsForRows(rows))
@@ -399,7 +414,7 @@ export default function FTR2UnifiedReportView({
     const labelOf = (key) => spec?.find((col) => col.key === key)?.label || columnLabel(key);
     const csvRows = [
       columns.map(labelOf),
-      ...rows.map((row) => columns.map((key) => cleanValue(getCellValue(row, key)))),
+      ...rows.filter((row) => !row?.isSection).map((row) => columns.map((key) => cleanValue(spec ? specCellValue(spec, row, key) : getCellValue(row, key)))),
     ];
     const csv = csvRows
       .map((row) => row.map((cell) => `"${String(cell ?? "").replace(/"/g, '""')}"`).join(","))
@@ -531,7 +546,7 @@ export default function FTR2UnifiedReportView({
                 </div>
                 <div>
                   <span>Verified by</span>
-                  <strong>{payload.verifiedBy || payload.verifiedByQA || "-"}</strong>
+                  <strong>{payload.verifiedBy || payload.verifiedByQA || (Array.isArray(payload.entries) && payload.entries.find((e) => e?.verifiedBy)?.verifiedBy) || "-"}</strong>
                 </div>
               </section>
 
@@ -547,7 +562,7 @@ export default function FTR2UnifiedReportView({
               )}
 
               {tables.map(([name, rows]) => (
-                <TableBlock key={name} name={name} rows={rows} spec={name === "entries" ? columnSpec : undefined} />
+                <TableBlock key={name} name={name} rows={rows} spec={name === mainTable ? mainSpec : undefined} numbered={name === mainTable && rowNumbers} />
               ))}
               <DetailsBlock payload={payload} />
             </>
