@@ -80,7 +80,7 @@ const RESULT_TONE = {
 
 export default function CookingTemperatureMonitoringInput() {
   const [reportDate, setReportDate] = useState(todayDubai);
-  const [rows, setRows]             = useState(() => [emptyRow(), emptyRow(), emptyRow()]);
+  const [rows, setRows]             = useState(() => [emptyRow(), emptyRow()]);
   const [verifiedBy, setVerifiedBy] = useState("");
   const [saving, setSaving]         = useState(false);
   const sig = usePos19CheckedBy();
@@ -88,12 +88,12 @@ export default function CookingTemperatureMonitoringInput() {
   const day = usePos19Day(TYPE, reportDate, {
     onLoad: (p) => {
       const list = (Array.isArray(p.entries) ? p.entries : []).flatMap(splitLegacy);
-      setRows(list.length ? list : [emptyRow(), emptyRow(), emptyRow()]);
+      setRows(list.length ? list : [emptyRow(), emptyRow()]);
       setVerifiedBy(p.verifiedBy || "");
       sig.load({ ...p, checkedBy: p.checkedBy || p.entries?.find?.((r) => r.monitoredBy)?.monitoredBy || "" });
     },
     onBlank: () => {
-      setRows([emptyRow(), emptyRow(), emptyRow()]);
+      setRows([emptyRow(), emptyRow()]);
       setVerifiedBy("");
       sig.reset();
     },

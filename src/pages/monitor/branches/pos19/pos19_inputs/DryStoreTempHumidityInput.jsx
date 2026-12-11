@@ -1,20 +1,18 @@
 // src/pages/monitor/branches/pos19/pos19_inputs/DryStoreTempHumidityInput.jsx
 // Dry Store — Temp & Humidity Monitoring Record (Al Warqa Kitchen).
 //
-// Most readings come from a phone: a QR sticker on the dry-store door opens
+// Most readings come from a phone: the QR bar above the sheet (PhoneQrPanel,
+// in POS19Layout) prints a sticker for the dry-store door; it opens
 // /monitor/pos19-quick/form/dryStore (Pos19QuickForms "dryStore"), which adds
 // or completes a row of the SAME day record. This desk sheet starts with two
 // rows (8 AM check + spare), rows can be added / removed, and a save keeps
 // every reading taken on a phone meanwhile (merge slots below).
 import React, { useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
-import { QRCodeSVG } from "qrcode.react";
 import ReportHeader from "../_shared/AlMawashiHeader";
 import { useKitchenLang } from "../_shared/ReportHeader";
 import useReportDateStatus from "../_shared/useReportDateStatus";
-import { buildPublicUrl } from "../../../../../config/publicOrigin";
 import {
-  usePos19Day, savePos19Report, DayStatus, todayDubai, TwoChoice, BRANCH_LABEL,
+  usePos19Day, savePos19Report, DayStatus, todayDubai, TwoChoice,
   usePos19CheckedBy, SignOffFooter, usePos19EmployeeFinder, EmpNoCell, resolveEmpNames, unknownEmpErrors,
 } from "../_shared/pos19EntryKit";
 
@@ -22,8 +20,6 @@ const TYPE     = "pos19_dry_store_temp_humidity";
 const BRANCH   = "POS 19";
 const FORM_REF = "TELT/CK/QA/DR/1";
 const DEFAULT_ROWS = 2;
-/** The phone screen for this sheet (Pos19QuickForms key "dryStore"). */
-const PHONE_PATH = "/monitor/pos19-quick/form/dryStore";
 
 const DOC_META = {
   documentTitle: "Dry Storage Record",
@@ -83,8 +79,6 @@ export default function DryStoreTempHumidityInput() {
   const [reportDate, setReportDate] = useState(todayDubai);
   const [rows, setRows] = useState(blankRows);
   const [saving, setSaving] = useState(false);
-  const [showQr, setShowQr] = useState(false);
-  const qrRef = useRef(null);
   const sig = usePos19CheckedBy();
   const sigRef = useRef(sig);
   sigRef.current = sig;
@@ -110,7 +104,6 @@ export default function DryStoreTempHumidityInput() {
     return m ? `${m[2]}/${m[1]}` : "";
   }, [reportDate]);
 
-  const phoneUrl = buildPublicUrl(PHONE_PATH);
   const filledCount = rows.filter(isFilled).length;
   const issueCount = rows.filter((r) => rowProblem(r)).length;
 
@@ -128,7 +121,6 @@ export default function DryStoreTempHumidityInput() {
     border: `1.5px solid ${bad ? "#ef4444" : "#c7d2fe"}`, background: "#fff", color: "#0b1f4d",
   });
   const btn = (bg) => ({ background: bg, color: "#fff", border: "none", borderRadius: 12, padding: "11px 16px", fontWeight: 800, cursor: "pointer", boxShadow: "0 4px 12px rgba(0,0,0,.12)" });
-  const ghostBtn = { background: "#fff", color: "#1d4ed8", border: "1px solid #bfdbfe", borderRadius: 12, padding: "10px 14px", fontWeight: 800, cursor: "pointer", textDecoration: "none" };
 
   function updateRow(idx, patch) {
     setRows((prev) => prev.map((r, i) => (i === idx ? { ...r, ...patch } : r)));
@@ -136,22 +128,6 @@ export default function DryStoreTempHumidityInput() {
   function addRow() { setRows((prev) => [...prev, emptyRow()]); }
   function removeRow(idx) {
     setRows((prev) => (prev.length <= 1 ? [emptyRow()] : prev.filter((_, i) => i !== idx)));
-  }
-
-  function printSticker() {
-    const svg = qrRef.current?.querySelector("svg")?.outerHTML;
-    if (!svg) return;
-    const w = window.open("", "_blank", "width=420,height=560");
-    if (!w) return;
-    w.document.write(`<!DOCTYPE html><html><head><title>Dry Store QR</title>
-      <style>body{font-family:Arial,sans-serif;display:grid;place-items:center;margin:0;padding:24px}
-      .s{border:3px solid #0b1f4d;border-radius:16px;padding:18px 22px;text-align:center;width:300px}
-      .t{font-weight:900;font-size:20px;margin:4px 0 12px}.n{font-size:12px;color:#334155;margin-top:10px}
-      svg{width:240px;height:240px}</style></head><body><div class="s">
-      <div style="font-weight:900">📦 Quick entry</div><div class="t">Dry Store<br/>Temp &amp; Humidity</div>
-      ${svg}<div class="n">${BRANCH_LABEL} · scan with your phone to record</div></div>
-      <script>window.onload=function(){window.print()}</script></body></html>`);
-    w.document.close();
   }
 
   async function handleSave() {
@@ -215,38 +191,6 @@ export default function DryStoreTempHumidityInput() {
           { label: "Report Month / Date", type: "date", value: reportDate, onChange: setReportDate, note: dateStatus.note },
         ]}
       />
-
-      {/* Phone entry — the main way this sheet gets filled */}
-      <div style={{
-        display: "flex", gap: 14, alignItems: "center", flexWrap: "wrap",
-        padding: "14px 16px", marginBottom: 12, borderRadius: 14,
-        background: "linear-gradient(135deg,#eff6ff,#f0fdf4)", border: "1px solid #bfdbfe",
-      }}>
-        <div style={{ fontSize: 34, lineHeight: 1 }}>📱</div>
-        <div style={{ flex: "1 1 260px", minWidth: 0 }}>
-          <div style={{ fontWeight: 900, fontSize: 15 }}>{ar ? "التسجيل من الجوال بالباركود" : "Record from a phone — scan the QR"}</div>
-          <div style={{ fontSize: 13, color: "#475569", marginTop: 3, lineHeight: 1.5 }}>
-            {ar
-              ? "الصق الباركود على باب المخزن الجاف. الموظف يمسحه بالجوال ويسجل القراءة، وتنزل مباشرة بسجل اليوم هنا."
-              : "Stick the QR on the dry-store door. Staff scan it, enter the reading, and it lands in today's record here."}
-          </div>
-        </div>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <button type="button" onClick={() => setShowQr((v) => !v)} style={ghostBtn}>{showQr ? (ar ? "إخفاء الباركود" : "Hide QR") : (ar ? "عرض الباركود" : "Show QR")}</button>
-          <Link to={PHONE_PATH} style={ghostBtn}>{ar ? "فتح شاشة الجوال" : "Open phone screen"}</Link>
-        </div>
-        {showQr && (
-          <div style={{ flexBasis: "100%", display: "flex", gap: 16, alignItems: "center", flexWrap: "wrap", paddingTop: 8 }}>
-            <div ref={qrRef} style={{ background: "#fff", padding: 10, borderRadius: 12, border: "2px solid #0b1f4d" }}>
-              <QRCodeSVG value={phoneUrl} size={150} level="M" />
-            </div>
-            <div style={{ display: "grid", gap: 8 }}>
-              <div style={{ fontSize: 12, color: "#64748b", wordBreak: "break-all", maxWidth: 360 }}>{phoneUrl}</div>
-              <button type="button" onClick={printSticker} style={{ ...btn("#0f172a"), justifySelf: "start" }}>🖨️ {ar ? "طباعة الملصق" : "Print sticker"}</button>
-            </div>
-          </div>
-        )}
-      </div>
 
       {/* Limits — short chips instead of a paragraph */}
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginBottom: 12, fontSize: 13 }}>

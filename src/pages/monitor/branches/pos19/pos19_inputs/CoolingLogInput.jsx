@@ -47,7 +47,7 @@ const HELP = {
 
 export default function CoolingLogInput() {
   const [reportDate, setReportDate] = useState(today());
-  const [entries, setEntries]       = useState([EMPTY_ROW(), EMPTY_ROW(), EMPTY_ROW()]);
+  const [entries, setEntries]       = useState([EMPTY_ROW(), EMPTY_ROW()]);
   const sig = usePos19CheckedBy();
   const sigRef = useRef(sig);
   sigRef.current = sig;
@@ -66,7 +66,7 @@ export default function CoolingLogInput() {
   const chain = useChainSuggestions([{ stage: "cooking" }], reportDate);
   const pickChain = (s) => setEntries((p) => fillFirstEmpty(p, EMPTY_ROW, (r) => !String(r.foodItem || "").trim() && !String(r.foodItemCode || "").trim(), { foodItem: s.name, foodItemCode: s.code, batchNo: s.batch, cookedTime: s.time, cookedTemp: s.temp }));
   const rmRow  = (i) => setEntries(p => p.length === 1 ? p : p.filter((_, idx) => idx !== i));
-  const resetToBlank = () => { setEntries([EMPTY_ROW(), EMPTY_ROW(), EMPTY_ROW()]); sigRef.current.reset(); setVerifiedBy(""); setSection(""); setExistingReport(null); };
+  const resetToBlank = () => { setEntries([EMPTY_ROW(), EMPTY_ROW()]); sigRef.current.reset(); setVerifiedBy(""); setSection(""); setExistingReport(null); };
 
   useEffect(() => {
     if (!reportDate) return;
@@ -78,7 +78,7 @@ export default function CoolingLogInput() {
         if (myReq !== reqIdRef.current) return;
         if (latest) {
           const p = latest?.payload || {};
-          setEntries(p.entries?.length ? p.entries.map(r => ({...EMPTY_ROW(), ...r})) : [EMPTY_ROW(), EMPTY_ROW(), EMPTY_ROW()]);
+          setEntries(p.entries?.length ? p.entries.map(r => ({...EMPTY_ROW(), ...r})) : [EMPTY_ROW(), EMPTY_ROW()]);
           sigRef.current.load(p);
           setVerifiedBy(p.verifiedBy || "");
           setSection(p.section || "");

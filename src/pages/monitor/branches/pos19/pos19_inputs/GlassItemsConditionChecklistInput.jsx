@@ -29,7 +29,7 @@ function emptyRow() {
     checkedBy: "",
   };
 }
-const blankRows = () => Array.from({ length: 5 }, () => emptyRow());
+const blankRows = () => Array.from({ length: 2 }, () => emptyRow());
 const hasItem = (r) => !!String(r.glassItem || "").trim();
 const COPY_KEYS = ["glassItem", "section"];
 

@@ -1,6 +1,7 @@
 import fs from "fs";
 import path from "path";
 import { QUICK_FORMS, quickSlots } from "./Pos19QuickForms";
+import { TAB_TO_QUICK, phonePathOf } from "./_shared/PhoneQrPanel";
 
 jest.mock("../../../../config/api", () => ({ __esModule: true, default: "", API_BASE: "" }));
 // UI-only modules (catalog loader uses import.meta, which jest can't parse)
@@ -94,4 +95,12 @@ test("dry store: limits need a corrective action; phone stamps Monitored By and 
   expect(d.problem({ clean: "No" })).toMatch(/No/);
   expect(d.stampUser).toBe("monitoredBy");
   expect(quickSlots("dryStore")).toEqual(expect.arrayContaining(["tempAM", "humidityPM", "correctiveAction", "monitoredBy"]));
+});
+
+test("QR bar: every phone form is reachable from its sheet tab; other sheets open themselves", () => {
+  const fromForms = Object.fromEntries(Object.entries(QUICK_FORMS).map(([k, f]) => [f.tab, k]));
+  expect(TAB_TO_QUICK).toEqual(fromForms);
+  expect(phonePathOf("dryStore").path).toBe("/monitor/pos19-quick/form/dryStore");
+  expect(phonePathOf("hotHoldingTemp").perUnit).toBe(true);
+  expect(phonePathOf("glassItemsCondition").path).toBe("/monitor/pos19?tab=glassItemsCondition");
 });

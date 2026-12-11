@@ -10,6 +10,7 @@ import { getPerms } from "../../../../utils/perms";
 import { useNavLayout, NavLayoutSettings } from "./_shared/navLayout";
 import { useKitchenLang } from "./_shared/ReportHeader";
 import PhoneCards from "./_shared/PhoneCards";
+import PhoneQrPanel from "./_shared/PhoneQrPanel";
 import {
   FiActivity,
   FiAlertTriangle,
@@ -550,6 +551,7 @@ function POS19LayoutInner({ TABS }) {
               <span>{T("Loading…", "جارٍ التحميل…")}</span>
             </div>
           }>
+            <PhoneQrPanel key={activeTab.key} tabKey={activeTab.key} title={activeTab.title} ar={ar} />
             <PhoneCards><ActiveComp /></PhoneCards>
           </Suspense>
         </section>

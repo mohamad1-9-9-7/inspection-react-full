@@ -81,7 +81,7 @@ function emptyRow() {
 export default function BlastFreezerInput() {
   const [reportDate, setReportDate] = useState(todayDubai);
 
-  const ROW_COUNT = 8;
+  const ROW_COUNT = 2;
   const [rows, setRows] = useState(() => Array.from({ length: ROW_COUNT }, () => emptyRow()));
   const [saving, setSaving] = useState(false);
   const [verifiedBy, setVerifiedBy] = useState("");

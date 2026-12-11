@@ -70,7 +70,7 @@ function btnStyle(bg) {
 export default function PersonalHygieneChecklistInput() {
   const [date, setDate]           = useState(todayDubai);
   const [section, setSection]     = useState("");
-  const [rows, setRows]           = useState(() => Array.from({ length: 5 }, () => emptyRow()));
+  const [rows, setRows]           = useState(() => Array.from({ length: 2 }, () => emptyRow()));
   const [verifiedBy, setVerifiedBy] = useState("");
   const [revDate, setRevDate]     = useState("");
   const [revNo, setRevNo]         = useState("");
@@ -82,7 +82,7 @@ export default function PersonalHygieneChecklistInput() {
   const findEmp = useEmployeeFinder(byNo);
   const sig = useCheckedBy(directory);
 
-  const blankSheet = () => (roster.length ? roster.map(rowFromStaff) : Array.from({ length: 5 }, () => emptyRow()));
+  const blankSheet = () => (roster.length ? roster.map(rowFromStaff) : Array.from({ length: 2 }, () => emptyRow()));
 
   const day = usePos19Day(TYPE, date, {
     onLoad: (p) => {
