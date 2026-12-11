@@ -139,3 +139,15 @@ test("equipment grid: the slot running now is chosen (wraps past midnight)", () 
   expect(currentSlot(slots, 0)).toBe("s_12_1_AM");
   expect(currentSlot(slots, 5)).toBe("s_12_1_AM");
 });
+
+test("＋ Add another: every per-entry field is a real field of the form; dry store has none", () => {
+  Object.entries(QUICK_FORMS).forEach(([k, f]) => {
+    if (!f.perItem) return;
+    const keys = f.start.map((x) => x.key);
+    f.perItem.keys.forEach((p) => expect([k, keys.includes(p) && p]).toEqual([k, p]));
+    expect(f.perItem.label).toBeTruthy();
+  });
+  expect(QUICK_FORMS.veg.perItem.keys).toEqual(["item", "quantitySanitized"]);
+  expect(QUICK_FORMS.dryStore.perItem).toBeUndefined();
+  expect(QUICK_FORMS.equipment.perItem).toBeUndefined();
+});

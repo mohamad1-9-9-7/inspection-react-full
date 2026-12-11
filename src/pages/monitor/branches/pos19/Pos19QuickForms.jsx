@@ -82,6 +82,8 @@ export const QUICK_FORMS = {
 
   sanitizer: {
     title: "Sanitizer Concentration", icon: "🧴", type: "pos19_sanitizer_concentration", tab: "sanitizerConcentration",
+    // "＋ Add another": these fields per entry, the rest shared with the first card
+    perItem: { keys: ["location", "actualConc"], label: "location" },
     blank: { branch: "POS 19", formRef: "FS-HACCP/POS19/SAN/08", classification: "Official", section: "Kitchen", entries: [] },
     rowTitle: (r) => r.location || "Check",
     start: [
@@ -100,6 +102,8 @@ export const QUICK_FORMS = {
 
   veg: {
     title: "Fruit & Veg Sanitation (CCP)", icon: "🥬", type: "pos19_veg_sanitation_ccp", tab: "vegSanitation",
+    // "＋ Add another": these fields per entry, the rest shared with the first card
+    perItem: { keys: ["item", "quantitySanitized"], label: "item" },
     blank: { branch: "POS 19", formRef: "TELT/CK/QA/SR/1", entries: [] },
     rowTitle: (r) => r.productDetails || "Batch",
     start: [
@@ -129,6 +133,8 @@ export const QUICK_FORMS = {
 
   finished: {
     title: "Finished Product Monitoring", icon: "📦", type: "pos19_finished_product_monitoring", tab: "finishedProduct",
+    // "＋ Add another": these fields per entry, the rest shared with the first card
+    perItem: { keys: ["product", "expDate", "temp", "quantity", "overallCondition"], label: "product" },
     blank: { branch: "POS 19", formRef: "TELT/QA/FP/1", entries: [] },
     // several people fill it at once, each from their own phone — every row
     // carries who saved it, and all rows land in the day's one checklist
@@ -153,6 +159,8 @@ export const QUICK_FORMS = {
 
   oil: {
     title: "Oil Quality (Test Strips)", icon: "🍟", type: "pos19_oil_quality_monitoring", tab: "oilQuality",
+    // "＋ Add another": these fields per entry, the rest shared with the first card
+    perItem: { keys: ["fryer", "ffa"], label: "fryer" },
     blank: { branch: "POS 19", formRef: "FS-HACCP/AWK/OIL/04", classification: "Official", method: "FFA test strips (%FFA in mg KOH/g)", section: "Kitchen", entries: [] },
     rowTitle: (r) => r.fryer || "Fryer",
     start: [
@@ -176,6 +184,8 @@ export const QUICK_FORMS = {
 
   cooling: {
     title: "Cooling Temperature Log", icon: "❄️", type: "pos19_cooling_log", tab: "cooling",
+    // "＋ Add another": these fields per entry, the rest shared with the first card
+    perItem: { keys: ["product", "batchNo", "cookedTemp"], label: "product" },
     blank: { branch: "POS 19", formRef: "FS-HACCP/POS19/CL/01", section: "Kitchen", entries: [] },
     rowTitle: (r) => r.foodItem || "Batch",
     suggest: [{ stage: "cooking" }],
@@ -203,6 +213,8 @@ export const QUICK_FORMS = {
 
   reheating: {
     title: "Reheating Temperature Log", icon: "🔁", type: "pos19_reheating_log", tab: "reheating",
+    // "＋ Add another": these fields per entry, the rest shared with the first card
+    perItem: { keys: ["product", "batchNo", "initialTemp"], label: "product" },
     blank: { branch: "POS 19", formRef: "FS-HACCP/POS19/RH/01", section: "Kitchen", entries: [] },
     rowTitle: (r) => r.foodItem || "Batch",
     suggest: [{ stage: "cooling", daysBack: 1 }],
@@ -228,6 +240,8 @@ export const QUICK_FORMS = {
 
   defrosting: {
     title: "Defrosting Record", icon: "🧊", type: "pos19_defrosting_record", tab: "defrosting",
+    // "＋ Add another": these fields per entry, the rest shared with the first card
+    perItem: { keys: ["product", "quantity", "startTemp"], label: "product" },
     blank: { branch: "POS 19", formRef: "FS-HACCP/POS19/DFR/01", section: "Kitchen", entries: [] },
     rowTitle: (r) => r.rawMaterial || "Item",
     start: [
@@ -253,6 +267,8 @@ export const QUICK_FORMS = {
 
   blastFreezer: {
     title: "Blast Freezer / Chiller Log", icon: "🌬️", type: "pos19_blast_freezer_ccp", tab: "blastFreezer",
+    // "＋ Add another": these fields per entry, the rest shared with the first card
+    perItem: { keys: ["product", "batchNo", "quantity", "startTemp"], label: "product" },
     blank: { branch: "POS 19", formRef: "TELT/CK/QA/BF/1", entries: [] },
     rowTitle: (r) => r.productName || "Batch",
     suggest: [{ stage: "cooking" }],
@@ -281,6 +297,8 @@ export const QUICK_FORMS = {
   },
   glass: {
     title: "Glass Items Condition", icon: "🥛", type: "pos19_glass_items_condition", tab: "glassItemsCondition",
+    // "＋ Add another": these fields per entry, the rest shared with the first card
+    perItem: { keys: ["glassItem", ...GLASS_COLS.map((c) => c.key)], label: "glass item" },
     blank: { branch: "POS 19", formRef: "FS-HACCP/POS19/GLS/03", classification: "Official", section: "Kitchen", entries: [] },
     stampUser: "checkedBy",
     recent: { key: "glassItem", also: ["section"] },
@@ -299,6 +317,8 @@ export const QUICK_FORMS = {
 
   wooden: {
     title: "Wooden Items Condition", icon: "🪵", type: "pos19_wooden_items_condition", tab: "woodenItemsCondition",
+    // "＋ Add another": these fields per entry, the rest shared with the first card
+    perItem: { keys: ["woodenItem", ...WOOD_COLS.map((c) => c.key)], label: "wooden item" },
     blank: { branch: "POS 19", formRef: "FS-HACCP/POS19/WOD/11", classification: "Official", section: "Kitchen", entries: [] },
     stampUser: "checkedBy",
     recent: { key: "woodenItem", also: ["section"] },
@@ -317,6 +337,8 @@ export const QUICK_FORMS = {
 
   calibration: {
     title: "Thermometer Calibration", icon: "🌡️", type: "pos19_calibration_log", tab: "calibration",
+    // "＋ Add another": these fields per entry, the rest shared with the first card
+    perItem: { keys: ["thermometerId", "thermometerType", "reading"], label: "thermometer" },
     blank: { branch: "POS 19", formRef: "FS-HACCP/POS19/CAL/01", entries: [] },
     stampUser: "calibratedBy",
     recent: { key: "thermometerId", also: ["thermometerType", "testMethod"] },
@@ -419,6 +441,9 @@ function RowFormScreen({ formKey }) {
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState("");
   const [draft, setDraft] = useState(() => valuesFor(spec.start));
+  // more entries saved together with the first card (same sanitizer / strip / customer …)
+  const [extras, setExtras] = useState([]);
+  const itemFields = spec.perItem ? spec.start.filter((f) => spec.perItem.keys.includes(f.key)) : [];
   const [stepVals, setStepVals] = useState({}); // rowId → values of its next step
   const chain = useChainSuggestions(spec.suggest || [], date);
 
@@ -457,13 +482,35 @@ function RowFormScreen({ formKey }) {
     } finally { setBusy(""); }
   };
 
+  /** One save = the first card + every "＋ Add another" card → one row each. */
   const addRow = () => {
+    const many = extras.length > 0;
+    const word = spec.perItem?.label || "entry";
     const miss = missing(spec.start, draft);
-    if (miss) { setMsg("⚠️ " + miss); return; }
-    const row = finish(spec, { ...draft, _rowId: newRowId(), _src: "qr", ...(spec.stampUser ? { [spec.stampUser === true ? "enteredBy" : spec.stampUser]: accountName() } : {}) }, spec.start);
-    const prob = spec.problem?.(row);
-    if (prob && !norm(draft[spec.caKey])) { setMsg(`⚠️ ${prob} — write the corrective action`); return; }
-    save("new", (p) => ({ ...p, entries: [...(p.entries || []), row] })).then((ok) => ok && setDraft(valuesFor(spec.start)));
+    if (miss) { setMsg(`⚠️ ${many ? `${word} 1: ` : ""}${miss}`); return; }
+    for (let i = 0; i < extras.length; i += 1) {
+      const m = missing(itemFields, extras[i]);
+      if (m) { setMsg(`⚠️ ${word} ${i + 2}: ${m}`); return; }
+    }
+    const stamp = spec.stampUser ? { [spec.stampUser === true ? "enteredBy" : spec.stampUser]: accountName() } : {};
+    const first = finish(spec, { ...draft, _rowId: newRowId(), _src: "qr", ...stamp }, spec.start);
+    const prob = spec.problem?.(first);
+    if (prob && !norm(draft[spec.caKey])) { setMsg(`⚠️ ${many ? `${word} 1: ` : ""}${prob} — write the corrective action`); return; }
+    const rows = [first];
+    for (let i = 0; i < extras.length; i += 1) {
+      const x = extras[i];
+      const row = finish(spec, { ...draft, ...x, _rowId: newRowId(), _src: "qr", ...stamp }, spec.start);
+      const p = spec.problem?.(row);
+      // a problem coming from the shared fields uses the first card's corrective action
+      row[spec.caKey] = norm(x[spec.caKey]) || (p ? norm(draft[spec.caKey]) : "");
+      if (p && !norm(row[spec.caKey])) { setMsg(`⚠️ ${word} ${i + 2}: ${p} — write the corrective action`); return; }
+      rows.push(row);
+    }
+    save("new", (p) => ({ ...p, entries: [...(p.entries || []), ...rows] })).then((ok) => {
+      if (!ok) return;
+      setDraft(valuesFor(spec.start));
+      setExtras([]);
+    });
   };
 
   const saveStep = (row, step) => {
@@ -562,8 +609,31 @@ function RowFormScreen({ formKey }) {
         {draftProblem && (
           <TextBox label={`Corrective action — ${draftProblem}`} value={draft[spec.caKey] || ""} bad onChange={(t) => setDraft((d) => ({ ...d, [spec.caKey]: t }))} />
         )}
+        {extras.map((x, i) => {
+          const prob = spec.problem?.(finish(spec, { ...draft, ...x }, []));
+          const word = spec.perItem.label;
+          return (
+            <div key={i} style={{ marginTop: 10, padding: 10, borderRadius: 12, border: "1px dashed #93c5fd", background: "#f8fbff" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
+                <b style={{ color: "#0b1f4d" }}>{word.charAt(0).toUpperCase() + word.slice(1)} {i + 2}</b>
+                <button type="button" onClick={() => setExtras((list) => list.filter((_, n) => n !== i))} title="Remove"
+                  style={{ width: 34, height: 34, borderRadius: 999, border: "1px solid #fecaca", background: "#fff", color: "#dc2626", fontWeight: 900, cursor: "pointer" }}>✕</button>
+              </div>
+              <Fields fields={itemFields} values={x} onChange={(patch) => setExtras((list) => list.map((v, n) => (n === i ? { ...v, ...patch } : v)))} />
+              {prob && prob !== draftProblem && (
+                <TextBox label={`Corrective action — ${prob}`} value={x[spec.caKey] || ""} bad onChange={(t) => setExtras((list) => list.map((v, n) => (n === i ? { ...v, [spec.caKey]: t } : v)))} />
+              )}
+            </div>
+          );
+        })}
+        {spec.perItem && (
+          <button type="button" onClick={() => setExtras((list) => [...list, valuesFor(itemFields)])}
+            style={{ width: "100%", marginTop: 10, padding: "11px 12px", borderRadius: 10, border: "1.5px dashed #2563eb", background: "#fff", color: "#1d4ed8", fontWeight: 900, fontSize: 15, cursor: "pointer" }}>
+            ＋ Add another {spec.perItem.label}
+          </button>
+        )}
         <button type="button" disabled={!!busy} onClick={addRow} style={{ ...BTN("#2563eb"), width: "100%", marginTop: 8 }}>
-          {busy === "new" ? "⏳" : "💾 Save"}
+          {busy === "new" ? "⏳" : extras.length ? `💾 Save all (${extras.length + 1})` : "💾 Save"}
         </button>
         {spec.start.some((f) => f.kind === "now") && <div style={{ fontSize: 12, color: "#64748b", marginTop: 6 }}>The time is stamped when you save.</div>}
       </Card>
