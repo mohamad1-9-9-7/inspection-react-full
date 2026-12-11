@@ -1,6 +1,5 @@
 // src/pages/monitor/branches/pos19/pos19_inputs/HotHoldingTemperatureLogInput.jsx
 import React, { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
 import { useChainSuggestions, CookChainPanel, fillFirstEmpty, takenKeys } from "../_shared/cookChain";
 import ReportHeader from "../_shared/AlMawashiHeader";
 import useReportDateStatus from "../_shared/useReportDateStatus";
@@ -279,7 +278,6 @@ export default function HotHoldingTemperatureLogInput() {
           {saving ? "Saving…" : day.editing ? "Update Hot Holding Log" : "Save Hot Holding Log"}
         </button>
         <DayStatus day={day} />
-        <Link to="/monitor/pos19-quick/hot-holding" title="Phone entry: scan the sticker on the hot-holding unit" style={{ background: "#fff", color: "#1d4ed8", border: "1px solid #bfdbfe", borderRadius: 10, padding: "8px 12px", fontWeight: 800, textDecoration: "none" }}>📱 QR stickers</Link>
       </div>
 
       <SignOffFooter sig={sig} verifiedBy={verifiedBy} setVerifiedBy={setVerifiedBy} />

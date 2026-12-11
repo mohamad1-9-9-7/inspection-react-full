@@ -105,7 +105,9 @@ test("QR bar: every phone form is reachable from its sheet tab; other sheets ope
   const fromForms = Object.fromEntries(Object.entries(QUICK_FORMS).map(([k, f]) => [f.tab, k]));
   expect(TAB_TO_QUICK).toEqual(fromForms);
   expect(phonePathOf("dryStore").path).toBe("/monitor/pos19-quick/form/dryStore");
-  expect(phonePathOf("hotHoldingTemp").perUnit).toBe(true);
+  expect(phonePathOf("hotHoldingTemp")).toEqual({ kind: "units", unitKind: "hot-holding" });
+  expect(phonePathOf("cookingTemperature").unitKind).toBe("cooking");
+  expect(phonePathOf("temperatureMonitoring").kind).toBe("coolers");
   expect(phonePathOf("glassItemsCondition").path).toBe("/monitor/pos19-quick/form/glass");
   expect(phonePathOf("cleaningProgramme").path).toBe("/monitor/pos19?tab=cleaningProgramme");
 });

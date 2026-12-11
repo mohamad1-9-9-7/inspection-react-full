@@ -858,7 +858,6 @@ function Page({ title, subtitle, sheet, children }) {
             <div style={{ fontSize: 12, color: "#475569", fontWeight: 700 }}>{subtitle}</div>
           </div>
           <div style={{ display: "flex", gap: 6 }}>
-            <Link to="/monitor/pos19-quick" style={{ ...CHIP, textDecoration: "none" }}>Forms</Link>
             <Link to={sheet} style={{ ...CHIP, textDecoration: "none" }}>Sheet</Link>
           </div>
         </div>

@@ -5,7 +5,7 @@
 import React, { useEffect, useMemo, useState, useRef, useCallback, Suspense, lazy } from "react";
 import { reportTabFilter } from "../../../../utils/reportPerms";
 import { lazyRejectionInput } from "../_shared/receivingRejectionTabs";
-import { Link, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import { getPerms } from "../../../../utils/perms";
 import { useNavLayout, NavLayoutSettings } from "./_shared/navLayout";
 import { useKitchenLang } from "./_shared/ReportHeader";
@@ -526,9 +526,6 @@ function POS19LayoutInner({ TABS }) {
             </span>
           </div>
           <div className="k19-topbar-right">
-            <Link to="/monitor/pos19-quick" className="k19-date-chip" title={T("All forms on the phone + QR stickers", "كل النماذج على الجوال + ملصقات QR")} style={{ textDecoration: "none" }}>
-              📱 {T("Phone / QR", "الجوال / QR")}
-            </Link>
             <div className="k19-date-chip">
               <FiClock size={13} />
               {today}

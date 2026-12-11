@@ -1,6 +1,5 @@
 // src/pages/monitor/branches/pos19/pos19_inputs/FinishedProductMonitoringInput.jsx
 import React, { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
 import ReportHeader from "../_shared/AlMawashiHeader";
 import { useKitchenLang } from "../_shared/ReportHeader";
 import useReportDateStatus from "../_shared/useReportDateStatus";
@@ -263,8 +262,6 @@ export default function FinishedProductMonitoringInput() {
       {/* Add row */}
       <div style={{ marginTop: 10, display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
         <button type="button" onClick={addRow} style={btn("#0ea5e9")}>＋ Add Row</button>
-        <Link to="/monitor/pos19-quick/form/finished" title="Each person fills from their own phone — all rows go into today's checklist"
-          style={{ background: "#fff", color: "#1d4ed8", border: "1px solid #bfdbfe", borderRadius: 10, padding: "9px 12px", fontWeight: 800, textDecoration: "none" }}>📱 Phone entry / QR</Link>
       </div>
 
       {/* Remarks / Corrective Actions */}

@@ -3,7 +3,8 @@
 // 📱 Al Warqa Kitchen phone entry — a QR sticker on each hot-holding unit and
 // each grill / oven / fryer:
 //
-//   /monitor/pos19-quick                          hub: units + stickers to print
+//   (stickers are printed from the QR bar above each sheet — PhoneQrPanel;
+//    /monitor/pos19-quick alone redirects to the kitchen sheets)
 //   /monitor/pos19-quick/hot-holding/:unit        hot-holding readings
 //   /monitor/pos19-quick/cooking/:unit            core temperature of a batch
 //
@@ -11,30 +12,28 @@
 // Cooking Record), so the desk sheet, its View page and exports show it. The
 // desk sheet keeps phone readings when it saves (pos19Quick.mergeEntries).
 // ───────────────────────────────────────────────────────────────────────────
-import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
-import { QRCodeSVG } from "qrcode.react";
-import { buildPublicUrl } from "../../../../config/publicOrigin";
-import { canReport, reportTabFilter } from "../../../../utils/reportPerms";
-import { POS19_FORMS } from "./POS19Layout";
+import React, { useCallback, useEffect, useState } from "react";
+import { Link, Navigate, useParams } from "react-router-dom";
+import { canReport } from "../../../../utils/reportPerms";
 import { ProductCodeInput, LockedName, nowTime12, todayDubai, BRANCH_LABEL } from "./_shared/pos19EntryKit";
 import { applyToDay, readDayFresh, newRowId } from "./_shared/pos19Quick";
 import { useChainSuggestions, CHAIN_TYPES } from "./_shared/cookChain";
 import { COOK_CATEGORIES } from "./pos19_inputs/CookingTemperatureMonitoringInput";
 import { HH_MAX, filledCount, nextSlot } from "./_shared/hotHoldingSlots";
 import { QuickFormScreen, QUICK_FORMS } from "./Pos19QuickForms";
+import { KITCHEN_UNITS } from "./_shared/kitchenUnits";
 
 export const POS19_QUICK_PATH = "/monitor/pos19-quick";
 
 const KINDS = {
   "hot-holding": {
     title: "Hot Holding", icon: "♨️", reportId: "hotHoldingTemp", type: CHAIN_TYPES.hotHolding,
-    units: ["Bain-marie 1", "Bain-marie 2", "Hot Cabinet"],
+    units: KITCHEN_UNITS["hot-holding"].units,
     blank: { branch: "POS 19", formRef: "FS-HACCP/POS19/HHT/07", classification: "Official", section: "Kitchen", entries: [] },
   },
   cooking: {
     title: "Cooking", icon: "🔥", reportId: "cookingTemperature", type: CHAIN_TYPES.cooking,
-    units: ["Grill", "Oven", "Deep Fryer", "Stove"],
+    units: KITCHEN_UNITS.cooking.units,
     blank: {
       branch: "POS 19", formRef: "FSM-QM/REC/CR", classification: "Official", documentTitle: "Cooking Record",
       layout: "per-product", area: "Kitchen", entries: [],
@@ -44,7 +43,6 @@ const KINDS = {
 
 const HOT_MIN = 60;
 const norm = (s) => String(s ?? "").trim();
-const linkOf = (kind, unit) => buildPublicUrl(`${POS19_QUICK_PATH}/${kind}/${encodeURIComponent(unit)}`);
 
 /** Grill → "Grill", Deep Fryer → "Deep fry" … (the Cooking Record's method list). */
 function methodOf(unit) {
@@ -84,17 +82,18 @@ export default function Pos19KitchenQuick() {
   const cfg = KINDS[kind];
   if (kind === "form") {
     const spec = QUICK_FORMS[unit];
-    if (!spec) return <Hub />;
+    if (!spec) return <Navigate to="/monitor/pos19" replace />;
     if (!canReport("POS 19", spec.tab, "input")) {
       return <Shell><Note tone="bad">You don't have access to the {spec.title} sheet.</Note></Shell>;
     }
     return <QuickFormScreen formKey={unit} />;
   }
-  if (!kind || !cfg) return <Hub />;
+  // no QR hub page any more: every sheet carries its own stickers (PhoneQrPanel)
+  if (!kind || !cfg) return <Navigate to="/monitor/pos19" replace />;
   if (!canReport("POS 19", cfg.reportId, "input")) {
     return <Shell><Note tone="bad">You don't have access to the {cfg.title} sheet.</Note></Shell>;
   }
-  if (!unit) return <Hub kind={kind} />;
+  if (!unit) return <Navigate to={`/monitor/pos19?tab=${cfg.reportId}`} replace />;
   return kind === "cooking" ? <CookingUnit unit={unit} cfg={cfg} /> : <HotHoldingUnit unit={unit} cfg={cfg} />;
 }
 
@@ -401,117 +400,6 @@ function CookingUnit({ unit, cfg }) {
   );
 }
 
-/* ─────────────────────────────── hub + stickers */
-
-function Hub({ kind }) {
-  const navigate = useNavigate();
-  const [extra, setExtra] = useState("");
-  const kinds = kind ? [kind] : Object.keys(KINDS).filter((k) => canReport("POS 19", KINDS[k].reportId, "input"));
-  const stickers = useMemo(
-    () => kinds.flatMap((k) => KINDS[k].units.map((u) => ({ kind: k, unit: u }))),
-    [kinds.join("|")] // eslint-disable-line react-hooks/exhaustive-deps
-  );
-
-  const allow = reportTabFilter("POS 19", "input");
-  const forms = kind ? [] : POS19_FORMS.filter((f) => allow(f.key));
-  const quick = kind ? [] : Object.entries(QUICK_FORMS).filter(([, q]) => allow(q.tab));
-
-  return (
-    <Shell title="📱 Kitchen QR entry" subtitle={`${BRANCH_LABEL} — scan the sticker on the unit`}>
-      <style>{`@media print { .k-noprint { display:none !important } .k-sheet { display:grid !important } body { background:#fff } }`}</style>
-      <div className="k-noprint">
-        {quick.length > 0 && (
-          <Card>
-            <div style={{ fontWeight: 900, marginBottom: 4 }}>⚡ Quick phone screens</div>
-            <div style={{ fontSize: 12, color: "#64748b", marginBottom: 8 }}>Enter only the reading — the time is stamped and the limits are checked.</div>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-              {quick.map(([k, q]) => (
-                <Link key={k} to={`${POS19_QUICK_PATH}/form/${k}`} style={{ ...CHIP, textDecoration: "none", color: "#1d4ed8" }}>{q.icon} {q.title}</Link>
-              ))}
-            </div>
-          </Card>
-        )}
-        {forms.length > 0 && (
-          <Card>
-            <div style={{ fontWeight: 900, marginBottom: 4 }}>📋 All kitchen forms</div>
-            <div style={{ fontSize: 12, color: "#64748b", marginBottom: 8 }}>Every sheet opens in phone layout — each row is a card.</div>
-            {[["daily", "Daily"], ["asNeeded", "As needed"]].map(([g, label]) => {
-              const list = forms.filter((f) => f.group === g);
-              if (!list.length) return null;
-              return (
-                <div key={g} style={{ marginBottom: 8 }}>
-                  <div style={{ fontSize: 11, fontWeight: 900, color: "#94a3b8", textTransform: "uppercase", letterSpacing: ".06em", margin: "6px 0" }}>{label}</div>
-                  <div style={{ display: "grid", gap: 6 }}>
-                    {list.map((f) => (
-                      <Link key={f.key} to={`/monitor/pos19?tab=${f.key}`} style={{
-                        display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, textDecoration: "none",
-                        padding: "10px 12px", borderRadius: 10, border: "1px solid #e2e8f0", borderLeft: `4px solid ${f.accent || "#2563eb"}`, color: "#0b1f4d", fontWeight: 800,
-                      }}>
-                        <span>{f.title}</span>
-                        <span style={{ fontSize: 11, color: "#94a3b8", fontWeight: 700, whiteSpace: "nowrap" }}>{f.cadence} ›</span>
-                      </Link>
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
-          </Card>
-        )}
-        {kinds.map((k) => (
-          <Card key={k}>
-            <div style={{ fontWeight: 900, marginBottom: 8 }}>{KINDS[k].icon} {KINDS[k].title}</div>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-              {KINDS[k].units.map((u) => (
-                <Link key={u} to={`${POS19_QUICK_PATH}/${k}/${encodeURIComponent(u)}`} style={{ ...CHIP, textDecoration: "none", color: "#1d4ed8" }}>{u}</Link>
-              ))}
-            </div>
-          </Card>
-        ))}
-        <Card>
-          <div style={{ fontWeight: 900, marginBottom: 6 }}>Another unit</div>
-          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-            <input placeholder="Unit name (e.g. Bain-marie 3)" value={extra} onChange={(e) => setExtra(e.target.value)} style={{ ...TEXT_INPUT, flex: "1 1 180px" }} />
-            {kinds.map((k) => (
-              <button key={k} type="button" disabled={!norm(extra)} onClick={() => navigate(`${POS19_QUICK_PATH}/${k}/${encodeURIComponent(norm(extra))}`)} style={BTN("#2563eb")}>
-                {KINDS[k].icon} {KINDS[k].title}
-              </button>
-            ))}
-          </div>
-          <div style={{ fontSize: 12, color: "#64748b", marginTop: 6 }}>Open it, then print its sticker from the browser (the link is the unit).</div>
-        </Card>
-        <button type="button" onClick={() => window.print()} style={{ ...BTN("#0f172a"), width: "100%" }}>🖨️ Print stickers</button>
-      </div>
-
-      <div className="k-sheet" style={{ display: "none", gridTemplateColumns: "repeat(3, 1fr)", gap: 16, marginTop: 12 }}>
-        {!kind && (
-          <div style={{ border: "2px solid #0b1f4d", borderRadius: 12, padding: 12, textAlign: "center", breakInside: "avoid" }}>
-            <div style={{ fontWeight: 900 }}>📋 All kitchen forms</div>
-            <div style={{ fontWeight: 900, fontSize: 18, margin: "4px 0 8px" }}>{BRANCH_LABEL}</div>
-            <QRCodeSVG value={buildPublicUrl(POS19_QUICK_PATH)} size={150} level="M" />
-            <div style={{ fontSize: 11, marginTop: 6 }}>scan to open the forms</div>
-          </div>
-        )}
-        {quick.map(([k, q]) => (
-          <div key={`q-${k}`} style={{ border: "2px solid #0b1f4d", borderRadius: 12, padding: 12, textAlign: "center", breakInside: "avoid" }}>
-            <div style={{ fontWeight: 900 }}>{q.icon} Quick entry</div>
-            <div style={{ fontWeight: 900, fontSize: 15, margin: "4px 0 8px" }}>{q.title}</div>
-            <QRCodeSVG value={buildPublicUrl(`${POS19_QUICK_PATH}/form/${k}`)} size={150} level="M" />
-            <div style={{ fontSize: 11, marginTop: 6 }}>{BRANCH_LABEL} · scan to record</div>
-          </div>
-        ))}
-        {stickers.map((s) => (
-          <div key={`${s.kind}-${s.unit}`} style={{ border: "2px solid #0b1f4d", borderRadius: 12, padding: 12, textAlign: "center", breakInside: "avoid" }}>
-            <div style={{ fontWeight: 900 }}>{KINDS[s.kind].icon} {KINDS[s.kind].title}</div>
-            <div style={{ fontWeight: 900, fontSize: 18, margin: "4px 0 8px" }}>{s.unit}</div>
-            <QRCodeSVG value={linkOf(s.kind, s.unit)} size={150} level="M" />
-            <div style={{ fontSize: 11, marginTop: 6 }}>{BRANCH_LABEL} · scan to record</div>
-          </div>
-        ))}
-      </div>
-    </Shell>
-  );
-}
-
 /* ─────────────────────────────── bits */
 
 function Shell({ title = "📱 Kitchen QR entry", subtitle, sheet, children }) {
@@ -524,7 +412,6 @@ function Shell({ title = "📱 Kitchen QR entry", subtitle, sheet, children }) {
             {subtitle && <div style={{ fontSize: 12, color: "#475569", fontWeight: 700 }}>{subtitle}</div>}
           </div>
           <div style={{ display: "flex", gap: 6 }}>
-            <Link to={POS19_QUICK_PATH} style={{ ...CHIP, textDecoration: "none" }}>Units</Link>
             {sheet && <Link to={sheet} style={{ ...CHIP, textDecoration: "none" }}>Sheet</Link>}
           </div>
         </div>
