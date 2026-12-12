@@ -47,7 +47,7 @@ const TXT = {
     company: "Trans Emirates Livestock Trading LLC", openPolicy: "📜 Open the Food Safety & Halal Policy",
     loading: "Loading…", required: "Name and date are required.",
     ihcHint: "Every document the auditor asked for, and the page that holds it.",
-    ihcDoc: "Required document", ihcWhere: "Where it is", ihcSrc: "Type", open: "Open", upload: "⬆ Upload",
+    ihcDoc: "Required document", ihcWhere: "Where it is", ihcSrc: "Type", open: "Open", upload: "⬆ Upload", fullPage: "↗ Full page",
     src: { system: "Live records", manual: "Manual / procedure", external: "External certificate" },
     ihcExternal: (n) => `${n} items are certificates issued by others — make sure the current copy is attached before the audit.`,
   },
@@ -73,7 +73,7 @@ const TXT = {
     company: "ترانس إميرتس لتجارة المواشي ذ.م.م", openPolicy: "📜 فتح سياسة سلامة الغذاء والحلال",
     loading: "جارٍ التحميل…", required: "الاسم والتاريخ مطلوبان.",
     ihcHint: "كل مستند طلبه المدقق، والصفحة التي تحفظه.",
-    ihcDoc: "المستند المطلوب", ihcWhere: "مكانه", ihcSrc: "النوع", open: "فتح", upload: "⬆ رفع",
+    ihcDoc: "المستند المطلوب", ihcWhere: "مكانه", ihcSrc: "النوع", open: "فتح", upload: "⬆ رفع", fullPage: "↗ صفحة كاملة",
     src: { system: "سجلات حيّة", manual: "الدليل / إجراء", external: "شهادة خارجية" },
     ihcExternal: (n) => `${n} بنود هي شهادات تصدرها جهات أخرى — تأكد من إرفاق النسخة السارية قبل التدقيق.`,
   },
@@ -110,6 +110,8 @@ const CSS = `
 .hal-sign { margin-top:26px; display:flex; justify-content:space-between; gap:16px; flex-wrap:wrap; }
 .hal-sign div { min-width:200px; border-top:1.5px dashed #94a3b8; padding-top:6px; font-weight:800; }
 .hal-mtg { border:1px solid #e2e8f0; border-radius:12px; padding:12px 14px; margin-top:10px; background:#fff; }
+.pgk-modal:has(.hal-frame) { width:min(1400px,100%); }
+.hal-frame { width:100%; height:78vh; border:1px solid #cfe0f3; border-radius:12px; background:#fff; }
 .hal-links-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:10px; }
 @media print {
   .hal-tabs, .hal-toc-panel { display:none !important; }
@@ -440,6 +442,10 @@ const SRC_TONE = { system: "green", manual: "blue", external: "amber" };
 
 function IhcTab({ lang, t, navigate, team, editable, onChange, loading }) {
   const ext = IHC_DOCS.filter((d) => d.src === "external").length;
+  // "Open" shows the page in a popup over this tab (same-origin iframe, so the
+  // signed-in session carries over) instead of leaving the checklist.
+  const [popup, setPopup] = useState(null);
+  const open = (d) => (d.to.startsWith("/haccp-iso/halal-assurance") ? navigate(d.to) : setPopup(d));
   return (
     <Panel title={`${t.tabs.ihc.replace(/^\S+\s/, "")} — ${IHC_DOCS.length}`} hint={`${t.ihcHint} (${IHC_SOURCE})`}>
       <Note>⚠️ {t.ihcExternal(ext)}</Note>
@@ -455,7 +461,7 @@ function IhcTab({ lang, t, navigate, team, editable, onChange, loading }) {
                 <td><Pill tone={SRC_TONE[d.src]}>{t.src[d.src]}</Pill></td>
                 <td className="pgk-noprint">{d.upload
                   ? <Btn small kind="primary" onClick={() => document.getElementById("hal-lab")?.scrollIntoView({ behavior: "smooth" })}>{t.upload}{(team.labReports || []).length ? ` · ${team.labReports.length}` : ""}</Btn>
-                  : <Btn small onClick={() => navigate(d.to)}>{t.open}</Btn>}</td>
+                  : <Btn small onClick={() => open(d)}>{t.open}</Btn>}</td>
               </tr>
             ))}
           </tbody>
@@ -464,6 +470,11 @@ function IhcTab({ lang, t, navigate, team, editable, onChange, loading }) {
       <div id="hal-lab" style={{ marginTop: 16 }}>
         {!loading && <LabReportsPanel team={team} lang={lang} editable={editable} onChange={onChange} />}
       </div>
+      <Modal open={!!popup} lang={lang} onClose={() => setPopup(null)}
+        title={popup ? `${popup.n}. ${popup.title[lang] || popup.title.en}` : ""}
+        actions={popup && <Btn small onClick={() => navigate(popup.to)}>{t.fullPage}</Btn>}>
+        {popup && <iframe className="hal-frame" src={popup.to} title={popup.title.en} />}
+      </Modal>
     </Panel>
   );
 }
