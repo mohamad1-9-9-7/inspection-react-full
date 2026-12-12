@@ -1,121 +1,206 @@
-.ftr2-receiving-view {
-  font-size: 16px;
+/* FTR 2 receiving log viewer (FTR2ReceivingLogView.jsx).
+   globals.css forces `#root * { font-size: 14px !important }` and 12px inside
+   tables, so every size here uses the doubled class `.frv.frv` with
+   !important to out-rank it, and calc(var(--app-fs)) so the Aa text-size
+   menu still scales the page. */
+
+#root .frv.frv {
+  --frv-ink: #0f172a;
+  --frv-muted: #64748b;
+  --frv-line: #dbe3ee;
+  --frv-soft: #f5f8fc;
+  --frv-accent: #0284c7;
+  --frv-accent-soft: #e0f2fe;
+  --frv-ok: #15803d;
+  --frv-ok-soft: #dcfce7;
+  --frv-bad: #b91c1c;
+  --frv-bad-soft: #fee2e2;
   direction: ltr;
   text-align: left;
+  color: var(--frv-ink);
+  min-width: 0;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+#root .frv.frv * { direction: ltr; letter-spacing: 0; box-sizing: border-box; }
+#root .frv.frv,
+#root .frv.frv * { font-size: calc(14px * var(--app-fs, 1)) !important; }
+
+/* ---------- top bar ---------- */
+#root .frv.frv .frv-top {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  padding: 12px 16px; margin-bottom: 12px;
+  background: #fff; border: 1px solid var(--frv-line); border-radius: 14px;
+  box-shadow: 0 8px 24px rgba(2, 132, 199, 0.08);
+}
+#root .frv.frv .frv-top-title { display: flex; align-items: center; gap: 12px; min-width: 0; }
+#root .frv.frv .frv-badge {
+  flex: none; padding: 6px 10px; border-radius: 10px;
+  background: var(--frv-accent-soft); color: #075985; font-weight: 900;
+  font-size: calc(13px * var(--app-fs, 1)) !important;
+}
+#root .frv.frv .frv-top h2 { margin: 0; font-weight: 900; font-size: calc(19px * var(--app-fs, 1)) !important; line-height: 1.2; }
+#root .frv.frv .frv-top p { margin: 2px 0 0; color: var(--frv-muted); font-weight: 600; font-size: calc(12.5px * var(--app-fs, 1)) !important; }
+
+#root .frv.frv .frv-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+#root .frv.frv .frv-btn {
+  min-height: 36px; padding: 7px 14px; border-radius: 999px; cursor: pointer; white-space: nowrap;
+  border: 1.5px solid #cbd5e1; background: #fff; color: #0c4a6e; font-weight: 800;
+  font-size: calc(13px * var(--app-fs, 1)) !important;
+  transition: background 120ms, border-color 120ms, transform 80ms;
+}
+#root .frv.frv .frv-btn:hover:not(:disabled) { background: var(--frv-soft); border-color: #94a3b8; }
+#root .frv.frv .frv-btn:active:not(:disabled) { transform: translateY(1px); }
+#root .frv.frv .frv-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+#root .frv.frv .frv-btn.ghost { border-color: transparent; background: var(--frv-soft); }
+#root .frv.frv .frv-btn.primary { background: linear-gradient(180deg, #0ea5e9, #0284c7); border-color: #0369a1; color: #fff; }
+#root .frv.frv .frv-btn.success { background: linear-gradient(180deg, #22c55e, #16a34a); border-color: #15803d; color: #fff; }
+#root .frv.frv .frv-btn.danger { background: #fff; border-color: #fca5a5; color: var(--frv-bad); }
+#root .frv.frv .frv-btn.danger:hover:not(:disabled) { background: var(--frv-bad-soft); }
+
+/* ---------- layout ---------- */
+#root .frv.frv .frv-grid { display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 12px; align-items: start; }
+#root .frv.frv.rail-closed .frv-grid { grid-template-columns: minmax(0, 1fr); }
+#root .frv.frv .frv-rail { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+#root .frv.frv .frv-main { min-width: 0; }
+
+#root .frv.frv .frv-alert { padding: 10px 12px; border-radius: 10px; border: 1px solid; display: grid; gap: 6px; font-size: calc(12.5px * var(--app-fs, 1)) !important; }
+#root .frv.frv .frv-alert * { font-size: calc(12.5px * var(--app-fs, 1)) !important; }
+#root .frv.frv .frv-alert.warn { background: #fffbeb; border-color: #fde68a; color: #92400e; }
+#root .frv.frv .frv-alert.err { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
+#root .frv.frv .frv-alert.info { background: #eff6ff; border-color: #bfdbfe; color: #1e40af; font-weight: 700; text-align: center; }
+
+#root .frv.frv .frv-empty {
+  padding: 56px 20px; text-align: center; color: var(--frv-muted); font-weight: 700;
+  background: #fff; border: 1.5px dashed #cbd5e1; border-radius: 14px;
+  font-size: calc(15px * var(--app-fs, 1)) !important;
+}
+#root .frv.frv .frv-empty.small { padding: 24px; }
+
+/* ---------- the sheet ---------- */
+#root .frv.frv .frv-sheet {
+  background: #fff; border: 1px solid var(--frv-line); border-radius: 14px; padding: 16px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.05);
+  display: flex; flex-direction: column; gap: 12px;
 }
 
-.ftr2-receiving-rail > h4 {
-  display: none;
+#root .frv.frv .frv-doc {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  border: 1px solid var(--frv-line); border-radius: 10px; overflow: hidden; background: var(--frv-soft);
 }
+#root .frv.frv .frv-doc-cell { padding: 7px 10px; border-right: 1px solid var(--frv-line); border-bottom: 1px solid var(--frv-line); min-width: 0; }
+#root .frv.frv .frv-doc-cell:nth-child(4n) { border-right: 0; }
+#root .frv.frv .frv-doc-cell:nth-last-child(-n + 4) { border-bottom: 0; }
+#root .frv.frv .frv-doc-cell span { display: block; color: var(--frv-muted); font-weight: 700; text-transform: uppercase; font-size: calc(10.5px * var(--app-fs, 1)) !important; }
+#root .frv.frv .frv-doc-cell b { display: block; font-weight: 800; overflow-wrap: anywhere; font-size: calc(13px * var(--app-fs, 1)) !important; }
 
-.ftr2-receiving-rail .ftr2-rail-head {
-  background: linear-gradient(135deg, #3b0764, #7e22ce 58%, #0891b2);
+#root .frv.frv .frv-band {
+  text-align: center; padding: 10px; border-radius: 10px;
+  background: linear-gradient(90deg, #075985, #0284c7); color: #fff;
 }
+#root .frv.frv .frv-band div { font-weight: 900; font-size: calc(17px * var(--app-fs, 1)) !important; }
+#root .frv.frv .frv-band small { display: block; opacity: 0.9; font-weight: 700; text-transform: uppercase; font-size: calc(12px * var(--app-fs, 1)) !important; }
 
-.ftr2-receiving-view .ftr2-tree-year > summary {
-  font-size: 15px;
-  padding: 10px 12px;
+#root .frv.frv .frv-stats { display: grid; grid-template-columns: 1.6fr repeat(3, minmax(0, 1fr)) 1.4fr; gap: 8px; }
+#root .frv.frv .frv-stat { padding: 9px 12px; border-radius: 10px; border: 1px solid var(--frv-line); background: #fff; min-width: 0; }
+#root .frv.frv .frv-stat span { display: block; color: var(--frv-muted); font-weight: 700; text-transform: uppercase; font-size: calc(10.5px * var(--app-fs, 1)) !important; }
+#root .frv.frv .frv-stat b { display: block; font-weight: 900; font-size: calc(16px * var(--app-fs, 1)) !important; line-height: 1.3; }
+#root .frv.frv .frv-stat.is-date b { font-size: calc(15px * var(--app-fs, 1)) !important; }
+#root .frv.frv .frv-stat.is-good { background: var(--frv-ok-soft); border-color: #86efac; }
+#root .frv.frv .frv-stat.is-good b { color: var(--frv-ok); }
+#root .frv.frv .frv-stat.is-bad { background: var(--frv-bad-soft); border-color: #fca5a5; }
+#root .frv.frv .frv-stat.is-bad b { color: var(--frv-bad); }
+
+#root .frv.frv .frv-legend { display: flex; align-items: center; gap: 6px; color: var(--frv-muted); font-weight: 700; }
+#root .frv.frv .frv-legend .frv-pill { margin-left: 8px; }
+#root .frv.frv .frv-legend .frv-pill:first-child { margin-left: 0; }
+
+/* ---------- delivery card ---------- */
+#root .frv.frv .frv-delivery { border: 1px solid var(--frv-line); border-radius: 12px; overflow: hidden; }
+#root .frv.frv .frv-dhead {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px;
+  padding: 10px 12px; background: var(--frv-soft); border-bottom: 1px solid var(--frv-line);
 }
-
-.ftr2-receiving-view .ftr2-tree-month > summary {
-  font-size: 14px;
-  padding: 9px 11px;
+#root .frv.frv .frv-dtitle { display: flex; align-items: center; gap: 10px; min-width: 200px; }
+#root .frv.frv .frv-dnum {
+  flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--frv-accent); color: #fff; font-weight: 900;
 }
-
-.ftr2-receiving-view .ftr2-tree-list button {
-  min-height: 54px;
-  font-size: 14px;
+#root .frv.frv .frv-dtitle small { display: block; color: var(--frv-muted); font-weight: 700; text-transform: uppercase; font-size: calc(10.5px * var(--app-fs, 1)) !important; }
+#root .frv.frv .frv-dtitle h3 { margin: 0; font-weight: 900; font-size: calc(16px * var(--app-fs, 1)) !important; }
+#root .frv.frv .frv-dfields { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+#root .frv.frv .frv-dfield { padding: 5px 10px; border-radius: 8px; background: #fff; border: 1px solid var(--frv-line); min-width: 96px; }
+#root .frv.frv .frv-dfield span { display: block; color: var(--frv-muted); font-weight: 700; font-size: calc(10.5px * var(--app-fs, 1)) !important; }
+#root .frv.frv .frv-dfield b { font-weight: 800; }
+#root .frv.frv .frv-photos {
+  display: flex; align-items: center; gap: 8px; padding: 4px 10px 4px 4px; cursor: zoom-in;
+  border-radius: 8px; border: 1px solid #c4b5fd; background: #faf5ff; color: #6b21a8; font-weight: 800;
 }
+#root .frv.frv .frv-photos img { width: 34px; height: 34px; border-radius: 6px; object-fit: cover; display: block; }
 
-.ftr2-receiving-view .ftr2-tree-list button span {
-  font-size: 14px;
+/* ---------- line table ---------- */
+#root .frv.frv .frv-tablewrap { overflow-x: auto; }
+#root .frv.frv .frv-table { width: 100%; border-collapse: collapse; table-layout: fixed; background: #fff; }
+#root .frv.frv .frv-table th,
+#root .frv.frv .frv-table td { font-size: calc(13.5px * var(--app-fs, 1)) !important; line-height: 1.4; }
+#root .frv.frv .frv-table th {
+  padding: 8px 6px; text-align: center; vertical-align: middle; font-weight: 800;
+  background: #0c4a6e; color: #fff; border-right: 1px solid rgba(255, 255, 255, 0.18);
+  font-size: calc(12.5px * var(--app-fs, 1)) !important;
 }
-
-.ftr2-receiving-view .ftr2-tree-list button small {
-  font-size: 12px;
+#root .frv.frv .frv-table th.is-tick { background: #0e5a85; }
+#root .frv.frv .frv-table td {
+  padding: 7px 6px; text-align: center; vertical-align: middle;
+  border-bottom: 1px solid #eef2f7; border-right: 1px solid #eef2f7; overflow-wrap: anywhere;
 }
+#root .frv.frv .frv-table td.is-left { text-align: left; }
+#root .frv.frv .frv-table td.is-code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; color: #1e3a8a; font-weight: 700; }
+#root .frv.frv .frv-table td.frv-num { color: var(--frv-muted); font-weight: 800; }
+#root .frv.frv .frv-table tbody tr:nth-child(even) td { background: #fafcff; }
+#root .frv.frv .frv-table tbody tr:hover td { background: #eef6ff; }
+#root .frv.frv .frv-table tbody tr.is-nc td { background: #fff5f5; }
+#root .frv.frv .frv-table tbody tr.is-nc td.frv-num { box-shadow: inset 3px 0 0 var(--frv-bad); color: var(--frv-bad); }
+#root .frv.frv .frv-table tbody tr:last-child td { border-bottom: 0; }
 
-.ftr2-receiving-view .ftr2-refresh,
-.ftr2-receiving-view .ftr2-empty {
-  font-size: 14px;
+#root .frv.frv .frv-pill {
+  display: inline-block; min-width: 32px; padding: 2px 8px; border-radius: 999px; text-align: center; font-weight: 900;
+  font-size: calc(12px * var(--app-fs, 1)) !important;
 }
+#root .frv.frv .frv-pill.is-c { background: var(--frv-ok-soft); color: var(--frv-ok); }
+#root .frv.frv .frv-pill.is-nc { background: var(--frv-bad); color: #fff; }
+#root .frv.frv .frv-pill.is-other { background: #f1f5f9; color: #334155; }
+#root .frv.frv .frv-dash { color: #cbd5e1; }
+#root .frv.frv .frv-lot { color: #312e81; white-space: nowrap; }
 
-.ftr2-receiving-card {
-  background: #fff;
+/* ---------- inputs (edit mode) ---------- */
+#root .frv.frv .frv-input {
+  width: 100%; min-height: 32px; padding: 4px 6px; border-radius: 7px;
+  border: 1px solid #cbd5e1; background: #fff; color: var(--frv-ink);
+  font-size: calc(13px * var(--app-fs, 1)) !important;
 }
+#root .frv.frv .frv-input:focus { outline: 2px solid #7dd3fc; border-color: var(--frv-accent); }
+#root .frv.frv .frv-dtitle .frv-input { min-width: 220px; }
 
-.ftr2-receiving-body {
-  padding: 18px;
-  overflow-x: auto;
+/* ---------- signatures ---------- */
+#root .frv.frv .frv-sign { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+#root .frv.frv .frv-sign-cell { padding: 10px 12px; border-radius: 10px; border: 1px solid var(--frv-line); background: var(--frv-soft); }
+#root .frv.frv .frv-sign-cell > span { display: block; color: var(--frv-muted); font-weight: 700; text-transform: uppercase; margin-bottom: 2px; font-size: calc(10.5px * var(--app-fs, 1)) !important; }
+
+/* ---------- PDF capture: nothing clipped by sideways scroll ---------- */
+#root .frv.frv.is-exporting .frv-tablewrap { overflow: visible; }
+#root .frv.frv.is-exporting .frv-sheet { width: max-content; min-width: 100%; box-shadow: none; }
+
+/* ---------- small screens ---------- */
+@media (max-width: 1100px) {
+  #root .frv.frv .frv-grid { grid-template-columns: minmax(0, 1fr); }
+  #root .frv.frv .frv-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #root .frv.frv .frv-stat.is-date { grid-column: 1 / -1; }
 }
-
-.ftr2-receiving-body button,
-.ftr2-receiving-body input {
-  font-size: 14px;
-}
-
-.ftr2-receiving-body table {
-  font-size: 16px;
-}
-
-.ftr2-receiving-body td,
-.ftr2-receiving-body th {
-  font-size: 16px !important;
-}
-
-.ftr2-receiving-body input[type="text"],
-.ftr2-receiving-body input[type="date"] {
-  min-height: 36px;
-  font-size: 15px !important;
-}
-
-.ftr2-receiving-body .ftr2-receiving-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-bottom: 12px;
-}
-
-@media (max-width: 760px) {
-  .ftr2-receiving-body {
-    padding: 12px;
-  }
-}
-
-/* Keep Receiving Log readable and English-flow even with legacy inline report styles. */
-.ftr2-receiving-view,
-.ftr2-receiving-view * {
-  direction: ltr;
-}
-
-.ftr2-receiving-view .ftr2-tree-year > summary {
-  font-size: 17px !important;
-}
-
-.ftr2-receiving-view .ftr2-tree-month > summary,
-.ftr2-receiving-view .ftr2-tree-list button,
-.ftr2-receiving-view .ftr2-tree-list button span {
-  font-size: 16px !important;
-}
-
-.ftr2-receiving-view .ftr2-tree-list button small {
-  font-size: 14px !important;
-}
-
-.ftr2-receiving-body,
-.ftr2-receiving-body button,
-.ftr2-receiving-body input {
-  font-size: 16px !important;
-}
-
-.ftr2-receiving-body td,
-.ftr2-receiving-body th {
-  font-size: 17px !important;
-  line-height: 1.5 !important;
-}
-
-.ftr2-receiving-body input[type="text"],
-.ftr2-receiving-body input[type="date"] {
-  font-size: 16px !important;
+@media (max-width: 700px) {
+  #root .frv.frv .frv-doc { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #root .frv.frv .frv-doc-cell:nth-child(4n) { border-right: 1px solid var(--frv-line); }
+  #root .frv.frv .frv-doc-cell:nth-child(2n) { border-right: 0; }
+  #root .frv.frv .frv-doc-cell:nth-last-child(-n + 4) { border-bottom: 1px solid var(--frv-line); }
+  #root .frv.frv .frv-doc-cell:nth-last-child(-n + 2) { border-bottom: 0; }
+  #root .frv.frv .frv-sign { grid-template-columns: 1fr; }
+  #root .frv.frv .frv-sheet { padding: 10px; }
 }

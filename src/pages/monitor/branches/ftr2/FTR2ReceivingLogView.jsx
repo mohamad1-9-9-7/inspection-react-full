@@ -1,25 +1,23 @@
 // src/pages/monitor/branches/ftr2/FTR2ReceivingLogView.jsx
-import { DateTreeSidebar } from "../_shared/branchViewKit";
-import React, {
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  useCallback,
-  useLayoutEffect,
-} from "react";
-import html2canvas from "html2canvas";
-import jsPDF from "jspdf";
+// FTR 2 receiving log viewer (Dec 2026 redesign).
+//
+// The old view drew one 20-column sheet and shrank it to fit beside two
+// sidebars, so the text came out tiny and the document header ran off the
+// right edge. Now each delivery (supplier + invoice) is its own card: the
+// truck facts (invoice, receiver, DM approval, vehicle °C, photos) sit once in
+// the card head and the table only carries the line items, at full size,
+// scrolling sideways when it has to instead of shrinking.
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import API_BASE from "../../../../config/api";
 import { resilientFetch, classifyError } from "../_shared/resilientFetch";
 import SignatureName from "../../../shared/SignatureName";
 import { canDelete } from "../../../../utils/perms";
-import { vehicleTempSummary, vehicleTempValue, applyVehicleTemp } from "../_shared/vehicleTemp";
+import { DateTreeSidebar, useLightbox } from "../_shared/branchViewKit";
 import RemarkPhotos from "../_shared/RemarkPhotos";
-import "./FTR2UnifiedReportView.css";
 import "./FTR2ReceivingLogView.css";
 
-const API_BASE =
-  process.env.REACT_APP_API_URL || "https://inspection-server-4nvj.onrender.com";
+const TYPE = "ftr2_receiving_log_butchery";
+const BRANCH = "FTR 2";
 
 /* ===== Admin PIN ===== */
 const ADMIN_PIN = "9999";
@@ -30,185 +28,232 @@ function checkPin() {
   return false;
 }
 
-/* ================== Columns ================== */
-const COLS = [
-  { key: "supplier",         label: "Name of the Supplier",                                                           align: "left"   },
-  { key: "invoiceNo", label: "Invoice no.", align: "left" },
-  { key: "itemCode",         label: "Item Code",                                                                       align: "left"   },
-  { key: "foodItem",         label: "Food Item",                                                                       align: "left"   },
-  { key: "netWeight", label: "Net weight (kg)", align: "center" },
-  { key: "dmApprovalNo",    label: "DM approval number of the delivery vehicle",                                      align: "left"   },
-  // Vehicle Temp: one per delivery — shown once above the table.
-  { key: "foodTemp",        label: "Food Temp (°C)",                                                                   align: "center" },
-  { key: "vehicleClean",    label: "Vehicle clean",                                                                    align: "center" },
-  { key: "handlerHygiene",  label: "Food handler hygiene",                                                             align: "center" },
-  { key: "appearanceOK",    label: "Appearance",                                                                       align: "center" },
-  { key: "firmnessOK", label: "Firmness", align: "center" },
-  { key: "smellOK",         label: "Smell",                                                                            align: "center" },
-  { key: "packagingGood",   label: "Packaging of food is good and undamaged, clean and no signs of pest infestation", align: "left"   },
-  { key: "countryOfOrigin", label: "Country of origin",                                                               align: "center" },
-  { key: "productionDate",  label: "Production Date",                                                                 align: "center" },
-  { key: "expiryDate",      label: "Expiry Date",                                                                     align: "center" },
-  // 🔒 found from the QCS shipments at save time — shown, never edited here
-  { key: "lotNo",           label: "Lot No.",                                                                         align: "center", locked: true },
-  { key: "remarks",         label: "Remarks (if any)",                                                                align: "left"   },
-  { key: "receivedBy",      label: "Received by",                                                                     align: "center" },
+/* Document control block of the paper form. */
+const DOC_META = [
+  ["Document title", "Receiving Log (Food Truck – FTR 2)"],
+  ["Document no.", "TELT/QC/RECLOG/01"],
+  ["Issue date", "05/02/2020"],
+  ["Revision no.", "0"],
+  ["Area", "QA"],
+  ["Issued by", "MOHAMAD ABDULLAH QC"],
+  ["Controlling officer", "Quality Controller"],
+  ["Approved by", "Hussam.O.Sarhan"],
 ];
 
-/* Compact widths (Dec 2026): S.No + one per COLS entry. C/NC columns hold one
-   letter, so they stay narrow; the old ~3300px sheet was shrunk to half size. */
-const COL_WIDTHS_PX    = [44,170,95,75,200,70,120,65,65,75,80,65,55,150,75,95,95,150,140,85];
-// shown only when some row of the open report actually holds a value
-const HIDE_IF_EMPTY    = ["dmApprovalNo", "countryOfOrigin"];
-const MIN_SCALE        = 0.72; // below this the sheet scrolls sideways instead of shrinking
+/* C / NC checks on arrival. `hint` is the paper form's full wording. */
+const TICK_COLS = [
+  { key: "vehicleClean", label: "Vehicle clean" },
+  { key: "handlerHygiene", label: "Handler hygiene", hint: "Food handler hygiene" },
+  { key: "appearanceOK", label: "Appearance" },
+  { key: "firmnessOK", label: "Firmness" },
+  { key: "smellOK", label: "Smell" },
+  { key: "packagingGood", label: "Packaging", hint: "Packaging of food is good and undamaged, clean and no signs of pest infestation" },
+];
 
-const GRID_COLOR    = "#9aa3b2";
-const HEADER_BG     = "#eaf1fb";
-const HEADER_BORDER = "#7f93ad";
-const CELL_BG_ODD   = "#ffffff";
-const CELL_BG_EVEN  = "#f9fbff";
+/* Line-item columns of a delivery table. Delivery-level fields (supplier,
+   invoice, receiver, DM approval, vehicle temp) live in the card head. */
+const LINE_COLS = [
+  { key: "itemCode", label: "Item code", w: 96, cls: "code" },
+  { key: "foodItem", label: "Food item", w: 210, align: "left" },
+  { key: "netWeight", label: "Net wt (kg)", w: 82, input: "number" },
+  { key: "foodTemp", label: "Food °C", w: 76, input: "number" },
+  ...TICK_COLS.map((c) => ({ ...c, w: 74, tick: true })),
+  { key: "countryOfOrigin", label: "Origin", w: 100, hideIfEmpty: true },
+  { key: "productionDate", label: "Production", w: 104, input: "date" },
+  { key: "expiryDate", label: "Expiry", w: 104, input: "date" },
+  // 🔒 matched from the QCS shipments at save time — shown, never edited here
+  { key: "lotNo", label: "Lot no.", w: 124, locked: true },
+  { key: "remarks", label: "Remarks", w: 190, align: "left" },
+];
+
+/* Fields that belong to the delivery, copied onto every flat line. */
+const DELIVERY_KEYS = ["supplier", "invoiceNo", "receivedBy", "vehicleTemp", "dmApprovalNo"];
+
+const clean = (v) => String(v ?? "").trim();
+
+/* Any spelling an older record used → "C" / "NC" / raw text. */
+function toCNC(v) {
+  const s = clean(v).toLowerCase();
+  if (!s) return "";
+  if (["c", "yes", "y", "ok", "true", "✔", "✓", "compliant", "good"].includes(s)) return "C";
+  if (["nc", "no", "n", "false", "✗", "x", "non-compliant", "non compliant", "not ok", "bad"].includes(s)) return "NC";
+  return clean(v);
+}
+
+const imageList = (raw) =>
+  (Array.isArray(raw) ? raw : raw ? [raw] : [])
+    .map((x) => (typeof x === "string" ? x : x?.url || ""))
+    .filter(Boolean);
+
+const rowImages = (row) =>
+  imageList(row?.images || row?.photos || row?.Photos || row?.photosBase64 || row?.imagesBase64);
+
+const isoDate = (v) => {
+  if (!v) return "";
+  const s = String(v);
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  const d = new Date(s);
+  return isNaN(d) ? s : d.toISOString().slice(0, 10);
+};
+const dmy = (v) => {
+  const s = isoDate(v);
+  return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s.split("-").reverse().join("/") : s || "—";
+};
+const longDate = (v) => {
+  const s = isoDate(v);
+  const d = new Date(`${s}T00:00:00`);
+  return isNaN(d) ? s || "—" : d.toLocaleDateString("en-GB", { weekday: "long", day: "2-digit", month: "long", year: "numeric" });
+};
+
+/* Flat lines → delivery groups (supplier + invoice), remembering each line's
+   index in `entries` so an edit lands on the right row. */
+function groupDeliveries(payload = {}, entries = []) {
+  const groups = [];
+  const byKey = new Map();
+  entries.forEach((e, idx) => {
+    if (!e || typeof e !== "object") return;
+    const supplier = clean(e.supplier || payload.supplier);
+    const invoiceNo = clean(e.invoiceNo || payload.invoiceNo);
+    const key = `${supplier}|${invoiceNo}`;
+    let g = byKey.get(key);
+    if (!g) {
+      g = {
+        key,
+        supplier,
+        invoiceNo,
+        receivedBy: clean(e.receivedBy || payload.receivedBy),
+        vehicleTemp: clean(e.vehicleTemp ?? payload.vehicleTemp),
+        dmApprovalNo: clean(e.dmApprovalNo || payload.dmApprovalNo),
+        images: [],
+        lines: [],
+      };
+      byKey.set(key, g);
+      groups.push(g);
+    }
+    rowImages(e).forEach((src) => { if (!g.images.includes(src)) g.images.push(src); });
+    g.lines.push({ idx, row: e });
+  });
+  // photos stored only on the delivery block (newer records)
+  (Array.isArray(payload.deliveries) ? payload.deliveries : []).forEach((d) => {
+    const g = byKey.get(`${clean(d.supplier)}|${clean(d.invoiceNo)}`);
+    if (g) imageList(d.images).forEach((src) => { if (!g.images.includes(src)) g.images.push(src); });
+  });
+  return groups;
+}
+
+/* Edited flat lines → the `deliveries` blocks the input form reopens from, so
+   an edit made here is what the branch sees when it opens the day again. */
+function rebuildDeliveries(payload, entries) {
+  const oldBlocks = Array.isArray(payload.deliveries) ? payload.deliveries : [];
+  return groupDeliveries({}, entries).map((g, gi) => {
+    const old = oldBlocks.find((d) => `${clean(d.supplier)}|${clean(d.invoiceNo)}` === g.key) || oldBlocks[gi] || {};
+    return {
+      ...old,
+      supplier: g.supplier,
+      invoiceNo: g.invoiceNo,
+      receivedBy: g.receivedBy,
+      vehicleTemp: g.vehicleTemp,
+      dmApprovalNo: g.dmApprovalNo,
+      images: g.images,
+      entries: g.lines.map(({ row }) => {
+        const line = { ...row };
+        [...DELIVERY_KEYS, "images", "quantity", "weightKg"].forEach((k) => delete line[k]);
+        return line;
+      }),
+    };
+  });
+}
 
 export default function FTR2ReceivingLogView() {
-  const [reportList,     setReportList]     = useState([]);
+  const [reportList, setReportList] = useState([]);
   const [selectedReport, setSelectedReport] = useState(null);
-
-  const [loadingList,   setLoadingList]   = useState(false);
+  const [loadingList, setLoadingList] = useState(false);
   const [loadingReport, setLoadingReport] = useState(false);
-  const [busy,          setBusy]          = useState(false);
-
-  // ✅ Non-blocking error state (replaces alerts)
-  const [fetchError, setFetchError] = useState(null); // { message, retry }
-  const [retryMsg,   setRetryMsg]   = useState("");
-
-  const [scale,        setScale]        = useState(1);
-  const [contentH,     setContentH]     = useState(0);
-  const [measureReady, setMeasureReady] = useState(false);
-
-  const viewportRef  = useRef(null);
-  const scaleBoxRef  = useRef(null);
-  const reportRef    = useRef(null);
-  const tableRef     = useRef(null);
-  const fileInputRef = useRef(null);
+  const [busy, setBusy] = useState(false);
+  const [fetchError, setFetchError] = useState(null);
+  const [retryMsg, setRetryMsg] = useState("");
+  const [railOpen, setRailOpen] = useState(true);
+  const [exporting, setExporting] = useState(false);
 
   const [isEditing, setIsEditing] = useState(false);
-  const [draft,     setDraft]     = useState(null);
+  const [draft, setDraft] = useState(null);
 
-  const [preview, setPreview] = useState({ open: false, images: [], index: 0 });
-  const openPreview  = useCallback((imgs, idx = 0) => { const f = (imgs||[]).filter(Boolean); if (f.length) setPreview({ open: true, images: f, index: idx }); }, []);
-  const closePreview = useCallback(() => setPreview(p => ({ ...p, open: false })), []);
-  const prevImage    = useCallback(() => setPreview(p => ({ ...p, index: (p.index - 1 + p.images.length) % p.images.length })), []);
-  const nextImage    = useCallback(() => setPreview(p => ({ ...p, index: (p.index + 1) % p.images.length })), []);
+  const reportRef = useRef(null);
+  const fileInputRef = useRef(null);
+  const { openImage, lightbox } = useLightbox();
 
-  useEffect(() => {
-    const h = (e) => {
-      if (!preview.open) return;
-      if (e.key === "Escape")     closePreview();
-      if (e.key === "ArrowLeft")  prevImage();
-      if (e.key === "ArrowRight") nextImage();
-    };
-    window.addEventListener("keydown", h);
-    return () => window.removeEventListener("keydown", h);
-  }, [preview.open, closePreview, prevImage, nextImage]);
-
-  const viewRows = (isEditing ? draft?.entries : selectedReport?.payload?.entries) || [];
-  const shownCols = COLS.filter(
-    (c) => !HIDE_IF_EMPTY.includes(c.key) || viewRows.some((r) => String(r?.[c.key] ?? "").trim() !== "")
-  );
-  const shownWidths = [COL_WIDTHS_PX[0], ...COLS.map((c, i) => (shownCols.includes(c) ? COL_WIDTHS_PX[i + 1] : null)).filter((w) => w != null)];
-  const tableBaseWidth = shownWidths.reduce((x, y) => x + y, 0);
-
-  /* ===== Auto-Scale ===== */
-  useLayoutEffect(() => {
-    let r1, r2;
-    const measure = () => {
-      const vp = viewportRef.current, box = scaleBoxRef.current;
-      if (!vp || !box) return;
-      const h = box.firstChild?.scrollHeight || 0;
-      if (h > 0) { setContentH(h); setMeasureReady(true); }
-      const s = Math.min(1, Math.max(MIN_SCALE, (vp.clientWidth - 2) / tableBaseWidth));
-      setScale(Number.isFinite(s) && s > 0 ? s : 1);
-    };
-    r1 = requestAnimationFrame(() => { r2 = requestAnimationFrame(measure); });
-    const ro = new ResizeObserver(measure);
-    ro.observe(document.body);
-    if (viewportRef.current)             ro.observe(viewportRef.current);
-    if (scaleBoxRef.current?.firstChild) ro.observe(scaleBoxRef.current.firstChild);
-    return () => { cancelAnimationFrame(r1); cancelAnimationFrame(r2); ro.disconnect(); };
-  }, [selectedReport, isEditing, tableBaseWidth]);
-
-  /* ===== Helpers ===== */
   const getId = (r) => { const c = r?.id ?? r?._id ?? r?.payload?._id; return c == null ? null : String(c); };
-
   const getReportDate = (r) => {
     const v = r?.reportDate || r?.payload?.reportDate || r?.created_at || r?.createdAt;
     const d = new Date(v);
     return isNaN(d) ? new Date(0) : d;
   };
 
-  /* ===== 1) جلب القائمة الخفيفة + تحميل آخر تقرير تلقائياً ===== */
-  useEffect(() => { fetchList(); }, []);
+  const payload = (isEditing ? draft : selectedReport?.payload) || {};
+  const entries = useMemo(() => (Array.isArray(payload.entries) ? payload.entries : []), [payload.entries]);
+  const groups = useMemo(() => groupDeliveries(payload, entries), [payload, entries]);
 
-  async function fetchList() {
+  const shownCols = useMemo(
+    () => LINE_COLS.filter((c) => !c.hideIfEmpty || entries.some((r) => clean(r?.[c.key]))),
+    [entries]
+  );
+  const tableWidth = 40 + shownCols.reduce((s, c) => s + c.w, 0);
+
+  const stats = useMemo(() => {
+    let nc = 0, checks = 0, kg = 0, ncLines = 0;
+    entries.forEach((r) => {
+      let lineNc = false;
+      TICK_COLS.forEach((c) => {
+        const v = toCNC(r?.[c.key]);
+        if (v) checks++;
+        if (v === "NC") { nc++; lineNc = true; }
+      });
+      if (lineNc) ncLines++;
+      const w = parseFloat(String(r?.netWeight ?? r?.weightKg ?? "").replace(/[^\d.-]/g, ""));
+      if (Number.isFinite(w)) kg += w;
+    });
+    return { nc, checks, ncLines, kg: Math.round(kg * 100) / 100 };
+  }, [entries]);
+
+  /* ===== Load ===== */
+  useEffect(() => { fetchList(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function fetchList(keepId = null) {
     setLoadingList(true);
     setFetchError(null);
     setRetryMsg("");
-
-    const primaryUrl  = `${API_BASE}/api/reports?type=ftr2_receiving_log_butchery&lite=1&limit=500`;
-    const fallbackUrl = `${API_BASE}/api/reports?type=ftr2_receiving_log_butchery`;
-
     try {
       const res = await resilientFetch(
-        primaryUrl,
+        `${API_BASE}/api/reports?type=${TYPE}&lite=1&limit=500`,
         { cache: "no-store" },
         {
-          retries: 3,
-          initialDelay: 1500,
-          maxDelay: 8000,
-          timeout: 35000,
-          fallbackUrl,
-          onAttempt: (attempt, err) => {
-            if (err) {
-              setRetryMsg(`⏳ Attempt ${attempt} failed, retrying…`);
-            } else if (attempt > 1) {
-              setRetryMsg(`⏳ Retrying (${attempt})…`);
-            } else {
-              setRetryMsg("");
-            }
-          },
+          retries: 3, initialDelay: 1500, maxDelay: 8000, timeout: 35000,
+          fallbackUrl: `${API_BASE}/api/reports?type=${TYPE}`,
+          onAttempt: (attempt, err) =>
+            setRetryMsg(err ? `⏳ Attempt ${attempt} failed, retrying…` : attempt > 1 ? `⏳ Retrying (${attempt})…` : ""),
         }
       );
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-
       const json = await res.json();
-      const arr  = Array.isArray(json) ? json : json?.data ?? [];
+      const arr = Array.isArray(json) ? json : json?.data ?? [];
       arr.sort((a, b) => getReportDate(b) - getReportDate(a));
       setReportList(arr);
-      setRetryMsg("");
-
-      // ✅ تحميل آخر تقرير تلقائياً
-      if (arr.length > 0) {
-        await fetchFullReport(arr[0]);
-      }
+      const pick = (keepId && arr.find((r) => getId(r) === keepId)) || arr[0];
+      if (pick) await fetchFullReport(pick);
     } catch (e) {
       console.error("[FTR2 Receiving] fetchList failed:", e);
       const info = classifyError(e);
-      setFetchError({
-        type: info.type,
-        message: info.label,
-        messageAr: info.labelAr,
-      });
+      setFetchError({ type: info.type, message: info.label, messageAr: info.labelAr });
     } finally {
       setLoadingList(false);
       setRetryMsg("");
     }
   }
 
-  /* ===== 2) جلب تقرير واحد كامل بالضغط ===== */
   async function fetchFullReport(liteRow) {
     const id = getId(liteRow);
     if (!id) return;
     setLoadingReport(true);
-    setSelectedReport(null);
     setIsEditing(false);
     setDraft(null);
     try {
@@ -231,32 +276,48 @@ export default function FTR2ReceivingLogView() {
 
   /* ===== Export PDF ===== */
   const handleExportPDF = async () => {
-    if (!reportRef.current || !scaleBoxRef.current) return;
-    const box  = scaleBoxRef.current;
-    const prev = { transform: box.style.transform, position: box.style.position, width: box.style.width, height: box.style.height };
-    box.style.transform = "none"; box.style.position = "static"; box.style.width = "auto"; box.style.height = "auto";
-    const canvas = await html2canvas(reportRef.current, { scale: 2, windowWidth: reportRef.current.scrollWidth, windowHeight: reportRef.current.scrollHeight });
-    Object.assign(box.style, prev);
-    const pdf       = new jsPDF("l", "pt", "a4");
-    const pageWidth = pdf.internal.pageSize.getWidth();
-    pdf.setFontSize(18); pdf.setFont("helvetica", "bold");
-    pdf.text("AL MAWASHI", pageWidth / 2, 30, { align: "center" });
-    const iw = pageWidth - 40;
-    pdf.addImage(canvas.toDataURL("image/png"), "PNG", 20, 50, iw, (canvas.height * iw) / canvas.width);
-    pdf.save(`FTR2_Receiving_Log_${selectedReport?.payload?.reportDate || "report"}.pdf`);
+    if (!reportRef.current) return;
+    setExporting(true);
+    // let the export class (no sideways scroll, full width) paint first
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    try {
+      const [{ default: html2canvas }, { default: jsPDF }] = await Promise.all([import("html2canvas"), import("jspdf")]);
+      const node = reportRef.current;
+      const canvas = await html2canvas(node, { scale: 2, backgroundColor: "#ffffff", windowWidth: node.scrollWidth, windowHeight: node.scrollHeight });
+      const pdf = new jsPDF("l", "pt", "a4");
+      const pw = pdf.internal.pageSize.getWidth();
+      const ph = pdf.internal.pageSize.getHeight();
+      const margin = 20;
+      const iw = pw - margin * 2;
+      const pxPerPt = canvas.width / iw;
+      const sliceH = Math.floor((ph - margin * 2) * pxPerPt);
+      for (let y = 0, page = 0; y < canvas.height; y += sliceH, page++) {
+        const part = document.createElement("canvas");
+        part.width = canvas.width;
+        part.height = Math.min(sliceH, canvas.height - y);
+        part.getContext("2d").drawImage(canvas, 0, y, canvas.width, part.height, 0, 0, canvas.width, part.height);
+        if (page) pdf.addPage();
+        pdf.addImage(part.toDataURL("image/png"), "PNG", margin, margin, iw, part.height / pxPerPt);
+      }
+      pdf.save(`FTR2_Receiving_Log_${isoDate(selectedReport?.payload?.reportDate) || "report"}.pdf`);
+    } catch (e) {
+      console.error(e);
+      alert("❌ PDF export failed.");
+    } finally {
+      setExporting(false);
+    }
   };
 
   /* ===== Delete ===== */
-  const handleDelete = async (report) => {
+  const handleDelete = async () => {
     if (busy || !checkPin()) return;
     if (!window.confirm("Are you sure you want to delete this report?")) return;
-    const rid = getId(report);
+    const rid = getId(selectedReport);
     if (!rid) return alert("⚠️ Missing ID.");
     try {
       setBusy(true);
       const res = await fetch(`${API_BASE}/api/reports/${encodeURIComponent(rid)}`, { method: "DELETE" });
       if (!res.ok) throw new Error(await res.text().catch(() => ""));
-      alert("✅ Deleted.");
       setSelectedReport(null);
       await fetchList();
     } catch (err) { console.error(err); alert("⚠️ Delete failed."); }
@@ -268,79 +329,104 @@ export default function FTR2ReceivingLogView() {
     if (!checkPin()) return;
     const base = structuredClone(selectedReport?.payload || {});
     if (!Array.isArray(base.entries)) base.entries = [];
-    if (!base.branch)     base.branch     = "FTR 2";
-    if (!base.reportDate) base.reportDate = new Date().toISOString().slice(0, 10);
-    setDraft(base); setIsEditing(true);
+    if (!base.branch) base.branch = BRANCH;
+    setDraft(base);
+    setIsEditing(true);
   };
   const cancelEdit = () => { setIsEditing(false); setDraft(null); };
 
+  const updateLine = (idx, key, val) =>
+    setDraft((d) => {
+      const list = [...(d?.entries || [])];
+      list[idx] = { ...(list[idx] || {}), [key]: val };
+      return { ...d, entries: list };
+    });
+  // a delivery-level field is written onto every line of that delivery
+  const updateDelivery = (g, key, val) =>
+    setDraft((d) => {
+      const list = [...(d?.entries || [])];
+      g.lines.forEach(({ idx }) => { list[idx] = { ...(list[idx] || {}), [key]: val }; });
+      return { ...d, entries: list };
+    });
+  const updateMeta = (key, val) => setDraft((d) => ({ ...(d || {}), [key]: val }));
+
   const saveEdit = async () => {
     if (busy || !draft) return;
-    const norm = (v) => (v ? new Date(v).toISOString().slice(0, 10) : "");
-    draft.entries = (Array.isArray(draft.entries) ? draft.entries : [])
-      .map(r => (r && typeof r === "object" ? r : {}))
-      .filter(r => Object.values(r).some(v => v !== "" && v != null));
-    draft.reportDate = norm(draft.reportDate);
-    draft.entries    = draft.entries.map(r => ({ ...r, productionDate: norm(r.productionDate), expiryDate: norm(r.expiryDate) }));
+    const rid = getId(selectedReport);
+    if (!rid) return alert("⚠️ Missing report ID.");
 
-    const readTxt = async (r) => { try { return await r.text(); } catch { return ""; } };
-    const oldId   = getId(selectedReport);
-    const oldPay  = structuredClone(selectedReport?.payload || null);
+    const lines = (draft.entries || [])
+      .filter((r) => r && typeof r === "object" && Object.values(r).some((v) => v !== "" && v != null))
+      .map((r) => ({
+        ...r,
+        productionDate: isoDate(r.productionDate),
+        expiryDate: isoDate(r.expiryDate),
+        quantity: r.netWeight ? `${r.netWeight} KG` : r.quantity || "",
+        weightKg: r.netWeight || r.weightKg || "",
+      }));
+    const deliveries = rebuildDeliveries(draft, lines);
+    const uniq = (k) => [...new Set(deliveries.map((d) => clean(d[k])).filter(Boolean))].join(" / ");
+    const next = {
+      ...draft,
+      reportDate: isoDate(draft.reportDate),
+      entries: lines,
+      deliveries,
+      supplier: uniq("supplier"),
+      invoiceNo: uniq("invoiceNo"),
+      receivedBy: uniq("receivedBy"),
+      vehicleTemp: deliveries[0]?.vehicleTemp ?? "",
+    };
 
     try {
       setBusy(true);
-      if (oldId) {
-        const del = await fetch(`${API_BASE}/api/reports/${encodeURIComponent(oldId)}`, { method: "DELETE" });
-        if (!del.ok) throw new Error(await readTxt(del) || "Delete failed.");
-      }
-      const post = await fetch(`${API_BASE}/api/reports`, {
-        method: "POST",
+      const res = await fetch(`${API_BASE}/api/reports/${encodeURIComponent(rid)}`, {
+        method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ type: "ftr2_receiving_log_butchery", payload: draft }),
+        body: JSON.stringify({ type: TYPE, payload: next }),
       });
-      if (!post.ok) {
-        const msg = await readTxt(post);
-        if (oldPay) await fetch(`${API_BASE}/api/reports`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "ftr2_receiving_log_butchery", payload: oldPay }) });
-        throw new Error(msg || "Save failed");
-      }
-      const saved = await post.json();
-      alert("✅ Saved.");
-      setIsEditing(false); setDraft(null);
-      await fetchList();
-      const newId = saved?.report?.id;
-      if (newId) await fetchFullReport({ id: newId });
-    } catch (e) { console.error(e); alert("❌ Save failed.\n" + (e?.message || "")); }
-    finally { setBusy(false); }
+      if (!res.ok) throw new Error((await res.text().catch(() => "")) || `HTTP ${res.status}`);
+      setIsEditing(false);
+      setDraft(null);
+      await fetchList(rid);
+    } catch (e) {
+      console.error(e);
+      alert("❌ Save failed.\n" + (e?.message || ""));
+    } finally {
+      setBusy(false);
+    }
   };
-
-  const updateDraftEntry = (i, key, val) =>
-    setDraft(d => { const entries = [...(Array.isArray(d?.entries) ? d.entries : [])]; entries[i] = { ...(entries[i] || {}), [key]: val }; return { ...d, entries }; });
-  const updateDraftMeta  = (key, val) => setDraft(d => ({ ...(d || {}), [key]: val }));
 
   /* ===== Export / Import JSON ===== */
   const handleExportJSON = () => {
     try {
-      const blob = new Blob([JSON.stringify({ type: "ftr2_receiving_log_butchery", exportedAt: new Date().toISOString(), count: reportList.length, items: reportList.map(r => r?.payload ?? r) }, null, 2)], { type: "application/json" });
-      const url  = URL.createObjectURL(blob);
-      const a    = document.createElement("a"); a.href = url; a.download = `FTR2_Receiving_Log_ALL_${new Date().toISOString().replace(/[:.]/g,"-")}.json`;
+      const blob = new Blob(
+        [JSON.stringify({ type: TYPE, exportedAt: new Date().toISOString(), count: reportList.length, items: reportList.map((r) => r?.payload ?? r) }, null, 2)],
+        { type: "application/json" }
+      );
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `FTR2_Receiving_Log_ALL_${new Date().toISOString().replace(/[:.]/g, "-")}.json`;
       document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
     } catch (err) { console.error(err); alert("❌ Export failed."); }
   };
 
-  const triggerImport    = () => fileInputRef.current?.click();
   const handleImportJSON = async (e) => {
-    const file = e.target.files?.[0]; if (!file) return;
+    const file = e.target.files?.[0];
+    if (!file) return;
     try {
       setLoadingList(true);
-      const json  = JSON.parse(await file.text());
+      const json = JSON.parse(await file.text());
       const items = Array.isArray(json) ? json : Array.isArray(json?.items) ? json.items : Array.isArray(json?.data) ? json.data : [];
       if (!items.length) { alert("⚠️ No items."); return; }
       let ok = 0, fail = 0;
       for (const item of items) {
-        const payload = item?.payload ?? item;
-        if (!payload || typeof payload !== "object") { fail++; continue; }
-        try { const r = await fetch(`${API_BASE}/api/reports`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "ftr2_receiving_log_butchery", payload }) }); if (r.ok) ok++; else fail++; }
-        catch { fail++; }
+        const p = item?.payload ?? item;
+        if (!p || typeof p !== "object") { fail++; continue; }
+        try {
+          const r = await fetch(`${API_BASE}/api/reports`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: TYPE, payload: p }) });
+          if (r.ok) ok++; else fail++;
+        } catch { fail++; }
       }
       alert(`✅ Imported: ${ok}${fail ? ` | ❌ Failed: ${fail}` : ""}`);
       await fetchList();
@@ -348,328 +434,279 @@ export default function FTR2ReceivingLogView() {
     finally { setLoadingList(false); if (e?.target) e.target.value = ""; }
   };
 
-  /* Items for the shared date tree (_shared/branchViewKit DateTreeSidebar). */
   const treeItems = reportList
     .map((r, i) => {
       const d = getReportDate(r);
       if (!d || isNaN(d)) return null;
       const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-      return { key: String(getId(r) ?? `${iso}-${i}`), dateISO: iso, label: iso.split("-").reverse().join("/"), data: r };
+      return { key: String(getId(r) ?? `${iso}-${i}`), dateISO: iso, label: dmy(iso), data: r };
     })
     .filter(Boolean);
 
-  /* ===== Styles ===== */
-  const main     = { minWidth: 0, fontSize: 16 };
-  const hCell    = { border: `1.4px solid ${GRID_COLOR}`, padding: "10px 12px", fontSize: 16, background: HEADER_BG, fontWeight: 700, color: "#1e293b" };
-  const baseCell = { padding: "6px 6px", border: `1.2px solid ${GRID_COLOR}`, verticalAlign: "middle", fontSize: 16, lineHeight: 1.55, wordBreak: "break-word", whiteSpace: "normal", background: "#fff" };
-  const thStyle  = { ...baseCell, background: HEADER_BG, color: "#0f172a", fontWeight: 800, border: `1.5px solid ${HEADER_BORDER}`, position: "sticky", top: 0, zIndex: 1, textAlign: "center" };
+  const pickReport = useCallback((it) => fetchFullReport(it.data), []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const renderValue = (val, key) => {
-    if (!val && val !== 0) return "—";
-    if (key === "productionDate" || key === "expiryDate") { try { const d = new Date(val); if (!isNaN(d)) return d.toLocaleDateString("en-CA"); } catch {} }
-    return String(val);
+  /* ===== Cells ===== */
+  const Tick = ({ value }) => {
+    const v = toCNC(value);
+    if (!v) return <span className="frv-dash">—</span>;
+    return <span className={`frv-pill ${v === "C" ? "is-c" : v === "NC" ? "is-nc" : "is-other"}`}>{v}</span>;
   };
 
-  const getRowImages = (row) => {
-    const raw = row?.images || row?.photos || row?.Photos || row?.photosBase64 || row?.imagesBase64 || [];
-    return (Array.isArray(raw) ? raw : raw ? [raw] : []).filter(Boolean);
+  const cellView = (c, row) => {
+    const val = row?.[c.key];
+    if (c.tick) return <Tick value={val} />;
+    if (c.key === "productionDate" || c.key === "expiryDate") return clean(val) ? dmy(val) : <span className="frv-dash">—</span>;
+    if (c.locked) return clean(val) ? <b className="frv-lot">{val}</b> : <span className="frv-dash">—</span>;
+    if (c.key === "remarks") {
+      return (
+        <>
+          {clean(val) ? val : <span className="frv-dash">—</span>}
+          <RemarkPhotos row={row} size={34} style={{ justifyContent: "flex-start", marginTop: 4 }} />
+        </>
+      );
+    }
+    return clean(val) ? String(val) : <span className="frv-dash">—</span>;
   };
 
-  const viewBtnStyle = { marginLeft: 8, padding: "6px 10px", borderRadius: 8, border: "1px solid #a78bfa", background: "#faf5ff", color: "#6b21a8", fontWeight: 900, fontSize: 14, cursor: "pointer", whiteSpace: "nowrap" };
-
-  const EditableCell = ({ value, onChange, type = "text", align = "center" }) => {
-    const s = { width: "100%", boxSizing: "border-box", padding: "8px 10px", borderRadius: 8, border: "1px solid #cfd6e6", fontSize: 15, textAlign: align, background: "#fff" };
-    if (type === "date") return <input type="date" value={value ? new Date(value).toISOString().slice(0,10) : ""} onChange={e => onChange(e.target.value)} style={s} />;
-    return <input type="text" value={value ?? ""} onChange={e => onChange(e.target.value)} style={s} />;
+  const cellEdit = (c, row, idx) => {
+    if (c.locked) return clean(row?.[c.key]) ? <b className="frv-lot">{row[c.key]}</b> : <span className="frv-dash">—</span>;
+    if (c.tick) {
+      return (
+        <select className="frv-input" value={toCNC(row?.[c.key])} onChange={(e) => updateLine(idx, c.key, e.target.value)}>
+          <option value="">—</option>
+          <option value="C">C</option>
+          <option value="NC">NC</option>
+        </select>
+      );
+    }
+    if (c.input === "date") {
+      return <input className="frv-input" type="date" value={isoDate(row?.[c.key])} onChange={(e) => updateLine(idx, c.key, e.target.value)} />;
+    }
+    return (
+      <input
+        className="frv-input"
+        type={c.input === "number" ? "number" : "text"}
+        step={c.input === "number" ? "0.1" : undefined}
+        value={row?.[c.key] ?? ""}
+        onChange={(e) => updateLine(idx, c.key, e.target.value)}
+        style={{ textAlign: c.align || "center" }}
+      />
+    );
   };
 
-  const asDate = (v) => (v ? new Date(v).toISOString().slice(0, 10) : "");
-
-  const Btn = ({ label, onClick, color, disabled, ...rest }) => (
-    <button onClick={onClick} disabled={disabled} {...rest}
-      style={{ minHeight: 38, padding: "8px 14px", borderRadius: 8, background: disabled ? "#d1d5db" : color, color: "#fff", fontWeight: 900, fontSize: 14, border: "none", cursor: disabled ? "not-allowed" : "pointer" }}>
-      {label}
-    </button>
-  );
-
-  return (
-    <div className="ftr2-report-view ftr2-receiving-view" style={{ "--ftr2-accent": "#a855f7" }}>
-
-      {/* ===== Sidebar ===== */}
-      <aside className="ftr2-report-rail ftr2-receiving-rail">
-        <div className="ftr2-rail-head">
-          <span>FTR 2</span>
-          <h3>Receiving Log</h3>
-          <p>{reportList.length} saved report{reportList.length === 1 ? "" : "s"}</p>
-        </div>
-
-        <button className="ftr2-refresh" type="button" onClick={fetchList} disabled={loadingList}>
-          {loadingList ? "Refreshing..." : "Refresh list"}
-        </button>
-        <h4 style={{ marginBottom: "1rem", color: "#5b21b6", textAlign: "center" }}>🗓️ Saved Reports</h4>
-
-        {/* ── Non-blocking error banner ── */}
-        {fetchError && (
-          <div style={{
-            padding: "10px 12px",
-            marginBottom: 12,
-            borderRadius: 10,
-            background: fetchError.type === "network" ? "#fffbeb" : "#fef2f2",
-            border: `1px solid ${fetchError.type === "network" ? "#fde68a" : "#fecaca"}`,
-            color: fetchError.type === "network" ? "#92400e" : "#991b1b",
-            fontSize: 12,
-            lineHeight: 1.5,
-          }}>
-            <div style={{ fontWeight: 800, marginBottom: 4 }}>
-              {fetchError.type === "network" ? "⚠️ اتصال متقطع" : "⚠️ خطأ في السيرفر"}
-            </div>
-            <div style={{ marginBottom: 8 }}>{fetchError.messageAr || fetchError.message}</div>
-            <button
-              onClick={fetchList}
-              style={{
-                width: "100%",
-                padding: "6px 10px",
-                borderRadius: 6,
-                border: "none",
-                background: "#5b21b6",
-                color: "#fff",
-                fontWeight: 700,
-                fontSize: 12,
-                cursor: "pointer",
-              }}
-            >
-              🔄 إعادة المحاولة
-            </button>
-            <div style={{ marginTop: 6, fontSize: 10, color: "#64748b", fontStyle: "italic" }}>
-              السيرفر المجاني قد يحتاج ~30 ثانية ليستيقظ
-            </div>
-          </div>
-        )}
-
-        {/* ── Retry progress indicator ── */}
-        {retryMsg && (
-          <div style={{
-            padding: "8px 12px",
-            marginBottom: 10,
-            borderRadius: 8,
-            background: "#eff6ff",
-            border: "1px solid #bfdbfe",
-            color: "#1e40af",
-            fontSize: 12,
-            fontWeight: 700,
-            textAlign: "center",
-          }}>
-            {retryMsg}
-          </div>
-        )}
-
-        <DateTreeSidebar
-          title="🗓️ Saved Reports"
-          items={treeItems}
-          activeKey={getId(selectedReport) != null ? String(getId(selectedReport)) : null}
-          onPick={(it) => { const r = it.data; fetchFullReport(r); }}
-          loading={loadingList}
-          emptyText={fetchError ? "" : "No reports saved yet."}
-          maxHeight={560}
-        />
-      </aside>
-
-      {/* ===== Main ===== */}
-      <main className="ftr2-report-main" style={main}>
-        <div className="ftr2-report-card ftr2-receiving-card">
-          <header className="ftr2-report-head">
-            <div>
-              <span className="ftr2-eyebrow">Report viewer</span>
-              <h3>Receiving Log - Butchery</h3>
-              <p>Specialized receiving view with row photos, preview, export tools, and clear date navigation.</p>
-            </div>
-          </header>
-          <div className="ftr2-receiving-body">
-        {loadingReport ? (
-          <div style={{ textAlign: "center", padding: "4rem", color: "#5b21b6", fontSize: 18, fontWeight: 700 }}>
-            ⏳ Loading report...
-          </div>
-        ) : !selectedReport ? (
-          <div style={{ textAlign: "center", padding: "4rem", color: "#94a3b8", fontSize: 16 }}>
-            👈 Select a date from the list to load the report
-          </div>
-        ) : (
-          <>
-            {/* Actions */}
-            <div className="ftr2-receiving-actions">
-              {!isEditing ? (
-                <>
-                  <Btn label="✏ Edit"        onClick={startEdit}                          color="#2563eb" disabled={busy} />
-                  <Btn label="⬇ Export PDF"  onClick={handleExportPDF}                    color="#10b981" disabled={busy} />
-                  <Btn label="⬇ Export JSON" onClick={handleExportJSON}                   color="#059669" disabled={busy} />
-                  <Btn label="⬆ Import JSON" onClick={triggerImport}                      color="#f59e0b" disabled={busy} />
-                  {canDelete("daily") && (
-                    <Btn label="🗑 Delete"      onClick={() => handleDelete(selectedReport)} color="#ef4444" disabled={busy} data-delete-action="true" />
-                  )}
-                </>
-              ) : (
-                <>
-                  <Btn label="💾 Save"   onClick={saveEdit}   color="#16a34a" disabled={busy} />
-                  <Btn label="↩ Cancel" onClick={cancelEdit} color="#6b7280" disabled={busy} />
-                </>
-              )}
-              <input ref={fileInputRef} type="file" accept="application/json" style={{ display: "none" }} onChange={handleImportJSON} />
-            </div>
-
-            {/* Auto-Scale */}
-            <div ref={viewportRef} style={{ width: "100%", position: "relative", overflowX: "auto", overflowY: "hidden", height: measureReady && contentH ? contentH * scale : "auto", minHeight: 120 }}>
-              <div ref={scaleBoxRef}
-                style={measureReady
-                  ? { position: "absolute", left: 0, top: 0, width: tableBaseWidth, transform: `scale(${scale})`, transformOrigin: "top left" }
-                  : { position: "static", width: "100%" }}>
-                <div ref={reportRef}>
-
-                  {/* Header */}
-                  <table style={{ width: "100%", borderCollapse: "collapse", marginBottom: "0.75rem" }}>
-                    <tbody>
-                      <tr>
-                        <td style={hCell}><strong>Document Title:</strong> Receiving Log (Food Truck – FTR 2)</td>
-                        <td style={hCell}><strong>Document No:</strong> TELT/QC/RECLOG/01</td>
-                      </tr>
-                      <tr>
-                        <td style={hCell}><strong>Issue Date:</strong> 05/02/2020</td>
-                        <td style={hCell}><strong>Revision No:</strong> 0</td>
-                      </tr>
-                      <tr>
-                        <td style={hCell}><strong>Area:</strong> QA</td>
-                        <td style={hCell}><strong>Issued By:</strong> MOHAMAD ABDULLAH QC</td>
-                      </tr>
-                      <tr>
-                        <td style={hCell}><strong>Controlling Officer:</strong> Quality Controller</td>
-                        <td style={hCell}><strong>Approved By:</strong> Hussam.O.Sarhan</td>
-                      </tr>
-                    </tbody>
-                  </table>
-
-                  <h3 style={{ textAlign: "center", background: "#eef1f7", padding: "8px 10px", margin: "0 0 8px", border: "1px solid #e1e5ee", borderRadius: 8 }}>
-                    AL MAWASHI BRAAI MAMZAR<br />RECEIVING LOG – FOOD TRUCK (FTR-2)
-                  </h3>
-
-                  {/* Date / Invoice */}
-                  <div style={{ marginBottom: 10, display: "flex", gap: 24, fontWeight: 700, color: "#263042", flexWrap: "wrap" }}>
-                    <div>
-                      <strong>Date:</strong>{" "}
-                      {!isEditing ? selectedReport?.payload?.reportDate || "—"
-                        : <input type="date" value={asDate(draft?.reportDate)} onChange={e => updateDraftMeta("reportDate", e.target.value)} style={{ padding: "6px 8px", borderRadius: 6, border: "1px solid #cfd6e6", fontSize: "0.92rem" }} />}
-                    </div>
-                    <div>
-                      <strong>Invoice No:</strong>{" "}
-                      {!isEditing ? selectedReport?.payload?.invoiceNo || "—"
-                        : <input type="text" value={draft?.invoiceNo ?? ""} onChange={e => updateDraftMeta("invoiceNo", e.target.value)} style={{ padding: "6px 8px", borderRadius: 6, border: "1px solid #cfd6e6", fontSize: "0.92rem", minWidth: 160 }} />}
-                    </div>
-                    <div>
-                      <strong>🚚 Vehicle Temp (°C):</strong>{" "}
-                      {!isEditing ? vehicleTempSummary(selectedReport?.payload || {}) || "—"
-                        : <input type="number" step="0.1" value={vehicleTempValue(draft || {})} onChange={e => setDraft(d => applyVehicleTemp(d || {}, e.target.value))} style={{ padding: "6px 8px", borderRadius: 6, border: "1px solid #cfd6e6", fontSize: "0.92rem", width: 100 }} />}
-                    </div>
-                  </div>
-
-                  <div style={{ margin: "6px 0 12px", fontSize: "0.92rem", color: "#374151" }}>
-                    LEGEND: <strong>C</strong> – Compliant / <strong>NC</strong> – Non-Compliant
-                  </div>
-
-                  {/* Table */}
-                  <table ref={tableRef} style={{ borderCollapse: "collapse", tableLayout: "fixed", width: tableBaseWidth, border: `1.6px solid ${GRID_COLOR}`, background: "#fff" }}>
-                    <colgroup>{shownWidths.map((w,i) => <col key={i} style={{ width: `${w}px` }} />)}</colgroup>
-                    <thead>
-                      <tr>
-                        <th style={thStyle}>S.No</th>
-                        {shownCols.map((c,i) => <th key={i} style={thStyle}>{c.label}</th>)}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {((isEditing ? draft?.entries : selectedReport?.payload?.entries) || []).map((row, i) => (
-                        <tr key={i}
-                          style={{ background: i%2 ? CELL_BG_EVEN : CELL_BG_ODD, transition: "background 120ms" }}
-                          onMouseEnter={e => (e.currentTarget.style.background = "#eef4ff")}
-                          onMouseLeave={e => (e.currentTarget.style.background = i%2 ? CELL_BG_EVEN : CELL_BG_ODD)}>
-                          <td style={{ ...baseCell, textAlign: "center", fontWeight: 700, position: "sticky", left: 0, background: "inherit" }}>{i+1}</td>
-                          {shownCols.map(c => {
-                            const val  = row?.[c.key];
-                            const type = c.key === "productionDate" || c.key === "expiryDate" ? "date" : "text";
-                            const imgs = getRowImages(row);
-                            return (
-                              <td key={c.key} style={{ ...baseCell, textAlign: c.align||"center" }}>
-                                {c.locked ? (
-                                  <b style={{ color: "#312e81", whiteSpace: "nowrap" }}>{val || "—"}</b>
-                                ) : !isEditing ? (
-                                  <>
-                                    {renderValue(val, c.key)}
-                                    {c.key === "foodItem" && imgs.length > 0 && (
-                                      <button type="button" style={viewBtnStyle} onClick={() => openPreview(imgs, 0)}>View</button>
-                                    )}
-                                    {c.key === "remarks" && <RemarkPhotos row={row} style={{ justifyContent: "flex-start" }} />}
-                                  </>
-                                ) : (
-                                  <EditableCell value={val} type={type} align={c.align||"center"} onChange={v => updateDraftEntry(i, c.key, v)} />
-                                )}
-                              </td>
-                            );
-                          })}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-
-                  <div style={{ marginTop: 8, fontSize: "0.9rem", color: "#374151" }}>*(C – Compliant &nbsp;&nbsp; NC – Non-Compliant)</div>
-
-                  <div style={{ display: "flex", justifyContent: "space-between", marginTop: 12, fontWeight: 700, color: "#263042", flexWrap: "wrap", gap: 8 }}>
-                    <div>
-                      Checked By:{" "}
-                      {!isEditing ? <SignatureName name={selectedReport?.payload?.checkedBy} underline={false} inline />
-                        : <input type="text" value={draft?.checkedBy ?? ""} onChange={e => updateDraftMeta("checkedBy", e.target.value)} style={{ padding: "6px 8px", borderRadius: 6, border: "1px solid #cfd6e6", fontSize: "0.92rem", minWidth: 180 }} />}
-                    </div>
-                    <div>
-                      Verified By:{" "}
-                      {!isEditing ? <SignatureName name={selectedReport?.payload?.verifiedBy} underline={false} inline />
-                        : <input type="text" value={draft?.verifiedBy ?? ""} onChange={e => updateDraftMeta("verifiedBy", e.target.value)} style={{ padding: "6px 8px", borderRadius: 6, border: "1px solid #cfd6e6", fontSize: "0.92rem", minWidth: 180 }} />}
-                    </div>
-                  </div>
-
-                </div>
-              </div>
-            </div>
-          </>
-        )}
-          </div>
-        </div>
-      </main>
-
-      {/* Preview Modal */}
-      {preview.open && (
-        <div onClick={e => { if (e.target === e.currentTarget) closePreview(); }}
-          style={{ position: "fixed", inset: 0, background: "rgba(16,18,27,0.8)", display: "flex", alignItems: "center", justifyContent: "center", padding: 24, zIndex: 9999 }}>
-          <div style={{ position: "relative", maxWidth: "92vw", maxHeight: "90vh", background: "#0b1020", border: "1px solid #1f2a44", borderRadius: 12, boxShadow: "0 12px 40px rgba(0,0,0,0.45)", padding: 12, display: "flex", flexDirection: "column", gap: 8 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <div style={{ color: "#d1d5db", fontWeight: 800 }}>{preview.index+1} / {preview.images.length}</div>
-              <div style={{ display: "flex", gap: 8 }}>
-                <a href={preview.images[preview.index]} download={`FTR2_Image_${preview.index+1}.jpg`} style={{ textDecoration: "none", padding: "8px 12px", borderRadius: 8, background: "#10b981", color: "#fff", fontWeight: 800 }}>⬇ Download</a>
-                <button onClick={closePreview} style={{ padding: "8px 12px", borderRadius: 8, background: "#ef4444", color: "#fff", fontWeight: 800, border: "none", cursor: "pointer" }}>✕ Close</button>
-              </div>
-            </div>
-            <div style={{ position: "relative", flex: 1, display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden", borderRadius: 10, background: "#0f172a" }}>
-              {/* eslint-disable-next-line jsx-a11y/alt-text */}
-              <img src={preview.images[preview.index]} style={{ maxWidth: "100%", maxHeight: "84vh", objectFit: "contain", display: "block", userSelect: "none" }} />
-              {preview.images.length > 1 && (
-                <>
-                  <button onClick={prevImage} style={navBtn("left")}>‹</button>
-                  <button onClick={nextImage} style={navBtn("right")}>›</button>
-                </>
-              )}
-            </div>
-          </div>
-        </div>
+  // a plain function, not a component: a component declared in render remounts
+  // on every keystroke and the input loses focus
+  const deliveryField = (g, field, label, suffix) => (
+    <div className="frv-dfield" key={field}>
+      <span>{label}</span>
+      {isEditing ? (
+        <input className="frv-input" value={g[field]} onChange={(e) => updateDelivery(g, field, e.target.value)} />
+      ) : (
+        <b>{g[field] ? `${g[field]}${suffix || ""}` : "—"}</b>
       )}
-
     </div>
   );
-}
 
-function navBtn(side) {
-  return { position: "absolute", top: "50%", transform: "translateY(-50%)", [side]: 10, width: 44, height: 44, borderRadius: "9999px", border: "none", cursor: "pointer", background: "rgba(255,255,255,0.95)", color: "#0f172a", fontSize: 28, fontWeight: 900, lineHeight: "44px", textAlign: "center", boxShadow: "0 6px 16px rgba(0,0,0,0.25)" };
+  const hasReport = !!selectedReport && !loadingReport;
+
+  return (
+    <div className={`frv frv${railOpen ? "" : " rail-closed"}${exporting ? " is-exporting" : ""}`}>
+      {/* ===== Top bar ===== */}
+      <header className="frv-top">
+        <div className="frv-top-title">
+          <span className="frv-badge">{BRANCH}</span>
+          <div>
+            <h2>🚚 Receiving Log — Butchery</h2>
+            <p>{reportList.length} saved report{reportList.length === 1 ? "" : "s"} · TELT/QC/RECLOG/01</p>
+          </div>
+        </div>
+        <div className="frv-actions">
+          <button type="button" className="frv-btn ghost" onClick={() => setRailOpen((o) => !o)}>
+            {railOpen ? "⟨ Hide dates" : "📅 Show dates"}
+          </button>
+          <button type="button" className="frv-btn ghost" onClick={() => fetchList(getId(selectedReport))} disabled={loadingList}>
+            {loadingList ? "⏳ Refreshing…" : "↻ Refresh"}
+          </button>
+          {hasReport && !isEditing && (
+            <>
+              <button type="button" className="frv-btn primary" onClick={startEdit} disabled={busy}>✏ Edit</button>
+              <button type="button" className="frv-btn" onClick={handleExportPDF} disabled={busy || exporting}>{exporting ? "⏳ PDF…" : "⬇ PDF"}</button>
+            </>
+          )}
+          {!isEditing && (
+            <>
+              <button type="button" className="frv-btn" onClick={handleExportJSON} disabled={busy || !reportList.length}>⬇ JSON</button>
+              <button type="button" className="frv-btn" onClick={() => fileInputRef.current?.click()} disabled={busy}>⬆ Import</button>
+            </>
+          )}
+          {hasReport && !isEditing && canDelete("daily") && (
+            <button type="button" className="frv-btn danger" onClick={handleDelete} disabled={busy} data-delete-action="true">🗑 Delete</button>
+          )}
+          {isEditing && (
+            <>
+              <button type="button" className="frv-btn success" onClick={saveEdit} disabled={busy}>{busy ? "⏳ Saving…" : "💾 Save"}</button>
+              <button type="button" className="frv-btn ghost" onClick={cancelEdit} disabled={busy}>↩ Cancel</button>
+            </>
+          )}
+          <input ref={fileInputRef} type="file" accept="application/json" style={{ display: "none" }} onChange={handleImportJSON} />
+        </div>
+      </header>
+
+      <div className="frv-grid">
+        {/* ===== Dates ===== */}
+        {railOpen && (
+          <aside className="frv-rail">
+            {fetchError && (
+              <div className={`frv-alert ${fetchError.type === "network" ? "warn" : "err"}`}>
+                <b>{fetchError.type === "network" ? "⚠️ Connection problem" : "⚠️ Server error"}</b>
+                <div>{fetchError.message || fetchError.messageAr}</div>
+                <button type="button" className="frv-btn primary" onClick={() => fetchList()}>↻ Try again</button>
+              </div>
+            )}
+            {retryMsg && <div className="frv-alert info">{retryMsg}</div>}
+            <DateTreeSidebar
+              title="🗓️ Saved reports"
+              items={treeItems}
+              activeKey={getId(selectedReport)}
+              onPick={pickReport}
+              loading={loadingList}
+              emptyText={fetchError ? "" : "No reports saved yet."}
+              maxHeight={640}
+            />
+          </aside>
+        )}
+
+        {/* ===== Report ===== */}
+        <main className="frv-main">
+          {loadingReport ? (
+            <div className="frv-empty">⏳ Loading report…</div>
+          ) : !selectedReport ? (
+            <div className="frv-empty">{loadingList ? "⏳ Loading reports…" : "Pick a date to open its receiving log."}</div>
+          ) : (
+            <div ref={reportRef} className="frv-sheet">
+              {/* Document control */}
+              <div className="frv-doc">
+                {DOC_META.map(([k, v]) => (
+                  <div key={k} className="frv-doc-cell"><span>{k}</span><b>{v}</b></div>
+                ))}
+              </div>
+
+              <div className="frv-band">
+                <div>AL MAWASHI BRAAI MAMZAR</div>
+                <small>Receiving Log — Food Truck (FTR 2)</small>
+              </div>
+
+              {/* Day summary */}
+              <div className="frv-stats">
+                <div className="frv-stat is-date">
+                  <span>Report date</span>
+                  {isEditing ? (
+                    <input className="frv-input" type="date" value={isoDate(draft?.reportDate)} onChange={(e) => updateMeta("reportDate", e.target.value)} />
+                  ) : (
+                    <b>{longDate(payload.reportDate)}</b>
+                  )}
+                </div>
+                <div className="frv-stat"><span>Deliveries</span><b>{groups.length}</b></div>
+                <div className="frv-stat"><span>Items</span><b>{entries.length}</b></div>
+                <div className="frv-stat"><span>Net weight</span><b>{stats.kg ? `${stats.kg} kg` : "—"}</b></div>
+                <div className={`frv-stat ${stats.nc ? "is-bad" : stats.checks ? "is-good" : ""}`}>
+                  <span>Non-compliant</span>
+                  <b>{stats.nc ? `${stats.nc} check${stats.nc === 1 ? "" : "s"} · ${stats.ncLines} item${stats.ncLines === 1 ? "" : "s"}` : stats.checks ? "None ✓" : "—"}</b>
+                </div>
+              </div>
+
+              <div className="frv-legend">
+                <span className="frv-pill is-c">C</span> Compliant
+                <span className="frv-pill is-nc">NC</span> Non-compliant
+              </div>
+
+              {/* Deliveries */}
+              {groups.length === 0 && <div className="frv-empty small">This report has no lines.</div>}
+              {groups.map((g, gi) => (
+                // keyed by position: editing the supplier changes g.key, and a
+                // changing key would remount the card under the typing cursor
+                <section key={gi} className="frv-delivery">
+                  <div className="frv-dhead">
+                    <div className="frv-dtitle">
+                      <span className="frv-dnum">{gi + 1}</span>
+                      <div>
+                        <small>Supplier</small>
+                        {isEditing ? (
+                          <input className="frv-input" value={g.supplier} onChange={(e) => updateDelivery(g, "supplier", e.target.value)} />
+                        ) : (
+                          <h3>{g.supplier || "—"}</h3>
+                        )}
+                      </div>
+                    </div>
+                    <div className="frv-dfields">
+                      {deliveryField(g, "invoiceNo", "Invoice no.")}
+                      {deliveryField(g, "vehicleTemp", "Vehicle °C", " °C")}
+                      {deliveryField(g, "dmApprovalNo", "DM approval (vehicle)")}
+                      {deliveryField(g, "receivedBy", "Received by")}
+                      {g.images.length > 0 && (
+                        <button type="button" className="frv-photos" onClick={() => openImage(g.images[0], g.images)}>
+                          <img src={g.images[0]} alt="" />
+                          <span>📷 {g.images.length} photo{g.images.length === 1 ? "" : "s"}</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="frv-tablewrap">
+                    <table className="frv-table" style={{ minWidth: tableWidth }}>
+                      <colgroup>
+                        <col style={{ width: 40 }} />
+                        {shownCols.map((c) => <col key={c.key} style={{ width: c.w }} />)}
+                      </colgroup>
+                      <thead>
+                        <tr>
+                          <th>#</th>
+                          {shownCols.map((c) => (
+                            <th key={c.key} title={c.hint || c.label} className={c.tick ? "is-tick" : ""}>
+                              {c.label}{c.locked ? " 🔒" : ""}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {g.lines.map(({ idx, row }, li) => {
+                          const lineNc = TICK_COLS.some((c) => toCNC(row?.[c.key]) === "NC");
+                          return (
+                            <tr key={idx} className={lineNc ? "is-nc" : ""}>
+                              <td className="frv-num">{li + 1}</td>
+                              {shownCols.map((c) => (
+                                <td key={c.key} className={`${c.cls ? `is-${c.cls}` : ""}${c.align === "left" ? " is-left" : ""}`}>
+                                  {isEditing ? cellEdit(c, row, idx) : cellView(c, row)}
+                                </td>
+                              ))}
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+              ))}
+
+              {/* Signatures */}
+              <div className="frv-sign">
+                {[["checkedBy", "Checked by"], ["verifiedBy", "Verified by"]].map(([k, label]) => (
+                  <div key={k} className="frv-sign-cell">
+                    <span>{label}</span>
+                    {isEditing ? (
+                      <input className="frv-input" value={draft?.[k] ?? ""} onChange={(e) => updateMeta(k, e.target.value)} />
+                    ) : (
+                      <SignatureName name={payload[k]} underline={false} inline />
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </main>
+      </div>
+
+      {lightbox}
+    </div>
+  );
 }
