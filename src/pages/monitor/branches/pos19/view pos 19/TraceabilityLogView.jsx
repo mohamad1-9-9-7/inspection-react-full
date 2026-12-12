@@ -6,7 +6,8 @@ import API_BASE from "../../../../../config/api";
 import { listReportDates, getReportByDate, invalidateReportDates } from "../_shared/reportsApi";
 import SignatureName from "../../../../shared/SignatureName";
 import { canEdit, canDelete } from "../../../../../utils/perms";
-import { colorBtn, useRevealDate } from "../_shared/viewUi";
+import { colorBtn } from "../_shared/viewUi";
+import { DateTreeSidebar } from "../../_shared/branchViewKit";
 
 /* "22000 · NAME" — the item code glued to its product name, so one cell
    carries both wherever the row is rendered, printed or exported. */
@@ -74,9 +75,6 @@ export default function TraceabilityLogView() {
   const [allDates, setAllDates] = useState([]);
 
   // Accordion state
-  const [expandedYears, setExpandedYears] = useState({});
-  const [expandedMonths, setExpandedMonths] = useState({}); // key: YYYY-MM -> boolean
-  useRevealDate(date, setExpandedYears, setExpandedMonths);
 
   // Styles
   const gridStyle = useMemo(() => ({
@@ -529,24 +527,7 @@ export default function TraceabilityLogView() {
   }, [record]);
 
   /* ===== Date tree ===== */
-  const groupedDates = useMemo(() => {
-    const out = {};
-    for (const d of allDates) {
-      const [y, m] = d.split("-");
-      (out[y] ||= {});
-      (out[y][m] ||= []).push(d);
-    }
-    for (const y of Object.keys(out))
-      out[y] = Object.fromEntries(
-        Object.entries(out[y])
-          .sort(([a],[b]) => Number(b) - Number(a))
-          .map(([m, arr]) => [m, arr.sort((a,b)=>b.localeCompare(a))])
-      );
-    return Object.fromEntries(Object.entries(out).sort(([a],[b]) => Number(b) - Number(a)));
-  }, [allDates]);
 
-  const toggleYear  = (y)    => setExpandedYears((p)  => ({ ...p, [y]: !p[y] }));
-  const toggleMonth = (y, m) => setExpandedMonths((p) => ({ ...p, [`${y}-${m}`]: !p[`${y}-${m}`] }));
 
   return (
     <div style={{ background:"#fff", border:"1px solid #dbe3f4", borderRadius:12, padding:16, color:"#0b1f4d", direction:"ltr" }}>
@@ -593,81 +574,16 @@ export default function TraceabilityLogView() {
       </div>
 
       {/* Layout: Date tree + content */}
-      <div style={{ display:"grid", gridTemplateColumns:"280px minmax(0, 1fr)", gap:12 }}>
+      <div style={{ display:"grid", gridTemplateColumns:"240px minmax(0, 1fr)", gap:12 }}>
         {/* Date tree */}
-        <div style={{ border:"1px solid #e5e7eb", borderRadius:10, padding:10, background:"#fafafa" }}>
-          <div style={{ fontWeight:800, marginBottom:8 }}>📅 Date Tree</div>
-          <div style={{ maxHeight:380, overflowY:"auto" }}>
-            {Object.keys(groupedDates).length ? (
-              Object.entries(groupedDates).sort(([a], [b]) => String(b).localeCompare(String(a))).map(([year, months]) => {
-                const yOpen = !!expandedYears[year];
-                return (
-                  <div key={year} style={{ marginBottom:8 }}>
-                    <button
-                      onClick={()=>toggleYear(year)}
-                      style={{
-                        display:"flex", alignItems:"center", justifyContent:"space-between",
-                        width:"100%", padding:"6px 10px", borderRadius:8,
-                        border:"1px solid #d1d5db", background:"#fff", cursor:"pointer", fontWeight:800
-                      }}
-                      title={yOpen ? "Collapse" : "Expand"}
-                    >
-                      <span>Year {year}</span>
-                      <span aria-hidden="true">{yOpen ? "▾" : "▸"}</span>
-                    </button>
-
-                    {yOpen && Object.entries(months).sort(([a], [b]) => String(b).localeCompare(String(a))).map(([month, days]) => {
-                      const key = `${year}-${month}`;
-                      const mOpen = !!expandedMonths[key];
-                      return (
-                        <div key={key} style={{ marginTop:6, marginLeft:8 }}>
-                          <button
-                            onClick={()=>toggleMonth(year, month)}
-                            style={{
-                              display:"flex", alignItems:"center", justifyContent:"space-between",
-                              width:"100%", padding:"6px 10px", borderRadius:8,
-                              border:"1px solid #e5e7eb", background:"#fff", cursor:"pointer", fontWeight:700
-                            }}
-                            title={mOpen ? "Collapse" : "Expand"}
-                          >
-                            <span>Month {month}</span>
-                            <span aria-hidden="true">{mOpen ? "▾" : "▸"}</span>
-                          </button>
-
-                          {mOpen && (
-                            <div style={{ padding:"6px 2px 0 2px" }}>
-                              <ul style={{ listStyle:"none", padding:0, margin:0 }}>
-                                {days.map((d)=>(
-                                  <li key={d} style={{ marginBottom:6 }}>
-                                    <button
-                                      onClick={()=>setDate(d)}
-                                      style={{
-                                        width:"100%", textAlign:"left", padding:"8px 10px",
-                                        borderRadius:8, border:"1px solid #d1d5db",
-                                        background: d===date ? "#2563eb" : "#fff",
-                                        color: d===date ? "#fff" : "#111827",
-                                        fontWeight:700, cursor:"pointer"
-                                      }}
-                                      title={formatDMY(d)}
-                                    >
-                                      {formatDMY(d)}
-                                    </button>
-                                  </li>
-                                ))}
-                              </ul>
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                );
-              })
-            ) : (
-              <div style={{ color:"#6b7280" }}>No available dates.</div>
-            )}
-          </div>
-        </div>
+        <DateTreeSidebar
+          items={allDates.map((d) => ({ key: d, dateISO: d, label: formatDMY(d) }))}
+          activeKey={date}
+          onPick={(it) => setDate(it.dateISO)}
+          title="📅 Report dates"
+          emptyText="No saved reports yet."
+          maxHeight={520}
+        />
 
         {/* Report content */}
         <div style={{ minWidth: 0 }}>

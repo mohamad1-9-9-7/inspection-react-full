@@ -7,7 +7,8 @@ import API_BASE from "../../../../../config/api";
 import { listReportDates, getReportByDate, invalidateReportDates } from "../_shared/reportsApi";
 import SignatureName from "../../../../shared/SignatureName";
 import { canEdit, canDelete } from "../../../../../utils/perms";
-import { colorBtn, useRevealDate } from "../_shared/viewUi";
+import { colorBtn } from "../_shared/viewUi";
+import { DateTreeSidebar } from "../../_shared/branchViewKit";
 
 
 
@@ -120,9 +121,6 @@ export default function EquipmentInspectionSanitizingLogView() {
   const [editing, setEditing]     = useState(false);
   const [editRows, setEditRows]   = useState([]);
   const [allDates, setAllDates]   = useState([]);
-  const [expandedYears, setExpandedYears]   = useState({});
-  const [expandedMonths, setExpandedMonths] = useState({});
-  useRevealDate(date, setExpandedYears, setExpandedMonths);
 
   const gridStyle = useMemo(() => ({
     width: "max-content", minWidth: "100%", borderCollapse: "collapse", tableLayout: "fixed", fontSize: 12,
@@ -341,15 +339,7 @@ export default function EquipmentInspectionSanitizingLogView() {
   }
 
   /* ── Grouping ── */
-  const grouped = useMemo(() => {
-    const out={};
-    for(const d of allDates){const[y,m]=d.split("-");(out[y]||={}); (out[y][m]||=[]).push(d);}
-    for(const y of Object.keys(out)) out[y]=Object.fromEntries(Object.entries(out[y]).sort(([a],[b])=>Number(b)-Number(a)).map(([m,arr])=>[m,arr.sort().reverse()]));
-    return Object.fromEntries(Object.entries(out).sort(([a],[b])=>Number(b)-Number(a)));
-  }, [allDates]);
 
-  const toggleYear  = y    => setExpandedYears(p  => ({...p,[y]:!p[y]}));
-  const toggleMonth = (y,m)=> setExpandedMonths(p => ({...p,[`${y}-${m}`]:!p[`${y}-${m}`]}));
 
   /* ── Inline edit helper ── */
   const upd = (i, key, val) => { const next=[...editRows]; next[i]={...next[i],[key]:val}; setEditRows(next); };
@@ -383,44 +373,17 @@ export default function EquipmentInspectionSanitizingLogView() {
       </div>
 
       {/* ── Body ── */}
-      <div style={{ display:"grid", gridTemplateColumns:"260px minmax(0, 1fr)", gap:0, background:C.white, borderRadius:"0 0 12px 12px", border:`1px solid ${C.border}`, borderTop:"none" }}>
+      <div style={{ display:"grid", gridTemplateColumns:"240px minmax(0, 1fr)", gap:0, background:C.white, borderRadius:"0 0 12px 12px", border:`1px solid ${C.border}`, borderTop:"none" }}>
 
         {/* ── Date tree ── */}
-        <div style={{ borderRight:`1px solid ${C.border}`, padding:14, background:C.gray50 }}>
-          <div style={{ fontWeight:800, fontSize:13, marginBottom:10, color:C.navy, letterSpacing:.3 }}>📅 Date Tree</div>
-          <div style={{ maxHeight:480, overflowY:"auto" }}>
-            {Object.keys(grouped).length ? Object.entries(grouped).sort(([a], [b]) => String(b).localeCompare(String(a))).map(([year,months]) => {
-              const yOpen=!!expandedYears[year];
-              return (
-                <div key={year} style={{marginBottom:8}}>
-                  <button onClick={()=>toggleYear(year)} style={{ display:"flex",alignItems:"center",justifyContent:"space-between",width:"100%",padding:"7px 10px",borderRadius:8,border:`1px solid ${C.border}`,background:yOpen?C.accentBg:C.white,cursor:"pointer",fontWeight:800,fontSize:12,color:C.navy }}>
-                    <span>📁 {year}</span><span>{yOpen?"▾":"▸"}</span>
-                  </button>
-                  {yOpen && Object.entries(months).sort(([a], [b]) => String(b).localeCompare(String(a))).map(([month,days]) => {
-                    const key=`${year}-${month}`, mOpen=!!expandedMonths[key];
-                    return (
-                      <div key={key} style={{marginTop:5,marginLeft:10}}>
-                        <button onClick={()=>toggleMonth(year,month)} style={{ display:"flex",alignItems:"center",justifyContent:"space-between",width:"100%",padding:"6px 10px",borderRadius:7,border:`1px solid ${C.gray200}`,background:mOpen?"#f0f9ff":C.white,cursor:"pointer",fontWeight:700,fontSize:11,color:C.navyLight }}>
-                          <span>📂 {new Date(`${year}-${month}-01`).toLocaleString("en",{month:"long"})} {year}</span>
-                          <span>{mOpen?"▾":"▸"}</span>
-                        </button>
-                        {mOpen && (
-                          <div style={{paddingTop:5}}>
-                            {days.map(d=>(
-                              <button key={d} onClick={()=>setDate(d)} style={{ display:"block",width:"100%",textAlign:"left",padding:"7px 12px",borderRadius:7,border:`1px solid ${d===date?C.accent:C.gray200}`,background:d===date?C.accent:C.white,color:d===date?C.white:C.gray700,fontWeight:d===date?700:500,fontSize:11,cursor:"pointer",marginBottom:4 }}>
-                                {formatDMY(d)}
-                              </button>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              );
-            }) : <div style={{color:C.gray400,fontSize:12}}>No dates available.</div>}
-          </div>
-        </div>
+        <DateTreeSidebar
+          items={allDates.map((d) => ({ key: d, dateISO: d, label: formatDMY(d) }))}
+          activeKey={date}
+          onPick={(it) => setDate(it.dateISO)}
+          title="📅 Report dates"
+          emptyText="No saved reports yet."
+          maxHeight={520}
+        />
 
         {/* ── Report ── */}
         <div style={{padding:18}}>

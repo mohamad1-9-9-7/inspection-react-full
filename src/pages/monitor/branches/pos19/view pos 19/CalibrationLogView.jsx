@@ -6,7 +6,8 @@ import API_BASE from "../../../../../config/api";
 import { listReportDates, getReportByDate, invalidateReportDates } from "../_shared/reportsApi";
 import SignatureName from "../../../../shared/SignatureName";
 import { canEdit, canDelete } from "../../../../../utils/perms";
-import { colorBtn, useRevealDate } from "../_shared/viewUi";
+import { colorBtn } from "../_shared/viewUi";
+import { DateTreeSidebar } from "../../_shared/branchViewKit";
 
 
 const TYPE     = "pos19_calibration_log";
@@ -32,9 +33,6 @@ export default function CalibrationLogView() {
   const [editRows, setEditRows] = useState([]);
   const [editing, setEditing]   = useState(false);
   const [allDates, setAllDates] = useState([]);
-  const [expandedYears, setExpandedYears]   = useState({});
-  const [expandedMonths, setExpandedMonths] = useState({});
-  useRevealDate(date, setExpandedYears, setExpandedMonths);
 
   const thCell = { border:"1px solid #1f3b70", padding:"8px 6px", textAlign:"center", whiteSpace:"pre-line", fontWeight:700, background:"#f5f8ff", color:"#0b1f4d" };
   const tdCell = { border:"1px solid #1f3b70", padding:"8px 6px", textAlign:"center", verticalAlign:"middle" };
@@ -94,9 +92,6 @@ export default function CalibrationLogView() {
     while (y<canvas.height) { const sliceH=Math.min(canvas.height-y,availH/ratio); const pc=document.createElement("canvas"); pc.width=canvas.width; pc.height=sliceH; pc.getContext("2d").drawImage(canvas,0,y,canvas.width,sliceH,0,0,canvas.width,sliceH); pdf.addImage(pc.toDataURL("image/png"),"PNG",margin,headerH+10,usableW,sliceH*ratio); y+=sliceH; if(y<canvas.height){pdf.addPage("a4","l");drawH();} }
     pdf.save(`AlWarqaKitchen_Calibration_${record?.payload?.reportDate||date}.pdf`);
   }
-
-  const grouped = useMemo(()=>{ const out={}; for (const d of allDates) { const [y,m]=d.split("-"); (out[y]||={}); (out[y][m]||=[]).push(d); } for (const y of Object.keys(out)) out[y]=Object.fromEntries(Object.entries(out[y]).sort(([a],[b])=>Number(b)-Number(a)).map(([m,arr])=>[m,arr.sort((a,b)=>b.localeCompare(a))])); return Object.fromEntries(Object.entries(out).sort(([a],[b])=>Number(b)-Number(a))); }, [allDates]);
-  const toggleYear=(y)=>setExpandedYears(p=>({...p,[y]:!p[y]})); const toggleMonth=(y,m)=>setExpandedMonths(p=>({...p,[`${y}-${m}`]:!p[`${y}-${m}`]}));
   const rows = record?.payload?.entries || [];
 
   const StatusPill = ({ s }) => {
@@ -123,22 +118,15 @@ export default function CalibrationLogView() {
         </div>
       </div>
 
-      <div style={{ display:"grid", gridTemplateColumns:"280px minmax(0, 1fr)", gap:12 }}>
-        <div style={{ border:"1px solid #e5e7eb", borderRadius:10, padding:10, background:"#fafafa" }}>
-          <div style={{ fontWeight:800, marginBottom:8 }}>📅 Date Tree</div>
-          <div style={{ maxHeight:380, overflowY:"auto" }}>
-            {Object.keys(grouped).length ? Object.entries(grouped).sort(([a], [b]) => String(b).localeCompare(String(a))).map(([year, months]) => {
-              const yOpen = !!expandedYears[year];
-              return (<div key={year} style={{ marginBottom:8 }}>
-                <button onClick={()=>toggleYear(year)} style={{ display:"flex", alignItems:"center", justifyContent:"space-between", width:"100%", padding:"6px 10px", borderRadius:8, border:"1px solid #d1d5db", background:"#fff", cursor:"pointer", fontWeight:800 }}><span>Year {year}</span><span>{yOpen?"▾":"▸"}</span></button>
-                {yOpen && Object.entries(months).sort(([a], [b]) => String(b).localeCompare(String(a))).map(([month, days]) => { const key=`${year}-${month}`; const mOpen=!!expandedMonths[key]; return (<div key={key} style={{ marginTop:6, marginLeft:8 }}>
-                  <button onClick={()=>toggleMonth(year,month)} style={{ display:"flex", alignItems:"center", justifyContent:"space-between", width:"100%", padding:"6px 10px", borderRadius:8, border:"1px solid #e5e7eb", background:"#fff", cursor:"pointer", fontWeight:700 }}><span>Month {month}</span><span>{mOpen?"▾":"▸"}</span></button>
-                  {mOpen && <ul style={{ listStyle:"none", padding:"6px 2px 0 2px", margin:0 }}>{days.map(d => (<li key={d} style={{ marginBottom:6 }}><button onClick={()=>setDate(d)} style={{ width:"100%", textAlign:"left", padding:"8px 10px", borderRadius:8, border:"1px solid #d1d5db", background:d===date?"#2563eb":"#fff", color:d===date?"#fff":"#111827", fontWeight:700, cursor:"pointer" }}>{formatDMY(d)}</button></li>))}</ul>}
-                </div>);})}
-              </div>);
-            }) : <div style={{ color:"#6b7280" }}>No available dates.</div>}
-          </div>
-        </div>
+      <div style={{ display:"grid", gridTemplateColumns:"240px minmax(0, 1fr)", gap:12 }}>
+        <DateTreeSidebar
+          items={allDates.map((d) => ({ key: d, dateISO: d, label: formatDMY(d) }))}
+          activeKey={date}
+          onPick={(it) => setDate(it.dateISO)}
+          title="📅 Report dates"
+          emptyText="No saved reports yet."
+          maxHeight={520}
+        />
 
         <div>
           {loading && <p>Loading…</p>}{err && <p style={{color:"#b91c1c"}}>{err}</p>}
