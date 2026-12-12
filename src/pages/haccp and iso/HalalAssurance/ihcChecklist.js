@@ -8,6 +8,8 @@
 //                     and attach it to the page the link opens
 //
 // `to` is an app route; several items may point to the same page.
+// `upload: "lab"` — no other page holds it: the file is uploaded on this tab
+// (LabReportsPanel), and the row's button scrolls to that panel.
 
 const R = (en, ar) => ({ en, ar });
 
@@ -69,8 +71,8 @@ export const IHC_DOCS = [
     where: R("Licenses & contracts", "التراخيص والعقود"),
     to: "/haccp-iso/licenses-contracts/view" },
   { n: 19, src: "external", title: R("Product test report from an accredited lab", "تقرير فحص المنتج من مختبر معتمد"),
-    where: R("Attach the ISO 17025 lab report (e.g. pork DNA / species) under Licenses & contracts", "إرفاق تقرير المختبر المعتمد ISO 17025 (مثل فحص DNA الخنزير / نوع اللحم) في التراخيص والعقود"),
-    to: "/haccp-iso/licenses-contracts/view" },
+    where: R("Uploaded below — Accredited lab test reports (ISO/IEC 17025, e.g. pork DNA / species)", "يُرفع في الأسفل — تقارير الفحص من مختبر معتمد (ISO/IEC 17025، مثل DNA الخنزير / نوع اللحم)"),
+    upload: "lab" },
   { n: 20, src: "external", title: R("Industrial license", "الرخصة الصناعية"),
     where: R("Licenses & contracts", "التراخيص والعقود"),
     to: "/haccp-iso/licenses-contracts/view" },

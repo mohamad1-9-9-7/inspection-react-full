@@ -22,6 +22,7 @@ import { HaccpPage, Btn, Stats, Stat, Panel, Field, Pill, Note, Modal, useToast 
 import { HALAL_MANUAL, MANUAL_META } from "./halalManual";
 import { HALAL_TEAM_TYPE, DEFAULT_TEAM, APPOINTMENT_DUTIES } from "./halalData";
 import { IHC_DOCS, IHC_SOURCE } from "./ihcChecklist";
+import LabReportsPanel from "./LabReportsPanel";
 
 const TXT = {
   en: {
@@ -46,7 +47,7 @@ const TXT = {
     company: "Trans Emirates Livestock Trading LLC", openPolicy: "📜 Open the Food Safety & Halal Policy",
     loading: "Loading…", required: "Name and date are required.",
     ihcHint: "Every document the auditor asked for, and the page that holds it.",
-    ihcDoc: "Required document", ihcWhere: "Where it is", ihcSrc: "Type", open: "Open",
+    ihcDoc: "Required document", ihcWhere: "Where it is", ihcSrc: "Type", open: "Open", upload: "⬆ Upload",
     src: { system: "Live records", manual: "Manual / procedure", external: "External certificate" },
     ihcExternal: (n) => `${n} items are certificates issued by others — make sure the current copy is attached before the audit.`,
   },
@@ -72,7 +73,7 @@ const TXT = {
     company: "ترانس إميرتس لتجارة المواشي ذ.م.م", openPolicy: "📜 فتح سياسة سلامة الغذاء والحلال",
     loading: "جارٍ التحميل…", required: "الاسم والتاريخ مطلوبان.",
     ihcHint: "كل مستند طلبه المدقق، والصفحة التي تحفظه.",
-    ihcDoc: "المستند المطلوب", ihcWhere: "مكانه", ihcSrc: "النوع", open: "فتح",
+    ihcDoc: "المستند المطلوب", ihcWhere: "مكانه", ihcSrc: "النوع", open: "فتح", upload: "⬆ رفع",
     src: { system: "سجلات حيّة", manual: "الدليل / إجراء", external: "شهادة خارجية" },
     ihcExternal: (n) => `${n} بنود هي شهادات تصدرها جهات أخرى — تأكد من إرفاق النسخة السارية قبل التدقيق.`,
   },
@@ -437,7 +438,7 @@ function RecordsTab({ lang, t, navigate }) {
 /* ── IHC document list tab ──────────────────────────────────────────────── */
 const SRC_TONE = { system: "green", manual: "blue", external: "amber" };
 
-function IhcTab({ lang, t, navigate }) {
+function IhcTab({ lang, t, navigate, team, editable, onChange, loading }) {
   const ext = IHC_DOCS.filter((d) => d.src === "external").length;
   return (
     <Panel title={`${t.tabs.ihc.replace(/^\S+\s/, "")} — ${IHC_DOCS.length}`} hint={`${t.ihcHint} (${IHC_SOURCE})`}>
@@ -452,11 +453,16 @@ function IhcTab({ lang, t, navigate }) {
                 <td><b>{d.title[lang] || d.title.en}</b></td>
                 <td>{d.where[lang] || d.where.en}</td>
                 <td><Pill tone={SRC_TONE[d.src]}>{t.src[d.src]}</Pill></td>
-                <td className="pgk-noprint"><Btn small onClick={() => navigate(d.to)}>{t.open}</Btn></td>
+                <td className="pgk-noprint">{d.upload
+                  ? <Btn small kind="primary" onClick={() => document.getElementById("hal-lab")?.scrollIntoView({ behavior: "smooth" })}>{t.upload}{(team.labReports || []).length ? ` · ${team.labReports.length}` : ""}</Btn>
+                  : <Btn small onClick={() => navigate(d.to)}>{t.open}</Btn>}</td>
               </tr>
             ))}
           </tbody>
         </table>
+      </div>
+      <div id="hal-lab" style={{ marginTop: 16 }}>
+        {!loading && <LabReportsPanel team={team} lang={lang} editable={editable} onChange={onChange} />}
       </div>
     </Panel>
   );
@@ -542,7 +548,7 @@ export default function HalalAssuranceView() {
       {tab === "team" && !rec.loading && <TeamTab team={team} lang={lang} t={t} editable={editable} onChange={update} firstAudit={figures.firstAudit} />}
       {tab === "meetings" && !rec.loading && <MeetingsTab team={team} lang={lang} t={t} editable={editable} onChange={update} />}
       {tab === "records" && <RecordsTab lang={lang} t={t} navigate={navigate} />}
-      {tab === "ihc" && <IhcTab lang={lang} t={t} navigate={navigate} />}
+      {tab === "ihc" && <IhcTab lang={lang} t={t} navigate={navigate} team={team} editable={editable} onChange={update} loading={rec.loading} />}
       {toast}
     </HaccpPage>
   );
