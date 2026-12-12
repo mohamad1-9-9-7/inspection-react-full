@@ -7,6 +7,8 @@
 //   meetings — team meetings (target: at least twice a year)
 //   records  — live figures + shortcuts to the registers that hold halal records
 //              (risk register, internal audits, suppliers, MRM, recall)
+//   ihc      — the certification body's 23-document list, each item linked to
+//              the page that holds it (ihcChecklist.js)
 //
 // The team, appointment and meetings live in ONE server record of type
 // HALAL_TEAM_TYPE. Nothing is kept only in the browser: until the first save the
@@ -19,11 +21,12 @@ import { useHaccpLang } from "../_shared/haccpI18n";
 import { HaccpPage, Btn, Stats, Stat, Panel, Field, Pill, Note, Modal, useToast } from "../_shared/pageKit";
 import { HALAL_MANUAL, MANUAL_META } from "./halalManual";
 import { HALAL_TEAM_TYPE, DEFAULT_TEAM, APPOINTMENT_DUTIES } from "./halalData";
+import { IHC_DOCS, IHC_SOURCE } from "./ihcChecklist";
 
 const TXT = {
   en: {
     title: "Halal Assurance (HAMS)", sub: "Halal manual, team, meetings and the live halal records — integrated with the FSMS.",
-    tabs: { manual: "📕 Manual", team: "👥 Team", meetings: "🗓️ Meetings", records: "🔗 Records" },
+    tabs: { manual: "📕 Manual", team: "👥 Team", meetings: "🗓️ Meetings", records: "🔗 Records", ihc: "📋 IHC list" },
     print: "🖨️ Print", contents: "Contents", docNo: "Doc. No.", rev: "Revision", issued: "Issue date",
     approved: "Approved by", prepared: "Prepared by", fsms: "Integrated with",
     members: "Team members", leader: "Team leader", meetingsYear: (y) => `Meetings in ${y}`, target: "target 2",
@@ -42,10 +45,14 @@ const TXT = {
     confirmRemove: "Remove this entry?", recordsHint: "The halal records stay in the registers that already hold them — filtered to halal.",
     company: "Trans Emirates Livestock Trading LLC", openPolicy: "📜 Open the Food Safety & Halal Policy",
     loading: "Loading…", required: "Name and date are required.",
+    ihcHint: "Every document the auditor asked for, and the page that holds it.",
+    ihcDoc: "Required document", ihcWhere: "Where it is", ihcSrc: "Type", open: "Open",
+    src: { system: "Live records", manual: "Manual / procedure", external: "External certificate" },
+    ihcExternal: (n) => `${n} items are certificates issued by others — make sure the current copy is attached before the audit.`,
   },
   ar: {
     title: "ضمان الحلال (HAMS)", sub: "دليل الحلال والفريق والاجتماعات وسجلات الحلال الحيّة — متكاملة مع نظام سلامة الغذاء.",
-    tabs: { manual: "📕 الدليل", team: "👥 الفريق", meetings: "🗓️ الاجتماعات", records: "🔗 السجلات" },
+    tabs: { manual: "📕 الدليل", team: "👥 الفريق", meetings: "🗓️ الاجتماعات", records: "🔗 السجلات", ihc: "📋 قائمة IHC" },
     print: "🖨️ طباعة", contents: "المحتويات", docNo: "رقم الوثيقة", rev: "المراجعة", issued: "تاريخ الإصدار",
     approved: "اعتمدها", prepared: "أعدّها", fsms: "متكامل مع",
     members: "أعضاء الفريق", leader: "قائد الفريق", meetingsYear: (y) => `اجتماعات ${y}`, target: "المستهدف 2",
@@ -64,10 +71,14 @@ const TXT = {
     confirmRemove: "إزالة هذا البند؟", recordsHint: "تبقى سجلات الحلال في السجلات التي تحفظها أصلاً — مفلترة على الحلال.",
     company: "ترانس إميرتس لتجارة المواشي ذ.م.م", openPolicy: "📜 فتح سياسة سلامة الغذاء والحلال",
     loading: "جارٍ التحميل…", required: "الاسم والتاريخ مطلوبان.",
+    ihcHint: "كل مستند طلبه المدقق، والصفحة التي تحفظه.",
+    ihcDoc: "المستند المطلوب", ihcWhere: "مكانه", ihcSrc: "النوع", open: "فتح",
+    src: { system: "سجلات حيّة", manual: "الدليل / إجراء", external: "شهادة خارجية" },
+    ihcExternal: (n) => `${n} بنود هي شهادات تصدرها جهات أخرى — تأكد من إرفاق النسخة السارية قبل التدقيق.`,
   },
 };
 
-const TABS = ["manual", "team", "meetings", "records"];
+const TABS = ["manual", "team", "meetings", "records", "ihc"];
 
 const CSS = `
 .hal-tabs { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; }
@@ -423,6 +434,34 @@ function RecordsTab({ lang, t, navigate }) {
   );
 }
 
+/* ── IHC document list tab ──────────────────────────────────────────────── */
+const SRC_TONE = { system: "green", manual: "blue", external: "amber" };
+
+function IhcTab({ lang, t, navigate }) {
+  const ext = IHC_DOCS.filter((d) => d.src === "external").length;
+  return (
+    <Panel title={`${t.tabs.ihc.replace(/^\S+\s/, "")} — ${IHC_DOCS.length}`} hint={`${t.ihcHint} (${IHC_SOURCE})`}>
+      <Note>⚠️ {t.ihcExternal(ext)}</Note>
+      <div className="pgk-tablewrap">
+        <table className="pgk-table">
+          <thead><tr><th>{t.no}</th><th>{t.ihcDoc}</th><th>{t.ihcWhere}</th><th>{t.ihcSrc}</th><th className="pgk-noprint" /></tr></thead>
+          <tbody>
+            {IHC_DOCS.map((d) => (
+              <tr key={d.n}>
+                <td>{d.n}</td>
+                <td><b>{d.title[lang] || d.title.en}</b></td>
+                <td>{d.where[lang] || d.where.en}</td>
+                <td><Pill tone={SRC_TONE[d.src]}>{t.src[d.src]}</Pill></td>
+                <td className="pgk-noprint"><Btn small onClick={() => navigate(d.to)}>{t.open}</Btn></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Panel>
+  );
+}
+
 /* ── page ───────────────────────────────────────────────────────────────── */
 export default function HalalAssuranceView() {
   const navigate = useNavigate();
@@ -503,6 +542,7 @@ export default function HalalAssuranceView() {
       {tab === "team" && !rec.loading && <TeamTab team={team} lang={lang} t={t} editable={editable} onChange={update} firstAudit={figures.firstAudit} />}
       {tab === "meetings" && !rec.loading && <MeetingsTab team={team} lang={lang} t={t} editable={editable} onChange={update} />}
       {tab === "records" && <RecordsTab lang={lang} t={t} navigate={navigate} />}
+      {tab === "ihc" && <IhcTab lang={lang} t={t} navigate={navigate} />}
       {toast}
     </HaccpPage>
   );
