@@ -164,3 +164,11 @@ test("photos (optional, per entry) on veg / dry store / sanitizer / oil / coolin
   expect(d).toMatchObject({ kind: "date", optional: true });
   expect(quickSlots("finished")).toContain("deliveryDate");
 });
+
+test("defrosting / cooling keep rows open from the earlier days (finished on the day they started)", () => {
+  expect(QUICK_FORMS.defrosting.carryDays).toBe(3);
+  expect(QUICK_FORMS.defrosting.overdueDays).toBe(2);
+  expect(QUICK_FORMS.cooling.carryDays).toBe(3);
+  // only sheets with a later step can have an open row
+  Object.values(QUICK_FORMS).filter((f) => f.carryDays).forEach((f) => expect(f.steps.length).toBeGreaterThan(0));
+});

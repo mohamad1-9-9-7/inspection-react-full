@@ -201,6 +201,8 @@ export const QUICK_FORMS = {
     blank: { branch: "POS 19", formRef: "FS-HACCP/POS19/CL/01", section: "Kitchen", entries: [] },
     rowTitle: (r) => r.foodItem || "Batch",
     suggest: [{ stage: "cooking" }],
+    // a batch cooled overnight: its 6-hour check lands on the next day
+    carryDays: 3,
     start: [
       { key: "product", kind: "product", codeKey: "foodItemCode", nameKey: "foodItem" },
       { key: "batchNo", label: "Batch (optional)", kind: "text", optional: true },
@@ -261,6 +263,8 @@ export const QUICK_FORMS = {
     stampUser: true, footerSign: true,
     blank: { branch: "POS 19", formRef: "FS-HACCP/POS19/DFR/01", section: "Kitchen", entries: [] },
     rowTitle: (r) => r.rawMaterial || "Item",
+    // defrosting in the chiller takes a day or two: rows started on earlier days stay open here
+    carryDays: 3, overdueDays: 2,
     start: [
       { key: "product", kind: "product", codeKey: "rawMaterialCode", nameKey: "rawMaterial" },
       { key: "quantity", label: "Quantity", kind: "text", optional: true },
@@ -479,11 +483,16 @@ function RowFormScreen({ formKey }) {
     setState((s) => ({ ...s, loading: true }));
     try {
       const row = await readDayFresh(spec.type, date);
-      setState({ loading: false, entries: Array.isArray(row?.payload?.entries) ? row.payload.entries : [], error: "" });
+      // earlier days (carryDays): only their rows that are still open matter here
+      const days = Array.from({ length: spec.carryDays || 0 }, (_, n) => addDays(date, -(n + 1)));
+      const earlier = await Promise.all(days.map((d) => readDayFresh(spec.type, d)
+        .then((r) => ({ date: d, entries: Array.isArray(r?.payload?.entries) ? r.payload.entries : [] }))
+        .catch(() => ({ date: d, entries: [] }))));
+      setState({ loading: false, entries: Array.isArray(row?.payload?.entries) ? row.payload.entries : [], earlier, error: "" });
     } catch (e) {
-      setState({ loading: false, entries: [], error: String(e?.message || e) });
+      setState({ loading: false, entries: [], earlier: [], error: String(e?.message || e) });
     }
-  }, [spec.type, date]);
+  }, [spec.type, spec.carryDays, date]);
   useEffect(() => { load(); }, [load]);
 
   // names from the last saved sheet (glass / wooden items, thermometers) — one tap instead of typing
@@ -497,7 +506,7 @@ function RowFormScreen({ formKey }) {
     return () => { alive = false; };
   }, [spec.type, spec.recent, date]);
 
-  const save = async (label, mutate) => {
+  const save = async (label, mutate, day = date) => {
     const who = signer.error();
     if (who) { setMsg(who); return false; }
     setBusy(label); setMsg("");
@@ -506,8 +515,10 @@ function RowFormScreen({ formKey }) {
       ? (p) => { const n = mutate(p); return norm(n.verifiedBy) ? n : { ...n, verifiedBy: signer.label }; }
       : mutate;
     try {
-      const r = await applyToDay({ type: spec.type, reportDate: date, blank: spec.blank, mutate: signed, label: `Al Warqa Kitchen ${spec.title} ${date} (phone)` });
-      setMsg(r.queued ? r.message : L.T(`✅ Saved to today's ${spec.title}`, `✅ انحفظ في ${title} لليوم`));
+      const r = await applyToDay({ type: spec.type, reportDate: day, blank: spec.blank, mutate: signed, label: `Al Warqa Kitchen ${spec.title} ${day} (phone)` });
+      setMsg(r.queued ? r.message : day === date
+        ? L.T(`✅ Saved to today's ${spec.title}`, `✅ انحفظ في ${title} لليوم`)
+        : L.T(`✅ Saved to the ${spec.title} of ${day} (the day it started)`, `✅ انحفظ في ${title} تاريخ ${day} (يوم البداية)`));
       await load();
       return true;
     } catch (e) {
@@ -550,7 +561,7 @@ function RowFormScreen({ formKey }) {
     });
   };
 
-  const saveStep = (row, step) => {
+  const saveStep = (row, step, day = date) => {
     const id = row._rowId;
     const v = { ...valuesFor(step.fields), ...(stepVals[id] || {}) };
     const miss = missing(step.fields, v, L.ar);
@@ -566,11 +577,16 @@ function RowFormScreen({ formKey }) {
         const merged = finish(spec, { ...e, ...v, [spec.caKey]: [norm(e[spec.caKey]), ca].filter(Boolean).join(" · ") }, step.fields);
         return merged;
       }),
-    })).then((ok) => ok && setStepVals((s) => ({ ...s, [id]: {} })));
+    }), day).then((ok) => ok && setStepVals((s) => ({ ...s, [id]: {} })));
   };
 
   const rows = state.entries.map((r, i) => ({ r, i })).filter(({ r }) => r._rowId); // rows the phone can address
   const open = rows.filter(({ r }) => spec.steps.length && nextStep(spec, r) >= 0);
+  // still open from earlier days — finished here, saved on the day they started
+  const openEarlier = spec.steps.length ? (state.earlier || []).flatMap((d) => d.entries
+    .map((r, i) => ({ r, i, day: d.date }))
+    .filter(({ r }) => r._rowId && nextStep(spec, r) >= 0)) : [];
+  const ageDays = (day) => Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${day}T00:00:00Z`)) / 86400000);
   const closed = state.entries.filter((r) => !open.some(({ r: o }) => o === r) && Object.values(r).some((x) => norm(typeof x === "object" ? "" : x)));
   const draftProblem = spec.problem?.(finish(spec, draft, []));
 
@@ -581,23 +597,36 @@ function RowFormScreen({ formKey }) {
       {state.error && <Note tone="bad">{L.T("Could not load today's sheet:", "تعذر تحميل سجل اليوم:")} {state.error}</Note>}
       {state.loading && <Note>{L.T("Loading…", "جارٍ التحميل…")}</Note>}
 
-      {open.map(({ r, i }) => {
+      {openEarlier.length > 0 && (
+        <div style={{ fontWeight: 900, color: "#b45309", margin: "4px 2px 6px" }}>
+          {L.T(`⏳ Still open from earlier days (${openEarlier.length})`, `⏳ مفتوح من أيام سابقة (${openEarlier.length})`)}
+        </div>
+      )}
+      {[...openEarlier, ...open].map(({ r, i, day }) => {
         const k = nextStep(spec, r);
+        const age = day ? ageDays(day) : 0;
+        const overdue = day && spec.overdueDays && age >= spec.overdueDays;
         const step = spec.steps[k];
         const v = { ...valuesFor(step.fields), ...(stepVals[r._rowId] || {}) };
         const prob = spec.problem?.(finish(spec, { ...r, ...v }, []));
         return (
-          <Card key={r._rowId} accent="#f59e0b">
+          <Card key={`${day || date}-${r._rowId}`} accent={overdue ? "#dc2626" : "#f59e0b"}>
             <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
               <b style={{ color: "#0b1f4d" }}>{spec.rowTitle(r, i)}</b>
               <span style={{ fontSize: 11, fontWeight: 900, color: "#b45309" }}>⏳ {L.tq(step.label)}</span>
             </div>
+            {day && (
+              <div style={{ fontSize: 12, fontWeight: 800, color: overdue ? "#b91c1c" : "#b45309", marginTop: 2 }}>
+                {L.T(`📅 Started ${day} · ${age === 1 ? "1 day" : `${age} days`} ago`, `📅 بلّش ${day} · صار له ${age === 1 ? "يوم" : age === 2 ? "يومين" : `${age} أيام`}`)}
+                {overdue ? L.T(" — check it", " — راجِعه") : ""}
+              </div>
+            )}
             <div style={{ fontSize: 12, color: "#64748b", margin: "2px 0 8px" }}>{spec.summary(r)}</div>
             <Fields L={L} fields={step.fields} values={v} onChange={(patch) => setStepVals((s) => ({ ...s, [r._rowId]: { ...v, ...patch } }))} />
             {prob && (
               <TextBox label={`${L.T("Corrective action", "الإجراء التصحيحي")} — ${L.tqProblem(prob)}`} value={v[spec.caKey] || ""} bad onChange={(t) => setStepVals((s) => ({ ...s, [r._rowId]: { ...v, [spec.caKey]: t } }))} />
             )}
-            <button type="button" disabled={!!busy} onClick={() => saveStep(r, step)} style={{ ...BTN("#16a34a"), width: "100%", marginTop: 8 }}>
+            <button type="button" disabled={!!busy} onClick={() => saveStep(r, step, day || date)} style={{ ...BTN("#16a34a"), width: "100%", marginTop: 8 }}>
               {busy === r._rowId ? "⏳" : `💾 ${L.T("Save", "حفظ")} ${L.tq(step.label)}`}
             </button>
           </Card>

@@ -4,6 +4,7 @@ import { RowPhotoThumbs } from "../_shared/rowPhotos";
 import { useChainSuggestions, CookChainPanel, fillFirstEmpty, takenKeys } from "../_shared/cookChain";
 import { newOutboxId, queuedMessage, saveReport } from "../../../../../utils/reportOutbox";
 import ReportHeader from "../_shared/AlMawashiHeader";
+import { OpenFromEarlierDays } from "../_shared/carryOver";
 import { getReportByDate, reportId, invalidateReportDates } from "../_shared/reportsApi";
 import useReportDateStatus from "../_shared/useReportDateStatus";
 import { readDayFresh, mergeEntries, withRowIds } from "../_shared/pos19Quick";
@@ -163,6 +164,10 @@ export default function CoolingLogInput() {
           { label: "Section",    value: "Kitchen" },
         ]}
       />
+      <OpenFromEarlierDays type={TYPE} date={reportDate} onOpenDay={setReportDate}
+        what="cooling batch(es)" whatAr="دفعة تبريد"
+        nameOf={(r) => r.foodItem}
+        isOpen={(r) => String(r.cookedTemp ?? "").trim() && (!String(r.check2hTemp ?? "").trim() || !String(r.check6hTemp ?? "").trim())} />
 
       <div style={S.banner}>
         <div style={S.bannerIcon}>⚠️</div>

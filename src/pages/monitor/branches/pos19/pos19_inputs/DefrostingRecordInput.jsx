@@ -2,6 +2,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { newOutboxId, queuedMessage, saveReport } from "../../../../../utils/reportOutbox";
 import ReportHeader from "../_shared/AlMawashiHeader";
+import { OpenFromEarlierDays } from "../_shared/carryOver";
 import { getReportByDate, reportId, invalidateReportDates } from "../_shared/reportsApi";
 import useReportDateStatus from "../_shared/useReportDateStatus";
 import { readDayFresh, mergeEntries, withRowIds } from "../_shared/pos19Quick";
@@ -165,6 +166,10 @@ export default function DefrostingRecordInput() {
           { label: "Section",    value: "Kitchen" },
         ]}
       />
+      <OpenFromEarlierDays type={TYPE} date={reportDate} onOpenDay={setReportDate}
+        what="defrost(s)" whatAr="إذابة"
+        nameOf={(r) => r.rawMaterial}
+        isOpen={(r) => (String(r.startTemp ?? "").trim() || String(r.defStartTime ?? "").trim()) && !String(r.endTemp ?? "").trim()} />
 
       <div style={S.banner}>
         <div style={S.bannerIcon}>⚠️</div>
