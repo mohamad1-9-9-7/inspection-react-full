@@ -10,8 +10,8 @@
 //                          shaped for the FSMS Risk Register (category "halal")
 //
 // Fixed against the source files: members are numbered in order with the leader
-// first (the register read 1,4,3,2…), "TRAN EMIRATES" → TRANS, and the
-// appointment date sits BEFORE the first halal audit (it was dated after it).
+// first (the register read 1,4,3,2…), "TRAN EMIRATES" → TRANS. The appointment date
+// is the one on the signed letter (10.11.2026).
 
 export const HALAL_TEAM_TYPE = "halal_assurance_team";
 
@@ -188,9 +188,9 @@ export const DEFAULT_MEMBERS = [
 ];
 
 export const DEFAULT_APPOINTMENT = {
-  // Dated BEFORE the first halal internal audit (27/10/2026) — the source letter
-  // read 10.11.2026, which made the leader audit before being appointed.
-  date: "2026-10-01",
+  // Matches the SIGNED appointment letter (10.11.2026). Never move this date to fit
+  // an audit: the app must agree with the controlled document the auditor holds.
+  date: "2026-11-10",
   memberId: "m-jaseem",
   signedBy: "Hussam O. Sarhan",
   signedRole: R("Executive Director", "المدير التنفيذي"),
