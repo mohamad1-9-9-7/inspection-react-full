@@ -6,6 +6,7 @@
 // Old free-text sheets ({ result, action } only) still show: the text goes
 // under Remarks.
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { RowPhotoThumbs } from "../_shared/rowPhotos";
 import ReportHeader from "../_shared/ReportHeader";
 import API_BASE from "../../../../../config/api";
 import { listReportDates, getReportByDate, invalidateReportDates } from "../_shared/reportsApi";
@@ -355,7 +356,7 @@ export default function OilQualityMonitoringView() {
                           <td style={{ ...td, ...UI.tdText, fontWeight: 800 }}>{safe(r.fryer) || UI.dash}</td>
                           <td style={td}>{strip ? <Swatch strip={strip} /> : r.ffa ? `${r.ffa} %FFA` : UI.dash}</td>
                           <td style={td}>{r.status ? <Pill tone={BAND_TONE[r.status]}>{OIL_BANDS[r.status]?.label}</Pill> : UI.dash}</td>
-                          <td style={{ ...td, ...UI.tdText, fontWeight: bad ? 800 : 600, color: bad ? "#991b1b" : "#0f172a" }}>{safe(r.action) || UI.dash}</td>
+                          <td style={{ ...td, ...UI.tdText, fontWeight: bad ? 800 : 600, color: bad ? "#991b1b" : "#0f172a" }}>{safe(r.action) || UI.dash}<RowPhotoThumbs photos={r.photos} /></td>
                           {showRemarks && <td style={{ ...td, ...UI.tdText }}>{safe(r.remarks) || UI.dash}</td>}
                           {showChecked && <td style={{ ...td, ...UI.tdText, fontWeight: 700 }}>{norm(r.checkedBy) ? <SignatureName name={r.checkedBy} underline={false} /> : UI.dash}</td>}
                         </tr>

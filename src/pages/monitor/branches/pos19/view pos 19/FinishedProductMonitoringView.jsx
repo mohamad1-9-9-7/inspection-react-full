@@ -23,7 +23,7 @@ const isFilledRow = (r = {}) => Object.values(r).some((v) => String(v ?? "").tri
 function emptyRow() {
   return {
     productName: "", customerName: "", time: "",
-    productionDate: "", expDate: "", temp: "",
+    productionDate: "", expDate: "", deliveryDate: "", temp: "",
     quantity: "", overallCondition: "", remarks: "",
   };
 }
@@ -158,8 +158,8 @@ export default function FinishedProductMonitoringView() {
       const wb = new ExcelJS.Workbook();
       const ws = wb.addWorksheet("FinishedProduct");
       const border = { top: { style: "thin", color: { argb: "1F3B70" } }, left: { style: "thin", color: { argb: "1F3B70" } }, bottom: { style: "thin", color: { argb: "1F3B70" } }, right: { style: "thin", color: { argb: "1F3B70" } } };
-      const COL_HEADERS = ["SL No", "Item Code", "Product Name", "Customer", "Production Date", "Exp Date", "Temp (°C)", "Quantity", "Overall Condition", "Remarks"];
-      ws.columns = [{ width: 6 }, { width: 24 }, { width: 22 }, { width: 10 }, { width: 14 }, { width: 14 }, { width: 10 }, { width: 12 }, { width: 18 }, { width: 22 }];
+      const COL_HEADERS = ["SL No", "Item Code", "Product Name", "Customer", "Production Date", "Exp Date", "Delivery Date", "Temp (°C)", "Quantity", "Overall Condition", "Remarks"];
+      ws.columns = [{ width: 6 }, { width: 24 }, { width: 22 }, { width: 10 }, { width: 14 }, { width: 14 }, { width: 14 }, { width: 10 }, { width: 12 }, { width: 18 }, { width: 22 }];
       ws.mergeCells(1, 1, 1, COL_HEADERS.length);
       const r1 = ws.getCell(1, 1);
       r1.value = `TRANS EMIRATES LIVESTOCK TRADING LLC | FINISHED PRODUCT MONITORING CHECKLIST – AL MAWASHI BRAAI`;
@@ -184,7 +184,7 @@ export default function FinishedProductMonitoringView() {
       rows.forEach((e, i) => {
         ws.getRow(rIdx).values = [
           i + 1, safe(e.productCode || e.productNameCode || e.time), safe(e.productName), safe(e.customerName),
-          safe(e.productionDate), safe(e.expDate), safe(e.temp), safe(e.quantity),
+          safe(e.productionDate), safe(e.expDate), safe(e.deliveryDate), safe(e.temp), safe(e.quantity),
           safe(e.overallCondition), safe(e.remarks),
         ];
         ws.getRow(rIdx).eachCell((cell) => {
@@ -348,6 +348,7 @@ export default function FinishedProductMonitoringView() {
                     <col style={{ width: 100 }} />
                     <col style={{ width: 130 }} />
                     <col style={{ width: 130 }} />
+                    <col style={{ width: 130 }} />
                     <col style={{ width: 90 }} />
                     <col style={{ width: 100 }} />
                     <col style={{ width: 140 }} />
@@ -362,6 +363,7 @@ export default function FinishedProductMonitoringView() {
                       <th style={thCell}>Customer</th>
                       <th style={thCell}>Production Date</th>
                       <th style={thCell}>Exp Date</th>
+                      <th style={thCell}>Delivery Date</th>
                       <th style={thCell}>Temp (°C)</th>
                       <th style={thCell}>Quantity</th>
                       <th style={thCell}>Overall Condition</th>
@@ -379,6 +381,7 @@ export default function FinishedProductMonitoringView() {
                           <td style={tdCell}>{safe(r.customerName)}</td>
                           <td style={tdCell}>{safe(r.productionDate)}</td>
                           <td style={tdCell}>{safe(r.expDate)}</td>
+                          <td style={tdCell}>{safe(r.deliveryDate)}</td>
                           <td style={tdCell}>{safe(r.temp)}</td>
                           <td style={tdCell}>{safe(r.quantity)}</td>
                           <td style={{ ...tdCell, background: r.overallCondition === "Not Acceptable" ? "#fde8e8" : "" }}>{safe(r.overallCondition)}</td>
@@ -401,6 +404,7 @@ export default function FinishedProductMonitoringView() {
                           </td>
                           <td style={tdCell}><input type="date" value={r.productionDate || ""} onChange={(e) => upd(i, "productionDate", e.target.value)} style={inputStyle} /></td>
                           <td style={tdCell}><input type="date" value={r.expDate || ""} onChange={(e) => upd(i, "expDate", e.target.value)} style={inputStyle} /></td>
+                          <td style={tdCell}><input type="date" value={r.deliveryDate || ""} onChange={(e) => upd(i, "deliveryDate", e.target.value)} style={inputStyle} /></td>
                           <td style={tdCell}><input type="number" step="0.1" value={r.temp || ""} onChange={(e) => upd(i, "temp", e.target.value)} style={inputStyle} placeholder="°C" /></td>
                           <td style={tdCell}><input value={r.quantity || ""} onChange={(e) => upd(i, "quantity", e.target.value)} style={inputStyle} /></td>
                           <td style={tdCell}>

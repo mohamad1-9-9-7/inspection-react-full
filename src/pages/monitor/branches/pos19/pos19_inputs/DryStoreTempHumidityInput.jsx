@@ -8,6 +8,7 @@
 // rows (8 AM check + spare), rows can be added / removed, and a save keeps
 // every reading taken on a phone meanwhile (merge slots below).
 import React, { useMemo, useRef, useState } from "react";
+import { RowPhotoThumbs } from "../_shared/rowPhotos";
 import ReportHeader from "../_shared/AlMawashiHeader";
 import { useKitchenLang } from "../_shared/ReportHeader";
 import useReportDateStatus from "../_shared/useReportDateStatus";
@@ -40,7 +41,7 @@ const DOC_META = {
 const LIMITS = { tempMaxC: 25, humidityMaxPct: 60 };
 
 /** Row keys the phone screen writes — kept from the server on a desk save. */
-const PHONE_SLOTS = ["tempAM", "humidityAM", "stacked", "properLabel", "clean", "tempPM", "humidityPM", "correctiveAction", "monitoredBy"];
+const PHONE_SLOTS = ["tempAM", "humidityAM", "stacked", "properLabel", "clean", "tempPM", "humidityPM", "correctiveAction", "monitoredBy", "photos"];
 
 const YES_NO = [{ value: "Yes", label: "Yes", tone: "ok" }, { value: "No", label: "No", tone: "bad" }];
 const YES_NO_AR = [{ value: "Yes", label: "نعم", tone: "ok" }, { value: "No", label: "لا", tone: "bad" }];
@@ -254,6 +255,7 @@ export default function DryStoreTempHumidityInput() {
                   <td style={td}>
                     <input type="text" value={r.correctiveAction} onChange={(e) => updateRow(idx, { correctiveAction: e.target.value })}
                       style={textInput(needCa)} placeholder={problem ? (ar ? "مطلوب: الإجراء التصحيحي" : "Required: corrective action") : ""} title={problem} />
+                    <RowPhotoThumbs photos={r.photos} />
                   </td>
                   <td style={td}>
                     <EmpNoCell

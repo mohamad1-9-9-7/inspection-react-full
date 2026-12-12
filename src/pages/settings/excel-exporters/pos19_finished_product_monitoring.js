@@ -6,6 +6,7 @@ const columns = [
   { key: "time",             label: "Time",              width: 10 },
   { key: "productionDate",   label: "Production Date",   width: 14 },
   { key: "expDate",          label: "Exp Date",          width: 14 },
+  { key: "deliveryDate",     label: "Delivery Date",     width: 14 },
   { key: "temp",             label: "Temp (°C)",         width: 11 },
   { key: "quantity",         label: "Quantity",          width: 11 },
   { key: "overallCondition", label: "Overall Condition", width: 17 },

@@ -1,5 +1,6 @@
 // src/pages/monitor/branches/pos19/view pos 19/VegSanitationView.jsx
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { RowPhotoThumbs } from "../_shared/rowPhotos";
 import html2canvas from "html2canvas";
 import jsPDF from "jspdf";
 import ReportHeader from "../_shared/ReportHeader";
@@ -375,7 +376,7 @@ export default function VegSanitationView({
                           <td style={tdCell}>{safe(r.quantitySanitized)}</td>
                           <td style={tdCell}>{safe(r.contactTime)}</td>
                           <td style={tdCell}>{safe(concText(r))}</td>
-                          <td style={tdCell}>{safe(r.remarks)}</td>
+                          <td style={tdCell}>{safe(r.remarks)}<RowPhotoThumbs photos={r.photos} /></td>
                           <td style={tdCell}>
                             {r.verifiedBy ? <SignatureName name={safe(r.verifiedBy)} underline={false} /> : ""}
                           </td>

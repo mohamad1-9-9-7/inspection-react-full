@@ -31,8 +31,12 @@ import { LEGEND_COLS as GLASS_COLS } from "./pos19_inputs/GlassItemsConditionChe
 import { CHECK_COLS as WOOD_COLS } from "./pos19_inputs/WoodenItemsConditionChecklistInput";
 import { THERMO_TYPES, TEST_METHODS, autoStatus } from "./pos19_inputs/CalibrationLogInput";
 import { EQUIP_SLOTS, DEFAULT_EQUIP } from "./pos19_inputs/EquipmentInspectionSanitizingLogInput";
+import { RowPhotosInput, RowPhotoThumbs } from "./_shared/rowPhotos";
+import { useQuickLang, tq } from "./_shared/quickI18n";
 
 const isChlorine = (v) => v.sanitizer === "chlorine";
+/** Up to 2 photos on a row (Cloudinary URLs in `photos`). */
+const PHOTOS = { key: "photos", kind: "photos", optional: true };
 const isPeratek = (v) => !isChlorine(v);
 
 const norm = (s) => String(s ?? "").trim();
@@ -58,6 +62,7 @@ export const QUICK_FORMS = {
       { key: "stacked", label: "Items stacked on shelves", kind: "choice", options: YES_NO },
       { key: "properLabel", label: "Proper labelling", kind: "choice", options: YES_NO },
       { key: "clean", label: "Clean", kind: "choice", options: YES_NO },
+      PHOTOS,
     ],
     steps: [{
       label: "2:00 PM reading",
@@ -81,13 +86,14 @@ export const QUICK_FORMS = {
   sanitizer: {
     title: "Sanitizer Concentration", icon: "🧴", type: "pos19_sanitizer_concentration", tab: "sanitizerConcentration",
     // "＋ Add another": these fields per entry, the rest shared with the first card
-    perItem: { keys: ["location", "actualConc"], label: "location" },
+    perItem: { keys: ["location", "actualConc", "photos"], label: "location" },
     stampUser: "checkedBy",
     blank: { branch: "POS 19", formRef: "FS-HACCP/POS19/SAN/08", classification: "Official", section: "Kitchen", entries: [] },
     rowTitle: (r) => r.location || "Check",
     start: [
       { key: "location", label: "Location / sink / bucket", kind: "text" },
       { key: "actualConc", label: "Reading (ppm) — 200–400", kind: "temp", min: 200, max: 400, unit: "ppm" },
+      PHOTOS,
     ],
     steps: [],
     compute: (r) => {
@@ -102,19 +108,20 @@ export const QUICK_FORMS = {
   veg: {
     title: "Fruit & Veg Sanitation (CCP)", icon: "🥬", type: "pos19_veg_sanitation_ccp", tab: "vegSanitation",
     // "＋ Add another": these fields per entry, the rest shared with the first card
-    perItem: { keys: ["item", "quantitySanitized"], label: "item" },
+    perItem: { keys: ["item", "quantitySanitized", "photos"], label: "item" },
     stampUser: "verifiedBy",
     blank: { branch: "POS 19", formRef: "TELT/CK/QA/SR/1", entries: [] },
     rowTitle: (r) => r.productDetails || "Batch",
     start: [
       { key: "sanitizer", label: "Sanitizer", kind: "choice", keep: true, initial: "chlorine",
-        options: [{ value: "peratek", label: "🧪 Peratek" }, { value: "chlorine", label: `💊 Chlorine (${CHLORINE.product})` }] },
+        options: [{ value: "peratek", label: "🧪 Peratek", labelAr: "🧪 بيراتيك" }, { value: "chlorine", label: `💊 Chlorine (${CHLORINE.product})`, labelAr: `💊 كلور (${CHLORINE.product})` }] },
       { key: "item", kind: "item", label: "Fruit / vegetable", codeKey: "productDetailsCode", nameKey: "productDetails" },
       { key: "quantitySanitized", label: "Quantity sanitized (kg)", kind: "text" },
       { key: "contactTime", label: "Contact time", kind: "choice", show: isPeratek, options: CONTACT_TIMES.peratek },
-      { key: "peratekConc", label: `PAA strip — ${SANITIZERS.peratek.min}–${SANITIZERS.peratek.max} ppm (read at 10 s)`, kind: "strip", show: isPeratek, strips: PAA_STRIPS },
-      { key: "chlorineConc", label: `Chlorine strip — ${CHLORINE.min}–${CHLORINE.max} ppm · soak ${CHLORINE.contact}`, kind: "strip", show: isChlorine, strips: CHLORINE_STRIPS.map((value) => ({ value })) },
+      { key: "peratekConc", label: `PAA strip — ${SANITIZERS.peratek.min}–${SANITIZERS.peratek.max} ppm (read at 10 s)`, labelAr: `شريحة PAA — ${SANITIZERS.peratek.min}–${SANITIZERS.peratek.max} ppm (اقرأ بعد 10 ثوانٍ)`, kind: "strip", show: isPeratek, strips: PAA_STRIPS },
+      { key: "chlorineConc", label: `Chlorine strip — ${CHLORINE.min}–${CHLORINE.max} ppm · soak ${CHLORINE.contact}`, labelAr: `شريحة الكلور — ${CHLORINE.min}–${CHLORINE.max} ppm · نقع ${String(CHLORINE.contact).replace("min", "دقائق")}`, kind: "strip", show: isChlorine, strips: CHLORINE_STRIPS.map((value) => ({ value })) },
       { key: "postRinse", label: "Rinsed with potable water after", kind: "choice", show: isChlorine, options: [{ value: "yes", label: "✓ Rinsed after" }] },
+      PHOTOS,
       { key: "time", kind: "now" },
     ],
     steps: [],
@@ -142,9 +149,10 @@ export const QUICK_FORMS = {
     rowTitle: (r) => r.productName || "Product",
     start: [
       { key: "product", kind: "product", codeKey: "productCode", nameKey: "productName" },
-      { key: "customerName", label: "Customer", kind: "choice", options: CUSTOMER_TYPES.map((c) => ({ value: c.value, label: c.label })) },
+      { key: "customerName", label: "Customer", kind: "choice", options: CUSTOMER_TYPES.map((c) => ({ value: c.value, label: c.label, labelAr: c.labelAr })) },
       { key: "productionDate", label: "Production date", kind: "date", initial: () => todayDubai() },
       { key: "expDate", label: "Expiry date", kind: "date" },
+      { key: "deliveryDate", label: "Delivery date", kind: "date", optional: true },
       { key: "temp", label: "Temperature °C", kind: "temp" },
       { key: "quantity", label: "Quantity", kind: "text" },
       { key: "overallCondition", label: "Overall condition", kind: "choice", options: ["Acceptable", { value: "Not Acceptable", label: "Not Acceptable", bad: true }] },
@@ -160,13 +168,14 @@ export const QUICK_FORMS = {
   oil: {
     title: "Oil Quality (Test Strips)", icon: "🍟", type: "pos19_oil_quality_monitoring", tab: "oilQuality",
     // "＋ Add another": these fields per entry, the rest shared with the first card
-    perItem: { keys: ["fryer", "ffa"], label: "fryer" },
+    perItem: { keys: ["fryer", "ffa", "photos"], label: "fryer" },
     stampUser: "checkedBy",
     blank: { branch: "POS 19", formRef: "FS-HACCP/AWK/OIL/04", classification: "Official", method: "FFA test strips (%FFA in mg KOH/g)", section: "Kitchen", entries: [] },
     rowTitle: (r) => r.fryer || "Fryer",
     start: [
       { key: "fryer", label: "Fryer", kind: "text" },
       { key: "ffa", label: "Strip colour (%FFA)", kind: "strip" },
+      PHOTOS,
       { key: "time", kind: "now" },
     ],
     steps: [],
@@ -401,7 +410,6 @@ const isPair = (f) => f.kind === "product" || f.kind === "item";
 /** A field with show(values) is only asked when it returns true. */
 const shown = (f, v) => !f.show || f.show(v || {});
 const optKey = (o) => (typeof o === "object" ? o.value : o);
-const optLabel = (o) => (typeof o === "object" ? o.label : o);
 
 const stepDone = (row, step) => step.fields
   .filter((f) => !f.optional && f.kind !== "now" && f.kind !== "today" && shown(f, row))
@@ -412,7 +420,8 @@ function valuesFor(fields) {
   const v = {};
   fields.forEach((f) => {
     const init = typeof f.initial === "function" ? f.initial() : f.initial;
-    if (isPair(f)) { v[f.codeKey] = ""; v[f.nameKey] = ""; } else if (!(f.key in v) || init) v[f.key] = init || "";
+    if (isPair(f)) { v[f.codeKey] = ""; v[f.nameKey] = ""; } else if (f.kind === "photos") v[f.key] = [];
+    else if (!(f.key in v) || init) v[f.key] = init || "";
   });
   return v;
 }
@@ -428,15 +437,21 @@ function finish(spec, row, fields) {
 }
 
 /** "" when the step can be saved, else what is missing. */
-function missing(fields, v) {
+function missing(fields, v, ar = false) {
+  const T = (en, a) => (ar ? a : en);
   for (const f of fields) {
     if (f.optional || f.kind === "now" || f.kind === "today" || !shown(f, v)) continue;
-    if (isPair(f)) { if (!norm(v[f.nameKey])) return f.kind === "item" ? "Type or pick the item" : "Pick the product (code or name)"; continue; }
-    if (!norm(v[f.key])) return `${f.label || f.key}: required`;
-    if (f.kind === "temp" && num(v[f.key]) == null) return `${f.label}: type a number`;
+    if (isPair(f)) { if (!norm(v[f.nameKey])) return f.kind === "item" ? T("Type or pick the item", "اكتب أو اختر الصنف") : T("Pick the product (code or name)", "اختر المنتج (الكود أو الاسم)"); continue; }
+    const label = fieldLabel(f, ar) || f.key;
+    if (!norm(v[f.key])) return T(`${label}: required`, `${label}: مطلوب`);
+    if (f.kind === "temp" && num(v[f.key]) == null) return T(`${label}: type a number`, `${label}: اكتب رقماً`);
   }
   return "";
 }
+
+/** A field's / option's label in the screen's language. */
+const fieldLabel = (f, ar) => (ar && f.labelAr ? f.labelAr : tq(f.label, ar));
+const optText = (o, ar) => (typeof o === "object" ? (ar && o.labelAr ? o.labelAr : tq(o.label, ar)) : tq(o, ar));
 
 /** Row sheets add / complete one row; grid sheets (fixed list × time slots) tick one slot for every item. */
 export function QuickFormScreen({ formKey }) {
@@ -456,6 +471,8 @@ function RowFormScreen({ formKey }) {
   const [stepVals, setStepVals] = useState({}); // rowId → values of its next step
   const chain = useChainSuggestions(spec.suggest || [], date);
   const signer = usePhoneSigner();
+  const L = useQuickLang();
+  const title = L.tq(spec.title);
 
   const load = useCallback(async () => {
     setState((s) => ({ ...s, loading: true }));
@@ -489,7 +506,7 @@ function RowFormScreen({ formKey }) {
       : mutate;
     try {
       const r = await applyToDay({ type: spec.type, reportDate: date, blank: spec.blank, mutate: signed, label: `Al Warqa Kitchen ${spec.title} ${date} (phone)` });
-      setMsg(r.queued ? r.message : `✅ Saved to today's ${spec.title}`);
+      setMsg(r.queued ? r.message : L.T(`✅ Saved to today's ${spec.title}`, `✅ انحفظ في ${title} لليوم`));
       await load();
       return true;
     } catch (e) {
@@ -501,11 +518,11 @@ function RowFormScreen({ formKey }) {
   /** One save = the first card + every "＋ Add another" card → one row each. */
   const addRow = () => {
     const many = extras.length > 0;
-    const word = spec.perItem?.label || "entry";
-    const miss = missing(spec.start, draft);
+    const word = L.tq(spec.perItem?.label || "entry");
+    const miss = missing(spec.start, draft, L.ar);
     if (miss) { setMsg(`⚠️ ${many ? `${word} 1: ` : ""}${miss}`); return; }
     for (let i = 0; i < extras.length; i += 1) {
-      const m = missing(itemFields, extras[i]);
+      const m = missing(itemFields, extras[i], L.ar);
       if (m) { setMsg(`⚠️ ${word} ${i + 2}: ${m}`); return; }
     }
     const whoErr = signer.error();
@@ -514,7 +531,7 @@ function RowFormScreen({ formKey }) {
     const stamp = signer.stamp(typeof spec.stampUser === "string" ? spec.stampUser : null);
     const first = finish(spec, { ...draft, _rowId: newRowId(), _src: "qr", ...stamp }, spec.start);
     const prob = spec.problem?.(first);
-    if (prob && !norm(draft[spec.caKey])) { setMsg(`⚠️ ${many ? `${word} 1: ` : ""}${prob} — write the corrective action`); return; }
+    if (prob && !norm(draft[spec.caKey])) { setMsg(`⚠️ ${many ? `${word} 1: ` : ""}${L.tqProblem(prob)} — ${L.T("write the corrective action", "اكتب الإجراء التصحيحي")}`); return; }
     const rows = [first];
     for (let i = 0; i < extras.length; i += 1) {
       const x = extras[i];
@@ -522,7 +539,7 @@ function RowFormScreen({ formKey }) {
       const p = spec.problem?.(row);
       // a problem coming from the shared fields uses the first card's corrective action
       row[spec.caKey] = norm(x[spec.caKey]) || (p ? norm(draft[spec.caKey]) : "");
-      if (p && !norm(row[spec.caKey])) { setMsg(`⚠️ ${word} ${i + 2}: ${p} — write the corrective action`); return; }
+      if (p && !norm(row[spec.caKey])) { setMsg(`⚠️ ${word} ${i + 2}: ${L.tqProblem(p)} — ${L.T("write the corrective action", "اكتب الإجراء التصحيحي")}`); return; }
       rows.push(row);
     }
     save("new", (p) => ({ ...p, entries: [...(p.entries || []), ...rows] })).then((ok) => {
@@ -535,12 +552,12 @@ function RowFormScreen({ formKey }) {
   const saveStep = (row, step) => {
     const id = row._rowId;
     const v = { ...valuesFor(step.fields), ...(stepVals[id] || {}) };
-    const miss = missing(step.fields, v);
+    const miss = missing(step.fields, v, L.ar);
     if (miss) { setMsg("⚠️ " + miss); return; }
     const preview = finish(spec, { ...row, ...v }, step.fields);
     const prob = spec.problem?.(preview);
     const ca = norm(v[spec.caKey]);
-    if (prob && !ca && !norm(row[spec.caKey])) { setMsg(`⚠️ ${prob} — write the corrective action`); return; }
+    if (prob && !ca && !norm(row[spec.caKey])) { setMsg(`⚠️ ${L.tqProblem(prob)} — ${L.T("write the corrective action", "اكتب الإجراء التصحيحي")}`); return; }
     save(id, (p) => ({
       ...p,
       entries: (p.entries || []).map((e) => {
@@ -557,11 +574,11 @@ function RowFormScreen({ formKey }) {
   const draftProblem = spec.problem?.(finish(spec, draft, []));
 
   return (
-    <Page title={`${spec.icon} ${spec.title}`} subtitle={`${BRANCH_LABEL} · ${date}`} sheet={`/monitor/pos19?tab=${spec.tab}`}>
+    <Page title={`${spec.icon} ${title}`} subtitle={`${L.T(BRANCH_LABEL, "مطبخ الورقاء")} · ${date}`} sheet={`/monitor/pos19?tab=${spec.tab}`} L={L}>
       <SignerBar signer={signer} />
       {msg && <Note tone={/❌|⚠️/.test(msg) ? "bad" : "ok"}>{msg}</Note>}
-      {state.error && <Note tone="bad">Could not load today's sheet: {state.error}</Note>}
-      {state.loading && <Note>Loading…</Note>}
+      {state.error && <Note tone="bad">{L.T("Could not load today's sheet:", "تعذر تحميل سجل اليوم:")} {state.error}</Note>}
+      {state.loading && <Note>{L.T("Loading…", "جارٍ التحميل…")}</Note>}
 
       {open.map(({ r, i }) => {
         const k = nextStep(spec, r);
@@ -572,25 +589,25 @@ function RowFormScreen({ formKey }) {
           <Card key={r._rowId} accent="#f59e0b">
             <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
               <b style={{ color: "#0b1f4d" }}>{spec.rowTitle(r, i)}</b>
-              <span style={{ fontSize: 11, fontWeight: 900, color: "#b45309" }}>⏳ {step.label}</span>
+              <span style={{ fontSize: 11, fontWeight: 900, color: "#b45309" }}>⏳ {L.tq(step.label)}</span>
             </div>
             <div style={{ fontSize: 12, color: "#64748b", margin: "2px 0 8px" }}>{spec.summary(r)}</div>
-            <Fields fields={step.fields} values={v} onChange={(patch) => setStepVals((s) => ({ ...s, [r._rowId]: { ...v, ...patch } }))} />
+            <Fields L={L} fields={step.fields} values={v} onChange={(patch) => setStepVals((s) => ({ ...s, [r._rowId]: { ...v, ...patch } }))} />
             {prob && (
-              <TextBox label={`Corrective action — ${prob}`} value={v[spec.caKey] || ""} bad onChange={(t) => setStepVals((s) => ({ ...s, [r._rowId]: { ...v, [spec.caKey]: t } }))} />
+              <TextBox label={`${L.T("Corrective action", "الإجراء التصحيحي")} — ${L.tqProblem(prob)}`} value={v[spec.caKey] || ""} bad onChange={(t) => setStepVals((s) => ({ ...s, [r._rowId]: { ...v, [spec.caKey]: t } }))} />
             )}
             <button type="button" disabled={!!busy} onClick={() => saveStep(r, step)} style={{ ...BTN("#16a34a"), width: "100%", marginTop: 8 }}>
-              {busy === r._rowId ? "⏳" : `💾 Save ${step.label}`}
+              {busy === r._rowId ? "⏳" : `💾 ${L.T("Save", "حفظ")} ${L.tq(step.label)}`}
             </button>
           </Card>
         );
       })}
 
       <Card accent="#2563eb">
-        <b style={{ color: "#0b1f4d" }}>＋ New entry</b>
+        <b style={{ color: "#0b1f4d" }}>{L.T("＋ New entry", "＋ إدخال جديد")}</b>
         {spec.suggest && chain.items.length > 0 && (
           <div style={{ margin: "8px 0" }}>
-            <div style={{ fontSize: 12, fontWeight: 800, color: "#64748b", marginBottom: 4 }}>💡 From earlier sheets</div>
+            <div style={{ fontSize: 12, fontWeight: 800, color: "#64748b", marginBottom: 4 }}>{L.T("💡 From earlier sheets", "💡 من السجلات السابقة")}</div>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
               {chain.items.map((s, n) => {
                 const pf = spec.start.find((f) => f.kind === "product");
@@ -611,7 +628,7 @@ function RowFormScreen({ formKey }) {
           if (!left.length) return null;
           return (
             <div style={{ margin: "8px 0" }}>
-              <div style={{ fontSize: 12, fontWeight: 800, color: "#64748b", marginBottom: 4 }}>💡 Not checked yet today (from the last sheet)</div>
+              <div style={{ fontSize: 12, fontWeight: 800, color: "#64748b", marginBottom: 4 }}>{L.T("💡 Not checked yet today (from the last sheet)", "💡 لم يُفحص اليوم بعد (من آخر سجل)")}</div>
               <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
                 {left.map((r, n) => (
                   <button key={`${r[k]}-${n}`} type="button" style={{ ...CHIP, ...(norm(draft[k]) === norm(r[k]) ? { background: "#1d4ed8", color: "#fff" } : {}) }}
@@ -624,24 +641,24 @@ function RowFormScreen({ formKey }) {
           );
         })()}
         <div style={{ marginTop: 8 }}>
-          <Fields fields={spec.start} values={draft} onChange={(patch) => setDraft((d) => ({ ...d, ...patch }))} />
+          <Fields L={L} fields={spec.start} values={draft} onChange={(patch) => setDraft((d) => ({ ...d, ...patch }))} />
         </div>
         {draftProblem && (
-          <TextBox label={`Corrective action — ${draftProblem}`} value={draft[spec.caKey] || ""} bad onChange={(t) => setDraft((d) => ({ ...d, [spec.caKey]: t }))} />
+          <TextBox label={`${L.T("Corrective action", "الإجراء التصحيحي")} — ${L.tqProblem(draftProblem)}`} value={draft[spec.caKey] || ""} bad onChange={(t) => setDraft((d) => ({ ...d, [spec.caKey]: t }))} />
         )}
         {extras.map((x, i) => {
           const prob = spec.problem?.(finish(spec, { ...draft, ...x }, []));
-          const word = spec.perItem.label;
+          const word = L.tq(spec.perItem.label);
           return (
             <div key={i} style={{ marginTop: 10, padding: 10, borderRadius: 12, border: "1px dashed #93c5fd", background: "#f8fbff" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
-                <b style={{ color: "#0b1f4d" }}>{word.charAt(0).toUpperCase() + word.slice(1)} {i + 2}</b>
-                <button type="button" onClick={() => setExtras((list) => list.filter((_, n) => n !== i))} title="Remove"
+                <b style={{ color: "#0b1f4d" }}>{L.ar ? word : word.charAt(0).toUpperCase() + word.slice(1)} {i + 2}</b>
+                <button type="button" onClick={() => setExtras((list) => list.filter((_, n) => n !== i))} title={L.T("Remove", "حذف")}
                   style={{ width: 34, height: 34, borderRadius: 999, border: "1px solid #fecaca", background: "#fff", color: "#dc2626", fontWeight: 900, cursor: "pointer" }}>✕</button>
               </div>
-              <Fields fields={itemFields} values={x} onChange={(patch) => setExtras((list) => list.map((v, n) => (n === i ? { ...v, ...patch } : v)))} />
+              <Fields L={L} fields={itemFields} values={x} onChange={(patch) => setExtras((list) => list.map((v, n) => (n === i ? { ...v, ...patch } : v)))} />
               {prob && prob !== draftProblem && (
-                <TextBox label={`Corrective action — ${prob}`} value={x[spec.caKey] || ""} bad onChange={(t) => setExtras((list) => list.map((v, n) => (n === i ? { ...v, [spec.caKey]: t } : v)))} />
+                <TextBox label={`${L.T("Corrective action", "الإجراء التصحيحي")} — ${L.tqProblem(prob)}`} value={x[spec.caKey] || ""} bad onChange={(t) => setExtras((list) => list.map((v, n) => (n === i ? { ...v, [spec.caKey]: t } : v)))} />
               )}
             </div>
           );
@@ -649,27 +666,28 @@ function RowFormScreen({ formKey }) {
         {spec.perItem && (
           <button type="button" onClick={() => setExtras((list) => [...list, valuesFor(itemFields)])}
             style={{ width: "100%", marginTop: 10, padding: "11px 12px", borderRadius: 10, border: "1.5px dashed #2563eb", background: "#fff", color: "#1d4ed8", fontWeight: 900, fontSize: 15, cursor: "pointer" }}>
-            ＋ Add another {spec.perItem.label}
+            {L.T(`＋ Add another ${spec.perItem.label}`, `＋ إضافة ${L.tq(spec.perItem.label)} آخر`)}
           </button>
         )}
         <button type="button" disabled={!!busy} onClick={addRow} style={{ ...BTN("#2563eb"), width: "100%", marginTop: 8 }}>
-          {busy === "new" ? "⏳" : extras.length ? `💾 Save all (${extras.length + 1})` : "💾 Save"}
+          {busy === "new" ? "⏳" : extras.length ? L.T(`💾 Save all (${extras.length + 1})`, `💾 حفظ الكل (${extras.length + 1})`) : L.T("💾 Save", "💾 حفظ")}
         </button>
-        {spec.start.some((f) => f.kind === "now") && <div style={{ fontSize: 12, color: "#64748b", marginTop: 6 }}>The time is stamped when you save.</div>}
+        {spec.start.some((f) => f.kind === "now") && <div style={{ fontSize: 12, color: "#64748b", marginTop: 6 }}>{L.T("The time is stamped when you save.", "الوقت بينسجل تلقائياً عند الحفظ.")}</div>}
       </Card>
 
       {closed.length > 0 && (
         <Card>
-          <b style={{ color: "#0b1f4d" }}>Done today ({closed.length})</b>
+          <b style={{ color: "#0b1f4d" }}>{L.T("Done today", "المنجز اليوم")} ({closed.length})</b>
           {closed.slice().reverse().map((r, n) => {
             const prob = spec.problem?.(r);
             return (
               <div key={r._rowId || n} style={{ padding: "6px 0", borderTop: "1px solid #f1f5f9" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 13 }}>
                   <b>{spec.rowTitle(r, state.entries.indexOf(r))}</b>
-                  <span style={{ fontWeight: 900, fontSize: 11, color: prob ? "#b91c1c" : "#15803d" }}>{prob ? "✗ out of limit" : "✓"}</span>
+                  <span style={{ fontWeight: 900, fontSize: 11, color: prob ? "#b91c1c" : "#15803d" }}>{prob ? L.T("✗ out of limit", "✗ خارج الحد") : "✓"}</span>
                 </div>
                 <div style={{ fontSize: 11, color: "#64748b" }}>{spec.summary(r)}</div>
+                <RowPhotoThumbs photos={r.photos} />
               </div>
             );
           })}
@@ -720,6 +738,8 @@ function GridFormScreen({ formKey }) {
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const signer = usePhoneSigner();
+  const L = useQuickLang();
+  const title = L.tq(spec.title);
 
   const load = useCallback(async () => {
     setState((s) => ({ ...s, loading: true }));
@@ -741,14 +761,16 @@ function GridFormScreen({ formKey }) {
     setCas({});
   }, [state.entries, slot, g.nameKey]);
 
-  const slotLabel = g.slots.find((s) => s.key === slot)?.label || slot;
+  const slotOf = (s) => (L.ar && s.labelAr ? s.labelAr : s.label);
+  const slotLabel = slotOf(g.slots.find((s) => s.key === slot) || { label: slot });
+  const enSlotLabel = g.slots.find((s) => s.key === slot)?.label || slot; // saved in the corrective action
   const bad = names.filter((n) => ticks[n] === TICK_BAD);
   const missingCa = bad.filter((n) => !norm(cas[n]) && !norm(state.entries.find((e) => norm(e[g.nameKey]) === n)?.[spec.caKey]));
   const filled = names.filter((n) => ticks[n]).length;
 
   const save = async () => {
-    if (!filled) { setMsg("⚠️ Tick at least one item"); return; }
-    if (missingCa.length) { setMsg(`⚠️ ${missingCa[0]}: ✗ — write the corrective action`); return; }
+    if (!filled) { setMsg(L.T("⚠️ Tick at least one item", "⚠️ علّم صنفاً واحداً على الأقل")); return; }
+    if (missingCa.length) { setMsg(`⚠️ ${missingCa[0]}: ✗ — ${L.T("write the corrective action", "اكتب الإجراء التصحيحي")}`); return; }
     const whoErr = signer.error();
     if (whoErr) { setMsg(whoErr); return; }
     setBusy(true); setMsg("");
@@ -767,7 +789,7 @@ function GridFormScreen({ formKey }) {
             if (!ticks[n]) return row;
             row[slot] = ticks[n];
             const ca = norm(cas[n]);
-            if (ca) row[spec.caKey] = [norm(row[spec.caKey]), `${slotLabel}: ${ca}`].filter(Boolean).join(" · ");
+            if (ca) row[spec.caKey] = [norm(row[spec.caKey]), `${enSlotLabel}: ${ca}`].filter(Boolean).join(" · ");
             if (g.byKey && who) row[g.byKey] = who;
             Object.assign(row, signed);
             return row;
@@ -775,7 +797,7 @@ function GridFormScreen({ formKey }) {
           return { ...p, entries };
         },
       });
-      setMsg(r.queued ? r.message : `✅ ${slotLabel} saved to today's ${spec.title}`);
+      setMsg(r.queued ? r.message : L.T(`✅ ${slotLabel} saved to today's ${spec.title}`, `✅ انحفظت فترة ${slotLabel} في ${title} لليوم`));
       await load();
     } catch (e) {
       setMsg("❌ " + (e?.message || e));
@@ -783,14 +805,14 @@ function GridFormScreen({ formKey }) {
   };
 
   return (
-    <Page title={`${spec.icon} ${spec.title}`} subtitle={`${BRANCH_LABEL} · ${date}`} sheet={`/monitor/pos19?tab=${spec.tab}`}>
+    <Page title={`${spec.icon} ${title}`} subtitle={`${L.T(BRANCH_LABEL, "مطبخ الورقاء")} · ${date}`} sheet={`/monitor/pos19?tab=${spec.tab}`} L={L}>
       <SignerBar signer={signer} />
       {msg && <Note tone={/❌|⚠️/.test(msg) ? "bad" : "ok"}>{msg}</Note>}
-      {state.error && <Note tone="bad">Could not load today's sheet: {state.error}</Note>}
-      {state.loading && <Note>Loading…</Note>}
+      {state.error && <Note tone="bad">{L.T("Could not load today's sheet:", "تعذر تحميل سجل اليوم:")} {state.error}</Note>}
+      {state.loading && <Note>{L.T("Loading…", "جارٍ التحميل…")}</Note>}
 
       <Card accent="#2563eb">
-        <Label>Time slot</Label>
+        <Label>{L.T("Time slot", "الفترة")}</Label>
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
           {g.slots.map((s) => {
             const on = s.key === slot;
@@ -800,13 +822,13 @@ function GridFormScreen({ formKey }) {
                 flex: "1 1 0", minWidth: 80, padding: "10px 6px", borderRadius: 10, fontWeight: 900, cursor: "pointer",
                 border: `1px solid ${on ? "#1d4ed8" : "#cbd5e1"}`, background: on ? "#1d4ed8" : "#fff", color: on ? "#fff" : "#334155",
               }}>
-                {s.label}{doneCount ? <div style={{ fontSize: 11, fontWeight: 700, opacity: 0.85 }}>✓ {doneCount}</div> : null}
+                {slotOf(s)}{doneCount ? <div style={{ fontSize: 11, fontWeight: 700, opacity: 0.85 }}>✓ {doneCount}</div> : null}
               </button>
             );
           })}
         </div>
         <button type="button" onClick={() => setTicks(Object.fromEntries(names.map((n) => [n, ticks[n] === TICK_BAD ? TICK_BAD : TICK_OK])))}
-          style={{ ...BTN("#16a34a"), width: "100%", marginTop: 10 }}>✓ All OK</button>
+          style={{ ...BTN("#16a34a"), width: "100%", marginTop: 10 }}>{L.T("✓ All OK", "✓ الكل سليم")}</button>
       </Card>
 
       {names.map((n) => {
@@ -822,19 +844,19 @@ function GridFormScreen({ formKey }) {
                     flex: "1 1 0", padding: "12px 8px", borderRadius: 10, fontWeight: 900, cursor: "pointer",
                     border: `1px solid ${on ? (o.bad ? "#dc2626" : "#16a34a") : "#cbd5e1"}`,
                     background: on ? (o.bad ? "#dc2626" : "#16a34a") : "#fff", color: on ? "#fff" : "#334155",
-                  }}>{o.label}</button>
+                  }}>{L.tq(o.label)}</button>
                 );
               })}
             </div>
             {v === TICK_BAD && (
-              <TextBox label="Corrective action" bad={!norm(cas[n])} value={cas[n] || ""} onChange={(t) => setCas((c) => ({ ...c, [n]: t }))} />
+              <TextBox label={L.T("Corrective action", "الإجراء التصحيحي")} bad={!norm(cas[n])} value={cas[n] || ""} onChange={(t) => setCas((c) => ({ ...c, [n]: t }))} />
             )}
           </Card>
         );
       })}
 
       <button type="button" disabled={busy} onClick={save} style={{ ...BTN("#2563eb"), width: "100%" }}>
-        {busy ? "⏳" : `💾 Save ${slotLabel} (${filled}/${names.length})`}
+        {busy ? "⏳" : `💾 ${L.T("Save", "حفظ")} ${slotLabel} (${filled}/${names.length})`}
       </button>
     </Page>
   );
@@ -842,15 +864,19 @@ function GridFormScreen({ formKey }) {
 
 /* ═══════════════════════════════════════════════════════════════ inputs */
 
-function Fields({ fields, values, onChange }) {
+function Fields({ fields, values, onChange, L = { ar: false } }) {
+  const ar = !!L.ar;
   return (
     <div style={{ display: "grid", gap: 8 }}>
       {fields.map((f, n) => {
         if (f.kind === "now" || f.kind === "today" || !shown(f, values)) return null;
+        if (f.kind === "photos") {
+          return <RowPhotosInput key={`${f.key}-${n}`} ar={ar} value={values[f.key]} onChange={(urls) => onChange({ [f.key]: urls })} />;
+        }
         if (f.kind === "item") {
           return (
             <div key={`${f.key}-${n}`}>
-              <Label>{f.label || "Item"}</Label>
+              <Label>{f.label ? fieldLabel(f, ar) : ar ? "الصنف" : "Item"}</Label>
               <FoodItemInput value={values[f.nameKey] || ""} code={values[f.codeKey] || ""} style={INPUT}
                 onChange={(name, code) => onChange({ [f.nameKey]: name, [f.codeKey]: code })} />
             </div>
@@ -859,7 +885,7 @@ function Fields({ fields, values, onChange }) {
         if (f.kind === "product") {
           return (
             <div key={f.key}>
-              <Label>Product (code or name)</Label>
+              <Label>{ar ? "المنتج (الكود أو الاسم)" : "Product (code or name)"}</Label>
               <div style={{ display: "grid", gridTemplateColumns: "120px 1fr", gap: 6 }}>
                 <ProductCodeInput code={values[f.codeKey] || ""} name={values[f.nameKey] || ""} onChange={({ code, name }) => onChange({ [f.codeKey]: code, [f.nameKey]: name })} style={INPUT} />
                 <LockedName name={values[f.nameKey] || ""} style={{ padding: "10px 8px" }} />
@@ -870,7 +896,7 @@ function Fields({ fields, values, onChange }) {
         if (f.kind === "choice") {
           return (
             <div key={`${f.key}-${n}`}>
-              <Label>{f.label}</Label>
+              <Label>{fieldLabel(f, ar)}</Label>
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                 {f.options.map((o) => {
                   const val = optKey(o);
@@ -881,7 +907,7 @@ function Fields({ fields, values, onChange }) {
                       flex: "1 1 0", minWidth: 70, padding: "10px 8px", borderRadius: 10, fontWeight: 900, cursor: "pointer",
                       border: `1px solid ${on ? (bad ? "#dc2626" : "#16a34a") : "#cbd5e1"}`,
                       background: on ? (bad ? "#dc2626" : "#16a34a") : "#fff", color: on ? "#fff" : "#334155",
-                    }}>{optLabel(o)}</button>
+                    }}>{optText(o, ar)}</button>
                   );
                 })}
               </div>
@@ -891,7 +917,7 @@ function Fields({ fields, values, onChange }) {
         if (f.kind === "strip") {
           return (
             <div key={`${f.key}-${n}`}>
-              <Label>{f.label}</Label>
+              <Label>{fieldLabel(f, ar)}</Label>
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                 {(f.strips || OIL_STRIPS).map((s) => {
                   const on = String(values[f.key]) === s.value;
@@ -909,7 +935,7 @@ function Fields({ fields, values, onChange }) {
         if (f.kind === "date") {
           return (
             <div key={`${f.key}-${n}`}>
-              <Label>{f.label}</Label>
+              <Label>{fieldLabel(f, ar)}</Label>
               <input type="date" value={values[f.key] || ""} onChange={(e) => onChange({ [f.key]: e.target.value })} style={INPUT} />
             </div>
           );
@@ -919,14 +945,14 @@ function Fields({ fields, values, onChange }) {
           const bad = n != null && ((f.max != null && n > f.max) || (f.min != null && n < f.min));
           return (
             <div key={f.key}>
-              <Label>{f.label}</Label>
+              <Label>{fieldLabel(f, ar)}</Label>
               <input type="number" inputMode="decimal" step="0.1" placeholder={f.unit || "°C"} value={values[f.key] || ""}
                 onChange={(e) => onChange({ [f.key]: e.target.value })}
                 style={{ ...INPUT, fontSize: 22, fontWeight: 900, textAlign: "center", borderColor: bad ? "#ef4444" : "#c7d2fe", background: bad ? "#fef2f2" : "#fff" }} />
             </div>
           );
         }
-        return <TextBox key={f.key} label={f.label} value={values[f.key] || ""} onChange={(t) => onChange({ [f.key]: t })} />;
+        return <TextBox key={f.key} label={fieldLabel(f, ar)} value={values[f.key] || ""} onChange={(t) => onChange({ [f.key]: t })} />;
       })}
     </div>
   );
@@ -944,9 +970,9 @@ const Label = ({ children, bad }) => <div style={{ fontSize: 12, fontWeight: 800
 
 /* ═══════════════════════════════════════════════════════════════ chrome */
 
-function Page({ title, subtitle, sheet, children }) {
+function Page({ title, subtitle, sheet, children, L = { ar: false, dir: "ltr" } }) {
   return (
-    <div style={{ minHeight: "100vh", background: "#f0f7ff", padding: "16px 12px 40px" }}>
+    <div dir={L.dir} style={{ minHeight: "100vh", background: "#f0f7ff", padding: "16px 12px 40px" }}>
       <div style={{ maxWidth: 560, margin: "0 auto" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 10 }}>
           <div>
@@ -954,7 +980,7 @@ function Page({ title, subtitle, sheet, children }) {
             <div style={{ fontSize: 12, color: "#475569", fontWeight: 700 }}>{subtitle}</div>
           </div>
           <div style={{ display: "flex", gap: 6 }}>
-            <Link to={sheet} style={{ ...CHIP, textDecoration: "none" }}>Sheet</Link>
+            <Link to={sheet} style={{ ...CHIP, textDecoration: "none" }}>{L.ar ? "السجل" : "Sheet"}</Link>
           </div>
         </div>
         {children}
@@ -964,7 +990,7 @@ function Page({ title, subtitle, sheet, children }) {
 }
 function Card({ children, accent }) {
   return (
-    <div style={{ background: "#fff", border: "1px solid #dbe3f4", borderLeft: accent ? `4px solid ${accent}` : undefined, borderRadius: 14, padding: 14, marginBottom: 10, boxShadow: "0 2px 10px rgba(15,23,42,.05)" }}>
+    <div style={{ background: "#fff", border: "1px solid #dbe3f4", borderInlineStart: accent ? `4px solid ${accent}` : undefined, borderRadius: 14, padding: 14, marginBottom: 10, boxShadow: "0 2px 10px rgba(15,23,42,.05)" }}>
       {children}
     </div>
   );

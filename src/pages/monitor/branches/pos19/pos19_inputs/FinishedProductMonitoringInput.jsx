@@ -15,7 +15,7 @@ export const CUSTOMER_TYPES = [
 ];
 
 /** Row keys the phone screen writes (Pos19QuickForms "finished") — kept from the server on a desk save. */
-const PHONE_SLOTS = ["productCode", "productName", "productNameCode", "customerName", "productionDate", "expDate", "temp", "quantity", "overallCondition", "remarks", "enteredBy", "enteredByNo"];
+const PHONE_SLOTS = ["productCode", "productName", "productNameCode", "customerName", "productionDate", "expDate", "deliveryDate", "temp", "quantity", "overallCondition", "remarks", "enteredBy", "enteredByNo"];
 
 const TYPE     = "pos19_finished_product_monitoring";
 const BRANCH   = "POS 19";
@@ -41,6 +41,7 @@ function emptyRow() {
     customerName: "",
     productionDate: "",
     expDate: "",
+    deliveryDate: "",
     temp: "",
     quantity: "",
     overallCondition: "",
@@ -80,7 +81,7 @@ export default function FinishedProductMonitoringInput() {
   }, [reportDate]);
 
   const gridStyle = useMemo(() => ({
-    width: "100%", minWidth: 1500, borderCollapse: "collapse", tableLayout: "fixed", fontSize: 13,
+    width: "100%", minWidth: 1650, borderCollapse: "collapse", tableLayout: "fixed", fontSize: 13,
   }), []);
 
   const thCell = {
@@ -111,6 +112,7 @@ export default function FinishedProductMonitoringInput() {
     <col key="cust"    style={{ width: 170 }} />,
     <col key="pdate"   style={{ width: 150 }} />,
     <col key="edate"   style={{ width: 150 }} />,
+    <col key="ddate"   style={{ width: 150 }} />,
     <col key="temp"    style={{ width: 100 }} />,
     <col key="qty"     style={{ width: 110 }} />,
     <col key="cond"    style={{ width: 160 }} />,
@@ -211,6 +213,7 @@ export default function FinishedProductMonitoringInput() {
               <th style={thCell}>Customer</th>
               <th style={thCell}>Production Date</th>
               <th style={thCell}>Exp Date</th>
+              <th style={thCell}>Delivery Date</th>
               <th style={thCell}>Temp (°C)</th>
               <th style={thCell}>Quantity</th>
               <th style={thCell}>Overall Condition</th>
@@ -236,6 +239,7 @@ export default function FinishedProductMonitoringInput() {
                 </td>
                 <td style={tdCell}><input type="date" value={r.productionDate} onChange={(e) => updateRow(idx, "productionDate", e.target.value)} style={inputStyle} /></td>
                 <td style={tdCell}><input type="date" value={r.expDate} onChange={(e) => updateRow(idx, "expDate", e.target.value)} style={inputStyle} /></td>
+                <td style={tdCell}><input type="date" value={r.deliveryDate || ""} onChange={(e) => updateRow(idx, "deliveryDate", e.target.value)} style={inputStyle} /></td>
                 <td style={tdCell}><input type="number" step="0.1" inputMode="decimal" value={r.temp} onChange={(e) => updateRow(idx, "temp", e.target.value)} style={{ ...inputStyle, textAlign: "center", fontWeight: 900 }} placeholder="°C" /></td>
                 <td style={tdCell}><input type="text" value={r.quantity} onChange={(e) => updateRow(idx, "quantity", e.target.value)} style={inputStyle} /></td>
                 <td style={tdCell}>

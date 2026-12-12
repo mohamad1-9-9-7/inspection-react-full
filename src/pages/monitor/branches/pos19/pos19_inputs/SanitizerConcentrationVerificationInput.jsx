@@ -1,5 +1,6 @@
 // src/pages/monitor/branches/pos19/pos19_inputs/SanitizerConcentrationVerificationInput.jsx
 import React, { useMemo, useState } from "react";
+import { RowPhotoThumbs } from "../_shared/rowPhotos";
 import { queuedMessage, saveReport } from "../../../../../utils/reportOutbox";
 import ReportHeader from "../_shared/AlMawashiHeader";
 import useReportDateStatus from "../_shared/useReportDateStatus";
@@ -133,7 +134,7 @@ export default function SanitizerConcentrationVerificationInput({
           dateStatus,
           label: `${BRANCH} Sanitizer ${reportDate}`,
           // rows / readings saved from the phone screen meanwhile are kept
-          merge: { slots: ["location","actualConc","sanitizerType","targetConc","result","correctiveAction"], onMerged: (p) => setRows((p.entries || []).map((e) => ({ ...emptyRow(), ...e }))) },
+          merge: { slots: ["location","actualConc","sanitizerType","targetConc","result","correctiveAction","photos"], onMerged: (p) => setRows((p.entries || []).map((e) => ({ ...emptyRow(), ...e }))) },
           payload: {
             branch: BRANCH, formRef: FORM_REF, classification: "Official",
             section, reportDate,
@@ -236,6 +237,7 @@ export default function SanitizerConcentrationVerificationInput({
                 </td>
                 <td style={tdCell}>
                   <input type="text" value={r.correctiveAction} onChange={e=>updateRow(i,"correctiveAction",e.target.value)} style={{ ...inputStyle, background: r.result==="Fail" ? "#fff7ed" : "#fff" }} placeholder={r.result==="Fail" ? "Required" : "If any"} />
+                  <RowPhotoThumbs photos={r.photos} />
                 </td>
                 {!isPos19 && <td style={tdCell}><input type="text" value={r.checkedBy} onChange={e=>updateRow(i,"checkedBy",e.target.value)} style={inputStyle} /></td>}
                 <td style={tdCell}><button onClick={()=>removeRow(i)} disabled={rows.length === 1} style={{...btnStyle("#dc2626"),opacity:rows.length===1?0.5:1,cursor:rows.length===1?"not-allowed":"pointer"}}>Del</button></td>

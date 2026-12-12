@@ -1,5 +1,6 @@
 // src/pages/monitor/branches/pos19/pos19_views/SanitizerConcentrationVerificationView.jsx
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { RowPhotoThumbs } from "../_shared/rowPhotos";
 import html2canvas from "html2canvas";
 import jsPDF from "jspdf";
 import ReportHeader from "../_shared/ReportHeader";
@@ -191,7 +192,7 @@ export default function SanitizerConcentrationVerificationView({
                     <td style={tdCell}>{safe(r.targetConc)}</td>
                     <td style={{...tdCell,background:r.result==="Fail"?"#fde8e8":""}}>{safe(r.actualConc)}</td>
                     <td style={{...tdCell,background:r.result==="Pass"?"#e7f7ec":r.result==="Fail"?"#fde8e8":""}}>{safe(r.result)}</td>
-                    <td style={tdCell}>{safe(r.correctiveAction)}</td><td style={tdCell}>{safe(r.checkedBy)}</td>
+                    <td style={tdCell}>{safe(r.correctiveAction)}<RowPhotoThumbs photos={r.photos} /></td><td style={tdCell}>{safe(r.checkedBy)}</td>
                   </tr>))):(
                     editRows.map((r,i)=>(<tr key={i}>
                       <td style={tdCell}><input value={r.sanitizerType||""} onChange={e=>upd(i,"sanitizerType",e.target.value)} style={inputStyle}/></td>

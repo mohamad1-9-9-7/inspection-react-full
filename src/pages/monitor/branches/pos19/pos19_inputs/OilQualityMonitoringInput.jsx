@@ -5,6 +5,7 @@
 // One row per fryer / test. Each row also keeps `result` + `action` text so
 // the existing viewer and exports read it without changes.
 import React, { useState } from "react";
+import { RowPhotoThumbs } from "../_shared/rowPhotos";
 import ReportHeader from "../_shared/AlMawashiHeader";
 import useReportDateStatus from "../_shared/useReportDateStatus";
 import {
@@ -130,7 +131,7 @@ export default function OilQualityMonitoringInput() {
         dateStatus,
         label: `Al Warqa Kitchen Oil Quality ${reportDate}`,
         // rows / readings saved from the phone screen meanwhile are kept
-        merge: { slots: ["fryer","ffa","time","status","action","result","remarks"], onMerged: (p) => setRows((p.entries || []).map((e) => ({ ...emptyRow(), ...e }))) },
+        merge: { slots: ["fryer","ffa","time","status","action","result","remarks","photos"], onMerged: (p) => setRows((p.entries || []).map((e) => ({ ...emptyRow(), ...e }))) },
         payload: {
           branch: BRANCH,
           formRef: FORM_REF,
@@ -235,7 +236,7 @@ export default function OilQualityMonitoringInput() {
                       {r.action && !ACTIONS.includes(r.action) ? <option value={r.action}>{r.action}</option> : null}
                     </select>
                   </td>
-                  <td style={tdCell}><input value={r.remarks} onChange={(e) => update(i, { remarks: e.target.value })} style={inputStyle} /></td>
+                  <td style={tdCell}><input value={r.remarks} onChange={(e) => update(i, { remarks: e.target.value })} style={inputStyle} /><RowPhotoThumbs photos={r.photos} /></td>
                   <td style={tdCell}>
                     {rows.length > 1 && (
                       <button type="button" onClick={() => setRows((prev) => prev.filter((_, k) => k !== i))} title="Remove row"

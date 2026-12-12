@@ -1,5 +1,6 @@
 // src/pages/monitor/branches/pos19/view pos 19/DryStoreTempHumidityView.jsx
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { RowPhotoThumbs } from "../_shared/rowPhotos";
 import html2canvas from "html2canvas";
 import jsPDF from "jspdf";
 import ReportHeader from "../_shared/ReportHeader";
@@ -387,7 +388,7 @@ export default function DryStoreTempHumidityView() {
                             <td style={{ ...tdCell, color: r.stacked === "No" ? "#b91c1c" : r.stacked === "Yes" ? "#15803d" : "#475569", fontWeight: 700 }}>{safe(r.stacked)}</td>
                             <td style={{ ...tdCell, color: r.properLabel === "No" ? "#b91c1c" : r.properLabel === "Yes" ? "#15803d" : "#475569", fontWeight: 700 }}>{safe(r.properLabel)}</td>
                             <td style={{ ...tdCell, color: r.clean === "No" ? "#b91c1c" : r.clean === "Yes" ? "#15803d" : "#475569", fontWeight: 700 }}>{safe(r.clean)}</td>
-                            <td style={tdCell}>{safe(r.correctiveAction)}</td>
+                            <td style={tdCell}>{safe(r.correctiveAction)}<RowPhotoThumbs photos={r.photos} /></td>
                             <td style={tdCell}>{r.monitoredBy ? <SignatureName name={safe(r.monitoredBy)} underline={false} /> : ""}</td>
                           </tr>
                         );

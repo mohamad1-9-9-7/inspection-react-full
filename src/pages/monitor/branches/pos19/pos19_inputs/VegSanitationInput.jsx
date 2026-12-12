@@ -1,5 +1,6 @@
 // src/pages/monitor/branches/pos19/pos19_inputs/VegSanitationInput.jsx
 import React, { useMemo, useState } from "react";
+import { RowPhotoThumbs } from "../_shared/rowPhotos";
 import { queuedMessage, saveReport } from "../../../../../utils/reportOutbox";
 import ReportHeader from "../_shared/AlMawashiHeader";
 import useReportDateStatus from "../_shared/useReportDateStatus";
@@ -87,7 +88,7 @@ function PaaStripPicker({ value, onChange }) {
 }
 
 /** Row keys the phone screen writes (Pos19QuickForms "veg") — kept from the server on a desk save. */
-export const PHONE_SLOTS = ["sanitizer", "productDetails", "productDetailsCode", "quantitySanitized", "contactTime", "peratekConc", "chlorineConc", "postRinse", "time", "remarks"];
+export const PHONE_SLOTS = ["sanitizer", "productDetails", "productDetailsCode", "quantitySanitized", "contactTime", "peratekConc", "chlorineConc", "postRinse", "time", "remarks", "photos"];
 
 const DEFAULT_TYPE     = "pos19_veg_sanitation_ccp";
 const DEFAULT_BRANCH   = "POS 19";
@@ -432,7 +433,7 @@ export default function VegSanitationInput({
                     <input type="number" step="1" value={r.peratekConc} onChange={(e) => updateRow(idx, "peratekConc", e.target.value)} style={inputStyle} placeholder="ppm" />
                   )}
                 </td>
-                <td style={tdCell}><input type="text" value={r.remarks} onChange={(e) => updateRow(idx, "remarks", e.target.value)} style={inputStyle} /></td>
+                <td style={tdCell}><input type="text" value={r.remarks} onChange={(e) => updateRow(idx, "remarks", e.target.value)} style={inputStyle} /><RowPhotoThumbs photos={r.photos} /></td>
                 {rowVerified && <td style={tdCell}><input type="text" value={r.verifiedBy} onChange={(e) => updateRow(idx, "verifiedBy", e.target.value)} style={inputStyle} /></td>}
                 {allowRowDelete && <td style={tdCell}><button type="button" onClick={() => removeRow(idx)} disabled={rows.length === 1} style={{ ...btn("#dc2626"), padding: "6px 9px", opacity: rows.length === 1 ? 0.5 : 1, cursor: rows.length === 1 ? "not-allowed" : "pointer" }}>Delete</button></td>}
               </tr>

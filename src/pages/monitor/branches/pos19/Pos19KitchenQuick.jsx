@@ -23,6 +23,7 @@ import { COOK_CATEGORIES } from "./pos19_inputs/CookingTemperatureMonitoringInpu
 import { HH_MAX, filledCount, nextSlot } from "./_shared/hotHoldingSlots";
 import { QuickFormScreen, QUICK_FORMS } from "./Pos19QuickForms";
 import { KITCHEN_UNITS } from "./_shared/kitchenUnits";
+import { useQuickLang } from "./_shared/quickI18n";
 
 export const POS19_QUICK_PATH = "/monitor/pos19-quick";
 
@@ -80,19 +81,20 @@ const cookCompat = (r) => {
 
 export default function Pos19KitchenQuick() {
   const { kind, unit } = useParams();
+  const L = useQuickLang();
   const cfg = KINDS[kind];
   if (kind === "form") {
     const spec = QUICK_FORMS[unit];
     if (!spec) return <Navigate to="/monitor/pos19" replace />;
     if (!canReport("POS 19", spec.tab, "input")) {
-      return <Shell><Note tone="bad">You don't have access to the {spec.title} sheet.</Note></Shell>;
+      return <Shell L={L}><Note tone="bad">{L.T(`You don't have access to the ${spec.title} sheet.`, `ما عندك صلاحية على سجل ${L.tq(spec.title)}.`)}</Note></Shell>;
     }
     return <QuickFormScreen formKey={unit} />;
   }
   // no QR hub page any more: every sheet carries its own stickers (PhoneQrPanel)
   if (!kind || !cfg) return <Navigate to="/monitor/pos19" replace />;
   if (!canReport("POS 19", cfg.reportId, "input")) {
-    return <Shell><Note tone="bad">You don't have access to the {cfg.title} sheet.</Note></Shell>;
+    return <Shell L={L}><Note tone="bad">{L.T(`You don't have access to the ${cfg.title} sheet.`, `ما عندك صلاحية على سجل ${L.tq(cfg.title)}.`)}</Note></Shell>;
   }
   if (!unit) return <Navigate to={`/monitor/pos19?tab=${cfg.reportId}`} replace />;
   return kind === "cooking" ? <CookingUnit unit={unit} cfg={cfg} /> : <HotHoldingUnit unit={unit} cfg={cfg} />;
@@ -127,6 +129,7 @@ function HotHoldingUnit({ unit, cfg }) {
   const [notes, setNotes] = useState({}); // rowId → corrective action
   const [pick, setPick] = useState({ code: "", name: "" });
   const chain = useChainSuggestions([{ stage: "cooking" }, { stage: "reheating" }], date);
+  const L = useQuickLang();
 
   const rows = day.entries;
   const mine = rows.filter((r) => norm(r.unit) === unit);
@@ -139,7 +142,7 @@ function HotHoldingUnit({ unit, cfg }) {
     setBusy(label); setMsg("");
     try {
       const r = await applyToDay({ type: cfg.type, reportDate: date, blank: cfg.blank, mutate, label: `Al Warqa Kitchen Hot Holding ${date} (QR ${unit})` });
-      setMsg(r.queued ? r.message : "✅ Saved to today's Hot Holding sheet");
+      setMsg(r.queued ? r.message : L.T("✅ Saved to today's Hot Holding sheet", "✅ انحفظ في سجل الحفظ الساخن لليوم"));
       await day.reload();
       return true;
     } catch (e) {
@@ -162,16 +165,16 @@ function HotHoldingUnit({ unit, cfg }) {
   const addReading = (row) => {
     const id = row._rowId;
     const t = norm(temps[id]);
-    if (!t || !Number.isFinite(parseFloat(t))) { setMsg("⚠️ Type the temperature first"); return; }
+    if (!t || !Number.isFinite(parseFloat(t))) { setMsg(L.T("⚠️ Type the temperature first", "⚠️ اكتب الحرارة أولاً")); return; }
     const low = parseFloat(t) < HOT_MIN;
-    if (low && !norm(notes[id])) { setMsg(`⚠️ Below ${HOT_MIN}°C — write the corrective action (reheat to ≥ 75°C or discard)`); return; }
+    if (low && !norm(notes[id])) { setMsg(L.T(`⚠️ Below ${HOT_MIN}°C — write the corrective action (reheat to ≥ 75°C or discard)`, `⚠️ أقل من ${HOT_MIN}°C — اكتب الإجراء التصحيحي (إعادة تسخين ≥ 75°C أو إتلاف)`)); return; }
     save(id, (p) => {
       const list = [...(p.entries || [])];
       const i = list.findIndex((r) => r._rowId === id);
       if (i < 0) return p;
       const r = { ...list[i] };
       const slot = nextSlot(r);
-      if (!slot) throw new Error(`All ${HH_MAX} readings of this product are already filled`);
+      if (!slot) throw new Error(L.T(`All ${HH_MAX} readings of this product are already filled`, `كل القراءات الـ ${HH_MAX} لهذا المنتج معبّاة`));
       r[`${slot}_time`] = nowTime12();
       r[`${slot}_temp`] = t;
       Object.assign(r, signer.stamp("checkedBy")); // the latest reader signs the row
@@ -190,12 +193,12 @@ function HotHoldingUnit({ unit, cfg }) {
   }));
 
   return (
-    <Shell title={`${cfg.icon} ${unit}`} subtitle={`Hot Holding · ${BRANCH_LABEL} · ${date}`} sheet="/monitor/pos19?tab=hotHoldingTemp">
+    <Shell L={L} title={`${cfg.icon} ${unit}`} subtitle={`${L.tq("Hot Holding")} · ${L.T(BRANCH_LABEL, "مطبخ الورقاء")} · ${date}`} sheet="/monitor/pos19?tab=hotHoldingTemp">
       <SignerBar signer={signer} />
-      <Note>Critical limit: hot-held food ≥ <b>{HOT_MIN}°C</b>. Check every 2 hours — add a reading each time you check.</Note>
+      <Note>{L.ar ? <>الحد الحرج: الطعام المحفوظ ساخناً ≥ <b>{HOT_MIN}°C</b>. افحص كل ساعتين — أضف قراءة بكل فحص.</> : <>Critical limit: hot-held food ≥ <b>{HOT_MIN}°C</b>. Check every 2 hours — add a reading each time you check.</>}</Note>
       {msg && <Note tone={/❌|⚠️/.test(msg) ? "bad" : "ok"}>{msg}</Note>}
-      {day.error && <Note tone="bad">Could not load today's sheet: {day.error}</Note>}
-      {day.loading && <Note>Loading…</Note>}
+      {day.error && <Note tone="bad">{L.T("Could not load today's sheet:", "تعذر تحميل سجل اليوم:")} {day.error}</Note>}
+      {day.loading && <Note>{L.T("Loading…", "جارٍ التحميل…")}</Note>}
 
       {mine.map((r) => {
         const filled = Array.from({ length: filledCount(r) }, (_, k) => `t${k + 1}`);
@@ -208,7 +211,7 @@ function HotHoldingUnit({ unit, cfg }) {
               {r.foodItemCode ? <span style={{ color: "#4f46e5" }}>{r.foodItemCode} · </span> : null}{r.foodItem}
             </div>
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap", margin: "8px 0" }}>
-              {filled.length === 0 && <span style={{ fontSize: 12, color: "#94a3b8", fontWeight: 700 }}>No reading yet</span>}
+              {filled.length === 0 && <span style={{ fontSize: 12, color: "#94a3b8", fontWeight: 700 }}>{L.T("No reading yet", "لا توجد قراءة بعد")}</span>}
               {filled.map((k) => {
                 const v = norm(r[`${k}_temp`]);
                 const bad = v && parseFloat(v) < HOT_MIN;
@@ -223,7 +226,7 @@ function HotHoldingUnit({ unit, cfg }) {
               })}
             </div>
             {full ? (
-              <Note>All {HH_MAX} readings are filled for today.</Note>
+              <Note>{L.T(`All ${HH_MAX} readings are filled for today.`, `كل القراءات الـ ${HH_MAX} معبّاة لليوم.`)}</Note>
             ) : (
               <>
                 <div style={{ display: "flex", gap: 8 }}>
@@ -234,12 +237,12 @@ function HotHoldingUnit({ unit, cfg }) {
                     style={{ ...BIG_INPUT, borderColor: low ? "#ef4444" : "#c7d2fe", background: low ? "#fef2f2" : "#fff" }}
                   />
                   <button type="button" disabled={!!busy} onClick={() => addReading(r)} style={BTN("#16a34a")}>
-                    {busy === r._rowId ? "⏳" : `💾 Reading ${filled.length + 1}`}
+                    {busy === r._rowId ? "⏳" : `💾 ${L.T("Reading", "قراءة")} ${filled.length + 1}`}
                   </button>
                 </div>
                 {low && (
                   <input
-                    placeholder="Corrective action (reheat to ≥ 75°C / discard)"
+                    placeholder={L.T("Corrective action (reheat to ≥ 75°C / discard)", "الإجراء التصحيحي (إعادة تسخين ≥ 75°C / إتلاف)")}
                     value={notes[r._rowId] || ""}
                     onChange={(e) => setNotes((s) => ({ ...s, [r._rowId]: e.target.value }))}
                     style={{ ...TEXT_INPUT, marginTop: 8, borderColor: "#ef4444" }}
@@ -252,17 +255,17 @@ function HotHoldingUnit({ unit, cfg }) {
       })}
 
       <Card>
-        <div style={{ fontWeight: 900, marginBottom: 8 }}>＋ Put a product in this unit</div>
+        <div style={{ fontWeight: 900, marginBottom: 8 }}>{L.T("＋ Put a product in this unit", "＋ ضع منتجاً في هذه الوحدة")}</div>
         <div style={{ display: "grid", gridTemplateColumns: "120px 1fr", gap: 6 }}>
           <ProductCodeInput code={pick.code} name={pick.name} onChange={({ code, name }) => setPick({ code, name })} style={TEXT_INPUT} />
           <LockedName name={pick.name} style={{ padding: "10px 8px" }} />
         </div>
         <button type="button" disabled={!pick.name || !!busy} onClick={() => addProduct(pick.code, pick.name)} style={{ ...BTN("#2563eb"), width: "100%", marginTop: 8 }}>
-          {busy === "add" ? "⏳" : "Add to this unit"}
+          {busy === "add" ? "⏳" : L.T("Add to this unit", "إضافة لهذه الوحدة")}
         </button>
         {chain.items.length > 0 && (
           <>
-            <div style={{ fontSize: 12, fontWeight: 800, color: "#64748b", margin: "12px 0 6px" }}>💡 Cooked / reheated today</div>
+            <div style={{ fontSize: 12, fontWeight: 800, color: "#64748b", margin: "12px 0 6px" }}>{L.T("💡 Cooked / reheated today", "💡 مطبوخ / مُعاد تسخينه اليوم")}</div>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
               {chain.items.map((s, i) => {
                 const done = onSheet.has(norm(s.code).toUpperCase() || norm(s.name).toLowerCase());
@@ -281,11 +284,11 @@ function HotHoldingUnit({ unit, cfg }) {
 
       {others.length > 0 && (
         <Card>
-          <div style={{ fontWeight: 900, marginBottom: 6 }}>On today's sheet (other units / no unit)</div>
+          <div style={{ fontWeight: 900, marginBottom: 6 }}>{L.T("On today's sheet (other units / no unit)", "على سجل اليوم (وحدات أخرى / بدون وحدة)")}</div>
           {others.map((r, i) => (
             <div key={r._rowId || i} style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center", padding: "6px 0", borderTop: "1px solid #f1f5f9" }}>
               <span style={{ fontSize: 13 }}>{r.foodItem} {r.unit ? <span style={{ color: "#94a3b8" }}>· {r.unit}</span> : null}</span>
-              <button type="button" disabled={!!busy} onClick={() => claim(r)} style={{ ...CHIP, whiteSpace: "nowrap" }}>Move here</button>
+              <button type="button" disabled={!!busy} onClick={() => claim(r)} style={{ ...CHIP, whiteSpace: "nowrap" }}>{L.T("Move here", "انقل هنا")}</button>
             </div>
           ))}
         </Card>
@@ -304,6 +307,7 @@ function CookingUnit({ unit, cfg }) {
   const signer = usePhoneSigner();
   const [form, setForm] = useState({ code: "", name: "", category: "meat", batch: "", temp: "", action: "" });
   const [rechecks, setRechecks] = useState({});
+  const L = useQuickLang();
 
   const mine = day.entries.filter((r) => norm(r.unit) === unit);
   const min = limitOf(form.category);
@@ -316,7 +320,7 @@ function CookingUnit({ unit, cfg }) {
     setBusy(label); setMsg("");
     try {
       const r = await applyToDay({ type: cfg.type, reportDate: date, blank: cfg.blank, mutate, label: `Al Warqa Kitchen Cooking Record ${date} (QR ${unit})` });
-      setMsg(r.queued ? r.message : "✅ Saved to today's Cooking Record");
+      setMsg(r.queued ? r.message : L.T("✅ Saved to today's Cooking Record", "✅ انحفظ في سجل الطبخ لليوم"));
       await day.reload();
       return true;
     } catch (e) {
@@ -326,9 +330,9 @@ function CookingUnit({ unit, cfg }) {
   };
 
   const submit = () => {
-    if (!norm(form.name)) { setMsg("⚠️ Pick the product (code or name)"); return; }
-    if (!Number.isFinite(typed)) { setMsg("⚠️ Type the core temperature"); return; }
-    if (low && !norm(form.action)) { setMsg(`⚠️ Below ${min}°C — keep cooking and re-check, or write the corrective action`); return; }
+    if (!norm(form.name)) { setMsg(L.T("⚠️ Pick the product (code or name)", "⚠️ اختر المنتج (الكود أو الاسم)")); return; }
+    if (!Number.isFinite(typed)) { setMsg(L.T("⚠️ Type the core temperature", "⚠️ اكتب الحرارة الداخلية")); return; }
+    if (low && !norm(form.action)) { setMsg(L.T(`⚠️ Below ${min}°C — keep cooking and re-check, or write the corrective action`, `⚠️ أقل من ${min}°C — كمّل الطبخ وأعد الفحص، أو اكتب الإجراء التصحيحي`)); return; }
     const row = cookCompat({
       _rowId: newRowId(), _src: "qr", unit, ...signer.stamp("monitoredBy"),
       productCode: form.code, productName: form.name, category: form.category, method: methodOf(unit), batch: norm(form.batch),
@@ -340,7 +344,7 @@ function CookingUnit({ unit, cfg }) {
 
   const recheck = (r) => {
     const v = norm(rechecks[r._rowId]);
-    if (!Number.isFinite(parseFloat(v))) { setMsg("⚠️ Type the re-check temperature"); return; }
+    if (!Number.isFinite(parseFloat(v))) { setMsg(L.T("⚠️ Type the re-check temperature", "⚠️ اكتب حرارة إعادة الفحص")); return; }
     save(r._rowId, (p) => ({
       ...p,
       entries: (p.entries || []).map((e) => (e._rowId === r._rowId ? cookCompat({ ...e, recheckTemp: v }) : e)),
@@ -348,42 +352,42 @@ function CookingUnit({ unit, cfg }) {
   };
 
   return (
-    <Shell title={`${cfg.icon} ${unit}`} subtitle={`Cooking Record · ${BRANCH_LABEL} · ${date}`} sheet="/monitor/pos19?tab=cookingTemperature">
+    <Shell L={L} title={`${cfg.icon} ${unit}`} subtitle={`${L.tq("Cooking Record")} · ${L.T(BRANCH_LABEL, "مطبخ الورقاء")} · ${date}`} sheet="/monitor/pos19?tab=cookingTemperature">
       <SignerBar signer={signer} />
       {msg && <Note tone={/❌|⚠️/.test(msg) ? "bad" : "ok"}>{msg}</Note>}
-      {day.error && <Note tone="bad">Could not load today's sheet: {day.error}</Note>}
+      {day.error && <Note tone="bad">{L.T("Could not load today's sheet:", "تعذر تحميل سجل اليوم:")} {day.error}</Note>}
 
       <Card>
-        <div style={{ fontWeight: 900, marginBottom: 8 }}>Core temperature of a batch</div>
+        <div style={{ fontWeight: 900, marginBottom: 8 }}>{L.T("Core temperature of a batch", "الحرارة الداخلية لدفعة")}</div>
         <div style={{ display: "grid", gridTemplateColumns: "120px 1fr", gap: 6 }}>
           <ProductCodeInput code={form.code} name={form.name} onChange={({ code, name }) => setForm((f) => ({ ...f, code, name }))} style={TEXT_INPUT} />
           <LockedName name={form.name} style={{ padding: "10px 8px" }} />
         </div>
         <select value={form.category} onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))} style={{ ...TEXT_INPUT, marginTop: 8 }}>
-          {COOK_CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.label} — ≥ {c.min}°C</option>)}
+          {COOK_CATEGORIES.map((c) => <option key={c.value} value={c.value}>{L.tq(c.label)} — ≥ {c.min}°C</option>)}
         </select>
-        <input placeholder="Batch (optional)" value={form.batch} onChange={(e) => setForm((f) => ({ ...f, batch: e.target.value }))} style={{ ...TEXT_INPUT, marginTop: 8 }} />
+        <input placeholder={L.tq("Batch (optional)")} value={form.batch} onChange={(e) => setForm((f) => ({ ...f, batch: e.target.value }))} style={{ ...TEXT_INPUT, marginTop: 8 }} />
         <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
           <input
             type="number" inputMode="decimal" step="0.1" placeholder={`°C (≥ ${min})`}
             value={form.temp} onChange={(e) => setForm((f) => ({ ...f, temp: e.target.value }))}
             style={{ ...BIG_INPUT, borderColor: low ? "#ef4444" : "#c7d2fe", background: low ? "#fef2f2" : "#fff" }}
           />
-          <button type="button" disabled={!!busy} onClick={submit} style={BTN("#ea580c")}>{busy === "add" ? "⏳" : "💾 Save"}</button>
+          <button type="button" disabled={!!busy} onClick={submit} style={BTN("#ea580c")}>{busy === "add" ? "⏳" : L.T("💾 Save", "💾 حفظ")}</button>
         </div>
         {low && (
           <input
-            placeholder="Corrective action (continue cooking & re-check …)"
+            placeholder={L.T("Corrective action (continue cooking & re-check …)", "الإجراء التصحيحي (كمّل الطبخ وأعد الفحص …)")}
             value={form.action} onChange={(e) => setForm((f) => ({ ...f, action: e.target.value }))}
             style={{ ...TEXT_INPUT, marginTop: 8, borderColor: "#ef4444" }}
           />
         )}
-        <div style={{ fontSize: 12, color: "#64748b", marginTop: 6 }}>Method: <b>{methodOf(unit)}</b> · time is stamped when you save.</div>
+        <div style={{ fontSize: 12, color: "#64748b", marginTop: 6 }}>{L.T("Method:", "الطريقة:")} <b>{L.tq(methodOf(unit))}</b> · {L.T("time is stamped when you save.", "الوقت بينسجل عند الحفظ.")}</div>
       </Card>
 
       {mine.length > 0 && (
         <Card>
-          <div style={{ fontWeight: 900, marginBottom: 6 }}>Cooked on {unit} today</div>
+          <div style={{ fontWeight: 900, marginBottom: 6 }}>{L.T(`Cooked on ${unit} today`, `مطبوخ على ${unit} اليوم`)}</div>
           {mine.slice().reverse().map((r) => {
             const res = cookResult(r);
             const fail = res === "FAIL";
@@ -393,12 +397,12 @@ function CookingUnit({ unit, cfg }) {
                   <span style={{ fontWeight: 800, fontSize: 13 }}>{r.productName}</span>
                   <span style={{ fontWeight: 900, fontSize: 12, color: fail ? "#b91c1c" : "#15803d" }}>{r.coreTemp}°C · {res}</span>
                 </div>
-                <div style={{ fontSize: 11, color: "#64748b" }}>{[r.endTime, r.batch && `Batch ${r.batch}`, r.recheckTemp && `re-check ${r.recheckTemp}°C`].filter(Boolean).join(" · ")}</div>
+                <div style={{ fontSize: 11, color: "#64748b" }}>{[r.endTime, r.batch && `${L.T("Batch", "دفعة")} ${r.batch}`, r.recheckTemp && `${L.T("re-check", "إعادة فحص")} ${r.recheckTemp}°C`].filter(Boolean).join(" · ")}</div>
                 {fail && (
                   <div style={{ display: "flex", gap: 6, marginTop: 6 }}>
-                    <input type="number" inputMode="decimal" step="0.1" placeholder="Re-check °C" value={rechecks[r._rowId] || ""}
+                    <input type="number" inputMode="decimal" step="0.1" placeholder={L.T("Re-check °C", "إعادة الفحص °C")} value={rechecks[r._rowId] || ""}
                       onChange={(e) => setRechecks((s) => ({ ...s, [r._rowId]: e.target.value }))} style={{ ...TEXT_INPUT, flex: 1 }} />
-                    <button type="button" disabled={!!busy} onClick={() => recheck(r)} style={BTN("#16a34a")}>{busy === r._rowId ? "⏳" : "Save"}</button>
+                    <button type="button" disabled={!!busy} onClick={() => recheck(r)} style={BTN("#16a34a")}>{busy === r._rowId ? "⏳" : L.T("Save", "حفظ")}</button>
                   </div>
                 )}
               </div>
@@ -412,17 +416,17 @@ function CookingUnit({ unit, cfg }) {
 
 /* ─────────────────────────────── bits */
 
-function Shell({ title = "📱 Kitchen QR entry", subtitle, sheet, children }) {
+function Shell({ title, subtitle, sheet, children, L = { ar: false, dir: "ltr" } }) {
   return (
-    <div style={{ minHeight: "100vh", background: "#f0f7ff", padding: "16px 12px 40px" }}>
+    <div dir={L.dir} style={{ minHeight: "100vh", background: "#f0f7ff", padding: "16px 12px 40px" }}>
       <div style={{ maxWidth: 560, margin: "0 auto" }}>
         <div className="k-noprint" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 10 }}>
           <div>
-            <div style={{ fontWeight: 900, fontSize: 20, color: "#0b1f4d" }}>{title}</div>
+            <div style={{ fontWeight: 900, fontSize: 20, color: "#0b1f4d" }}>{title || (L.ar ? "📱 إدخال المطبخ بالباركود" : "📱 Kitchen QR entry")}</div>
             {subtitle && <div style={{ fontSize: 12, color: "#475569", fontWeight: 700 }}>{subtitle}</div>}
           </div>
           <div style={{ display: "flex", gap: 6 }}>
-            {sheet && <Link to={sheet} style={{ ...CHIP, textDecoration: "none" }}>Sheet</Link>}
+            {sheet && <Link to={sheet} style={{ ...CHIP, textDecoration: "none" }}>{L.ar ? "السجل" : "Sheet"}</Link>}
           </div>
         </div>
         {children}
