@@ -163,6 +163,10 @@ export default function OilQualityMonitoringView() {
       const mod = await import("exceljs");
       const ExcelJS = mod.default || mod;
       const p = record?.payload || {};
+  // read mode: Remarks / Checked by are left out when empty for the whole day
+  const showRemarks = editing || rows.some((r) => norm(r.remarks));
+  const showChecked = editing || rows.some((r) => norm(r.checkedBy));
+  const colCount = 6 + (showRemarks ? 1 : 0) + (showChecked ? 1 : 0);
       const list = (p.entries || []).map(fromSaved).filter(isFilledRow);
       const wb = new ExcelJS.Workbook();
       const ws = wb.addWorksheet("OilQuality");
@@ -226,6 +230,10 @@ export default function OilQualityMonitoringView() {
   }, [rows]);
   const dateItems = useMemo(() => allDates.map((d) => ({ key: d, dateISO: d, label: formatDMY(d) })), [allDates]);
   const p = record?.payload || {};
+  // read mode: Remarks / Checked by are left out when empty for the whole day
+  const showRemarks = editing || rows.some((r) => norm(r.remarks));
+  const showChecked = editing || rows.some((r) => norm(r.checkedBy));
+  const colCount = 6 + (showRemarks ? 1 : 0) + (showChecked ? 1 : 0);
 
   return (
     <div style={UI.panel}>
@@ -266,7 +274,7 @@ export default function OilQualityMonitoringView() {
       </div>
 
       <ResponsiveReportLayout
-        sidebarWidth={280}
+        sidebarWidth={240}
         sidebar={(
           <DateTreeSidebar
             items={dateItems}
@@ -275,7 +283,7 @@ export default function OilQualityMonitoringView() {
             title="📅 Report dates"
             loading={loading && !allDates.length}
             emptyText="No saved reports yet."
-            maxHeight={460}
+            maxHeight={520}
           />
         )}
       >
@@ -318,23 +326,23 @@ export default function OilQualityMonitoringView() {
               </div>
 
               <ResponsiveTableWrap style={{ border: "1px solid #cbd5e1" }}>
-                <table style={{ ...UI.table, minWidth: editing ? 1180 : 980 }}>
+                <table style={{ ...UI.table, minWidth: editing ? 1180 : 0 }}>
                   <thead>
                     <tr>
                       <th style={{ ...UI.thGroup, width: 44 }}>#</th>
                       <th style={UI.thGroup}>Time</th>
-                      <th style={{ ...UI.thGroup, minWidth: 140 }}>Fryer</th>
-                      <th style={{ ...UI.thGroup, minWidth: editing ? 360 : 120 }}>Strip (%FFA)</th>
+                      <th style={{ ...UI.thGroup, minWidth: 110 }}>Fryer</th>
+                      <th style={{ ...UI.thGroup, minWidth: editing ? 360 : 110 }}>Strip (%FFA)</th>
                       <th style={UI.thGroup}>Status</th>
-                      <th style={{ ...UI.thGroup, minWidth: 190 }}>Action</th>
-                      <th style={{ ...UI.thGroup, minWidth: 200 }}>Remarks</th>
-                      <th style={{ ...UI.thGroup, minWidth: 150 }}>Checked by</th>
+                      <th style={{ ...UI.thGroup, minWidth: 150 }}>Action</th>
+                      {showRemarks && <th style={{ ...UI.thGroup, minWidth: 150 }}>Remarks</th>}
+                      {showChecked && <th style={{ ...UI.thGroup, minWidth: 120 }}>Checked by</th>}
                       {editing && <th style={UI.thGroup} />}
                     </tr>
                   </thead>
                   <tbody>
                     {!editing && !rows.length && (
-                      <tr><td colSpan={8} style={{ ...UI.td, padding: 28, color: "#64748b", fontWeight: 800 }}>No tests recorded for this date.</td></tr>
+                      <tr><td colSpan={colCount} style={{ ...UI.td, padding: 28, color: "#64748b", fontWeight: 800 }}>No tests recorded for this date.</td></tr>
                     )}
                     {!editing && rows.map((r, i) => {
                       const bad = r.status === "bad";
@@ -348,8 +356,8 @@ export default function OilQualityMonitoringView() {
                           <td style={td}>{strip ? <Swatch strip={strip} /> : r.ffa ? `${r.ffa} %FFA` : UI.dash}</td>
                           <td style={td}>{r.status ? <Pill tone={BAND_TONE[r.status]}>{OIL_BANDS[r.status]?.label}</Pill> : UI.dash}</td>
                           <td style={{ ...td, ...UI.tdText, fontWeight: bad ? 800 : 600, color: bad ? "#991b1b" : "#0f172a" }}>{safe(r.action) || UI.dash}</td>
-                          <td style={{ ...td, ...UI.tdText }}>{safe(r.remarks) || UI.dash}</td>
-                          <td style={{ ...td, ...UI.tdText, fontWeight: 700 }}>{norm(r.checkedBy) ? <SignatureName name={r.checkedBy} underline={false} /> : UI.dash}</td>
+                          {showRemarks && <td style={{ ...td, ...UI.tdText }}>{safe(r.remarks) || UI.dash}</td>}
+                          {showChecked && <td style={{ ...td, ...UI.tdText, fontWeight: 700 }}>{norm(r.checkedBy) ? <SignatureName name={r.checkedBy} underline={false} /> : UI.dash}</td>}
                         </tr>
                       );
                     })}

@@ -55,17 +55,17 @@ export const UI = {
 
   table: { width: "100%", borderCollapse: "separate", borderSpacing: 0, fontSize: 14.5, background: "#fff" },
   thGroup: {
-    padding: "11px 8px", textAlign: "center", fontWeight: 900, fontSize: 14.5,
+    padding: "11px 6px", textAlign: "center", fontWeight: 900, fontSize: 14.5,
     color: "#fff", background: "#0284c7",
     border: "1px solid rgba(255,255,255,0.28)", whiteSpace: "nowrap",
   },
   thCell: {
-    padding: "9px 8px", textAlign: "center", fontWeight: 800, fontSize: 13.5,
+    padding: "9px 6px", textAlign: "center", fontWeight: 800, fontSize: 13.5,
     color: "#fff", background: "#0ea5e9", lineHeight: 1.35,
     border: "1px solid rgba(255,255,255,0.28)", whiteSpace: "nowrap",
   },
   td: {
-    padding: "11px 10px", textAlign: "center", verticalAlign: "middle",
+    padding: "10px 6px", textAlign: "center", verticalAlign: "middle",
     borderBottom: "1px solid #e2e8f0", borderInlineEnd: "1px solid #eef2f7",
     fontSize: 14.5, color: "#0f172a",
   },

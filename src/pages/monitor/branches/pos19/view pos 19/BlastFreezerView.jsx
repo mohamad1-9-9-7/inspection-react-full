@@ -214,6 +214,12 @@ export default function BlastFreezerView() {
   }, [rows]);
   const dateItems = useMemo(() => allDates.map((d) => ({ key: d, dateISO: d, label: formatDMY(d) })), [allDates]);
 
+  // read mode: a column empty for the whole day is left out (edit + XLSX keep all)
+  const show = useMemo(() => {
+    const has = (fn) => editing || rows.some((r) => norm(fn(r)));
+    return { code: has(itemCode), batch: has((r) => r.batchNo), qty: has((r) => r.quantity), cab: has((r) => r.cabinetTemp), action: has((r) => r.correctiveAction), operator: has((r) => r.operator) };
+  }, [rows, editing]);
+  const colCount = 9 + Object.values(show).filter(Boolean).length;
   const th = (label, extra) => <th style={{ ...UI.thGroup, ...extra }} rowSpan={2}>{label}</th>;
 
   return (
@@ -255,7 +261,7 @@ export default function BlastFreezerView() {
       </div>
 
       <ResponsiveReportLayout
-        sidebarWidth={280}
+        sidebarWidth={240}
         sidebar={(
           <DateTreeSidebar
             items={dateItems}
@@ -264,7 +270,7 @@ export default function BlastFreezerView() {
             title="📅 Report dates"
             loading={loading && !allDates.length}
             emptyText="No saved reports yet."
-            maxHeight={460}
+            maxHeight={520}
           />
         )}
       >
@@ -301,22 +307,22 @@ export default function BlastFreezerView() {
               </div>
 
               <ResponsiveTableWrap style={{ border: "1px solid #cbd5e1" }}>
-                <table style={{ ...UI.table, minWidth: editing ? 1500 : 1280 }}>
+                <table style={{ ...UI.table, minWidth: editing ? 1500 : 0 }}>
                   <thead>
                     <tr>
                       {th("#", { width: 44 })}
-                      {th("Item Code")}
-                      {th("Product", { minWidth: 190 })}
+                      {show.code && th("Item Code")}
+                      {th("Product", { minWidth: 130 })}
                       {th("Cycle")}
-                      {th("Batch No")}
-                      {th("Qty")}
+                      {show.batch && th("Batch No")}
+                      {show.qty && th("Qty")}
                       <th style={UI.thGroup} colSpan={2}>Start</th>
                       <th style={UI.thGroup} colSpan={2}>End</th>
-                      {th("Time (min)")}
-                      {th("Cabinet °C")}
+                      {th("Minutes")}
+                      {show.cab && th("Cabinet")}
                       {th("CCP")}
-                      {th("Corrective Action", { minWidth: 200 })}
-                      {th("Operator", { minWidth: 150 })}
+                      {show.action && th("Corrective Action", { minWidth: 180 })}
+                      {show.operator && th("Operator", { minWidth: 140 })}
                       {editing && th("")}
                     </tr>
                     <tr>
@@ -328,9 +334,9 @@ export default function BlastFreezerView() {
                   </thead>
                   <tbody>
                     {!editing && !rows.length && (
-                      <tr><td colSpan={15} style={{ ...UI.td, padding: 28, color: "#64748b", fontWeight: 800 }}>No cycles recorded for this date.</td></tr>
+                      <tr><td colSpan={colCount} style={{ ...UI.td, padding: 28, color: "#64748b", fontWeight: 800 }}>No cycles recorded for this date.</td></tr>
                     )}
-                    {!editing && rows.map((r, i) => <ReadRow key={r._rowId || i} r={r} i={i} />)}
+                    {!editing && rows.map((r, i) => <ReadRow key={r._rowId || i} r={r} i={i} show={show} />)}
                     {editing && editRows.map((r, i) => (
                       <EditRow key={r._rowId || i} r={r} i={i} upd={upd} del={() => delRow(i)} />
                     ))}
@@ -359,7 +365,7 @@ const verifiedOf = (p = {}) => p.verifiedBy || (p.entries || []).find((x) => nor
 
 /* ─────────────────────────────── rows */
 
-function ReadRow({ r, i }) {
+function ReadRow({ r, i, show }) {
   const lim = limitOf(r);
   const endT = parseFloat(r.endTemp);
   const cab = parseFloat(r.cabinetTemp);
@@ -371,20 +377,20 @@ function ReadRow({ r, i }) {
   return (
     <tr>
       <td style={{ ...UI.rowNo, ...(fail ? { background: "#fee2e2", color: "#b91c1c" } : null) }}>{i + 1}</td>
-      <td style={{ ...td, fontWeight: 800, color: "#4338ca" }}>{itemCode(r) || UI.dash}</td>
+      {show.code && <td style={{ ...td, fontWeight: 800, color: "#4338ca" }}>{itemCode(r) || UI.dash}</td>}
       <td style={{ ...td, ...UI.tdText, fontWeight: 800 }}>{safe(r.productName) || UI.dash}</td>
       <td style={td}>{r.cycleType ? <Pill tone="info">{r.cycleType.replace("Blast ", "")}</Pill> : UI.dash}</td>
-      <td style={td}>{safe(r.batchNo) || UI.dash}</td>
-      <td style={td}>{safe(r.quantity) || UI.dash}</td>
+      {show.batch && <td style={td}>{safe(r.batchNo) || UI.dash}</td>}
+      {show.qty && <td style={td}>{safe(r.quantity) || UI.dash}</td>}
       <td style={{ ...td, borderInlineStart: "3px solid #bae6fd", color: "#475569", fontWeight: 700, whiteSpace: "nowrap" }}>{safe(r.startTime) || UI.dash}</td>
       <td style={td}>{temp(r.startTemp, false)}</td>
       <td style={{ ...td, borderInlineStart: "3px solid #bae6fd", color: "#475569", fontWeight: 700, whiteSpace: "nowrap" }}>{safe(r.endTime) || UI.dash}</td>
       <td style={td}>{temp(r.endTemp, lim && Number.isFinite(endT) && endT > lim.toC)}</td>
-      <td style={td}>{mins === "" ? UI.dash : <Pill tone={lim && mins > lim.maxMinutes ? "bad" : "none"}>{mins} min</Pill>}</td>
-      <td style={td}>{temp(r.cabinetTemp, lim && Number.isFinite(cab) && cab > lim.cabinetMaxC)}</td>
+      <td style={td}>{mins === "" ? UI.dash : <Pill tone={lim && mins > lim.maxMinutes ? "bad" : "none"}>{mins}</Pill>}</td>
+      {show.cab && <td style={td}>{temp(r.cabinetTemp, lim && Number.isFinite(cab) && cab > lim.cabinetMaxC)}</td>}
       <td style={td}>{r.ccpMet ? <Pill tone={r.ccpMet === "Yes" ? "ok" : "bad"}>{r.ccpMet === "Yes" ? "✓ Met" : "✗ Not met"}</Pill> : UI.dash}</td>
-      <td style={{ ...td, ...UI.tdText, color: fail ? "#991b1b" : "#0f172a", fontWeight: fail ? 800 : 500 }}>{safe(r.correctiveAction) || UI.dash}</td>
-      <td style={{ ...td, ...UI.tdText, fontWeight: 700 }}>{norm(r.operator) ? <SignatureName name={r.operator} underline={false} /> : UI.dash}</td>
+      {show.action && <td style={{ ...td, ...UI.tdText, color: fail ? "#991b1b" : "#0f172a", fontWeight: fail ? 800 : 500 }}>{safe(r.correctiveAction) || UI.dash}</td>}
+      {show.operator && <td style={{ ...td, ...UI.tdText, fontWeight: 700 }}>{norm(r.operator) ? <SignatureName name={r.operator} underline={false} /> : UI.dash}</td>}
     </tr>
   );
 }
