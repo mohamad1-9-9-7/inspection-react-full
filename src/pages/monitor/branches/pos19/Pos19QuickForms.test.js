@@ -152,9 +152,9 @@ test("＋ Add another: every per-entry field is a real field of the form; dry st
   expect(QUICK_FORMS.equipment.perItem).toBeUndefined();
 });
 
-test("photos (optional, per entry) on veg / dry store / sanitizer / oil only; delivery date on finished product", () => {
+test("photos (optional, per entry) on veg / dry store / sanitizer / oil / cooling only; delivery date on finished product", () => {
   const withPhotos = Object.entries(QUICK_FORMS).filter(([, f]) => f.start.some((x) => x.kind === "photos")).map(([k]) => k).sort();
-  expect(withPhotos).toEqual(["dryStore", "oil", "sanitizer", "veg"]);
+  expect(withPhotos).toEqual(["cooling", "dryStore", "oil", "sanitizer", "veg"]);
   withPhotos.forEach((k) => {
     const f = QUICK_FORMS[k].start.find((x) => x.kind === "photos");
     expect(f.optional).toBe(true);

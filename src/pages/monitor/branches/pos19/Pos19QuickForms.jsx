@@ -195,7 +195,7 @@ export const QUICK_FORMS = {
   cooling: {
     title: "Cooling Temperature Log", icon: "❄️", type: "pos19_cooling_log", tab: "cooling",
     // "＋ Add another": these fields per entry, the rest shared with the first card
-    perItem: { keys: ["product", "batchNo", "cookedTemp"], label: "product" },
+    perItem: { keys: ["product", "batchNo", "cookedTemp", "photos"], label: "product" },
     // no "who" column on this sheet: the phone account fills the footer's Verified by (when empty)
     stampUser: true, footerSign: true,
     blank: { branch: "POS 19", formRef: "FS-HACCP/POS19/CL/01", section: "Kitchen", entries: [] },
@@ -205,6 +205,7 @@ export const QUICK_FORMS = {
       { key: "product", kind: "product", codeKey: "foodItemCode", nameKey: "foodItem" },
       { key: "batchNo", label: "Batch (optional)", kind: "text", optional: true },
       { key: "cookedTemp", label: "Start temp °C (out of cooking)", kind: "temp" },
+      PHOTOS,
       { key: "cookedTime", kind: "now" },
     ],
     steps: [

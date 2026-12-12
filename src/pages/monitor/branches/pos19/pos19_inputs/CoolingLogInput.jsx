@@ -1,5 +1,6 @@
 // src/pages/monitor/branches/pos19/pos19_inputs/CoolingLogInput.jsx
 import React, { useEffect, useRef, useState } from "react";
+import { RowPhotoThumbs } from "../_shared/rowPhotos";
 import { useChainSuggestions, CookChainPanel, fillFirstEmpty, takenKeys } from "../_shared/cookChain";
 import { newOutboxId, queuedMessage, saveReport } from "../../../../../utils/reportOutbox";
 import ReportHeader from "../_shared/AlMawashiHeader";
@@ -9,7 +10,7 @@ import { readDayFresh, mergeEntries, withRowIds } from "../_shared/pos19Quick";
 import { usePos19CheckedBy, SignOffFooter, ProductCodeInput, LockedName, Time12Input } from "../_shared/pos19EntryKit";
 
 /* Fields the phone screen (Pos19QuickForms) writes — kept on a desk save. */
-const PHONE_SLOTS = ["foodItemCode","foodItem","batchNo","cookedTemp","cookedTime","check2hTemp","check2hTime","check6hTemp","destination","check6hTime","correctiveAction"];
+const PHONE_SLOTS = ["foodItemCode","foodItem","batchNo","cookedTemp","cookedTime","check2hTemp","check2hTime","check6hTemp","destination","check6hTime","correctiveAction","photos"];
 
 /* This page's id for new records (see the save below). */
 const SHEET_ID = newOutboxId();
@@ -231,7 +232,7 @@ export default function CoolingLogInput() {
                 <td style={S.td}><div style={{ minWidth: 160 }}><Time12Input value={r.check6hTime} onChange={v=>chRow(i,"check6hTime",v)} /></div></td>
                 <td style={S.td}><input type="number" step="0.1" value={r.check6hTemp} onChange={e=>chRow(i,"check6hTemp",e.target.value)} style={{...S.input, ...(is6hHigh(r.check6hTemp)?S.warn:{})}} title={HELP.check6hTemp} placeholder="°C"/></td>
                 <td style={S.td}><input value={r.destination} onChange={e=>chRow(i,"destination",e.target.value)} style={S.input} title={HELP.destination} placeholder="Chiller / Freezer"/></td>
-                <td style={S.td}><input value={r.correctiveAction} onChange={e=>chRow(i,"correctiveAction",e.target.value)} style={S.input} title={HELP.correctiveAction} placeholder="If any"/></td>
+                <td style={S.td}><input value={r.correctiveAction} onChange={e=>chRow(i,"correctiveAction",e.target.value)} style={S.input} title={HELP.correctiveAction} placeholder="If any"/><RowPhotoThumbs photos={r.photos} /></td>
                 <td style={S.td}><button onClick={()=>rmRow(i)} style={S.btnDel} disabled={entries.length===1} type="button">×</button></td>
               </tr>
             ))}

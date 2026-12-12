@@ -1,5 +1,6 @@
 // src/pages/monitor/branches/pos19/view pos 19/CoolingLogView.jsx
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { RowPhotoThumbs } from "../_shared/rowPhotos";
 import html2canvas from "html2canvas";
 import jsPDF from "jspdf";
 import API_BASE from "../../../../../config/api";
@@ -201,7 +202,7 @@ export default function CoolingLogView() {
                         <td style={tdCell}>{safe(r.check6hTime)}</td>
                         <td style={{...tdCell, ...(veryHot(r.check6hTemp)?{background:"#fef2f2",color:"#b91c1c",fontWeight:700}:{})}}>{safe(r.check6hTemp)}</td>
                         <td style={tdCell}>{safe(r.destination)}</td>
-                        <td style={tdCell}>{safe(r.correctiveAction)}</td>
+                        <td style={tdCell}>{safe(r.correctiveAction)}<RowPhotoThumbs photos={r.photos} /></td>
                       </tr>
                     )) : editRows.map((r, i) => (
                       <tr key={i}>
