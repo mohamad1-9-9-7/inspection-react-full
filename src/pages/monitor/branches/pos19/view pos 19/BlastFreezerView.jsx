@@ -1,84 +1,59 @@
 // src/pages/monitor/branches/pos19/view pos 19/BlastFreezerView.jsx
+// Blast Freezer / Chiller Log (CCP) — view page (Al Warqa Kitchen).
+// Same look as the Cooking Record view (kitchenViewKit): date tree on the side,
+// day summary, one roomy table grouped Start / End, CCP pills, sideways scroll
+// on small screens instead of squeezed columns.
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import html2canvas from "html2canvas";
-import jsPDF from "jspdf";
 import ReportHeader from "../_shared/ReportHeader";
 import API_BASE from "../../../../../config/api";
 import { listReportDates, getReportByDate, invalidateReportDates } from "../_shared/reportsApi";
 import SignatureName from "../../../../shared/SignatureName";
+import { DateTreeSidebar, ResponsiveReportLayout, ResponsiveTableWrap } from "../../_shared/branchViewKit";
 import { canEdit, canDelete } from "../../../../../utils/perms";
-import { colorBtn, useRevealDate } from "../_shared/viewUi";
+import { CCP_LIMITS, diffMinutes, evaluateCCP } from "../pos19_inputs/BlastFreezerInput";
+import { UI, Btn, Pill, Kpi, SignBox, safe, norm, getId, formatDMY, todayDubai, downloadBlob, nodeToPdf } from "./kitchenViewKit";
 
 const TYPE     = "pos19_blast_freezer_ccp";
 const BRANCH   = "POS 19";
 const FORM_REF = "TELT/CK/QA/BF/1";
+const FILE     = "AlWarqaKitchen_BlastFreezer";
 
-const safe = (v) => (v == null ? "" : v);
-const getId = (r) => r?.id || r?._id || r?.payload?.id || r?.payload?._id;
-const btn = (bg) => colorBtn(bg);
-const formatDMY = (iso) => { if (!iso) return iso; const [y, m, d] = iso.split("-"); return `${d}/${m}/${y}`; };
-const isFilledRow = (r = {}) => Object.values(r).some((v) => String(v ?? "").trim() !== "");
-
-const CCP_LIMITS = {
-  chill:  { toC: 5,   maxMinutes: 90,  cabinetMaxC: -25 },
-  freeze: { toC: -18, maxMinutes: 240, cabinetMaxC: -35 },
+const KEYS = ["cycleType", "productCode", "productName", "batchNo", "quantity", "startTime", "startTemp", "endTime", "endTemp", "cabinetTemp", "correctiveAction", "operator"];
+const isFilledRow = (r = {}) => KEYS.some((k) => norm(r[k]));
+const emptyRow = () => ({
+  cycleType: "", productCode: "", productName: "", batchNo: "", quantity: "",
+  startTime: "", startTemp: "", endTime: "", endTemp: "",
+  totalMinutes: "", cabinetTemp: "", ccpMet: "", correctiveAction: "", operator: "",
+});
+const limitOf = (r) => CCP_LIMITS[r.cycleType === "Blast Freeze" ? "freeze" : r.cycleType === "Blast Chill" ? "chill" : ""] || null;
+const minutesOf = (r) => (r.totalMinutes !== "" && r.totalMinutes != null ? r.totalMinutes : diffMinutes(r.startTime, r.endTime));
+const itemCode = (r) => r.productCode || r.productNameCode || "";
+/** Recompute minutes + CCP after an edit. */
+const recompute = (r) => {
+  const d = diffMinutes(r.startTime, r.endTime);
+  const next = { ...r, totalMinutes: d === "" ? "" : d };
+  const { ok } = evaluateCCP(next);
+  return { ...next, ccpMet: norm(next.endTemp) ? (ok === true ? "Yes" : ok === false ? "No" : "") : next.ccpMet };
 };
-
-function diffMinutes(start, end) {
-  if (!start || !end) return "";
-  const [sh, sm] = start.split(":").map(Number);
-  const [eh, em] = end.split(":").map(Number);
-  if ([sh, sm, eh, em].some((n) => Number.isNaN(n))) return "";
-  let mins = eh * 60 + em - (sh * 60 + sm);
-  if (mins < 0) mins += 24 * 60;
-  return mins;
-}
-
-function evaluateCCP(row) {
-  const cycle = row.cycleType || "";
-  const lim = CCP_LIMITS[cycle === "Blast Freeze" ? "freeze" : cycle === "Blast Chill" ? "chill" : null];
-  if (!lim) return { ok: null };
-  const endT = parseFloat(row.endTemp);
-  const dur = typeof row.totalMinutes === "number" ? row.totalMinutes : diffMinutes(row.startTime, row.endTime);
-  const cab = parseFloat(row.cabinetTemp);
-  const fails = [];
-  if (!Number.isNaN(endT) && endT > lim.toC) fails.push(`end > ${lim.toC}°C`);
-  if (typeof dur === "number" && dur > lim.maxMinutes) fails.push(`time > ${lim.maxMinutes}m`);
-  if (!Number.isNaN(cab) && cab > lim.cabinetMaxC) fails.push(`cab > ${lim.cabinetMaxC}°C`);
-  return { ok: fails.length === 0, reason: fails.join("; ") };
-}
-
-function emptyRow() {
-  return {
-    cycleType: "", productName: "", batchNo: "", quantity: "",
-    startTime: "", startTemp: "", endTime: "", endTemp: "",
-    totalMinutes: "", cabinetTemp: "", equipmentId: "",
-    ccpMet: "", correctiveAction: "", operator: "", verifiedBy: "",
-  };
-}
 
 export default function BlastFreezerView() {
   const reportRef    = useRef(null);
   const fileInputRef = useRef(null);
-  const todayDubai = useMemo(() => {
-    try { return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Dubai" }); }
-    catch { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
-  }, []);
+  const today = useMemo(todayDubai, []);
 
-  const [date, setDate]               = useState(todayDubai);
-  const [loading, setLoading]         = useState(false);
-  const [err, setErr]                 = useState("");
-  const [record, setRecord]           = useState(null);
-  const [editRows, setEditRows]       = useState([]);
-  const [editing, setEditing]         = useState(false);
-  const [allDates, setAllDates]       = useState([]);
-  const [expandedYears, setExpandedYears]   = useState({});
-  const [expandedMonths, setExpandedMonths] = useState({});
-  useRevealDate(date, setExpandedYears, setExpandedMonths);
+  const [date, setDate]         = useState(today);
+  const [loading, setLoading]   = useState(false);
+  const [err, setErr]           = useState("");
+  const [record, setRecord]     = useState(null);
+  const [editRows, setEditRows] = useState([]);
+  const [editing, setEditing]   = useState(false);
+  const [allDates, setAllDates] = useState([]);
 
-  const thCell = { border: "1px solid #1f3b70", padding: "6px 4px", textAlign: "center", whiteSpace: "pre-line", fontWeight: 700, background: "#f5f8ff", color: "#0b1f4d" };
-  const tdCell = { border: "1px solid #1f3b70", padding: "6px 4px", textAlign: "center", verticalAlign: "middle" };
-  const inputStyle = { width: "100%", border: "1px solid #c7d2fe", borderRadius: 6, padding: "4px 6px" };
+  const resetEdit = (rec) => {
+    const rows = rec?.payload?.entries ?? [];
+    setEditRows(rows.length ? JSON.parse(JSON.stringify(rows)) : [emptyRow()]);
+    setEditing(false);
+  };
 
   async function fetchAllDates() {
     try {
@@ -87,68 +62,26 @@ export default function BlastFreezerView() {
       if (!uniq.includes(date) && uniq.length) setDate(uniq[0]);
     } catch (e) { console.warn(e); }
   }
-
   async function fetchRecord(d = date) {
-    setLoading(true); setErr(""); setRecord(null); setEditRows([]);
+    setLoading(true); setErr(""); setRecord(null);
     try {
       const match = await getReportByDate(TYPE, d);
       setRecord(match);
-      const rows = match?.payload?.entries ?? [];
-      setEditRows(rows.length ? JSON.parse(JSON.stringify(rows)) : [emptyRow()]);
-      setEditing(false);
+      resetEdit(match);
     } catch (e) { console.error(e); setErr("Failed to fetch data."); }
     finally { setLoading(false); }
   }
-
   useEffect(() => { fetchAllDates(); /* eslint-disable-next-line */ }, []);
   useEffect(() => { if (date) fetchRecord(date); /* eslint-disable-next-line */ }, [date]);
 
-
-  function toggleEdit() {
-    if (editing) {
-      const rows = record?.payload?.entries ?? [];
-      setEditRows(rows.length ? JSON.parse(JSON.stringify(rows)) : [emptyRow()]);
-      setEditing(false);
-      return;
-    }
-
-    setEditing(true);
-  }
-
-  function upd(i, key, val) {
-    setEditRows((p) => {
-      const n = [...p];
-      const updated = { ...n[i], [key]: val };
-      if (key === "startTime" || key === "endTime") {
-        const d = diffMinutes(
-          key === "startTime" ? val : updated.startTime,
-          key === "endTime"   ? val : updated.endTime,
-        );
-        updated.totalMinutes = d === "" ? "" : d;
-      }
-      if (["cycleType", "endTemp", "startTime", "endTime", "cabinetTemp"].includes(key)) {
-        const { ok } = evaluateCCP(updated);
-        if (ok === true) updated.ccpMet = "Yes";
-        else if (ok === false) updated.ccpMet = "No";
-      }
-      n[i] = updated;
-      return n;
-    });
-  }
-  function addRow() { setEditRows((p) => [...p, emptyRow()]); }
-  function delRow(i) { setEditRows((p) => (p.length === 1 ? p : p.filter((_, idx) => idx !== i))); }
+  const upd = (i, key, val) => setEditRows((p) => p.map((r, k) => (k === i ? recompute({ ...r, [key]: val }) : r)));
+  const addRow = () => setEditRows((p) => [...p, emptyRow()]);
+  const delRow = (i) => setEditRows((p) => (p.length === 1 ? p : p.filter((_, k) => k !== i)));
 
   async function saveEdit() {
     if (!record) return;
     const rid = getId(record);
-    const cleaned = editRows.filter(isFilledRow);
-    const payload = {
-      ...(record?.payload || {}),
-      branch: BRANCH,
-      reportDate: record?.payload?.reportDate,
-      entries: cleaned,
-      savedAt: Date.now(),
-    };
+    const payload = { ...(record.payload || {}), branch: BRANCH, entries: editRows.filter(isFilledRow), savedAt: Date.now() };
     try {
       setLoading(true);
       // PUT on the existing id (never DELETE+POST: a failed POST would lose the report)
@@ -156,9 +89,8 @@ export default function BlastFreezerView() {
         method: rid ? "PUT" : "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ reporter: "pos19", type: TYPE, payload }),
       });
-      if (!r.ok) throw new Error();
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
       alert("✅ Changes saved");
-      setEditing(false);
       await fetchRecord(payload.reportDate);
       invalidateReportDates(TYPE); await fetchAllDates();
     } catch (e) { console.error(e); alert("❌ Saving failed."); }
@@ -166,125 +98,29 @@ export default function BlastFreezerView() {
   }
 
   async function handleDelete() {
-    if (!record) return;
-    if (!window.confirm("Are you sure?")) return;
+    if (!record || !window.confirm("Delete this report?")) return;
     const rid = getId(record);
-    if (!rid) return alert("⚠️ Missing id.");
+    if (!rid) { alert("⚠️ Missing id."); return; }
     try {
       setLoading(true);
       const res = await fetch(`${API_BASE}/api/reports/${encodeURIComponent(rid)}`, { method: "DELETE" });
       if (!res.ok) throw new Error();
       alert("✅ Deleted");
       invalidateReportDates(TYPE); await fetchAllDates();
-      setDate(allDates.find((d) => d !== record?.payload?.reportDate) || todayDubai);
-    } catch (e) { alert("❌ Delete failed."); }
+      setDate(allDates.find((d) => d !== record?.payload?.reportDate) || today);
+    } catch { alert("❌ Delete failed."); }
     finally { setLoading(false); }
   }
 
   function exportJSON() {
     if (!record) return;
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([JSON.stringify({ type: TYPE, payload: record.payload }, null, 2)], { type: "application/json" }));
-    a.download = `AlWarqaKitchen_BlastFreezer_${record?.payload?.reportDate || date}.json`;
-    a.click(); URL.revokeObjectURL(a.href);
-  }
-
-  async function exportXLSX() {
-    try {
-      const ExcelJS = (await import("exceljs")).default || (await import("exceljs"));
-      const p = record?.payload || {};
-      const rows = (p.entries || []).filter(isFilledRow);
-      const wb = new ExcelJS.Workbook();
-      const ws = wb.addWorksheet("BlastFreezer");
-      const border = { top: { style: "thin", color: { argb: "1F3B70" } }, left: { style: "thin", color: { argb: "1F3B70" } }, bottom: { style: "thin", color: { argb: "1F3B70" } }, right: { style: "thin", color: { argb: "1F3B70" } } };
-      const COL_HEADERS = ["SL", "Cycle Type", "Product Name", "Batch No", "Quantity", "Start Time", "Start °C", "End Time", "End °C", "Total (min)", "Cabinet °C", "Item Code", "CCP Met", "Corrective Action", "Operator"];
-      ws.columns = [{ width: 4 }, { width: 14 }, { width: 20 }, { width: 12 }, { width: 10 }, { width: 10 }, { width: 9 }, { width: 10 }, { width: 9 }, { width: 10 }, { width: 11 }, { width: 12 }, { width: 9 }, { width: 22 }, { width: 14 }, { width: 14 }];
-      ws.mergeCells(1, 1, 1, COL_HEADERS.length);
-      const r1 = ws.getCell(1, 1);
-      r1.value = `AL MAWASHI BRAAI RESTAURANT LLC | BLAST FREEZER / CHILLER MONITORING LOG (CCP) – CENTRAL KITCHEN (Ref: TELT/CK/QA/BF/1 + FSM-QM/REC/CHR)`;
-      r1.alignment = { horizontal: "center", vertical: "middle" };
-      r1.font = { size: 13, bold: true };
-      r1.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "E9F0FF" } };
-      ws.getRow(1).height = 22;
-      ws.mergeCells(2, 1, 2, COL_HEADERS.length);
-      ws.getCell(2, 1).value = `Branch: ${BRANCH} | Form Ref: ${FORM_REF} | Date: ${safe(p.reportDate)} | CL: Chill ≤5°C/90min, Freeze ≤-18°C/240min`;
-      ws.getCell(2, 1).alignment = { horizontal: "center" };
-      ws.getRow(2).height = 18;
-      const hr = ws.getRow(4);
-      hr.values = COL_HEADERS;
-      hr.eachCell((cell) => {
-        cell.font = { bold: true };
-        cell.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
-        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "DCE6F1" } };
-        cell.border = border;
-      });
-      hr.height = 28;
-      let rIdx = 5;
-      rows.forEach((e, i) => {
-        ws.getRow(rIdx).values = [
-          i + 1, safe(e.cycleType), safe(e.productName), safe(e.batchNo), safe(e.quantity),
-          safe(e.startTime), safe(e.startTemp), safe(e.endTime), safe(e.endTemp),
-          safe(e.totalMinutes), safe(e.cabinetTemp), safe(e.productCode || e.productNameCode),
-          safe(e.ccpMet), safe(e.correctiveAction), safe(e.operator),
-        ];
-        ws.getRow(rIdx).eachCell((cell) => {
-          cell.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
-          cell.border = border;
-        });
-        if (e.ccpMet === "No") {
-          ws.getRow(rIdx).eachCell((cell) => {
-            cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FDE8E8" } };
-          });
-        }
-        ws.getRow(rIdx).height = 20;
-        rIdx++;
-      });
-
-      const buf = await wb.xlsx.writeBuffer({ useStyles: true, useSharedStrings: true });
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
-      a.download = `AlWarqaKitchen_BlastFreezer_${p.reportDate || date}.xlsx`;
-      a.click(); URL.revokeObjectURL(a.href);
-    } catch (e) { console.error(e); alert("⚠️ XLSX export failed."); }
-  }
-
-  async function exportPDF() {
-    if (!reportRef.current) return;
-    const node = reportRef.current;
-    const canvas = await html2canvas(node, { scale: 2, windowWidth: node.scrollWidth, windowHeight: node.scrollHeight });
-    const pdf = new jsPDF("l", "pt", "a4");
-    const pageW = pdf.internal.pageSize.getWidth();
-    const pageH = pdf.internal.pageSize.getHeight();
-    const margin = 20, headerH = 50;
-    const drawH = () => {
-      pdf.setFillColor(233, 240, 255);
-      pdf.rect(0, 0, pageW, headerH, "F");
-      pdf.setFont("helvetica", "bold");
-      pdf.setFontSize(13);
-      pdf.text(`Al Warqa Kitchen | Blast Freezer / Chiller Log (CCP) — ${record?.payload?.reportDate || date}`, pageW / 2, 28, { align: "center" });
-    };
-    drawH();
-    const usableW = pageW - margin * 2;
-    const ratio = usableW / canvas.width;
-    const availH = pageH - (headerH + 10) - margin;
-    let ypx = 0;
-    while (ypx < canvas.height) {
-      const sliceH = Math.min(canvas.height - ypx, availH / ratio);
-      const pc = document.createElement("canvas");
-      pc.width = canvas.width; pc.height = sliceH;
-      pc.getContext("2d").drawImage(canvas, 0, ypx, canvas.width, sliceH, 0, 0, canvas.width, sliceH);
-      pdf.addImage(pc.toDataURL("image/png"), "PNG", margin, headerH + 10, usableW, sliceH * ratio);
-      ypx += sliceH;
-      if (ypx < canvas.height) { pdf.addPage("a4", "l"); drawH(); }
-    }
-    pdf.save(`AlWarqaKitchen_BlastFreezer_${record?.payload?.reportDate || date}.pdf`);
+    downloadBlob(new Blob([JSON.stringify({ type: TYPE, payload: record.payload }, null, 2)], { type: "application/json" }), `${FILE}_${record.payload?.reportDate || date}.json`);
   }
 
   async function importJSON(file) {
     if (!file) return;
     try {
-      const text = await file.text();
-      const parsed = JSON.parse(text);
+      const parsed = JSON.parse(await file.text());
       const payload = parsed?.payload || parsed;
       if (!payload?.reportDate) throw new Error();
       setLoading(true);
@@ -301,244 +137,288 @@ export default function BlastFreezerView() {
     finally { if (fileInputRef.current) fileInputRef.current.value = ""; setLoading(false); }
   }
 
-  const grouped = useMemo(() => {
-    const out = {};
-    for (const d of allDates) {
-      const [y, m] = d.split("-");
-      (out[y] ||= {});
-      (out[y][m] ||= []).push(d);
-    }
-    for (const y of Object.keys(out)) {
-      out[y] = Object.fromEntries(
-        Object.entries(out[y])
-          .sort(([a], [b]) => Number(b) - Number(a))
-          .map(([m, arr]) => [m, arr.sort((a, b) => b.localeCompare(a))])
-      );
-    }
-    return Object.fromEntries(Object.entries(out).sort(([a], [b]) => Number(b) - Number(a)));
-  }, [allDates]);
+  /* XLSX = the same columns, in the same order, as the table on screen. */
+  async function exportXLSX() {
+    try {
+      const mod = await import("exceljs");
+      const ExcelJS = mod.default || mod;
+      const p = record?.payload || {};
+      const rows = (p.entries || []).filter(isFilledRow);
+      const wb = new ExcelJS.Workbook();
+      const ws = wb.addWorksheet("BlastFreezer");
+      const thin = { style: "thin", color: { argb: "94A3B8" } };
+      const border = { top: thin, left: thin, bottom: thin, right: thin };
+      const N = 15;
+      ws.columns = [5, 12, 26, 13, 12, 10, 11, 10, 11, 10, 10, 11, 9, 28, 20].map((width) => ({ width }));
 
-  const toggleYear = (y) => setExpandedYears((p) => ({ ...p, [y]: !p[y] }));
-  const toggleMonth = (y, m) => setExpandedMonths((p) => ({ ...p, [`${y}-${m}`]: !p[`${y}-${m}`] }));
-  const rows = record?.payload?.entries || [];
+      ws.mergeCells(1, 1, 1, N);
+      Object.assign(ws.getCell(1, 1), { value: "Blast Freezer / Chiller Monitoring Log (CCP) — Al Warqa Kitchen", font: { size: 14, bold: true, color: { argb: "FFFFFF" } }, alignment: { horizontal: "center", vertical: "middle" }, fill: { type: "pattern", pattern: "solid", fgColor: { argb: "0284C7" } } });
+      ws.getRow(1).height = 26;
+      ws.mergeCells(2, 1, 2, N);
+      Object.assign(ws.getCell(2, 1), { value: `Branch: ${BRANCH}   |   Form Ref: ${FORM_REF}   |   Date: ${formatDMY(p.reportDate)}   |   Chill: 60°C → ≤5°C in ≤90 min (cabinet ≤-25°C)   |   Freeze: 60°C → ≤-18°C in ≤240 min (cabinet ≤-35°C)`, alignment: { horizontal: "center", vertical: "middle", wrapText: true } });
+      ws.getRow(2).height = 30;
+
+      const head = (r, c, value, opts = {}) => {
+        if (opts.span) ws.mergeCells(r, c, r + (opts.rows || 1) - 1, c + opts.span - 1);
+        else if (opts.rows) ws.mergeCells(r, c, r + opts.rows - 1, c);
+        Object.assign(ws.getCell(r, c), { value, font: { bold: true, color: { argb: "FFFFFF" } }, alignment: { horizontal: "center", vertical: "middle", wrapText: true }, fill: { type: "pattern", pattern: "solid", fgColor: { argb: opts.sub ? "0EA5E9" : "0284C7" } }, border });
+      };
+      ["#", "Item Code", "Product", "Cycle", "Batch No", "Quantity"].forEach((t, i) => head(4, i + 1, t, { rows: 2 }));
+      head(4, 7, "Start", { span: 2 }); head(4, 9, "End", { span: 2 });
+      ["Time (min)", "Cabinet °C", "CCP Met", "Corrective Action", "Operator"].forEach((t, i) => head(4, 11 + i, t, { rows: 2 }));
+      head(5, 7, "Time", { sub: true }); head(5, 8, "Core °C", { sub: true }); head(5, 9, "Time", { sub: true }); head(5, 10, "Core °C", { sub: true });
+      ws.getRow(4).height = 22; ws.getRow(5).height = 20;
+
+      rows.forEach((e, i) => {
+        const row = ws.getRow(6 + i);
+        row.values = [i + 1, itemCode(e), safe(e.productName), safe(e.cycleType), safe(e.batchNo), safe(e.quantity),
+          safe(e.startTime), safe(e.startTemp), safe(e.endTime), safe(e.endTemp), safe(minutesOf(e)), safe(e.cabinetTemp),
+          safe(e.ccpMet), safe(e.correctiveAction), safe(e.operator)];
+        row.eachCell({ includeEmpty: true }, (cell, c) => {
+          if (c > N) return;
+          cell.border = border;
+          cell.alignment = { horizontal: c === 3 || c === 14 ? "left" : "center", vertical: "middle", wrapText: true };
+          if (e.ccpMet === "No") cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FEE2E2" } };
+        });
+        row.height = 22;
+      });
+      const foot = 7 + rows.length;
+      ws.mergeCells(foot, 1, foot, 7);
+      ws.getCell(foot, 1).value = `Checked by: ${safe(p.checkedBy)}`;
+      ws.mergeCells(foot, 8, foot, N);
+      ws.getCell(foot, 8).value = `Verified by: ${safe(verifiedOf(p))}`;
+      [1, 8].forEach((c) => { ws.getCell(foot, c).font = { bold: true }; });
+
+      const buf = await wb.xlsx.writeBuffer();
+      downloadBlob(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), `${FILE}_${p.reportDate || date}.xlsx`);
+    } catch (e) { console.error(e); alert("⚠️ XLSX export failed."); }
+  }
+
+  async function exportPDF() {
+    if (!reportRef.current) return;
+    try {
+      await nodeToPdf(reportRef.current, `Al Warqa Kitchen | Blast Freezer / Chiller Log (CCP) — ${formatDMY(record?.payload?.reportDate || date)}`, `${FILE}_${record?.payload?.reportDate || date}.pdf`);
+    } catch (e) { console.error(e); alert("⚠️ PDF export failed."); }
+  }
+
+  const rows = useMemo(() => (record?.payload?.entries || []).filter(isFilledRow), [record]);
+  const stats = useMemo(() => {
+    const s = { cycles: rows.length, chill: 0, freeze: 0, failed: 0, passed: 0 };
+    rows.forEach((r) => {
+      if (r.cycleType === "Blast Chill") s.chill += 1;
+      if (r.cycleType === "Blast Freeze") s.freeze += 1;
+      if (r.ccpMet === "No") s.failed += 1;
+      if (r.ccpMet === "Yes") s.passed += 1;
+    });
+    return s;
+  }, [rows]);
+  const dateItems = useMemo(() => allDates.map((d) => ({ key: d, dateISO: d, label: formatDMY(d) })), [allDates]);
+
+  const th = (label, extra) => <th style={{ ...UI.thGroup, ...extra }} rowSpan={2}>{label}</th>;
 
   return (
-    <div style={{ background: "#fff", border: "1px solid #dbe3f4", borderRadius: 12, padding: 16, color: "#0b1f4d", direction: "ltr" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 12 }}>
-        <div style={{ fontWeight: 800, fontSize: 18 }}>Blast Freezer / Chiller Log (CCP) — View (Al Warqa Kitchen)</div>
-        <div style={{ marginInlineStart: "auto", display: "flex", gap: 8, flexWrap: "wrap" }}>
-          {canEdit("daily") && (
-            <button onClick={toggleEdit} style={btn(editing ? "#6b7280" : "#7c3aed")}>{editing ? "Cancel Edit" : "Edit"}</button>
+    <div style={UI.panel}>
+      <div style={UI.headBar}>
+        <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}>
+          <span style={{ fontSize: 30 }}>🌬️</span>
+          <div style={{ minWidth: 0 }}>
+            <div style={UI.titleEn}>Blast Freezer / Chiller Log (CCP)</div>
+            <div style={UI.titleSub}>Al Warqa Kitchen · {BRANCH}</div>
+          </div>
+        </div>
+        <span style={UI.refChip}>{FORM_REF}</span>
+        <div style={{ ...UI.btnGroup, marginInlineStart: "auto" }}>
+          {canEdit("daily") && record && (
+            <Btn tone={editing ? "slate" : "violet"} onClick={() => (editing ? resetEdit(record) : setEditing(true))}>
+              {editing ? "✕ Cancel Edit" : "✎ Edit"}
+            </Btn>
           )}
           {editing && (
             <>
-              <button onClick={addRow} style={btn("#0ea5e9")}>+ Row</button>
-              <button onClick={saveEdit} style={btn("#10b981")}>Save Changes</button>
+              <Btn tone="sky" onClick={addRow}>＋ Row</Btn>
+              <Btn tone="green" onClick={saveEdit}>💾 Save Changes</Btn>
             </>
           )}
+          <span style={UI.divider} />
+          <Btn onClick={exportXLSX} disabled={!rows.length}>📊 XLSX</Btn>
+          <Btn onClick={exportJSON} disabled={!record}>🗄 JSON</Btn>
+          <Btn tone="dark" onClick={exportPDF} disabled={!record}>📄 PDF</Btn>
+          <Btn tone="green" onClick={() => fileInputRef.current?.click()}>⬆ Import</Btn>
+          <input ref={fileInputRef} type="file" accept="application/json" onChange={(e) => importJSON(e.target.files?.[0])} style={{ display: "none" }} />
           {canDelete("daily") && (
-            <button onClick={handleDelete} style={btn("#dc2626")} data-delete-action="true">Delete</button>
+            <>
+              <span style={UI.divider} />
+              <Btn tone="red" onClick={handleDelete} disabled={!record} data-delete-action="true">🗑 Delete</Btn>
+            </>
           )}
-          <button onClick={exportXLSX} disabled={!rows.filter(isFilledRow).length} style={btn("#0ea5e9")}>Export XLSX</button>
-          <button onClick={exportJSON} disabled={!record} style={btn("#0284c7")}>Export JSON</button>
-          <button onClick={exportPDF} style={btn("#374151")}>Export PDF</button>
-          <label style={{ ...btn("#059669"), display: "inline-block" }}>
-            Import JSON
-            <input ref={fileInputRef} type="file" accept="application/json" onChange={(e) => importJSON(e.target.files?.[0])} style={{ display: "none" }} />
-          </label>
         </div>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "280px minmax(0, 1fr)", gap: 12 }}>
-        {/* Date tree */}
-        <div style={{ border: "1px solid #e5e7eb", borderRadius: 10, padding: 10, background: "#fafafa" }}>
-          <div style={{ fontWeight: 800, marginBottom: 8 }}>📅 Date Tree</div>
-          <div style={{ maxHeight: 380, overflowY: "auto" }}>
-            {Object.keys(grouped).length ? Object.entries(grouped).sort(([a], [b]) => String(b).localeCompare(String(a))).map(([year, months]) => {
-              const yOpen = !!expandedYears[year];
-              return (
-                <div key={year} style={{ marginBottom: 8 }}>
-                  <button onClick={() => toggleYear(year)} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%", padding: "6px 10px", borderRadius: 8, border: "1px solid #d1d5db", background: "#fff", cursor: "pointer", fontWeight: 800 }}>
-                    <span>Year {year}</span><span>{yOpen ? "▾" : "▸"}</span>
-                  </button>
-                  {yOpen && Object.entries(months).sort(([a], [b]) => String(b).localeCompare(String(a))).map(([month, days]) => {
-                    const key = `${year}-${month}`;
-                    const mOpen = !!expandedMonths[key];
-                    return (
-                      <div key={key} style={{ marginTop: 6, marginLeft: 8 }}>
-                        <button onClick={() => toggleMonth(year, month)} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%", padding: "6px 10px", borderRadius: 8, border: "1px solid #e5e7eb", background: "#fff", cursor: "pointer", fontWeight: 700 }}>
-                          <span>Month {month}</span><span>{mOpen ? "▾" : "▸"}</span>
-                        </button>
-                        {mOpen && (
-                          <ul style={{ listStyle: "none", padding: "6px 2px 0 2px", margin: 0 }}>
-                            {days.map((d) => (
-                              <li key={d} style={{ marginBottom: 6 }}>
-                                <button onClick={() => setDate(d)} style={{ width: "100%", textAlign: "left", padding: "8px 10px", borderRadius: 8, border: "1px solid #d1d5db", background: d === date ? "#2563eb" : "#fff", color: d === date ? "#fff" : "#111827", fontWeight: 700, cursor: "pointer" }}>
-                                  {formatDMY(d)}
-                                </button>
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              );
-            }) : <div style={{ color: "#6b7280" }}>No available dates.</div>}
-          </div>
-        </div>
+      <ResponsiveReportLayout
+        sidebarWidth={280}
+        sidebar={(
+          <DateTreeSidebar
+            items={dateItems}
+            activeKey={date}
+            onPick={(it) => setDate(it.dateISO)}
+            title="📅 Report dates"
+            loading={loading && !allDates.length}
+            emptyText="No saved reports yet."
+            maxHeight={460}
+          />
+        )}
+      >
+        {loading && <div style={UI.empty}>⏳ Loading…</div>}
+        {err && <div style={{ ...UI.empty, color: "#b91c1c", borderColor: "#fca5a5", background: "#fef2f2" }}>{err}</div>}
+        {!loading && !err && !record && <div style={UI.empty}>📭 No report saved for {formatDMY(date)}.</div>}
 
-        {/* Main content */}
-        <div>
-          {loading && <p>Loading…</p>}
-          {err && <p style={{ color: "#b91c1c" }}>{err}</p>}
-          {!loading && !err && !record && (
-            <div style={{ padding: 12, border: "1px dashed #9ca3af", borderRadius: 8, textAlign: "center" }}>
-              No report for this date.
+        {record && (
+          <>
+            <div style={UI.kpiGrid}>
+              <Kpi label="Cycles" value={stats.cycles} tone="info" />
+              <Kpi label="Blast Chill" value={stats.chill} unit="≤ 5°C · ≤ 90 min" tone="info" />
+              <Kpi label="Blast Freeze" value={stats.freeze} unit="≤ -18°C · ≤ 240 min" tone="info" />
+              <Kpi label="CCP failed" value={stats.failed} unit={stats.failed ? "corrective action required" : "all cycles within limits"} tone={stats.failed ? "bad" : "ok"} />
             </div>
-          )}
-          {record && (
-            <div ref={reportRef}>
+
+            <div ref={reportRef} style={{ background: "#fff" }}>
               <ReportHeader
                 title="Blast Freezer / Chiller Log (CCP)"
                 subtitle="HACCP-compliant rapid chilling / freezing record"
                 fields={[
-                  { label: "Report Date", value: safe(record.payload?.reportDate) },
-                  { label: "Branch",      value: safe(record.payload?.branch) },
+                  { label: "Report Date", value: formatDMY(safe(record.payload?.reportDate)) },
+                  { label: "Branch",      value: safe(record.payload?.branch) || BRANCH },
                   { label: "Form Ref",    value: FORM_REF },
-                  { label: "Document No", value: safe(record.payload?.docMeta?.documentNo) || "TELT/CK/QA/BF/1" },
+                  { label: "Document No", value: safe(record.payload?.docMeta?.documentNo) || FORM_REF },
                 ]}
               />
-              <div style={{
-                textAlign: "center", padding: "10px 12px", marginBottom: 10,
-                background: "#1e3a5f", color: "#fff", borderRadius: 8,
-                fontWeight: 800, letterSpacing: 0.3,
-              }}>
-                <div style={{ fontSize: 13 }}>AL MAWASHI BRAAI RESTAURANT LLC</div>
-                <div style={{ fontSize: 15, marginTop: 4 }}>BLAST FREEZER / CHILLER MONITORING LOG (CCP) – CENTRAL KITCHEN</div>
+
+              <div style={UI.legend}>
+                <span style={{ fontWeight: 900, color: "#0b1f4d" }}>Critical limits:</span>
+                <span><Pill tone="info">Blast Chill</Pill>&nbsp; 60°C → ≤ 5°C in ≤ 90 min · cabinet ≤ -25°C</span>
+                <span><Pill tone="info">Blast Freeze</Pill>&nbsp; 60°C → ≤ -18°C in ≤ 240 min · cabinet ≤ -35°C</span>
+                <span><Pill tone="bad">over limit</Pill></span>
               </div>
 
-              {/* Critical limits banner */}
-              <div style={{ border: "1px solid #1f3b70", borderBottom: "none", padding: "8px 10px", background: "#e9f0ff", fontWeight: 700, color: "#0b1f4d", fontSize: 12 }}>
-                Critical Limits: Blast Chill 60°C → ≤5°C in ≤90 min (cabinet ≤-25°C). Blast Freeze 60°C → ≤-18°C in ≤240 min (cabinet ≤-35°C).
-              </div>
-
-              <div style={{ overflowX: "auto" }}>
-                <table style={{ width: "100%", borderCollapse: "collapse", tableLayout: "fixed", fontSize: 12 }}>
-                  <colgroup>
-                    <col style={{ width: 40 }} />
-                    <col style={{ width: 130 }} />
-                    <col style={{ width: 180 }} />
-                    <col style={{ width: 100 }} />
-                    <col style={{ width: 90 }} />
-                    <col style={{ width: 80 }} />
-                    <col style={{ width: 80 }} />
-                    <col style={{ width: 80 }} />
-                    <col style={{ width: 80 }} />
-                    <col style={{ width: 80 }} />
-                    <col style={{ width: 90 }} />
-                    <col style={{ width: 100 }} />
-                    <col style={{ width: 80 }} />
-                    <col style={{ width: 150 }} />
-                    <col style={{ width: 110 }} />
-                    {editing && <col style={{ width: 70 }} />}
-                  </colgroup>
+              <ResponsiveTableWrap style={{ border: "1px solid #cbd5e1" }}>
+                <table style={{ ...UI.table, minWidth: editing ? 1500 : 1280 }}>
                   <thead>
                     <tr>
-                      <th style={thCell}>SL</th>
-                      <th style={thCell}>Cycle Type</th>
-                      <th style={thCell}>Product</th>
-                      <th style={thCell}>Batch No</th>
-                      <th style={thCell}>Qty</th>
-                      <th style={thCell}>Start</th>
-                      <th style={thCell}>Start °C</th>
-                      <th style={thCell}>End</th>
-                      <th style={thCell}>End °C</th>
-                      <th style={thCell}>Min</th>
-                      <th style={thCell}>Cab °C</th>
-                      <th style={thCell}>Item Code</th>
-                      <th style={thCell}>CCP</th>
-                      <th style={thCell}>Corrective Action</th>
-                      <th style={thCell}>Operator</th>
-                      {editing && <th style={thCell}>—</th>}
+                      {th("#", { width: 44 })}
+                      {th("Item Code")}
+                      {th("Product", { minWidth: 190 })}
+                      {th("Cycle")}
+                      {th("Batch No")}
+                      {th("Qty")}
+                      <th style={UI.thGroup} colSpan={2}>Start</th>
+                      <th style={UI.thGroup} colSpan={2}>End</th>
+                      {th("Time (min)")}
+                      {th("Cabinet °C")}
+                      {th("CCP")}
+                      {th("Corrective Action", { minWidth: 200 })}
+                      {th("Operator", { minWidth: 150 })}
+                      {editing && th("")}
+                    </tr>
+                    <tr>
+                      <th style={UI.thCell}>Time</th>
+                      <th style={UI.thCell}>Core °C</th>
+                      <th style={UI.thCell}>Time</th>
+                      <th style={UI.thCell}>Core °C</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {!editing ? (
-                      rows.filter(isFilledRow).map((r, idx) => {
-                        const fail = r.ccpMet === "No";
-                        return (
-                          <tr key={idx} style={fail ? { background: "#fef2f2" } : undefined}>
-                            <td style={{ ...tdCell, fontWeight: 700, background: "#f8fafc" }}>{idx + 1}</td>
-                            <td style={tdCell}>{safe(r.cycleType)}</td>
-                            <td style={tdCell}>{safe(r.productName)}</td>
-                            <td style={tdCell}>{safe(r.batchNo)}</td>
-                            <td style={tdCell}>{safe(r.quantity)}</td>
-                            <td style={tdCell}>{safe(r.startTime)}</td>
-                            <td style={tdCell}>{safe(r.startTemp)}</td>
-                            <td style={tdCell}>{safe(r.endTime)}</td>
-                            <td style={tdCell}>{safe(r.endTemp)}</td>
-                            <td style={tdCell}>{safe(r.totalMinutes)}</td>
-                            <td style={tdCell}>{safe(r.cabinetTemp)}</td>
-                            <td style={{ ...tdCell, fontWeight: 800 }}>{safe(r.productCode || r.productNameCode)}</td>
-                            <td style={{ ...tdCell, fontWeight: 700, color: r.ccpMet === "Yes" ? "#15803d" : r.ccpMet === "No" ? "#b91c1c" : "#475569" }}>
-                              {safe(r.ccpMet)}
-                            </td>
-                            <td style={tdCell}>{safe(r.correctiveAction)}</td>
-                            <td style={tdCell}>{r.operator ? <SignatureName name={safe(r.operator)} underline={false} /> : ""}</td>
-                          </tr>
-                        );
-                      })
-                    ) : (
-                      editRows.map((r, i) => {
-                        const fail = r.ccpMet === "No";
-                        return (
-                          <tr key={i} style={fail ? { background: "#fef2f2" } : undefined}>
-                            <td style={{ ...tdCell, fontWeight: 700, background: "#f8fafc" }}>{i + 1}</td>
-                            <td style={tdCell}>
-                              <select value={r.cycleType || ""} onChange={(e) => upd(i, "cycleType", e.target.value)} style={inputStyle}>
-                                <option value=""></option>
-                                <option value="Blast Chill">Blast Chill</option>
-                                <option value="Blast Freeze">Blast Freeze</option>
-                              </select>
-                            </td>
-                            <td style={tdCell}><input value={r.productName || ""} onChange={(e) => upd(i, "productName", e.target.value)} style={inputStyle} /></td>
-                            <td style={tdCell}><input value={r.batchNo || ""} onChange={(e) => upd(i, "batchNo", e.target.value)} style={inputStyle} /></td>
-                            <td style={tdCell}><input value={r.quantity || ""} onChange={(e) => upd(i, "quantity", e.target.value)} style={inputStyle} /></td>
-                            <td style={tdCell}><input type="time" value={r.startTime || ""} onChange={(e) => upd(i, "startTime", e.target.value)} style={inputStyle} /></td>
-                            <td style={tdCell}><input type="number" step="0.1" value={r.startTemp || ""} onChange={(e) => upd(i, "startTemp", e.target.value)} style={inputStyle} /></td>
-                            <td style={tdCell}><input type="time" value={r.endTime || ""} onChange={(e) => upd(i, "endTime", e.target.value)} style={inputStyle} /></td>
-                            <td style={tdCell}><input type="number" step="0.1" value={r.endTemp || ""} onChange={(e) => upd(i, "endTemp", e.target.value)} style={inputStyle} /></td>
-                            <td style={{ ...tdCell, background: "#f1f5f9", fontWeight: 700 }}>{r.totalMinutes === "" ? "—" : r.totalMinutes}</td>
-                            <td style={tdCell}><input type="number" step="0.1" value={r.cabinetTemp || ""} onChange={(e) => upd(i, "cabinetTemp", e.target.value)} style={inputStyle} /></td>
-                            <td style={tdCell}><input value={r.productCode || r.productNameCode || ""} onChange={(e) => upd(i, "productCode", e.target.value)} style={inputStyle} /></td>
-                            <td style={{ ...tdCell, fontWeight: 700, color: r.ccpMet === "Yes" ? "#15803d" : r.ccpMet === "No" ? "#b91c1c" : "#475569" }}>{safe(r.ccpMet) || "—"}</td>
-                            <td style={tdCell}><input value={r.correctiveAction || ""} onChange={(e) => upd(i, "correctiveAction", e.target.value)} style={inputStyle} /></td>
-                            <td style={tdCell}><input value={r.operator || ""} onChange={(e) => upd(i, "operator", e.target.value)} style={inputStyle} /></td>
-                            <td style={tdCell}><button onClick={() => delRow(i)} style={btn("#dc2626")}>Del</button></td>
-                          </tr>
-                        );
-                      })
+                    {!editing && !rows.length && (
+                      <tr><td colSpan={15} style={{ ...UI.td, padding: 28, color: "#64748b", fontWeight: 800 }}>No cycles recorded for this date.</td></tr>
                     )}
+                    {!editing && rows.map((r, i) => <ReadRow key={r._rowId || i} r={r} i={i} />)}
+                    {editing && editRows.map((r, i) => (
+                      <EditRow key={r._rowId || i} r={r} i={i} upd={upd} del={() => delRow(i)} />
+                    ))}
                   </tbody>
                 </table>
+              </ResponsiveTableWrap>
+
+              <div style={UI.signRow}>
+                <SignBox label="Checked by:">{norm(record.payload?.checkedBy) && <SignatureName name={record.payload.checkedBy} underline={false} />}</SignBox>
+                <SignBox label="Verified by:">{norm(verifiedOf(record.payload)) && <SignatureName name={verifiedOf(record.payload)} underline={false} />}</SignBox>
               </div>
 
-              <div style={{ marginTop: 14, fontWeight: 900, display: "flex", justifyContent: "space-between", gap: 16 }}>
-                <div style={{ flex: 1 }}><SignatureName label="Checked By" name={safe(record.payload?.checkedBy) || "—"} align="start" /></div>
-                <div style={{ flex: 1, display: "flex", justifyContent: "flex-end" }}>
-                  <SignatureName label="Verified By" name={safe(record.payload?.verifiedBy || (record.payload?.entries || []).find((x) => x?.verifiedBy)?.verifiedBy) || "—"} align="end" />
-                </div>
-              </div>
-
-              <div style={{ marginTop: 14, padding: "10px 12px", background: "#f0f9ff", border: "1px solid #bae6fd", borderRadius: 8, fontSize: 12, color: "#0c4a6e" }}>
-                <strong>Notes:</strong> Use a calibrated probe thermometer (sanitized between products). Insert at the geometric centre of the thickest piece. Cycles failing the CCP must be re-blasted, diverted, or discarded — not released to service.
+              <div style={UI.notes}>
+                <b>Notes:</b> Use a calibrated probe thermometer (sanitised between products), inserted at the geometric centre of the thickest piece.
+                Cycles failing the CCP must be re-blasted, diverted or discarded — never released to service.
               </div>
             </div>
-          )}
-        </div>
-      </div>
+          </>
+        )}
+      </ResponsiveReportLayout>
     </div>
+  );
+}
+
+const verifiedOf = (p = {}) => p.verifiedBy || (p.entries || []).find((x) => norm(x?.verifiedBy))?.verifiedBy || "";
+
+/* ─────────────────────────────── rows */
+
+function ReadRow({ r, i }) {
+  const lim = limitOf(r);
+  const endT = parseFloat(r.endTemp);
+  const cab = parseFloat(r.cabinetTemp);
+  const mins = minutesOf(r);
+  const fail = r.ccpMet === "No";
+  const bg = fail ? "#fff5f5" : i % 2 ? "#f8fbff" : "#fff";
+  const td = { ...UI.td, background: bg };
+  const temp = (v, over) => (norm(v) === "" ? UI.dash : <Pill tone={over ? "bad" : "none"}>{v}°C</Pill>);
+  return (
+    <tr>
+      <td style={{ ...UI.rowNo, ...(fail ? { background: "#fee2e2", color: "#b91c1c" } : null) }}>{i + 1}</td>
+      <td style={{ ...td, fontWeight: 800, color: "#4338ca" }}>{itemCode(r) || UI.dash}</td>
+      <td style={{ ...td, ...UI.tdText, fontWeight: 800 }}>{safe(r.productName) || UI.dash}</td>
+      <td style={td}>{r.cycleType ? <Pill tone="info">{r.cycleType.replace("Blast ", "")}</Pill> : UI.dash}</td>
+      <td style={td}>{safe(r.batchNo) || UI.dash}</td>
+      <td style={td}>{safe(r.quantity) || UI.dash}</td>
+      <td style={{ ...td, borderInlineStart: "3px solid #bae6fd", color: "#475569", fontWeight: 700, whiteSpace: "nowrap" }}>{safe(r.startTime) || UI.dash}</td>
+      <td style={td}>{temp(r.startTemp, false)}</td>
+      <td style={{ ...td, borderInlineStart: "3px solid #bae6fd", color: "#475569", fontWeight: 700, whiteSpace: "nowrap" }}>{safe(r.endTime) || UI.dash}</td>
+      <td style={td}>{temp(r.endTemp, lim && Number.isFinite(endT) && endT > lim.toC)}</td>
+      <td style={td}>{mins === "" ? UI.dash : <Pill tone={lim && mins > lim.maxMinutes ? "bad" : "none"}>{mins} min</Pill>}</td>
+      <td style={td}>{temp(r.cabinetTemp, lim && Number.isFinite(cab) && cab > lim.cabinetMaxC)}</td>
+      <td style={td}>{r.ccpMet ? <Pill tone={r.ccpMet === "Yes" ? "ok" : "bad"}>{r.ccpMet === "Yes" ? "✓ Met" : "✗ Not met"}</Pill> : UI.dash}</td>
+      <td style={{ ...td, ...UI.tdText, color: fail ? "#991b1b" : "#0f172a", fontWeight: fail ? 800 : 500 }}>{safe(r.correctiveAction) || UI.dash}</td>
+      <td style={{ ...td, ...UI.tdText, fontWeight: 700 }}>{norm(r.operator) ? <SignatureName name={r.operator} underline={false} /> : UI.dash}</td>
+    </tr>
+  );
+}
+
+function EditRow({ r, i, upd, del }) {
+  const fail = r.ccpMet === "No";
+  const td = { ...UI.td, padding: "8px 6px", background: fail ? "#fff5f5" : "#fff" };
+  const inp = (key, extra = {}) => (
+    <input value={r[key] ?? ""} onChange={(e) => upd(i, key, e.target.value)} style={{ ...UI.input, ...extra.style }} placeholder={extra.ph} inputMode={extra.num ? "decimal" : undefined} />
+  );
+  return (
+    <tr>
+      <td style={UI.rowNo}>{i + 1}</td>
+      <td style={td}>{inp("productCode", { style: { minWidth: 90 } })}</td>
+      <td style={td}>{inp("productName", { style: { minWidth: 170 } })}</td>
+      <td style={td}>
+        <select value={r.cycleType || ""} onChange={(e) => upd(i, "cycleType", e.target.value)} style={{ ...UI.input, minWidth: 120 }}>
+          <option value="" />
+          <option value="Blast Chill">Blast Chill</option>
+          <option value="Blast Freeze">Blast Freeze</option>
+        </select>
+      </td>
+      <td style={td}>{inp("batchNo", { style: { minWidth: 90 } })}</td>
+      <td style={td}>{inp("quantity", { style: { minWidth: 70 } })}</td>
+      <td style={td}>{inp("startTime", { ph: "02:00 PM", style: { minWidth: 100 } })}</td>
+      <td style={td}>{inp("startTemp", { num: true, style: { minWidth: 70, textAlign: "center" } })}</td>
+      <td style={td}>{inp("endTime", { ph: "03:15 PM", style: { minWidth: 100 } })}</td>
+      <td style={td}>{inp("endTemp", { num: true, style: { minWidth: 70, textAlign: "center" } })}</td>
+      <td style={{ ...td, fontWeight: 800, background: "#f1f5f9" }}>{minutesOf(r) === "" ? "—" : `${minutesOf(r)} min`}</td>
+      <td style={td}>{inp("cabinetTemp", { num: true, style: { minWidth: 70, textAlign: "center" } })}</td>
+      <td style={td}>{r.ccpMet ? <Pill tone={r.ccpMet === "Yes" ? "ok" : "bad"}>{r.ccpMet}</Pill> : UI.dash}</td>
+      <td style={td}>{inp("correctiveAction", { style: { minWidth: 180 } })}</td>
+      <td style={td}>{inp("operator", { style: { minWidth: 130 } })}</td>
+      <td style={td}><Btn tone="red" onClick={del}>✕</Btn></td>
+    </tr>
   );
 }

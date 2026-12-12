@@ -1,765 +1,430 @@
 // src/pages/monitor/branches/pos19/view pos 19/OilQualityMonitoringView.jsx
+// Oil Quality (FFA test strips) — view page (Al Warqa Kitchen).
+// Same look as the Cooking Record view (kitchenViewKit). One row per fryer
+// test with its own columns — Time · Fryer · Strip (%FFA) · Status · Action ·
+// Remarks · Checked by — instead of the old single "Evaluation Results" text.
+// Old free-text sheets ({ result, action } only) still show: the text goes
+// under Remarks.
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import html2canvas from "html2canvas";
-import jsPDF from "jspdf";
-import kitchenLogo from "../../../../../assets/almawashi-logo.jpg";
 import ReportHeader from "../_shared/ReportHeader";
 import API_BASE from "../../../../../config/api";
 import { listReportDates, getReportByDate, invalidateReportDates } from "../_shared/reportsApi";
 import SignatureName from "../../../../shared/SignatureName";
+import { DateTreeSidebar, ResponsiveReportLayout, ResponsiveTableWrap } from "../../_shared/branchViewKit";
 import { canEdit, canDelete } from "../../../../../utils/perms";
-import { useRevealDate } from "../_shared/viewUi";
+import { OIL_STRIPS, OIL_BANDS } from "../pos19_inputs/OilQualityMonitoringInput";
+import { UI, Btn, Pill, Kpi, SignBox, safe, norm, getId, formatDMY, todayDubai, downloadBlob, nodeToPdf } from "./kitchenViewKit";
 
+const TYPE     = "pos19_oil_quality_monitoring";
+const BRANCH   = "POS 19";
+const FORM_REF = "FS-HACCP/AWK/OIL/04";
+const FILE     = "AlWarqaKitchen_OilQuality";
+const ACTIONS  = ["Continue use", "Filter oil & re-test", "Top-up not allowed — change oil", "Discard & change oil"];
 
-
-const TYPE   = "pos19_oil_quality_monitoring";
-const BRANCH = "POS 19";
-
-/* ===== Helpers & styles ===== */
-const safe = (v) => (v ?? "");
-const getId = (r) => r?.id || r?._id || r?.payload?.id || r?.payload?._id;
-const formatDMY = (iso) => {
-  if (!iso) return iso;
-  const m = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  return m ? `${m[3]}/${m[2]}/${m[1]}` : iso;
+const emptyRow = () => ({ time: "", fryer: "", ffa: "", status: "", action: "", remarks: "", checkedBy: "" });
+const bandOf = (v) => OIL_STRIPS.find((s) => s.value === String(v))?.band || "";
+const stripOf = (v) => OIL_STRIPS.find((s) => s.value === String(v));
+/** A saved row in today's shape (old sheets kept everything in `result`). */
+const fromSaved = (e = {}) => ({
+  ...emptyRow(), ...e,
+  status: e.status || bandOf(e.ffa),
+  remarks: e.remarks ?? (e.ffa ? "" : e.result || ""),
+});
+const isFilledRow = (r = {}) => ["time", "fryer", "ffa", "action", "remarks", "result"].some((k) => norm(r[k]));
+const BAND_TONE = { ideal: "ok", caution: "warn", bad: "bad" };
+/** The joined text older exports and the backup read. */
+const withResult = (r) => {
+  const b = OIL_BANDS[r.status];
+  return {
+    ...r,
+    result: r.ffa
+      ? [r.time, r.fryer, `${r.ffa} %FFA${b ? ` — ${b.label}` : ""}`, r.remarks].filter((x) => norm(x)).join(" · ")
+      : norm(r.remarks) || norm(r.result),
+  };
 };
-const MONTH_NAMES = ["January","February","March","April","May","June","July","August","September","October","November","December"];
-const monthName = (mm) => MONTH_NAMES[Number(mm) - 1] || `Month ${mm}`;
-async function loadImageDataURL(src) {
-  return new Promise((resolve) => {
-    const img = new Image();
-    img.crossOrigin = "anonymous";
-    img.onload = () => {
-      try {
-        const c = document.createElement("canvas");
-        c.width = img.naturalWidth;
-        c.height = img.naturalHeight;
-        const ctx = c.getContext("2d");
-        ctx.drawImage(img, 0, 0);
-        resolve(c.toDataURL("image/png"));
-      } catch {
-        resolve(null);
-      }
-    };
-    img.onerror = () => resolve(null);
-    img.src = src;
-  });
-}
-function emptyRow() {
-  return { result: "", action: "", checkedBy: "" };
-}
-const hasAnyValue = (o) => Object.values(o || {}).some((v) => String(v || "").trim() !== "");
 
-/* ===== Component ===== */
 export default function OilQualityMonitoringView() {
-  const reportRef = useRef(null);
+  const reportRef    = useRef(null);
   const fileInputRef = useRef(null);
+  const today = useMemo(todayDubai, []);
 
-  const todayDubai = useMemo(() => {
-    try {
-      return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Dubai" });
-    } catch {
-      const d = new Date();
-      return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
-    }
-  }, []);
-
-  // state
-  const [date, setDate] = useState(todayDubai);
-  const [loading, setLoading] = useState(false);
-  const [err, setErr] = useState("");
-  const [record, setRecord] = useState(null);
-
+  const [date, setDate]         = useState(today);
+  const [loading, setLoading]   = useState(false);
+  const [err, setErr]           = useState("");
+  const [record, setRecord]     = useState(null);
+  const [editing, setEditing]   = useState(false);
   const [editRows, setEditRows] = useState([emptyRow()]);
-  const [editing, setEditing] = useState(false);
-
-  // header/footer editable
-  const [editSection, setEditSection]     = useState("");
   const [editVerifiedBy, setEditVerifiedBy] = useState("");
-  const [editRevDate, setEditRevDate]     = useState("");
-  const [editRevNo, setEditRevNo]         = useState("");
-
   const [allDates, setAllDates] = useState([]);
-  const [expandedYears, setExpandedYears] = useState({});
-  const [expandedMonths, setExpandedMonths] = useState({});
-  useRevealDate(date, setExpandedYears, setExpandedMonths);
 
-  // styles
-  const gridStyle = useMemo(() => ({
-    width: "max-content",
-    borderCollapse: "collapse",
-    tableLayout: "fixed",
-    fontSize: 12,
-  }), []);
-  const thCell = {
-    border: "1px solid rgba(255,255,255,0.18)",
-    padding: "11px 10px",
-    textAlign: "center",
-    whiteSpace: "pre-line",
-    fontWeight: 800,
-    fontSize: 12.5,
-    letterSpacing: ".02em",
-    background: "linear-gradient(135deg,#1e3a5f,#2d5a8e)",
-    color: "#fff",
-  };
-  const tdCell = {
-    border: "1px solid #e6ecf7",
-    padding: "9px 10px",
-    textAlign: "center",
-    verticalAlign: "middle",
-    fontSize: 12.5,
-    color: "#0b1f4d",
+  const resetEdit = (rec) => {
+    const list = (rec?.payload?.entries || []).map(fromSaved);
+    setEditRows(list.length ? list : [emptyRow()]);
+    setEditVerifiedBy(rec?.payload?.verifiedBy || "");
+    setEditing(false);
   };
 
-  const colDefs = useMemo(() => ([
-    <col key="res"  style={{ width: 380 }} />,
-    <col key="act"  style={{ width: 320 }} />,
-    <col key="chk"  style={{ width: 170 }} />,
-  ]), []);
-
-  /* ===== Fetch dates & records ===== */
   async function fetchAllDates() {
     try {
       const uniq = await listReportDates(TYPE);
       setAllDates(uniq);
-
-      // Tree stays collapsed by default.
       if (!uniq.includes(date) && uniq.length) setDate(uniq[0]);
-    } catch (e) {
-      console.warn("Failed to fetch dates", e);
-    }
+    } catch (e) { console.warn(e); }
   }
-
   async function fetchRecord(d = date) {
-    setLoading(true);
-    setErr("");
-    setRecord(null);
+    setLoading(true); setErr(""); setRecord(null);
     try {
       const match = await getReportByDate(TYPE, d);
       setRecord(match);
-
-      const rows = Array.from({ length: Math.max(1, match?.payload?.entries?.length || 1) },
-        (_, i) => match?.payload?.entries?.[i] || emptyRow());
-      setEditRows(rows);
-      setEditSection(match?.payload?.section || "");
-      setEditVerifiedBy(match?.payload?.verifiedBy || "");
-      setEditRevDate(match?.payload?.revDate || "");
-      setEditRevNo(match?.payload?.revNo || "");
-      setEditing(false);
-    } catch (e) {
-      console.error(e);
-      setErr("Failed to fetch data.");
-    } finally {
-      setLoading(false);
-    }
+      resetEdit(match);
+    } catch (e) { console.error(e); setErr("Failed to fetch data."); }
+    finally { setLoading(false); }
   }
+  useEffect(() => { fetchAllDates(); /* eslint-disable-next-line */ }, []);
+  useEffect(() => { if (date) fetchRecord(date); /* eslint-disable-next-line */ }, [date]);
 
-  useEffect(() => { fetchAllDates(); }, []);
-  useEffect(() => { if (date) fetchRecord(date); }, [date]);
-
-  /* ===== Edit / Save / Delete ===== */
-
-  function toggleEdit() {
-    if (editing) {
-      const rows = Array.from({ length: Math.max(1, record?.payload?.entries?.length || 1) },
-        (_, i) => record?.payload?.entries?.[i] || emptyRow());
-      setEditRows(rows);
-      setEditSection(record?.payload?.section || "");
-      setEditVerifiedBy(record?.payload?.verifiedBy || "");
-      setEditRevDate(record?.payload?.revDate || "");
-      setEditRevNo(record?.payload?.revNo || "");
-      setEditing(false);
-      return;
-    }
-
-    setEditing(true);
-  }
+  const upd = (i, patch) => setEditRows((p) => p.map((r, k) => (k === i ? { ...r, ...patch } : r)));
+  const pickStrip = (i, v) => {
+    const band = bandOf(v);
+    upd(i, { ffa: v, status: band, action: band ? OIL_BANDS[band].action : "" });
+  };
 
   async function saveEdit() {
     if (!record) return;
-
+    const entries = editRows.filter(isFilledRow);
+    const badNoAction = entries.findIndex((r) => r.status === "bad" && !/discard|change/i.test(r.action || ""));
+    if (badNoAction >= 0) { alert(`Row ${badNoAction + 1}: a BAD reading (5.0) must be discarded / changed.`); return; }
     const rid = getId(record);
-    const cleaned = editRows.filter(hasAnyValue);
-
     const payload = {
-      ...(record?.payload || {}),
+      ...(record.payload || {}),
       branch: BRANCH,
-      reportDate: record?.payload?.reportDate,
-      entries: cleaned, // ✅ عرض/حفظ الأسطر الممتلئة فقط
-      section: editSection,
+      entries: entries.map(withResult),
       verifiedBy: editVerifiedBy,
-      revDate: editRevDate,
-      revNo: editRevNo,
       savedAt: Date.now(),
     };
-
     try {
       setLoading(true);
       // PUT on the existing id (never DELETE+POST: a failed POST would lose the report)
-      const postRes = await fetch(rid ? `${API_BASE}/api/reports/${encodeURIComponent(rid)}` : `${API_BASE}/api/reports`, {
-        method: rid ? "PUT" : "POST",
-        headers: { "Content-Type": "application/json" },
+      const r = await fetch(rid ? `${API_BASE}/api/reports/${encodeURIComponent(rid)}` : `${API_BASE}/api/reports`, {
+        method: rid ? "PUT" : "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ reporter: "pos19", type: TYPE, payload }),
       });
-      if (!postRes.ok) throw new Error(`HTTP ${postRes.status}`);
-
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
       alert("✅ Changes saved");
-      setEditing(false);
       await fetchRecord(payload.reportDate);
       invalidateReportDates(TYPE); await fetchAllDates();
-    } catch (e) {
-      console.error(e);
-      alert("❌ Saving failed.\n" + String(e?.message || e));
-    } finally {
-      setLoading(false);
-    }
+    } catch (e) { console.error(e); alert("❌ Saving failed."); }
+    finally { setLoading(false); }
   }
 
   async function handleDelete() {
-    if (!record) return;
-    if (!window.confirm("Are you sure you want to delete this report?")) return;
-
+    if (!record || !window.confirm("Delete this report?")) return;
     const rid = getId(record);
-    if (!rid) return alert("⚠️ Missing record id.");
-
+    if (!rid) { alert("⚠️ Missing id."); return; }
     try {
       setLoading(true);
       const res = await fetch(`${API_BASE}/api/reports/${encodeURIComponent(rid)}`, { method: "DELETE" });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      if (!res.ok) throw new Error();
       alert("✅ Deleted");
       invalidateReportDates(TYPE); await fetchAllDates();
-      const next = allDates.find((d) => d !== record?.payload?.reportDate) || todayDubai;
-      setDate(next);
-    } catch (e) {
-      console.error(e);
-      alert("❌ Delete failed.");
-    } finally {
-      setLoading(false);
-    }
+      setDate(allDates.find((d) => d !== record?.payload?.reportDate) || today);
+    } catch { alert("❌ Delete failed."); }
+    finally { setLoading(false); }
   }
 
-  /* ===== Export / Import ===== */
   function exportJSON() {
     if (!record) return;
-    const out = { type: TYPE, payload: record.payload };
-    const blob = new Blob([JSON.stringify(out, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `AlWarqaKitchen_OilQuality_${record?.payload?.reportDate || date}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-  }
-
-  async function loadExcelJS() {
-    try {
-      const m = await import(/* webpackChunkName: "exceljs-browser" */ "exceljs/dist/exceljs.min.js");
-      return m?.default ?? m;
-    } catch (_) {}
-    try {
-      const m2 = await import(/* webpackChunkName: "exceljs-browser" */ "exceljs/dist/exceljs.min");
-      return m2?.default ?? m2;
-    } catch (_) {}
-    const m3 = await import(/* webpackChunkName: "exceljs" */ "exceljs");
-    return m3?.default ?? m3;
-  }
-  async function resolveSaveAs() {
-    const mod = await import("file-saver");
-    return mod?.saveAs || mod?.default?.saveAs || mod?.default || mod;
-  }
-
-  async function exportXLSX() {
-    try {
-      const ExcelJS = await loadExcelJS();
-      const saveAs = await resolveSaveAs();
-
-      const p = record?.payload || {};
-      const rows = Array.isArray(p.entries) ? p.entries.filter(hasAnyValue) : [];
-
-      const wb = new ExcelJS.Workbook();
-      const ws = wb.addWorksheet("OilQuality");
-
-      const borderThin = { style: "thin", color: { argb: "1F3B70" } };
-
-      // Header ribbon (title area with logo)
-      ws.mergeCells(1,1,1,10);
-      ws.getRow(1).height = 22;
-
-      const logoData = await loadImageDataURL(kitchenLogo);
-      if (logoData && wb.addImage) {
-        const imgId = wb.addImage({ base64: logoData, extension: "png" });
-        ws.addImage(imgId, { tl: { col: 0, row: 0 }, ext: { width: 120, height: 45 } });
-      }
-
-      ws.mergeCells(2,8,2,10);
-      ws.getCell(2,8).value = `Form Ref: ${p.formRef || "FS-HACCP/AWK/OIL/04"}`;
-      ws.getCell(2,8).alignment = { horizontal: "right" };
-      ws.mergeCells(3,8,3,10);
-      ws.getCell(3,8).value = `Section: ${p.section || ""}`;
-      ws.getCell(3,8).alignment = { horizontal: "right" };
-      ws.mergeCells(4,8,4,10);
-      ws.getCell(4,8).value = `Classification: ${p.classification || "Official"}`;
-      ws.getCell(4,8).alignment = { horizontal: "right" };
-      ws.mergeCells(5,8,5,10);
-      ws.getCell(5,8).value = `Date: ${p.reportDate || ""}`;
-      ws.getCell(5,8).alignment = { horizontal: "right" };
-
-      // ===== Table headers — بدون header في ws.columns (لتفادي صف تلقائي) =====
-      const HEADERS = ["Evaluation Results","Corrective Action","Checked by"];
-
-      // فقط نحدد العرض باستخدام مفاتيح بدون header
-      ws.columns = [
-        { key: "c_res",  width: 60 },
-        { key: "c_act",  width: 46 },
-        { key: "c_chk",  width: 22 },
-      ];
-
-      // نكتب الرؤوس يدويًا في الصف 7
-      const headRow = ws.getRow(7);
-      headRow.values = HEADERS;
-      headRow.eachCell((c)=>{ 
-        c.font = { bold: true }; 
-        c.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
-        c.border = { top: borderThin, left: borderThin, bottom: borderThin, right: borderThin };
-        c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "DCE6F1" } };
-      });
-      headRow.height = 24;
-
-      // Data
-      let rowIdx = 8;
-      rows.forEach((e) => {
-        ws.getRow(rowIdx).values = [
-          e?.result || "", e?.action || "", e?.checkedBy || "",
-        ];
-        ws.getRow(rowIdx).eachCell((cell)=> {
-          cell.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
-          cell.border = { top: borderThin, left: borderThin, bottom: borderThin, right: borderThin };
-        });
-        ws.getRow(rowIdx).height = 20;
-        rowIdx++;
-      });
-
-      // Footer
-      rowIdx += 1;
-      const footPairs = [
-        ["Verified by:", p.verifiedBy || ""],
-        ["Rev.Date:",    p.revDate    || ""],
-        ["Rev.No:",      p.revNo      || ""],
-      ];
-      let colPtr = 1;
-      footPairs.forEach(([label,val]) => {
-        const lc = ws.getCell(rowIdx, colPtr++);
-        const vc = ws.getCell(rowIdx, colPtr++);
-        lc.value = label; lc.font = { bold: true };
-        lc.alignment = { horizontal: "left", vertical: "middle" };
-        vc.value = val;
-        vc.alignment = { horizontal: "left", vertical: "middle" };
-        lc.border = vc.border = { top: borderThin, left: borderThin, bottom: borderThin, right: borderThin };
-      });
-
-      const buf = await wb.xlsx.writeBuffer({ useStyles: true, useSharedStrings: true });
-      saveAs(
-        new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }),
-        `AlWarqaKitchen_OilQuality_${p.reportDate || date}.xlsx`
-      );
-    } catch (err) {
-      console.error("[XLSX export error]", err);
-      alert("⚠️ تعذر تصدير XLSX.");
-    }
+    downloadBlob(new Blob([JSON.stringify({ type: TYPE, payload: record.payload }, null, 2)], { type: "application/json" }), `${FILE}_${record.payload?.reportDate || date}.json`);
   }
 
   async function importJSON(file) {
     if (!file) return;
     try {
-      const text = await file.text();
-      const parsed = JSON.parse(text);
+      const parsed = JSON.parse(await file.text());
       const payload = parsed?.payload || parsed;
-      if (!payload?.reportDate) throw new Error("Invalid payload: missing reportDate");
-
+      if (!payload?.reportDate) throw new Error();
+      setLoading(true);
       const res = await fetch(`${API_BASE}/api/reports`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
+        method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ reporter: "pos19", type: TYPE, payload }),
       });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-
-      alert("✅ Imported and saved");
+      if (!res.ok) throw new Error();
+      alert("✅ Imported");
       setDate(payload.reportDate);
       invalidateReportDates(TYPE); await fetchAllDates();
       await fetchRecord(payload.reportDate);
-    } catch (e) {
-      console.error(e);
-      alert("❌ Invalid JSON or save failed");
-    } finally {
-      if (fileInputRef.current) fileInputRef.current.value = "";
-    }
+    } catch (e) { console.error(e); alert("❌ Invalid JSON or save failed"); }
+    finally { if (fileInputRef.current) fileInputRef.current.value = ""; setLoading(false); }
   }
 
-  /* ===== PDF export ===== */
+  /* XLSX = the same columns, in the same order, as the table on screen. */
+  async function exportXLSX() {
+    try {
+      const mod = await import("exceljs");
+      const ExcelJS = mod.default || mod;
+      const p = record?.payload || {};
+      const list = (p.entries || []).map(fromSaved).filter(isFilledRow);
+      const wb = new ExcelJS.Workbook();
+      const ws = wb.addWorksheet("OilQuality");
+      const thin = { style: "thin", color: { argb: "94A3B8" } };
+      const border = { top: thin, left: thin, bottom: thin, right: thin };
+      const HEAD = ["#", "Time", "Fryer", "Strip (%FFA)", "Status", "Action", "Remarks", "Checked by"];
+      const N = HEAD.length;
+      ws.columns = [5, 12, 20, 13, 12, 30, 34, 22].map((width) => ({ width }));
+
+      ws.mergeCells(1, 1, 1, N);
+      Object.assign(ws.getCell(1, 1), { value: "Oil Quality Monitoring (FFA test strips) — Al Warqa Kitchen", font: { size: 14, bold: true, color: { argb: "FFFFFF" } }, alignment: { horizontal: "center", vertical: "middle" }, fill: { type: "pattern", pattern: "solid", fgColor: { argb: "0284C7" } } });
+      ws.getRow(1).height = 26;
+      ws.mergeCells(2, 1, 2, N);
+      Object.assign(ws.getCell(2, 1), { value: `Branch: ${BRANCH}   |   Form Ref: ${p.formRef || FORM_REF}   |   Date: ${formatDMY(p.reportDate)}   |   Section: ${p.section || "Kitchen"}   |   0–0.5 IDEAL · 1.5–3.0 CAUTION · 5.0 BAD`, alignment: { horizontal: "center", vertical: "middle", wrapText: true } });
+      ws.getRow(2).height = 22;
+
+      const hr = ws.getRow(4);
+      hr.values = HEAD;
+      hr.eachCell((c) => Object.assign(c, { font: { bold: true, color: { argb: "FFFFFF" } }, alignment: { horizontal: "center", vertical: "middle" }, fill: { type: "pattern", pattern: "solid", fgColor: { argb: "0EA5E9" } }, border }));
+      hr.height = 22;
+      const FILL = { ideal: "DCFCE7", caution: "FEF3C7", bad: "FEE2E2" };
+      list.forEach((e, i) => {
+        const row = ws.getRow(5 + i);
+        row.values = [i + 1, safe(e.time), safe(e.fryer), e.ffa ? `${e.ffa}` : "", OIL_BANDS[e.status]?.label || "", safe(e.action), safe(e.remarks), safe(e.checkedBy)];
+        row.eachCell({ includeEmpty: true }, (cell, c) => {
+          if (c > N) return;
+          cell.border = border;
+          cell.alignment = { horizontal: c >= 6 ? "left" : "center", vertical: "middle", wrapText: true };
+          if (c === 5 && FILL[e.status]) cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: FILL[e.status] } };
+        });
+        row.height = 20;
+      });
+      const foot = 6 + list.length;
+      ws.mergeCells(foot, 1, foot, 4);
+      ws.getCell(foot, 1).value = `Checked by: ${safe(p.checkedBy)}`;
+      ws.mergeCells(foot, 5, foot, N);
+      ws.getCell(foot, 5).value = `Verified by: ${safe(p.verifiedBy)}`;
+      [1, 5].forEach((c) => { ws.getCell(foot, c).font = { bold: true }; });
+
+      const buf = await wb.xlsx.writeBuffer();
+      downloadBlob(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), `${FILE}_${p.reportDate || date}.xlsx`);
+    } catch (e) { console.error(e); alert("⚠️ XLSX export failed."); }
+  }
+
   async function exportPDF() {
     if (!reportRef.current) return;
-
-    const node = reportRef.current;
-    const canvas = await html2canvas(node, { scale: 2, windowWidth: node.scrollWidth, windowHeight: node.scrollHeight });
-    const logo = await loadImageDataURL(kitchenLogo);
-
-    const pdf = new jsPDF("p", "pt", "a4");
-    const pageW = pdf.internal.pageSize.getWidth();
-    const pageH = pdf.internal.pageSize.getHeight();
-    const margin = 24;
-    const headerH = 70;
-
-    pdf.setFillColor(247, 249, 252);
-    pdf.rect(0, 0, pageW, headerH, "F");
-    if (logo) {
-      pdf.addImage(logo, "PNG", margin, 10, 110, 110 * 0.5 * 0.9);
-    }
-    pdf.setFont("helvetica", "bold");
-    pdf.setFontSize(16);
-    pdf.text(`Al Warqa Kitchen — Oil Quality Monitoring (${record?.payload?.reportDate || date})`, pageW/2, 28, { align: "center" });
-
-    const usableW = pageW - margin*2;
-    const availableH = pageH - (headerH + 10) - margin;
-
-    const ratio = usableW / canvas.width;
-    const totalHpx = canvas.height;
-    let ypx = 0;
-
-    while (ypx < totalHpx) {
-      const sliceHpx = Math.min(totalHpx - ypx, availableH / ratio);
-      const partCanvas = document.createElement("canvas");
-      partCanvas.width = canvas.width;
-      partCanvas.height = sliceHpx;
-      const ctx = partCanvas.getContext("2d");
-      ctx.drawImage(canvas, 0, ypx, canvas.width, sliceHpx, 0, 0, canvas.width, sliceHpx);
-      const partData = partCanvas.toDataURL("image/png");
-
-      const partHpt = sliceHpx * ratio;
-      pdf.addImage(partData, "PNG", margin, headerH + 10, usableW, partHpt);
-
-      ypx += sliceHpx;
-      if (ypx < totalHpx) {
-        pdf.addPage("a4", "p");
-        pdf.setFillColor(247, 249, 252);
-        pdf.rect(0, 0, pageW, headerH, "F");
-        if (logo) pdf.addImage(logo, "PNG", margin, 10, 110, 110 * 0.5 * 0.9);
-        pdf.setFont("helvetica", "bold");
-        pdf.setFontSize(16);
-        pdf.text(`Al Warqa Kitchen — Oil Quality Monitoring (${record?.payload?.reportDate || date})`, pageW/2, 28, { align: "center" });
-      }
-    }
-
-    pdf.save(`AlWarqaKitchen_OilQuality_${record?.payload?.reportDate || date}.pdf`);
+    try {
+      await nodeToPdf(reportRef.current, `Al Warqa Kitchen | Oil Quality Monitoring — ${formatDMY(record?.payload?.reportDate || date)}`, `${FILE}_${record?.payload?.reportDate || date}.pdf`);
+    } catch (e) { console.error(e); alert("⚠️ PDF export failed."); }
   }
 
-  /* ===== Group dates (Year -> Month -> Dates) ===== */
-  const grouped = useMemo(() => {
-    const out = {};
-    for (const d of allDates) {
-      const [y, m] = d.split("-");
-      (out[y] ||= {});
-      (out[y][m] ||= []).push(d);
-    }
-    for (const y of Object.keys(out))
-      out[y] = Object.fromEntries(
-        Object.entries(out[y])
-          .sort(([a],[b]) => Number(b) - Number(a))
-          .map(([m, arr]) => [m, arr.sort((a,b)=>b.localeCompare(a))])
-      );
-    return Object.fromEntries(Object.entries(out).sort(([a],[b]) => Number(b) - Number(a)));
-  }, [allDates]);
-
-  const toggleYear  = (y)    => setExpandedYears((p)  => ({ ...p, [y]: !p[y] }));
-  const toggleMonth = (y, m) => setExpandedMonths((p) => ({ ...p, [`${y}-${m}`]: !p[`${y}-${m}`] }));
-
-  /* ===== UI ===== */
-  const rowsToShow = (record?.payload?.entries || []).filter(hasAnyValue); // ✅ إظهار الممتلئ فقط
-
-  const totalRecords = allDates.length;
-  const tbtn = (bg, { ghost = false, disabled = false } = {}) => ({
-    display: "inline-flex", alignItems: "center", gap: 6,
-    background: ghost ? "#fff" : bg,
-    color: ghost ? bg : "#fff",
-    border: ghost ? `1px solid ${bg}` : "1px solid transparent",
-    borderRadius: 9, padding: "8px 13px",
-    fontWeight: 700, fontSize: 12.5, lineHeight: 1,
-    cursor: disabled ? "not-allowed" : "pointer",
-    opacity: disabled ? 0.5 : 1,
-    boxShadow: ghost ? "none" : "0 1px 2px rgba(11,31,77,0.14)",
-    transition: "transform .08s ease, box-shadow .12s ease",
-    whiteSpace: "nowrap",
-  });
+  const rows = useMemo(() => (record?.payload?.entries || []).map(fromSaved).filter(isFilledRow), [record]);
+  const stats = useMemo(() => {
+    const s = { tests: 0, ideal: 0, caution: 0, bad: 0, fryers: new Set() };
+    rows.forEach((r) => {
+      if (r.ffa) s.tests += 1;
+      if (s[r.status] != null) s[r.status] += 1;
+      if (norm(r.fryer)) s.fryers.add(norm(r.fryer).toLowerCase());
+    });
+    return s;
+  }, [rows]);
+  const dateItems = useMemo(() => allDates.map((d) => ({ key: d, dateISO: d, label: formatDMY(d) })), [allDates]);
+  const p = record?.payload || {};
 
   return (
-    <div style={{ background:"#f4f7fc", border:"1px solid #dbe3f4", borderRadius:14, padding:16, color:"#0b1f4d", direction:"ltr" }}>
-      {/* ===== Branded banner ===== */}
-      <div style={{
-        display:"flex", alignItems:"center", gap:14, flexWrap:"wrap",
-        padding:"14px 18px", borderRadius:14, marginBottom:14,
-        background:"linear-gradient(135deg,#1e3a5f 0%,#2d5a8e 100%)",
-        color:"#fff", boxShadow:"0 6px 20px rgba(30,58,95,0.28)",
-      }}>
-        <div style={{ width:56, height:56, borderRadius:12, background:"#fff", display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0, boxShadow:"0 2px 6px rgba(0,0,0,0.15)" }}>
-          <img src={kitchenLogo} alt="Al Mawashi" style={{ width:46, height:46, objectFit:"contain" }} />
-        </div>
-        <div style={{ minWidth:0 }}>
-          <div style={{ fontWeight:900, fontSize:19, letterSpacing:".01em" }}>Oil Quality Monitoring</div>
-          <div style={{ fontSize:12.5, color:"#cbd8ea", marginTop:3, display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
-            <span>🍳 Al Warqa Kitchen</span>
-            <span style={{ opacity:0.5 }}>|</span>
-            <span style={{ background:"rgba(255,255,255,0.14)", borderRadius:20, padding:"2px 9px", fontWeight:700 }}>Form Ref: {safe(record?.payload?.formRef || "FS-HACCP/AWK/OIL/04")}</span>
+    <div style={UI.panel}>
+      <div style={UI.headBar}>
+        <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}>
+          <span style={{ fontSize: 30 }}>🍟</span>
+          <div style={{ minWidth: 0 }}>
+            <div style={UI.titleEn}>Oil Quality Monitoring</div>
+            <div style={UI.titleSub}>FFA test strips · Al Warqa Kitchen · {BRANCH}</div>
           </div>
         </div>
-        <div style={{ marginInlineStart:"auto", textAlign:"right", direction:"rtl" }}>
-          <div style={{ fontSize:15, fontWeight:800, color:"#fef3c7" }}>مراقبة جودة الزيت</div>
-          <div style={{ fontSize:12, color:"#cbd8ea", marginTop:2 }}>مطبخ الورقاء</div>
+        <span style={UI.refChip}>{p.formRef || FORM_REF}</span>
+        <div style={{ ...UI.btnGroup, marginInlineStart: "auto" }}>
+          {canEdit("daily") && record && (
+            <Btn tone={editing ? "slate" : "violet"} onClick={() => (editing ? resetEdit(record) : setEditing(true))}>
+              {editing ? "✕ Cancel Edit" : "✎ Edit"}
+            </Btn>
+          )}
+          {editing && (
+            <>
+              <Btn tone="sky" onClick={() => setEditRows((l) => [...l, emptyRow()])}>＋ Row</Btn>
+              <Btn tone="green" onClick={saveEdit}>💾 Save Changes</Btn>
+            </>
+          )}
+          <span style={UI.divider} />
+          <Btn onClick={exportXLSX} disabled={!rows.length}>📊 XLSX</Btn>
+          <Btn onClick={exportJSON} disabled={!record}>🗄 JSON</Btn>
+          <Btn tone="dark" onClick={exportPDF} disabled={!record}>📄 PDF</Btn>
+          <Btn tone="green" onClick={() => fileInputRef.current?.click()}>⬆ Import</Btn>
+          <input ref={fileInputRef} type="file" accept="application/json" onChange={(e) => importJSON(e.target.files?.[0])} style={{ display: "none" }} />
+          {canDelete("daily") && (
+            <>
+              <span style={UI.divider} />
+              <Btn tone="red" onClick={handleDelete} disabled={!record} data-delete-action="true">🗑 Delete</Btn>
+            </>
+          )}
         </div>
       </div>
 
-      {/* ===== Action toolbar ===== */}
-      <div style={{
-        display:"flex", alignItems:"center", gap:8, flexWrap:"wrap",
-        padding:"10px 12px", borderRadius:12, marginBottom:14,
-        background:"#fff", border:"1px solid #e5ecf7", boxShadow:"0 1px 3px rgba(11,31,77,0.05)",
-      }}>
-        {canEdit("daily") && (
-          <button onClick={toggleEdit} style={tbtn(editing ? "#6b7280" : "#7c3aed", { ghost: !editing })}>
-            {editing ? "✕ Cancel" : "✎ Edit"}
-          </button>
+      <ResponsiveReportLayout
+        sidebarWidth={280}
+        sidebar={(
+          <DateTreeSidebar
+            items={dateItems}
+            activeKey={date}
+            onPick={(it) => setDate(it.dateISO)}
+            title="📅 Report dates"
+            loading={loading && !allDates.length}
+            emptyText="No saved reports yet."
+            maxHeight={460}
+          />
         )}
-        {editing && <button onClick={saveEdit} style={tbtn("#10b981")}>💾 Save Changes</button>}
-        {canDelete("daily") && (
-          <button onClick={handleDelete} style={tbtn("#dc2626", { ghost: true })} data-delete-action="true">🗑 Delete</button>
-        )}
+      >
+        {loading && <div style={UI.empty}>⏳ Loading…</div>}
+        {err && <div style={{ ...UI.empty, color: "#b91c1c", borderColor: "#fca5a5", background: "#fef2f2" }}>{err}</div>}
+        {!loading && !err && !record && <div style={UI.empty}>📭 No report saved for {formatDMY(date)}.</div>}
 
-        <span style={{ marginInlineStart:"auto", display:"flex", gap:8, alignItems:"center", flexWrap:"wrap" }}>
-          <span style={{ fontSize:11, fontWeight:800, color:"#94a3b8", textTransform:"uppercase", letterSpacing:".05em" }}>Export</span>
-          <button onClick={exportXLSX} disabled={!rowsToShow.length} style={tbtn("#0ea5e9", { disabled: !rowsToShow.length })}>📊 XLSX</button>
-          <button onClick={exportJSON} disabled={!record} style={tbtn("#0284c7", { disabled: !record })}>{"{ } JSON"}</button>
-          <button onClick={exportPDF} style={tbtn("#374151")}>📄 PDF</button>
-          <label style={{ ...tbtn("#059669", { ghost: true }) }}>
-            ⬆ Import
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="application/json"
-              onChange={(e)=>importJSON(e.target.files?.[0])}
-              style={{ display:"none" }}
-            />
-          </label>
-        </span>
-      </div>
-
-      {/* Layout: Date tree + content */}
-      <div style={{ display:"grid", gridTemplateColumns:"270px minmax(0, 1fr)", gap:14 }}>
-        {/* Date tree */}
-        <div style={{ border:"1px solid #e5ecf7", borderRadius:12, padding:12, background:"#fff", boxShadow:"0 1px 3px rgba(11,31,77,0.05)", alignSelf:"start" }}>
-          <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:10 }}>
-            <div style={{ fontWeight:800, fontSize:13.5, color:"#1e3a5f" }}>📅 Records</div>
-            <span style={{ background:"#eff6ff", color:"#2563eb", borderRadius:20, padding:"2px 9px", fontSize:11, fontWeight:800 }}>{totalRecords}</span>
-          </div>
-          <div style={{ maxHeight:420, overflowY:"auto" }}>
-            {Object.keys(grouped).length ? (
-              Object.entries(grouped).sort(([a], [b]) => String(b).localeCompare(String(a))).map(([year, months]) => {
-                const yOpen = !!expandedYears[year];
-                const yearCount = Object.values(months).reduce((a, arr) => a + arr.length, 0);
-                return (
-                  <div key={year} style={{ marginBottom:8 }}>
-                    <button
-                      onClick={()=>toggleYear(year)}
-                      style={{
-                        display:"flex", alignItems:"center", gap:8,
-                        width:"100%", padding:"8px 11px", borderRadius:9,
-                        border:"1px solid #d7e0f0", background: yOpen ? "#eff6ff" : "#f8faff",
-                        cursor:"pointer", fontWeight:800, fontSize:13, color:"#1e3a5f"
-                      }}
-                    >
-                      <span aria-hidden="true" style={{ fontSize:10, color:"#64748b" }}>{yOpen ? "▼" : "▶"}</span>
-                      <span style={{ flex:1, textAlign:"left" }}>Year {year}</span>
-                      <span style={{ background:"#dbeafe", color:"#1e40af", borderRadius:20, padding:"1px 8px", fontSize:11, fontWeight:800 }}>{yearCount}</span>
-                    </button>
-
-                    {yOpen && Object.entries(months).sort(([a], [b]) => String(b).localeCompare(String(a))).map(([month, days]) => {
-                      const key = `${year}-${month}`;
-                      const mOpen = !!expandedMonths[key];
-                      return (
-                        <div key={key} style={{ marginTop:6, marginLeft:10 }}>
-                          <button
-                            onClick={()=>toggleMonth(year, month)}
-                            style={{
-                              display:"flex", alignItems:"center", gap:8,
-                              width:"100%", padding:"7px 10px", borderRadius:8,
-                              border:"1px solid #e5ecf7", background: mOpen ? "#f8faff" : "#fff",
-                              cursor:"pointer", fontWeight:700, fontSize:12.5, color:"#334155"
-                            }}
-                          >
-                            <span aria-hidden="true" style={{ fontSize:9, color:"#94a3b8" }}>{mOpen ? "▼" : "▶"}</span>
-                            <span style={{ flex:1, textAlign:"left" }}>{monthName(month)}</span>
-                            <span style={{ background:"#eef2f9", color:"#475569", borderRadius:20, padding:"1px 7px", fontSize:10.5, fontWeight:800 }}>{days.length}</span>
-                          </button>
-
-                          {mOpen && (
-                            <div style={{ padding:"6px 2px 0 4px", display:"grid", gap:5 }}>
-                              {days.map((d)=>{
-                                const activeD = d === date;
-                                return (
-                                  <button
-                                    key={d}
-                                    onClick={()=>setDate(d)}
-                                    style={{
-                                      display:"flex", alignItems:"center", gap:8,
-                                      width:"100%", textAlign:"left", padding:"8px 11px",
-                                      borderRadius:8, border:`1px solid ${activeD ? "#2563eb" : "#e5ecf7"}`,
-                                      background: activeD ? "linear-gradient(135deg,#2563eb,#1d4ed8)" : "#fff",
-                                      color: activeD ? "#fff" : "#334155",
-                                      fontWeight:700, fontSize:12.5, cursor:"pointer",
-                                      boxShadow: activeD ? "0 2px 6px rgba(37,99,235,0.30)" : "none",
-                                    }}
-                                    title={formatDMY(d)}
-                                  >
-                                    <span aria-hidden="true" style={{ opacity: activeD ? 1 : 0.4 }}>{activeD ? "📄" : "•"}</span>
-                                    {formatDMY(d)}
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                );
-              })
-            ) : (
-              <div style={{ color:"#94a3b8", fontSize:13, textAlign:"center", padding:"18px 8px" }}>No available dates.</div>
-            )}
-          </div>
-        </div>
-
-        {/* Report content */}
-        <div style={{ minWidth: 0 }}>
-          {loading && (
-            <div style={{ padding:24, textAlign:"center", color:"#64748b", background:"#fff", border:"1px solid #e5ecf7", borderRadius:12 }}>⏳ Loading…</div>
-          )}
-          {err && (
-            <div style={{ padding:14, color:"#b91c1c", background:"#fef2f2", border:"1px solid #fecaca", borderRadius:12 }}>{err}</div>
-          )}
-          {!loading && !err && !record && (
-            <div style={{ padding:"32px 16px", border:"1.5px dashed #c7d2e8", borderRadius:12, textAlign:"center", background:"#fff", color:"#64748b" }}>
-              <div style={{ fontSize:30, marginBottom:6 }}>🗂️</div>
-              <div style={{ fontWeight:700, color:"#475569" }}>No report for this date.</div>
-              <div style={{ fontSize:12, marginTop:4 }}>Pick another date from the list on the left.</div>
+        {record && (
+          <>
+            <div style={UI.kpiGrid}>
+              <Kpi label="Strip tests" value={stats.tests} unit={`${stats.fryers.size} fryer${stats.fryers.size === 1 ? "" : "s"}`} tone="info" />
+              <Kpi label="Ideal" value={stats.ideal} unit="continue use" tone="ok" />
+              <Kpi label="Caution" value={stats.caution} unit="filter & re-test" tone={stats.caution ? "warn" : "none"} />
+              <Kpi label="Bad" value={stats.bad} unit={stats.bad ? "oil must be changed" : "none today"} tone={stats.bad ? "bad" : "ok"} />
             </div>
-          )}
 
-          {record && (
-            <div style={{ overflowX:"auto", overflowY:"hidden" }}>
-              <div ref={reportRef} style={{ width: "max-content", background:"#fff", padding:16, borderRadius:12, border:"1px solid #e5ecf7", boxShadow:"0 1px 4px rgba(11,31,77,0.06)" }}>
-                {/* Info band (matches original form header placement) */}
-                <ReportHeader
-                  title="Oil Quality Monitoring"
-                  fields={[
-                    { label: "Report Date",    value: safe(record.payload?.reportDate) },
-                    { label: "Branch",         value: safe(record.payload?.branch) },
-                    { label: "Form Ref",       value: safe(record.payload?.formRef || "FS-HACCP/AWK/OIL/04") },
-                    { label: "Classification", value: safe(record.payload?.classification || "Official") },
-                    { label: "Section",        value: safe(record.payload?.section || "") },
-                  ]}
-                />
+            <div ref={reportRef} style={{ background: "#fff" }}>
+              <ReportHeader
+                title="Oil Quality Monitoring"
+                subtitle="Test strips — %FFA in mg KOH/g"
+                fields={[
+                  { label: "Report Date",    value: formatDMY(safe(p.reportDate)) },
+                  { label: "Branch",         value: safe(p.branch) || BRANCH },
+                  { label: "Form Ref",       value: p.formRef || FORM_REF },
+                  { label: "Classification", value: p.classification || "Official" },
+                  { label: "Section",        value: p.section || "Kitchen" },
+                ]}
+              />
 
-                {/* Table */}
-                <div style={{ border:"1px solid #dbe3f4", borderRadius:10, overflow:"hidden", boxShadow:"0 1px 3px rgba(11,31,77,0.06)" }}>
-                <table style={gridStyle}>
-                  <colgroup>{colDefs}</colgroup>
+              {/* the strip chart, so a colour on the sheet needs no explanation */}
+              <div style={UI.legend}>
+                <span style={{ fontWeight: 900, color: "#0b1f4d" }}>Strip chart:</span>
+                {Object.entries(OIL_BANDS).map(([key, b]) => (
+                  <span key={key} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                    {OIL_STRIPS.filter((s) => s.band === key).map((s) => <Swatch key={s.value} strip={s} small />)}
+                    <Pill tone={BAND_TONE[key]}>{b.label}</Pill>
+                    <span style={{ color: "#64748b", fontWeight: 600 }}>{b.action}</span>
+                  </span>
+                ))}
+              </div>
+
+              <ResponsiveTableWrap style={{ border: "1px solid #cbd5e1" }}>
+                <table style={{ ...UI.table, minWidth: editing ? 1180 : 980 }}>
                   <thead>
                     <tr>
-                      <th style={thCell}>Evaluation Results</th>
-                      <th style={thCell}>Corrective Action</th>
-                      <th style={thCell}>Checked by</th>
+                      <th style={{ ...UI.thGroup, width: 44 }}>#</th>
+                      <th style={UI.thGroup}>Time</th>
+                      <th style={{ ...UI.thGroup, minWidth: 140 }}>Fryer</th>
+                      <th style={{ ...UI.thGroup, minWidth: editing ? 360 : 120 }}>Strip (%FFA)</th>
+                      <th style={UI.thGroup}>Status</th>
+                      <th style={{ ...UI.thGroup, minWidth: 190 }}>Action</th>
+                      <th style={{ ...UI.thGroup, minWidth: 200 }}>Remarks</th>
+                      <th style={{ ...UI.thGroup, minWidth: 150 }}>Checked by</th>
+                      {editing && <th style={UI.thGroup} />}
                     </tr>
                   </thead>
                   <tbody>
-                    {!editing ? (
-                      rowsToShow.length ? rowsToShow.map((r, idx) => (
-                        <tr key={idx} style={{ background: idx % 2 ? "#f7faff" : "#fff" }}>
-                          <td style={{ ...tdCell, textAlign:"left" }}>{safe(r.result)}</td>
-                          <td style={{ ...tdCell, textAlign:"left" }}>{safe(r.action)}</td>
-                          <td style={tdCell}>{safe(r.checkedBy)}</td>
-                        </tr>
-                      )) : (
-                        <tr>
-                          <td style={{ ...tdCell, color:"#94a3b8", padding:"18px" }} colSpan={3}>No entries recorded for this date.</td>
-                        </tr>
-                      )
-                    ) : (
-                      editRows.map((r, idx) => (
-                        <tr key={idx}>
-                          <td style={tdCell}>
-                            <input
-                              type="text"
-                              value={r.result || ""}
-                              onChange={(e)=>setEditRows((prev)=>{ const n=[...prev]; n[idx]={...n[idx], result:e.target.value}; return n; })}
-                              style={{ width:"100%", border:"1px solid #c7d2fe", borderRadius:6, padding:"4px 6px" }}
-                            />
-                          </td>
-                          <td style={tdCell}>
-                            <input
-                              type="text"
-                              value={r.action || ""}
-                              onChange={(e)=>setEditRows((prev)=>{ const n=[...prev]; n[idx]={...n[idx], action:e.target.value}; return n; })}
-                              style={{ width:"100%", border:"1px solid #c7d2fe", borderRadius:6, padding:"4px 6px" }}
-                            />
-                          </td>
-                          <td style={tdCell}>
-                            <input
-                              type="text"
-                              value={r.checkedBy || ""}
-                              onChange={(e)=>setEditRows((prev)=>{ const n=[...prev]; n[idx]={...n[idx], checkedBy:e.target.value}; return n; })}
-                              style={{ width:"100%", border:"1px solid #c7d2fe", borderRadius:6, padding:"4px 6px" }}
-                            />
-                          </td>
-                        </tr>
-                      ))
+                    {!editing && !rows.length && (
+                      <tr><td colSpan={8} style={{ ...UI.td, padding: 28, color: "#64748b", fontWeight: 800 }}>No tests recorded for this date.</td></tr>
                     )}
+                    {!editing && rows.map((r, i) => {
+                      const bad = r.status === "bad";
+                      const td = { ...UI.td, background: bad ? "#fff5f5" : i % 2 ? "#f8fbff" : "#fff" };
+                      const strip = stripOf(r.ffa);
+                      return (
+                        <tr key={r._rowId || i}>
+                          <td style={{ ...UI.rowNo, ...(bad ? { background: "#fee2e2", color: "#b91c1c" } : null) }}>{i + 1}</td>
+                          <td style={{ ...td, fontWeight: 700, color: "#475569", whiteSpace: "nowrap" }}>{safe(r.time) || UI.dash}</td>
+                          <td style={{ ...td, ...UI.tdText, fontWeight: 800 }}>{safe(r.fryer) || UI.dash}</td>
+                          <td style={td}>{strip ? <Swatch strip={strip} /> : r.ffa ? `${r.ffa} %FFA` : UI.dash}</td>
+                          <td style={td}>{r.status ? <Pill tone={BAND_TONE[r.status]}>{OIL_BANDS[r.status]?.label}</Pill> : UI.dash}</td>
+                          <td style={{ ...td, ...UI.tdText, fontWeight: bad ? 800 : 600, color: bad ? "#991b1b" : "#0f172a" }}>{safe(r.action) || UI.dash}</td>
+                          <td style={{ ...td, ...UI.tdText }}>{safe(r.remarks) || UI.dash}</td>
+                          <td style={{ ...td, ...UI.tdText, fontWeight: 700 }}>{norm(r.checkedBy) ? <SignatureName name={r.checkedBy} underline={false} /> : UI.dash}</td>
+                        </tr>
+                      );
+                    })}
+                    {editing && editRows.map((r, i) => {
+                      const td = { ...UI.td, padding: "8px 6px" };
+                      return (
+                        <tr key={r._rowId || i}>
+                          <td style={UI.rowNo}>{i + 1}</td>
+                          <td style={td}><input value={r.time || ""} placeholder="02:00 PM" onChange={(e) => upd(i, { time: e.target.value })} style={{ ...UI.input, minWidth: 100 }} /></td>
+                          <td style={td}><input value={r.fryer || ""} onChange={(e) => upd(i, { fryer: e.target.value })} style={{ ...UI.input, minWidth: 120 }} /></td>
+                          <td style={td}>
+                            <div style={{ display: "flex", gap: 4, flexWrap: "wrap", justifyContent: "center" }}>
+                              {OIL_STRIPS.map((s) => (
+                                <button key={s.value} type="button" onClick={() => pickStrip(i, String(r.ffa) === s.value ? "" : s.value)}
+                                  title={`${s.value} %FFA — ${OIL_BANDS[s.band].label}`}
+                                  style={{
+                                    width: 42, height: 36, borderRadius: 8, cursor: "pointer", background: s.color, color: "#fff",
+                                    fontWeight: 900, textShadow: "0 1px 1px rgba(0,0,0,.35)",
+                                    border: String(r.ffa) === s.value ? "3px solid #0b1f4d" : "2px solid transparent",
+                                    boxShadow: String(r.ffa) === s.value ? "0 0 0 3px #fde68a" : "0 1px 2px rgba(0,0,0,.2)",
+                                  }}>
+                                  {s.value}
+                                </button>
+                              ))}
+                            </div>
+                          </td>
+                          <td style={td}>{r.status ? <Pill tone={BAND_TONE[r.status]}>{OIL_BANDS[r.status]?.label}</Pill> : UI.dash}</td>
+                          <td style={td}>
+                            <select value={r.action || ""} onChange={(e) => upd(i, { action: e.target.value })} style={{ ...UI.input, minWidth: 170 }}>
+                              <option value="" />
+                              {[...new Set([...ACTIONS, ...(r.action ? [r.action] : [])])].map((a) => <option key={a} value={a}>{a}</option>)}
+                            </select>
+                          </td>
+                          <td style={td}><input value={r.remarks || ""} onChange={(e) => upd(i, { remarks: e.target.value })} style={{ ...UI.input, minWidth: 170 }} /></td>
+                          <td style={td}><input value={r.checkedBy || ""} onChange={(e) => upd(i, { checkedBy: e.target.value })} style={{ ...UI.input, minWidth: 130 }} /></td>
+                          <td style={td}>
+                            <Btn tone="red" onClick={() => setEditRows((l) => (l.length === 1 ? l : l.filter((_, k) => k !== i)))}>✕</Btn>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
-                </div>
+              </ResponsiveTableWrap>
 
-                {/* Footer info */}
-                <div style={{ marginTop:12, width:"max-content" }}>
-                  <div style={{ display:"flex", alignItems:"center", gap:8, fontSize:12 }}>
-                    <strong>Verified by:</strong>
-                    {!editing ? (
-                      <span style={{ display:"inline-block", minWidth:260, borderBottom:"2px solid #1f3b70", lineHeight:"1.8" }}>
-                        <SignatureName name={safe(record.payload?.verifiedBy)} underline={false} />
-                      </span>
-                    ) : (
-                      <input
-                        value={editVerifiedBy}
-                        onChange={(e)=>setEditVerifiedBy(e.target.value)}
-                        style={{ border:"none", borderBottom:"2px solid #1f3b70", padding:"4px 6px", outline:"none", fontSize:12, color:"#0b1f4d" }}
-                      />
-                    )}
-                  </div>
+              <div style={UI.signRow}>
+                <SignBox label="Checked by:">{norm(p.checkedBy) && <SignatureName name={p.checkedBy} underline={false} />}</SignBox>
+                <SignBox label="Verified by:">
+                  {editing
+                    ? <input value={editVerifiedBy} onChange={(e) => setEditVerifiedBy(e.target.value)} style={UI.input} />
+                    : norm(p.verifiedBy) && <SignatureName name={p.verifiedBy} underline={false} />}
+                </SignBox>
+              </div>
 
-                  <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:12, marginTop:12, fontSize:12 }}>
-                    <div>
-                      <strong>Section:</strong>{" "}
-                      {!editing ? "Kitchen" : (
-                        <input
-                          value={editSection}
-                          onChange={(e)=>setEditSection(e.target.value)}
-                          style={{ border:"1px solid #c7d2fe", borderRadius:6, padding:"4px 6px" }}
-                        />
-                      )}
-                    </div>
-                  </div>
-                </div>
+              <div style={UI.notes}>
+                <b>Method:</b> dip the strip in oil at max 70°C, wait 90 seconds, wipe and compare with the chart on the bottle.
+                A BAD reading (5.0) means the oil is discarded and changed — topping up is not allowed.
               </div>
             </div>
-          )}
-        </div>
-      </div>
+          </>
+        )}
+      </ResponsiveReportLayout>
     </div>
+  );
+}
+
+/** The strip colour as on the bottle chart, with its %FFA value. */
+function Swatch({ strip, small }) {
+  return (
+    <span style={{ display: "inline-flex", alignItems: "center", gap: 6, whiteSpace: "nowrap" }}>
+      <span style={{
+        display: "inline-block", width: small ? 18 : 26, height: small ? 18 : 26, borderRadius: 6,
+        background: strip.color, border: "1px solid rgba(0,0,0,.15)", boxShadow: "inset 0 -2px 0 rgba(0,0,0,.12)",
+      }} />
+      {!small && <b style={{ color: "#0f172a" }}>{strip.value} %FFA</b>}
+    </span>
   );
 }
