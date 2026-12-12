@@ -1,6 +1,7 @@
 // src/pages/monitor/branches/qcs/VisitorChecklistView.jsx
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import API_BASE from "../../../../config/api";
+import { DateTreeSidebar } from "../_shared/branchViewKit";
 import { canDelete } from "../../../../utils/perms";
 
 /* ===== API base ===== */
@@ -9,10 +10,6 @@ import { canDelete } from "../../../../utils/perms";
 const TYPE = "qcs_visitor_checklist";
 
 /* ===== Helpers ===== */
-const monthNames = [
-  "01 - January","02 - February","03 - March","04 - April","05 - May","06 - June",
-  "07 - July","08 - August","09 - September","10 - October","11 - November","12 - December",
-];
 
 const fmt = (d) => {
   if (!d) return "—";
@@ -76,231 +73,60 @@ const YesNoChip = ({ value }) => {
 };
 
 /* ===== Tree (Year > Month > Day > Visitors) ===== */
+/* Records by date — the shared DateTreeSidebar (same tree as every other
+   view), with this page's search + refresh on top. Several records on one
+   day show as separate chips. */
+const recordLabel = (r) => { return r?.payload?.visitor?.visitorName || "Unnamed"; };
 function SidebarTree({ tree, selectedId, setSelectedId, search, setSearch, onRefresh, loading }) {
-  const [openYears, setOpenYears] = useState({});
-  const [openMonths, setOpenMonths] = useState({});
-  const [openDays, setOpenDays] = useState({});
-
-  const yearsSorted = useMemo(
-    () => Object.keys(tree).sort((a, b) => b.localeCompare(a)),
-    [tree]
-  );
-
-  const countDay = (y, m, d) => (tree?.[y]?.[m]?.[d] || []).length;
-  const countMonth = (y, m) => Object.keys(tree?.[y]?.[m] || {}).reduce((s, d) => s + countDay(y, m, d), 0);
-  const countYear = (y) => Object.keys(tree?.[y] || {}).reduce((s, m) => s + countMonth(y, m), 0);
-  const total = yearsSorted.reduce((a, y) => a + countYear(y), 0);
-
-  return (
-    <aside
-      style={{
-        flex: "0 0 320px",
-        maxHeight: "82vh",
-        overflowY: "auto",
-        background: "#fff",
-        borderRadius: 14,
-        border: "1px solid #e2e8f0",
-        boxShadow: "0 8px 18px rgba(2,6,23,.06)",
-        padding: 14,
-      }}
-    >
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
-        <h3 style={{ margin: 0, fontWeight: 900, fontSize: 15, color: "#0f172a" }}>📅 Visitor Records</h3>
-        <span style={{ background: "#0f172a", color: "#fff", padding: "4px 10px", borderRadius: 999, fontSize: 11, fontWeight: 800 }}>
-          {total} total
-        </span>
-      </div>
-
+  const items = useMemo(() => {
+    const out = [];
+    Object.entries(tree || {}).forEach(([y, months]) => Object.entries(months || {}).forEach(([m, days]) => Object.entries(days || {}).forEach(([d, list]) => {
+      if (y === "0000") return;
+      (list || []).forEach((r) => {
+        const id = recId(r);
+        if (id) out.push({ key: id, dateISO: `${y}-${m}-${d}`, label: `${d}/${m}/${y} · ${recordLabel(r)}`, data: r });
+      });
+    })));
+    return out;
+  }, [tree]);
+  const top = (
+    <div style={{ display: "grid", gap: 8, marginBottom: 10 }}>
       <button
+        type="button"
         onClick={onRefresh}
         disabled={loading}
         style={{
-          width: "100%",
-          padding: "9px 12px",
-          borderRadius: 10,
-          border: "1px solid #16a34a",
-          background: loading ? "#cbd5e1" : "linear-gradient(135deg,#10b981,#0ea5e9)",
-          color: "#fff",
-          fontWeight: 800,
-          cursor: loading ? "not-allowed" : "pointer",
-          marginBottom: 10,
+          width: "100%", padding: "9px 12px", borderRadius: 10, border: "1px solid #0284c7",
+          background: loading ? "#cbd5e1" : "linear-gradient(135deg,#38bdf8,#0284c7)", color: "#fff",
+          fontWeight: 800, cursor: loading ? "not-allowed" : "pointer",
         }}
       >
         {loading ? "⏳ Loading…" : "🔄 Refresh"}
       </button>
-
-      <div style={{ position: "relative", marginBottom: 12 }}>
-        <span style={{ position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)", color: "#94a3b8" }}>🔍</span>
-        <input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search name / company / mobile…"
-          style={{
-            width: "100%", boxSizing: "border-box",
-            border: "1px solid #e2e8f0", borderRadius: 10,
-            padding: "9px 12px 9px 32px", fontSize: 13, outline: "none",
-          }}
-        />
-      </div>
-
-      {yearsSorted.length === 0 && (
-        <div style={{ color: "#94a3b8", textAlign: "center", padding: 20, fontSize: 13 }}>
-          No records found.
-        </div>
-      )}
-
-      {yearsSorted.map((year) => {
-        const yearOpen = !!openYears[year];
-        return (
-          <div key={year} style={{ marginBottom: 8 }}>
-            <button
-              onClick={() => setOpenYears((p) => ({ ...p, [year]: !p[year] }))}
-              style={treeBtn("year", yearOpen)}
-            >
-              <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <span style={dot("#6366f1")} />
-                <span>Year {year}</span>
-                <span style={pill}>{countYear(year)}</span>
-              </span>
-              <span style={chev}>{yearOpen ? "▾" : "▸"}</span>
-            </button>
-
-            {yearOpen && (
-              <div style={{ marginTop: 6, paddingLeft: 10, borderLeft: "2px dashed #cbd5e1", marginLeft: 6 }}>
-                {Object.keys(tree[year])
-                  .sort((a, b) => b.localeCompare(a))
-                  .map((m) => {
-                    const ym = `${year}-${m}`;
-                    const monthOpen = !!openMonths[ym];
-                    const mLabel = monthNames[parseInt(m, 10) - 1] || m;
-                    return (
-                      <div key={ym} style={{ marginBottom: 6, marginTop: 6 }}>
-                        <button
-                          onClick={() => setOpenMonths((p) => ({ ...p, [ym]: !p[ym] }))}
-                          style={treeBtn("month", monthOpen)}
-                        >
-                          <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                            <span style={dot("#0ea5e9")} />
-                            <span>{mLabel}</span>
-                            <span style={pill}>{countMonth(year, m)}</span>
-                          </span>
-                          <span style={chev}>{monthOpen ? "▾" : "▸"}</span>
-                        </button>
-
-                        {monthOpen && (
-                          <div style={{ marginTop: 6, paddingLeft: 10, borderLeft: "2px dashed #cbd5e1", marginLeft: 6 }}>
-                            {Object.keys(tree[year][m])
-                              .sort((a, b) => b.localeCompare(a))
-                              .map((d) => {
-                                const ymd = `${ym}-${d}`;
-                                const dayOpen = !!openDays[ymd];
-                                const items = tree[year][m][d] || [];
-                                return (
-                                  <div key={ymd} style={{ marginTop: 6 }}>
-                                    <button
-                                      onClick={() => setOpenDays((p) => ({ ...p, [ymd]: !p[ymd] }))}
-                                      style={treeBtn("day", dayOpen)}
-                                    >
-                                      <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                                        <span style={dot("#10b981")} />
-                                        <span>{year}-{m}-{d}</span>
-                                        <span style={pill}>{items.length}</span>
-                                      </span>
-                                      <span style={chev}>{dayOpen ? "▾" : "▸"}</span>
-                                    </button>
-
-                                    {dayOpen && (
-                                      <div style={{ display: "grid", gap: 6, marginTop: 6 }}>
-                                        {items.map((r) => {
-                                          const id = recId(r);
-                                          const v = r?.payload?.visitor || {};
-                                          const decision = r?.payload?.management?.decision || "";
-                                          const active = id === selectedId;
-                                          return (
-                                            <button
-                                              key={id}
-                                              onClick={() => setSelectedId(id)}
-                                              style={{
-                                                width: "100%",
-                                                padding: "8px 10px",
-                                                borderRadius: 10,
-                                                border: active ? "2px solid #0f172a" : "1px solid #e2e8f0",
-                                                background: active ? "linear-gradient(180deg,#f1f5f9,#fff)" : "#fff",
-                                                color: "#0f172a",
-                                                cursor: "pointer",
-                                                fontWeight: active ? 900 : 700,
-                                                textAlign: "left",
-                                                display: "flex",
-                                                justifyContent: "space-between",
-                                                alignItems: "center",
-                                                gap: 8,
-                                              }}
-                                              title={v.companyName || ""}
-                                            >
-                                              <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1 }}>
-                                                👤 {v.visitorName || "Unnamed"}
-                                              </span>
-                                              <DecisionBadge value={decision} />
-                                            </button>
-                                          );
-                                        })}
-                                      </div>
-                                    )}
-                                  </div>
-                                );
-                              })}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-              </div>
-            )}
-          </div>
-        );
-      })}
-    </aside>
+      <input
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        placeholder="🔍 Search…"
+        style={{ width: "100%", boxSizing: "border-box", border: "1px solid #e2e8f0", borderRadius: 10, padding: "9px 12px", fontSize: 13, outline: "none" }}
+      />
+    </div>
+  );
+  return (
+    <div style={{ flex: "0 0 260px", minWidth: 0 }}>
+      <DateTreeSidebar
+        items={items}
+        activeKey={selectedId}
+        onPick={(it) => setSelectedId(it.key)}
+        title={`📅 Records (${items.length})`}
+        loading={loading && !items.length}
+        emptyText="No records found."
+        topSlot={top}
+        maxHeight={560}
+      />
+    </div>
   );
 }
 
-const treeBtn = (level, open) => ({
-  width: "100%",
-  textAlign: "left",
-  padding: "9px 12px",
-  borderRadius: 10,
-  border: "1px solid #e2e8f0",
-  background: open
-    ? (level === "year"  ? "linear-gradient(180deg,#eef2ff,#fff)"
-      : level === "month" ? "linear-gradient(180deg,#eff6ff,#fff)"
-      : "linear-gradient(180deg,#ecfdf5,#fff)")
-    : "#fff",
-  fontWeight: 800,
-  color: "#0f172a",
-  cursor: "pointer",
-  display: "flex",
-  justifyContent: "space-between",
-  alignItems: "center",
-  gap: 8,
-  fontSize: 13,
-});
-const dot = (color) => ({
-  width: 9, height: 9, borderRadius: 999, background: color,
-  boxShadow: `0 0 0 3px ${color}25`, flex: "0 0 auto",
-});
-const pill = {
-  padding: "2px 8px",
-  borderRadius: 999,
-  fontSize: 11,
-  fontWeight: 800,
-  background: "#f1f5f9",
-  color: "#0f172a",
-  border: "1px solid #e2e8f0",
-};
-const chev = {
-  width: 24, height: 24, borderRadius: 6, border: "1px solid #e2e8f0",
-  display: "grid", placeItems: "center", fontWeight: 900, color: "#0f172a",
-  background: "#fff", flex: "0 0 auto",
-};
 
 /* ===== Detail panel ===== */
 function DetailsPanel({ record, onDelete, deleting }) {

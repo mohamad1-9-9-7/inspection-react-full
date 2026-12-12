@@ -7,6 +7,7 @@ import PrintButton, { PrintOfficialHeader } from "./_shared/PrintButton";
 import { useLang } from "./_shared/i18n";
 import API_BASE from "../../../../config/api";
 import { canDelete } from "../../../../utils/perms";
+import { DateTreeSidebar } from "../_shared/branchViewKit";
 
 
 const TYPE = "prod_online_cutting";
@@ -46,8 +47,6 @@ export default function OnlineCuttingRecordView() {
   const [err, setErr]                 = useState("");
   const [record, setRecord]           = useState(null);
   const [allDates, setAllDates]       = useState([]);
-  const [expandedYears, setExpandedYears]   = useState({});
-  const [expandedMonths, setExpandedMonths] = useState({});
 
   async function fetchAllDates() {
     try {
@@ -243,29 +242,8 @@ export default function OnlineCuttingRecordView() {
     }
   }
 
-  /* Date tree grouping */
-  const grouped = useMemo(() => {
-    const out = {};
-    for (const d of allDates) {
-      const n = normYMD(d);
-      if (!n) continue;
-      (out[n.y] ||= {});
-      (out[n.y][n.m] ||= []).push(d);
-    }
-    for (const y of Object.keys(out)) {
-      out[y] = Object.fromEntries(
-        Object.entries(out[y])
-          .sort(([a], [b]) => Number(b) - Number(a))
-          .map(([m, arr]) => [m, arr.sort((a, b) => b.localeCompare(a))])
-      );
-    }
-    return Object.fromEntries(
-      Object.entries(out).sort(([a], [b]) => Number(b) - Number(a))
-    );
-  }, [allDates]);
-
-  const toggleYear  = (y) => setExpandedYears((p) => ({ ...p, [y]: !p[y] }));
-  const toggleMonth = (y, m) => setExpandedMonths((p) => ({ ...p, [`${y}-${m}`]: !p[`${y}-${m}`] }));
+  /* Date tree grouping */
+
 
   const p = record?.payload;
   const products = p?.products || [];
@@ -308,53 +286,14 @@ export default function OnlineCuttingRecordView() {
 
       <div className="ocv-layout">
         {/* Sidebar date tree */}
-        <aside className="ocv-sidebar">
-          <div className="ocv-sidebar-title">
-            📅 {isAr ? "شجرة التواريخ" : "Date Tree"}
-          </div>
-          <div className="ocv-tree">
-            {Object.keys(grouped).length === 0 && (
-              <div className="ocv-empty">{isAr ? "لا توجد تقارير" : "No reports"}</div>
-            )}
-            {Object.entries(grouped).sort(([a], [b]) => String(b).localeCompare(String(a))).map(([year, months]) => {
-              const yOpen = !!expandedYears[year];
-              return (
-                <div key={year} className="ocv-year">
-                  <button className="ocv-year-btn" onClick={() => toggleYear(year)}>
-                    <span>{yOpen ? "▾" : "▸"}</span>
-                    <strong>{year}</strong>
-                  </button>
-                  {yOpen && Object.entries(months).sort(([a], [b]) => String(b).localeCompare(String(a))).map(([month, days]) => {
-                    const key = `${year}-${month}`;
-                    const mOpen = !!expandedMonths[key];
-                    return (
-                      <div key={key} className="ocv-month">
-                        <button className="ocv-month-btn" onClick={() => toggleMonth(year, month)}>
-                          <span>{mOpen ? "▾" : "▸"}</span>
-                          <span>{month}</span>
-                        </button>
-                        {mOpen && (
-                          <ul className="ocv-days">
-                            {days.map((d) => (
-                              <li key={d}>
-                                <button
-                                  className={`ocv-day-btn ${d === date ? "active" : ""}`}
-                                  onClick={() => setDate(d)}
-                                >
-                                  {d}
-                                </button>
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              );
-            })}
-          </div>
-        </aside>
+        <DateTreeSidebar
+          items={allDates.map((d) => ({ key: d, dateISO: d, label: d.split("-").reverse().join("/") }))}
+          activeKey={date}
+          onPick={(it) => setDate(it.dateISO)}
+          title={isAr ? "📅 تواريخ التقارير" : "📅 Report dates"}
+          emptyText={isAr ? "لا توجد تقارير محفوظة" : "No saved reports yet."}
+          maxHeight={520}
+        />
 
         {/* Main content */}
         <main className="ocv-main">
@@ -585,7 +524,7 @@ const STYLES = `
 
   .ocv-layout {
     display: grid;
-    grid-template-columns: 260px 1fr;
+    grid-template-columns: 240px minmax(0, 1fr);
     gap: 14px;
   }
 
