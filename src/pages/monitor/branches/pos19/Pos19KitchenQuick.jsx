@@ -17,6 +17,7 @@ import { Link, Navigate, useParams } from "react-router-dom";
 import { canReport } from "../../../../utils/reportPerms";
 import { ProductCodeInput, LockedName, nowTime12, todayDubai, BRANCH_LABEL } from "./_shared/pos19EntryKit";
 import { applyToDay, readDayFresh, newRowId } from "./_shared/pos19Quick";
+import { usePhoneSigner, SignerBar } from "./_shared/phoneSigner";
 import { useChainSuggestions, CHAIN_TYPES } from "./_shared/cookChain";
 import { COOK_CATEGORIES } from "./pos19_inputs/CookingTemperatureMonitoringInput";
 import { HH_MAX, filledCount, nextSlot } from "./_shared/hotHoldingSlots";
@@ -121,6 +122,7 @@ function HotHoldingUnit({ unit, cfg }) {
   const day = useDay(cfg.type, date);
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState("");
+  const signer = usePhoneSigner();
   const [temps, setTemps] = useState({}); // rowId → typed °C
   const [notes, setNotes] = useState({}); // rowId → corrective action
   const [pick, setPick] = useState({ code: "", name: "" });
@@ -132,6 +134,8 @@ function HotHoldingUnit({ unit, cfg }) {
   const onSheet = new Set(rows.map((r) => norm(r.foodItemCode).toUpperCase() || norm(r.foodItem).toLowerCase()));
 
   const save = async (label, mutate) => {
+    const who = signer.error();
+    if (who) { setMsg(who); return false; }
     setBusy(label); setMsg("");
     try {
       const r = await applyToDay({ type: cfg.type, reportDate: date, blank: cfg.blank, mutate, label: `Al Warqa Kitchen Hot Holding ${date} (QR ${unit})` });
@@ -149,7 +153,7 @@ function HotHoldingUnit({ unit, cfg }) {
     save("add", (p) => ({
       ...p,
       entries: [...(p.entries || []), {
-        _rowId: newRowId(), _src: "qr", unit, foodItemCode: code, foodItem: name, targetTemp: "≥ 60°C", correctiveAction: "",
+        _rowId: newRowId(), _src: "qr", unit, foodItemCode: code, foodItem: name, targetTemp: "≥ 60°C", correctiveAction: "", ...signer.stamp("checkedBy"),
         t1_time: "", t1_temp: "",
       }],
     })).then((ok) => ok && setPick({ code: "", name: "" }));
@@ -170,6 +174,7 @@ function HotHoldingUnit({ unit, cfg }) {
       if (!slot) throw new Error(`All ${HH_MAX} readings of this product are already filled`);
       r[`${slot}_time`] = nowTime12();
       r[`${slot}_temp`] = t;
+      Object.assign(r, signer.stamp("checkedBy")); // the latest reader signs the row
       if (low) r.correctiveAction = [norm(r.correctiveAction), norm(notes[id])].filter(Boolean).join(" · ");
       list[i] = r;
       return { ...p, entries: list };
@@ -186,6 +191,7 @@ function HotHoldingUnit({ unit, cfg }) {
 
   return (
     <Shell title={`${cfg.icon} ${unit}`} subtitle={`Hot Holding · ${BRANCH_LABEL} · ${date}`} sheet="/monitor/pos19?tab=hotHoldingTemp">
+      <SignerBar signer={signer} />
       <Note>Critical limit: hot-held food ≥ <b>{HOT_MIN}°C</b>. Check every 2 hours — add a reading each time you check.</Note>
       {msg && <Note tone={/❌|⚠️/.test(msg) ? "bad" : "ok"}>{msg}</Note>}
       {day.error && <Note tone="bad">Could not load today's sheet: {day.error}</Note>}
@@ -295,6 +301,7 @@ function CookingUnit({ unit, cfg }) {
   const day = useDay(cfg.type, date);
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState("");
+  const signer = usePhoneSigner();
   const [form, setForm] = useState({ code: "", name: "", category: "meat", batch: "", temp: "", action: "" });
   const [rechecks, setRechecks] = useState({});
 
@@ -304,6 +311,8 @@ function CookingUnit({ unit, cfg }) {
   const low = Number.isFinite(typed) && typed < min;
 
   const save = async (label, mutate) => {
+    const who = signer.error();
+    if (who) { setMsg(who); return false; }
     setBusy(label); setMsg("");
     try {
       const r = await applyToDay({ type: cfg.type, reportDate: date, blank: cfg.blank, mutate, label: `Al Warqa Kitchen Cooking Record ${date} (QR ${unit})` });
@@ -321,7 +330,7 @@ function CookingUnit({ unit, cfg }) {
     if (!Number.isFinite(typed)) { setMsg("⚠️ Type the core temperature"); return; }
     if (low && !norm(form.action)) { setMsg(`⚠️ Below ${min}°C — keep cooking and re-check, or write the corrective action`); return; }
     const row = cookCompat({
-      _rowId: newRowId(), _src: "qr", unit,
+      _rowId: newRowId(), _src: "qr", unit, ...signer.stamp("monitoredBy"),
       productCode: form.code, productName: form.name, category: form.category, method: methodOf(unit), batch: norm(form.batch),
       startTime: "", endTime: nowTime12(), coreTemp: norm(form.temp), recheckTemp: "", correctiveAction: norm(form.action), remarks: "",
     });
@@ -340,6 +349,7 @@ function CookingUnit({ unit, cfg }) {
 
   return (
     <Shell title={`${cfg.icon} ${unit}`} subtitle={`Cooking Record · ${BRANCH_LABEL} · ${date}`} sheet="/monitor/pos19?tab=cookingTemperature">
+      <SignerBar signer={signer} />
       {msg && <Note tone={/❌|⚠️/.test(msg) ? "bad" : "ok"}>{msg}</Note>}
       {day.error && <Note tone="bad">Could not load today's sheet: {day.error}</Note>}
 

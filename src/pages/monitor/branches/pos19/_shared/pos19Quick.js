@@ -33,7 +33,11 @@ const nameOf = (r) => norm(r?.foodItem || r?.productName || r?.equipment || r?.g
  *   • a phone row (`_src: "qr"`) the desk does not have is appended.
  * Desk values always win where both have one.
  */
+/** Who saved a phone row — always taken from the server when the desk row has none. */
+const SIGNER_KEYS = ["enteredBy", "enteredByNo", "checkedBy", "monitoredBy", "verifiedBy", "operator", "calibratedBy", "checkedByRow"];
+
 export function mergeEntries(local, server, slotKeys = []) {
+  const keys = [...new Set([...slotKeys, ...SIGNER_KEYS])];
   const srv = Array.isArray(server) ? server : [];
   const used = new Set();
   const out = (Array.isArray(local) ? local : []).map((row, i) => {
@@ -43,7 +47,7 @@ export function mergeEntries(local, server, slotKeys = []) {
     used.add(j);
     const s = srv[j];
     const next = { ...row, _rowId: row._rowId || s._rowId || newRowId() };
-    slotKeys.forEach((k) => { if (!norm(next[k]) && norm(s[k])) next[k] = s[k]; });
+    keys.forEach((k) => { if (!norm(next[k]) && norm(s[k])) next[k] = s[k]; });
     return next;
   });
   srv.forEach((s, j) => {

@@ -15,7 +15,7 @@ export const CUSTOMER_TYPES = [
 ];
 
 /** Row keys the phone screen writes (Pos19QuickForms "finished") — kept from the server on a desk save. */
-const PHONE_SLOTS = ["productCode", "productName", "productNameCode", "customerName", "productionDate", "expDate", "temp", "quantity", "overallCondition", "remarks", "enteredBy"];
+const PHONE_SLOTS = ["productCode", "productName", "productNameCode", "customerName", "productionDate", "expDate", "temp", "quantity", "overallCondition", "remarks", "enteredBy", "enteredByNo"];
 
 const TYPE     = "pos19_finished_product_monitoring";
 const BRANCH   = "POS 19";
@@ -248,7 +248,7 @@ export default function FinishedProductMonitoringInput() {
                 </td>
                 <td style={tdCell}><input type="text" value={r.remarks} onChange={(e) => updateRow(idx, "remarks", e.target.value)} style={{ ...inputStyle, ...(r.overallCondition === "Not Acceptable" && !String(r.remarks || "").trim() ? { borderColor: "#ef4444" } : {}) }} placeholder={r.overallCondition === "Not Acceptable" ? "Corrective action" : ""} /></td>
                 <td style={{ ...tdCell, fontWeight: 700, color: "#475569" }} title={r._src === "qr" ? "Saved from a phone" : ""}>
-                  {r.enteredBy ? <>{r._src === "qr" ? "📱 " : ""}{r.enteredBy}</> : <span style={{ color: "#cbd5e1" }}>—</span>}
+                  {r.enteredBy ? <>{r._src === "qr" ? "📱 " : ""}{r.enteredBy}{r.enteredByNo ? <span style={{ color: "#64748b" }}> (#{r.enteredByNo})</span> : null}</> : <span style={{ color: "#cbd5e1" }}>—</span>}
                 </td>
                 <td style={tdCell}>
                   <button type="button" onClick={() => removeRow(idx)} title="Delete this row" style={{ width: 40, height: 40, borderRadius: 10, border: "1px solid #fecaca", background: "#fff", color: "#dc2626", fontWeight: 900, cursor: "pointer" }}>🗑</button>

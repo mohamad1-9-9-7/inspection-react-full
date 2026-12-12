@@ -20,12 +20,12 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ProductCodeInput, LockedName, FoodItemInput, nowTime12, todayDubai, BRANCH_LABEL, TICK_OK, TICK_BAD, loadLastRows } from "./_shared/pos19EntryKit";
 import { applyToDay, readDayFresh, newRowId } from "./_shared/pos19Quick";
+import { usePhoneSigner, SignerBar } from "./_shared/phoneSigner";
 import { useChainSuggestions } from "./_shared/cookChain";
 import { OIL_STRIPS, OIL_BANDS } from "./pos19_inputs/OilQualityMonitoringInput";
 import { diffMinutes, evaluateCCP } from "./pos19_inputs/BlastFreezerInput";
 import { PAA_STRIPS } from "./pos19_inputs/VegSanitationInput";
 import { CUSTOMER_TYPES } from "./pos19_inputs/FinishedProductMonitoringInput";
-import { getCurrentUser } from "../../../../utils/perms";
 import { CHLORINE, CHLORINE_STRIPS, CONTACT_TIMES, SANITIZERS, concOf, concStatus, sanitizerOf } from "./pos19_inputs/vegSanitizers";
 import { LEGEND_COLS as GLASS_COLS } from "./pos19_inputs/GlassItemsConditionChecklistInput";
 import { CHECK_COLS as WOOD_COLS } from "./pos19_inputs/WoodenItemsConditionChecklistInput";
@@ -36,8 +36,6 @@ const isChlorine = (v) => v.sanitizer === "chlorine";
 const isPeratek = (v) => !isChlorine(v);
 
 const norm = (s) => String(s ?? "").trim();
-/** The signed-in account, as shown on rows saved from a phone. */
-const accountName = () => { const u = getCurrentUser() || {}; return norm(u.displayName || u.name || u.fullName || u.username); };
 const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : null; };
 const YES_NO = ["Yes", "No"];
 /** √ / ✗ as the desk sheets store them. */
@@ -84,6 +82,7 @@ export const QUICK_FORMS = {
     title: "Sanitizer Concentration", icon: "🧴", type: "pos19_sanitizer_concentration", tab: "sanitizerConcentration",
     // "＋ Add another": these fields per entry, the rest shared with the first card
     perItem: { keys: ["location", "actualConc"], label: "location" },
+    stampUser: "checkedBy",
     blank: { branch: "POS 19", formRef: "FS-HACCP/POS19/SAN/08", classification: "Official", section: "Kitchen", entries: [] },
     rowTitle: (r) => r.location || "Check",
     start: [
@@ -104,6 +103,7 @@ export const QUICK_FORMS = {
     title: "Fruit & Veg Sanitation (CCP)", icon: "🥬", type: "pos19_veg_sanitation_ccp", tab: "vegSanitation",
     // "＋ Add another": these fields per entry, the rest shared with the first card
     perItem: { keys: ["item", "quantitySanitized"], label: "item" },
+    stampUser: "verifiedBy",
     blank: { branch: "POS 19", formRef: "TELT/CK/QA/SR/1", entries: [] },
     rowTitle: (r) => r.productDetails || "Batch",
     start: [
@@ -161,6 +161,7 @@ export const QUICK_FORMS = {
     title: "Oil Quality (Test Strips)", icon: "🍟", type: "pos19_oil_quality_monitoring", tab: "oilQuality",
     // "＋ Add another": these fields per entry, the rest shared with the first card
     perItem: { keys: ["fryer", "ffa"], label: "fryer" },
+    stampUser: "checkedBy",
     blank: { branch: "POS 19", formRef: "FS-HACCP/AWK/OIL/04", classification: "Official", method: "FFA test strips (%FFA in mg KOH/g)", section: "Kitchen", entries: [] },
     rowTitle: (r) => r.fryer || "Fryer",
     start: [
@@ -186,6 +187,8 @@ export const QUICK_FORMS = {
     title: "Cooling Temperature Log", icon: "❄️", type: "pos19_cooling_log", tab: "cooling",
     // "＋ Add another": these fields per entry, the rest shared with the first card
     perItem: { keys: ["product", "batchNo", "cookedTemp"], label: "product" },
+    // no "who" column on this sheet: the phone account fills the footer's Verified by (when empty)
+    stampUser: true, footerSign: true,
     blank: { branch: "POS 19", formRef: "FS-HACCP/POS19/CL/01", section: "Kitchen", entries: [] },
     rowTitle: (r) => r.foodItem || "Batch",
     suggest: [{ stage: "cooking" }],
@@ -215,6 +218,8 @@ export const QUICK_FORMS = {
     title: "Reheating Temperature Log", icon: "🔁", type: "pos19_reheating_log", tab: "reheating",
     // "＋ Add another": these fields per entry, the rest shared with the first card
     perItem: { keys: ["product", "batchNo", "initialTemp"], label: "product" },
+    // no "who" column on this sheet: the phone account fills the footer's Verified by (when empty)
+    stampUser: true, footerSign: true,
     blank: { branch: "POS 19", formRef: "FS-HACCP/POS19/RH/01", section: "Kitchen", entries: [] },
     rowTitle: (r) => r.foodItem || "Batch",
     suggest: [{ stage: "cooling", daysBack: 1 }],
@@ -242,6 +247,8 @@ export const QUICK_FORMS = {
     title: "Defrosting Record", icon: "🧊", type: "pos19_defrosting_record", tab: "defrosting",
     // "＋ Add another": these fields per entry, the rest shared with the first card
     perItem: { keys: ["product", "quantity", "startTemp"], label: "product" },
+    // no "who" column on this sheet: the phone account fills the footer's Verified by (when empty)
+    stampUser: true, footerSign: true,
     blank: { branch: "POS 19", formRef: "FS-HACCP/POS19/DFR/01", section: "Kitchen", entries: [] },
     rowTitle: (r) => r.rawMaterial || "Item",
     start: [
@@ -269,6 +276,7 @@ export const QUICK_FORMS = {
     title: "Blast Freezer / Chiller Log", icon: "🌬️", type: "pos19_blast_freezer_ccp", tab: "blastFreezer",
     // "＋ Add another": these fields per entry, the rest shared with the first card
     perItem: { keys: ["product", "batchNo", "quantity", "startTemp"], label: "product" },
+    stampUser: "operator",
     blank: { branch: "POS 19", formRef: "TELT/CK/QA/BF/1", entries: [] },
     rowTitle: (r) => r.productName || "Batch",
     suggest: [{ stage: "cooking" }],
@@ -382,6 +390,7 @@ export function quickSlots(key) {
   const f = QUICK_FORMS[key];
   if (!f) return [];
   const keys = [...f.start, ...f.steps.flatMap((s) => s.fields)].flatMap((x) => (isPair(x) ? [x.codeKey, x.nameKey] : [x.key]));
+  // who saved the row (enteredBy / enteredByNo / the who column) is kept by mergeEntries for every sheet
   return [...new Set([...keys, f.caKey, ...(f.extraSlots || [])])];
 }
 
@@ -446,6 +455,7 @@ function RowFormScreen({ formKey }) {
   const itemFields = spec.perItem ? spec.start.filter((f) => spec.perItem.keys.includes(f.key)) : [];
   const [stepVals, setStepVals] = useState({}); // rowId → values of its next step
   const chain = useChainSuggestions(spec.suggest || [], date);
+  const signer = usePhoneSigner();
 
   const load = useCallback(async () => {
     setState((s) => ({ ...s, loading: true }));
@@ -470,9 +480,15 @@ function RowFormScreen({ formKey }) {
   }, [spec.type, spec.recent, date]);
 
   const save = async (label, mutate) => {
+    const who = signer.error();
+    if (who) { setMsg(who); return false; }
     setBusy(label); setMsg("");
+    // sheets without a "who" column: the account signs the footer's Verified by (desk value wins)
+    const signed = spec.footerSign
+      ? (p) => { const n = mutate(p); return norm(n.verifiedBy) ? n : { ...n, verifiedBy: signer.label }; }
+      : mutate;
     try {
-      const r = await applyToDay({ type: spec.type, reportDate: date, blank: spec.blank, mutate, label: `Al Warqa Kitchen ${spec.title} ${date} (phone)` });
+      const r = await applyToDay({ type: spec.type, reportDate: date, blank: spec.blank, mutate: signed, label: `Al Warqa Kitchen ${spec.title} ${date} (phone)` });
       setMsg(r.queued ? r.message : `✅ Saved to today's ${spec.title}`);
       await load();
       return true;
@@ -492,7 +508,10 @@ function RowFormScreen({ formKey }) {
       const m = missing(itemFields, extras[i]);
       if (m) { setMsg(`⚠️ ${word} ${i + 2}: ${m}`); return; }
     }
-    const stamp = spec.stampUser ? { [spec.stampUser === true ? "enteredBy" : spec.stampUser]: accountName() } : {};
+    const whoErr = signer.error();
+    if (whoErr) { setMsg(whoErr); return; }
+    // name = the signed-in account, + the employee number typed on the phone
+    const stamp = signer.stamp(typeof spec.stampUser === "string" ? spec.stampUser : null);
     const first = finish(spec, { ...draft, _rowId: newRowId(), _src: "qr", ...stamp }, spec.start);
     const prob = spec.problem?.(first);
     if (prob && !norm(draft[spec.caKey])) { setMsg(`⚠️ ${many ? `${word} 1: ` : ""}${prob} — write the corrective action`); return; }
@@ -539,6 +558,7 @@ function RowFormScreen({ formKey }) {
 
   return (
     <Page title={`${spec.icon} ${spec.title}`} subtitle={`${BRANCH_LABEL} · ${date}`} sheet={`/monitor/pos19?tab=${spec.tab}`}>
+      <SignerBar signer={signer} />
       {msg && <Note tone={/❌|⚠️/.test(msg) ? "bad" : "ok"}>{msg}</Note>}
       {state.error && <Note tone="bad">Could not load today's sheet: {state.error}</Note>}
       {state.loading && <Note>Loading…</Note>}
@@ -699,6 +719,7 @@ function GridFormScreen({ formKey }) {
   const [cas, setCas] = useState({});     // name → corrective action
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
+  const signer = usePhoneSigner();
 
   const load = useCallback(async () => {
     setState((s) => ({ ...s, loading: true }));
@@ -728,8 +749,11 @@ function GridFormScreen({ formKey }) {
   const save = async () => {
     if (!filled) { setMsg("⚠️ Tick at least one item"); return; }
     if (missingCa.length) { setMsg(`⚠️ ${missingCa[0]}: ✗ — write the corrective action`); return; }
+    const whoErr = signer.error();
+    if (whoErr) { setMsg(whoErr); return; }
     setBusy(true); setMsg("");
-    const who = accountName();
+    const who = signer.label;
+    const signed = signer.stamp(null);
     try {
       const r = await applyToDay({
         type: spec.type, reportDate: date, blank: spec.blank, label: `Al Warqa Kitchen ${spec.title} ${date} (phone)`,
@@ -745,6 +769,7 @@ function GridFormScreen({ formKey }) {
             const ca = norm(cas[n]);
             if (ca) row[spec.caKey] = [norm(row[spec.caKey]), `${slotLabel}: ${ca}`].filter(Boolean).join(" · ");
             if (g.byKey && who) row[g.byKey] = who;
+            Object.assign(row, signed);
             return row;
           });
           return { ...p, entries };
@@ -759,6 +784,7 @@ function GridFormScreen({ formKey }) {
 
   return (
     <Page title={`${spec.icon} ${spec.title}`} subtitle={`${BRANCH_LABEL} · ${date}`} sheet={`/monitor/pos19?tab=${spec.tab}`}>
+      <SignerBar signer={signer} />
       {msg && <Note tone={/❌|⚠️/.test(msg) ? "bad" : "ok"}>{msg}</Note>}
       {state.error && <Note tone="bad">Could not load today's sheet: {state.error}</Note>}
       {state.loading && <Note>Loading…</Note>}
