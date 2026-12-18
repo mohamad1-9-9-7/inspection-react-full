@@ -1,18 +1,22 @@
 // src/pages/monitor/branches/ftr1/FTR1FoodTastingInput.jsx
 // FTR 1 — Food Tasting Record (one sheet per day, one row per dish tasted
 // before service). Same look and signatures as the Cooking Temperature Log.
-// Only a product received at FTR 1 in the last 3 days (FTR 1 Receiving Log)
-// can be chosen, and the save re-checks it.
+// • Only a product received at FTR 1 in the last 3 days (FTR 1 Receiving Log)
+//   can be chosen, and the save re-checks it.
+// • EN / AR follows the account language (useLangState).
+// • A QR for the day lets every other taster rate the products on a phone.
 import React, { useEffect, useMemo, useState } from "react";
 import API_BASE from "../../../../config/api";
+import { useLangState } from "../../../../utils/appLang";
 import { useStaffDirectory } from "../_shared/staffRegistry";
 import useDayTaken, { DayTakenNote } from "../_shared/useDayTaken";
 import { listReports, reportDateOf } from "../_shared/reportApi";
 import { useFtrSignatures, FtrSignatureBlock } from "./ftr1Signatures";
+import TastingQrPanel from "./TastingQrPanel";
 import {
   TASTING_TYPE as TYPE, TASTING_BRANCH as BRANCH, TASTING_DOC_NO as DOC_NO, TASTING_TITLE,
-  RECEIVING_TYPE, RECEIVED_DAYS, SENSES, SENSE_OPTIONS, emptyTastingRow, tastingResult,
-  shiftISO, productKey, dmy,
+  RECEIVING_TYPE, RECEIVED_DAYS, SENSES, senseName, senseOptions, emptyTastingRow, tastingResult,
+  shiftISO, productKey, dmy, t,
 } from "./ftr1Tasting";
 
 /* Draft cache only — the server copy is the record. */
@@ -34,12 +38,12 @@ const isBlankRow = (r) => !Object.values(r).some((v) => String(v || "").trim() !
 /** Products received at FTR 1 in the window ending on `date` (the tasting
     day and the two before it), newest receipt per product. */
 function useReceivedProducts(date) {
-  const [state, setState] = useState({ loading: true, error: "", items: [], from: "", to: "" });
+  const [state, setState] = useState({ loading: true, error: false, items: [], from: "", to: "" });
   useEffect(() => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date || ""))) return undefined;
     const ctrl = new AbortController();
     const from = shiftISO(date, -(RECEIVED_DAYS - 1));
-    setState((s) => ({ ...s, loading: true, error: "", from, to: date }));
+    setState((s) => ({ ...s, loading: true, error: false, from, to: date }));
     listReports(RECEIVING_TYPE, { from, to: date, signal: ctrl.signal })
       .then((rows) => {
         const map = new Map();
@@ -60,12 +64,12 @@ function useReceivedProducts(date) {
           });
         });
         const items = [...map.values()].sort((a, b) => a.name.localeCompare(b.name));
-        setState({ loading: false, error: "", items, from, to: date });
+        setState({ loading: false, error: false, items, from, to: date });
       })
       .catch((e) => {
         if (ctrl.signal.aborted) return;
         console.error(e);
-        setState({ loading: false, error: "Could not load the FTR 1 Receiving Log.", items: [], from, to: date });
+        setState({ loading: false, error: true, items: [], from, to: date });
       });
     return () => ctrl.abort();
   }, [date]);
@@ -73,6 +77,10 @@ function useReceivedProducts(date) {
 }
 
 export default function FTR1FoodTastingInput() {
+  const [lang] = useLangState("en");
+  const ar = lang === "ar";
+  const T = t(ar);
+
   const [reportDate, setReportDate] = useState(() => loadDraft().reportDate || todayDubai());
   const [rows, setRows] = useState(() => {
     const d = loadDraft();
@@ -84,6 +92,7 @@ export default function FTR1FoodTastingInput() {
   const received = useReceivedProducts(reportDate);
   const receivedByKey = useMemo(() => new Map(received.items.map((it) => [it.key, it])), [received.items]);
   const keyOf = (r) => (String(r.productName || "").trim() ? productKey(r.itemCode, r.productName) : "");
+  const win = { from: dmy(received.from), to: dmy(received.to) };
 
   useEffect(() => {
     try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ reportDate, rows, ts: Date.now() })); } catch {}
@@ -104,25 +113,29 @@ export default function FTR1FoodTastingInput() {
   async function handleSave() {
     if (saving) return;
     const entries = rows.filter((r) => !isBlankRow(r));
-    if (!entries.length) return alert("لا يوجد بيانات للحفظ.");
-    if (received.loading) return alert("⏳ Still loading the FTR 1 Receiving Log — try again in a moment.");
-    if (received.error) return alert("⚠️ " + received.error + " The products cannot be checked, so nothing was saved.");
+    if (!entries.length) return alert(ar ? "لا يوجد بيانات للحفظ." : "Nothing to save.");
+    if (received.loading) return alert(ar ? "⏳ جاري تحميل سجل الاستلام — حاول بعد لحظة." : "⏳ Still loading the FTR 1 Receiving Log — try again in a moment.");
+    if (received.error) return alert("⚠️ " + T("recvError") + (ar ? " لا يمكن التحقق من الأصناف، فلم يُحفظ شيء." : " The products cannot be checked, so nothing was saved."));
     const rowErrors = [];
     entries.forEach((r) => {
       const i = rows.indexOf(r) + 1;
+      const row = ar ? `سطر ${i}` : `Row ${i}`;
       const key = keyOf(r);
-      if (!key) rowErrors.push(`Row ${i}: choose the product.`);
+      if (!key) rowErrors.push(ar ? `${row}: اختر الصنف.` : `${row}: choose the product.`);
       else if (!receivedByKey.has(key))
-        rowErrors.push(`Row ${i}: "${r.productName}" was not received at FTR 1 between ${dmy(received.from)} and ${dmy(received.to)} — only products received in the last ${RECEIVED_DAYS} days can be tasted.`);
-      if (!String(r.time || "").trim()) rowErrors.push(`Row ${i}: enter the tasting time.`);
+        rowErrors.push(ar
+          ? `${row}: «${r.productName}» لم يُستلم في FTR 1 بين ${win.from} و${win.to} — يُتذوق فقط ما استُلم خلال آخر ${RECEIVED_DAYS} أيام.`
+          : `${row}: "${r.productName}" was not received at FTR 1 between ${win.from} and ${win.to} — only products received in the last ${RECEIVED_DAYS} days can be tasted.`);
+      if (!String(r.time || "").trim()) rowErrors.push(ar ? `${row}: أدخل وقت التذوق.` : `${row}: enter the tasting time.`);
       const res = tastingResult(r);
-      if (!res.key) rowErrors.push(`Row ${i}: mark all five checks (appearance, colour, odour, taste, texture).`);
+      if (!res.key) rowErrors.push(ar ? `${row}: حدّد الفحوصات الخمسة (الشكل، اللون، الرائحة، الطعم، القوام).` : `${row}: mark all five checks (appearance, colour, odour, taste, texture).`);
       if (res.key === "reject" && !String(r.correctiveAction || "").trim())
-        rowErrors.push(`Row ${i}: rejected — write the corrective action (do not serve; discard or re-prepare).`);
+        rowErrors.push(ar ? `${row}: مرفوض — اكتب الإجراء التصحيحي (لا يُقدَّم؛ يُتلف أو يُعاد تحضيره).` : `${row}: rejected — write the corrective action (do not serve; discard or re-prepare).`);
     });
+    const fix = ar ? "⚠️ يرجى التصحيح:\n\n- " : "⚠️ Please fix:\n\n- ";
     if (day.errors.length) return alert("⚠️ " + day.errors.join("\n"));
-    if (rowErrors.length) return alert("⚠️ Please fix:\n\n- " + rowErrors.join("\n- "));
-    if (sig.errors.length) return alert("⚠️ Please fix:\n\n- " + sig.errors.join("\n- "));
+    if (rowErrors.length) return alert(fix + rowErrors.join("\n- "));
+    if (sig.errors.length) return alert(fix + sig.errors.join("\n- "));
     const signed = sig.fields();
 
     const payload = {
@@ -158,10 +171,10 @@ export default function FTR1FoodTastingInput() {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       day.markTaken();
       try { localStorage.removeItem(DRAFT_KEY); } catch {}
-      alert("✅ تم الحفظ بنجاح!");
+      alert(ar ? "✅ تم الحفظ بنجاح! يمكن للمتذوقين الآن مسح رمز QR." : "✅ Saved! Tasters can now scan the QR code.");
     } catch (e) {
       console.error(e);
-      alert("❌ فشل الحفظ. تحقق من السيرفر أو الشبكة.");
+      alert(ar ? "❌ فشل الحفظ. تحقق من السيرفر أو الشبكة." : "❌ Save failed. Check the server or the network.");
     } finally {
       setSaving(false);
     }
@@ -169,10 +182,12 @@ export default function FTR1FoodTastingInput() {
 
   const accepted = rows.filter((r) => tastingResult(r).key === "accept").length;
   const rejected = rows.filter((r) => tastingResult(r).key === "reject").length;
+  const options = senseOptions(ar);
 
   return (
-    <div style={{ background: "#fff", border: "1px solid #dbe3f4", borderRadius: 12, padding: 16, color: "#0b1f4d" }}>
-      <table style={{ width: "100%", borderCollapse: "collapse", marginBottom: "1rem", background: "#f7fbff" }}>
+    <div dir={ar ? "rtl" : "ltr"} style={{ background: "#fff", border: "1px solid #dbe3f4", borderRadius: 12, padding: 16, color: "#0b1f4d" }}>
+      {/* The document-control header stays English: it is the controlled form's identity. */}
+      <table dir="ltr" style={{ width: "100%", borderCollapse: "collapse", marginBottom: "1rem", background: "#f7fbff" }}>
         <tbody>
           <tr>
             <td rowSpan={5} style={tdBrand}>AL<br />MAWASHI</td>
@@ -198,20 +213,24 @@ export default function FTR1FoodTastingInput() {
         </tbody>
       </table>
 
+      <h3 style={{ margin: "0 0 10px", color: "#0b1f4d" }}>👅 {T("title")}</h3>
+
+      <TastingQrPanel date={reportDate} ar={ar} />
+
       <div style={{ marginBottom: "0.8rem", display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
-        <label style={{ fontWeight: 700 }}>Report Date:</label>
+        <label style={{ fontWeight: 700 }}>{T("reportDate")}:</label>
         <input type="date" value={reportDate} onChange={(e) => setReportDate(e.target.value)} style={{ ...inputStyle, maxWidth: 220 }} />
-        <span style={pill("#dcfce7", "#166534")}>Accepted: {accepted}</span>
-        <span style={pill("#fee2e2", "#991b1b")}>Rejected: {rejected}</span>
+        <span style={pill("#dcfce7", "#166534")}>{T("accepted")}: {accepted}</span>
+        <span style={pill("#fee2e2", "#991b1b")}>{T("rejected")}: {rejected}</span>
         <div style={{ flexBasis: "100%" }}><DayTakenNote day={day} date={reportDate} /></div>
         <div style={{ flexBasis: "100%", fontSize: 12, fontWeight: 700, color: received.error || (!received.loading && !received.items.length) ? "#991b1b" : "#334155" }}>
           {received.loading
-            ? "⏳ Loading products received at FTR 1…"
+            ? T("recvLoading")
             : received.error
-              ? "⚠️ " + received.error
+              ? "⚠️ " + T("recvError")
               : received.items.length
-                ? `📦 ${received.items.length} product(s) received ${dmy(received.from)} – ${dmy(received.to)} can be tasted.`
-                : `⚠️ Nothing was received at FTR 1 between ${dmy(received.from)} and ${dmy(received.to)} — file the Receiving Log first.`}
+                ? T("recvCount", { n: received.items.length, ...win })
+                : T("recvNone", win)}
         </div>
       </div>
 
@@ -220,20 +239,20 @@ export default function FTR1FoodTastingInput() {
           <thead>
             <tr>
               <th style={thW(40)}>#</th>
-              <th style={thW(105)}>Time</th>
-              <th style={thW(330)}>Product{"\n"}(received last {RECEIVED_DAYS} days)</th>
-              <th style={thW(100)}>Received on</th>
-              <th style={thW(90)}>Temp (°C)</th>
-              {SENSES.map((s) => <th key={s.key} style={thW(100)}>{s.label}</th>)}
-              <th style={thW(105)}>Result</th>
-              <th style={thW(180)}>Remarks</th>
-              <th style={thW(220)}>Corrective action{"\n"}(if rejected)</th>
-              <th style={thW(90)}></th>
+              <th style={thW(105)}>{T("time")}</th>
+              <th style={thW(330)}>{T("product")}{"\n"}({T("receivedLast", { n: RECEIVED_DAYS })})</th>
+              <th style={thW(100)}>{T("receivedOn")}</th>
+              <th style={thW(90)}>{T("temp")}</th>
+              {SENSES.map((s) => <th key={s.key} style={thW(110)}>{senseName(s, ar)}</th>)}
+              <th style={thW(105)}>{T("result")}</th>
+              <th style={thW(180)}>{T("remarks")}</th>
+              <th style={thW(220)}>{T("corrective")}{"\n"}{T("ifRejected")}</th>
+              <th style={thW(100)}></th>
             </tr>
           </thead>
           <tbody>
             {rows.map((r, i) => {
-              const res = tastingResult(r);
+              const res = tastingResult(r, ar);
               const key = keyOf(r);
               const hit = key ? receivedByKey.get(key) : null;
               const stale = !!key && !hit && !received.loading;
@@ -245,8 +264,8 @@ export default function FTR1FoodTastingInput() {
                   </td>
                   <td style={{ ...tdCell, background: stale ? "#fee2e2" : undefined }}>
                     <select value={stale ? "__stale" : hit ? key : ""} onChange={(e) => pickProduct(i, e.target.value)} style={inputStyle} disabled={received.loading}>
-                      <option value="">{received.loading ? "Loading…" : "— choose —"}</option>
-                      {stale && <option value="__stale" disabled>{r.itemCode ? `${r.itemCode} — ` : ""}{r.productName} (not received)</option>}
+                      <option value="">{received.loading ? T("loading") : T("choose")}</option>
+                      {stale && <option value="__stale" disabled>{r.itemCode ? `${r.itemCode} — ` : ""}{r.productName} ({T("notReceived")})</option>}
                       {received.items.map((it) => (
                         <option key={it.key} value={it.key}>{it.code ? `${it.code} — ` : ""}{it.name}</option>
                       ))}
@@ -259,7 +278,7 @@ export default function FTR1FoodTastingInput() {
                   {SENSES.map((s) => (
                     <td key={s.key} style={{ ...tdCell, background: r[s.key] === "nok" ? "#fee2e2" : r[s.key] === "ok" ? "#f0fdf4" : undefined }}>
                       <select value={r[s.key]} onChange={(e) => updateRow(i, s.key, e.target.value)} style={inputStyle}>
-                        {SENSE_OPTIONS.map((o) => <option key={o.v} value={o.v}>{o.label}</option>)}
+                        {options.map((o) => <option key={o.v} value={o.v}>{o.label}</option>)}
                       </select>
                     </td>
                   ))}
@@ -267,15 +286,15 @@ export default function FTR1FoodTastingInput() {
                     <span style={{ display: "inline-block", minWidth: 80, padding: "3px 10px", borderRadius: 999, background: res.bg, color: res.color, fontWeight: 800 }}>{res.label}</span>
                   </td>
                   <td style={tdCell}>
-                    <input type="text" value={r.remarks} onChange={(e) => updateRow(i, "remarks", e.target.value)} style={inputStyle} placeholder="e.g. a bit salty" />
+                    <input type="text" value={r.remarks} onChange={(e) => updateRow(i, "remarks", e.target.value)} style={inputStyle} placeholder={T("remarksHint")} />
                   </td>
                   <td style={tdCell}>
-                    <input type="text" value={r.correctiveAction} onChange={(e) => updateRow(i, "correctiveAction", e.target.value)} style={inputStyle} placeholder={res.key === "reject" ? "Required" : ""} />
+                    <input type="text" value={r.correctiveAction} onChange={(e) => updateRow(i, "correctiveAction", e.target.value)} style={inputStyle} placeholder={res.key === "reject" ? T("required") : ""} />
                   </td>
                   <td style={tdCell}>
                     <div style={{ display: "flex", gap: 4, justifyContent: "center" }}>
-                      <button type="button" onClick={() => allOk(i)} title="Mark all five checks OK" style={miniBtn("#16a34a")}>✓ All</button>
-                      <button type="button" onClick={() => removeRow(i)} title="Remove row" style={miniBtn("#94a3b8")}>✕</button>
+                      <button type="button" onClick={() => allOk(i)} title={T("allOkTip")} style={miniBtn("#16a34a")}>{T("allOk")}</button>
+                      <button type="button" onClick={() => removeRow(i)} title={T("removeRow")} style={miniBtn("#94a3b8")}>✕</button>
                     </div>
                   </td>
                 </tr>
@@ -286,39 +305,21 @@ export default function FTR1FoodTastingInput() {
       </div>
 
       <div style={{ display: "flex", justifyContent: "flex-start", marginTop: 10 }}>
-        <button onClick={addRow} style={btn("#16a34a")}>➕ Add Row</button>
+        <button onClick={addRow} style={btn("#16a34a")}>{T("addRow")}</button>
       </div>
 
-      <div style={{ marginTop: 12, border: "1px solid #1f3b70", borderRadius: 8, padding: "10px 12px", background: "#f9fbff", lineHeight: 1.5 }}>
-        <div style={{ fontWeight: 800, marginBottom: 4 }}>Direction / التوجيه:</div>
-        <div style={{ fontSize: 12 }}>
-          <div>
-            Taste every dish before it is served. Only products received at FTR 1 in the last {RECEIVED_DAYS} days can be
-            chosen. Record the time, the product and its temperature, then check appearance, colour, odour, taste and
-            texture. Use a clean disposable spoon once only — never put a used spoon back into the food.
-          </div>
-          <div dir="rtl" style={{ marginTop: 4 }}>
-            تذوّق كل طبق قبل تقديمه. لا يُختار إلا صنف استُلم في FTR 1 خلال آخر {RECEIVED_DAYS} أيام. سجّل الوقت والصنف
-            ودرجة حرارته، ثم افحص الشكل واللون والرائحة والطعم والقوام. استعمل ملعقة نظيفة تُستعمل مرة واحدة فقط — ولا ترجع
-            ملعقة مستعملة للأكل.
-          </div>
-        </div>
-        <div style={{ fontWeight: 800, marginTop: 10, marginBottom: 4 }}>Limit / الحد:</div>
-        <div style={{ fontSize: 12 }}>
-          All five checks must be <strong>OK</strong>. One <strong>Not OK</strong> = the dish is rejected: do not serve it,
-          discard or re-prepare, and write the corrective action.
-          <div dir="rtl" style={{ marginTop: 4 }}>
-            لازم الفحوصات الخمسة تكون <strong>سليمة</strong>. فحص واحد <strong>غير سليم</strong> = الطبق مرفوض: لا يُقدَّم،
-            يُتلف أو يُعاد تحضيره، ويُكتب الإجراء التصحيحي.
-          </div>
-        </div>
+      <div style={{ marginTop: 12, border: "1px solid #1f3b70", borderRadius: 8, padding: "10px 12px", background: "#f9fbff", lineHeight: 1.6 }}>
+        <div style={{ fontWeight: 800, marginBottom: 4 }}>{T("direction")}:</div>
+        <div style={{ fontSize: 12 }}>{T("directionBody", { n: RECEIVED_DAYS })}</div>
+        <div style={{ fontWeight: 800, marginTop: 10, marginBottom: 4 }}>{T("limit")}:</div>
+        <div style={{ fontSize: 12 }}>{T("limitBody")}</div>
       </div>
 
-      <FtrSignatureBlock sig={sig} />
+      <div dir="ltr"><FtrSignatureBlock sig={sig} /></div>
 
       <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", marginTop: 14 }}>
         <button onClick={handleSave} disabled={saving || day.taken || day.busy} style={btn("#1d4ed8")}>
-          {saving ? "Saving…" : "💾 Save to Server"}
+          {saving ? T("saving") : T("save")}
         </button>
       </div>
     </div>

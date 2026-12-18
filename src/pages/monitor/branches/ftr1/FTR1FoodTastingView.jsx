@@ -1,30 +1,46 @@
 // src/pages/monitor/branches/ftr1/FTR1FoodTastingView.jsx
-// FTR 1 — Food Tasting Record viewer: date tree, one sheet per day,
+// FTR 1 — Food Tasting Record viewer: date tree, one sheet per day, the
+// tasters' ratings (one record per taster, VOTE_TYPE), the day's QR,
 // edit (PUT by id, keeps the reference number), delete, PDF.
+// EN / AR follows the account language.
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import API_BASE from "../../../../config/api";
+import { useLangState } from "../../../../utils/appLang";
 import SignatureName from "../../../shared/SignatureName";
 import CreatorBadge from "./CreatorBadge";
+import TastingQrPanel from "./TastingQrPanel";
 import { canDelete } from "../../../../utils/perms";
-import { listReportDates, getReportById, getReportRowByDate, reportDateOf } from "../_shared/reportApi";
+import { listReportDates, listReports, getReportById, getReportRowByDate, reportDateOf } from "../_shared/reportApi";
 import { DateTreeSidebar } from "../_shared/branchViewKit";
 import {
-  TASTING_TYPE as TYPE, TASTING_BRANCH as BRANCH, TASTING_DOC_NO as DOC_NO, TASTING_TITLE,
-  RECEIVED_DAYS, SENSES, SENSE_OPTIONS, senseLabel, tastingResult, dmy,
+  TASTING_TYPE as TYPE, VOTE_TYPE, TASTING_BRANCH as BRANCH, TASTING_DOC_NO as DOC_NO, TASTING_TITLE,
+  RECEIVED_DAYS, SENSES, senseName, senseOptions, senseLabel, tastingResult, avgScore, scoreColor,
+  productKey, dmy, t,
 } from "./ftr1Tasting";
 
 const getId = (r) => r?.id || r?._id || r?.payload?.id || r?.payload?._id;
 
-const requirePassword = (actionLabel) => {
-  const pwd = window.prompt(`Enter password to ${actionLabel}:`);
+const requirePassword = (ar, actionLabel) => {
+  const pwd = window.prompt(ar ? "أدخل كلمة السر:" : `Enter password to ${actionLabel}:`);
   if (pwd === null) return false;
-  if (pwd.trim() !== "9999") { alert("❌ Wrong password."); return false; }
+  if (pwd.trim() !== "9999") { alert(ar ? "❌ كلمة السر خاطئة." : "❌ Wrong password."); return false; }
   return true;
 };
 
+const fmtTime = (iso) => {
+  const d = iso ? new Date(iso) : null;
+  if (!d || isNaN(d)) return "";
+  try { return d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Dubai" }); } catch { return ""; }
+};
+
 export default function FTR1FoodTastingView() {
+  const [lang] = useLangState("en");
+  const ar = lang === "ar";
+  const T = t(ar);
+
   const [reports, setReports] = useState([]);
   const [selected, setSelected] = useState(null);
+  const [votes, setVotes] = useState([]);
   const [loading, setLoading] = useState(false);
   const [loadingReport, setLoadingReport] = useState(false);
   const [editMode, setEditMode] = useState(false);
@@ -35,18 +51,17 @@ export default function FTR1FoodTastingView() {
   async function fetchReports() {
     setLoading(true);
     try {
-      const arr = await listReportDates(TYPE);
-      setReports(arr);
+      setReports(await listReportDates(TYPE));
       setEditMode(false);
       setDraft(null);
     } catch (e) {
       console.error(e);
-      alert("⚠️ Failed to fetch data from server.");
+      alert(ar ? "⚠️ تعذّر جلب البيانات من السيرفر." : "⚠️ Failed to fetch data from server.");
     } finally {
       setLoading(false);
     }
   }
-  useEffect(() => { fetchReports(); }, []);
+  useEffect(() => { fetchReports(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
 
   async function openRow(row) {
     setLoadingReport(true);
@@ -59,6 +74,23 @@ export default function FTR1FoodTastingView() {
       setLoadingReport(false);
     }
   }
+
+  const p = selected?.payload || {};
+  const day = String(p.reportDate || "").slice(0, 10);
+
+  // Every taster record of the open day.
+  async function loadVotes(d) {
+    if (!d) { setVotes([]); return; }
+    try {
+      const rows = await listReports(VOTE_TYPE, { from: d, to: d });
+      setVotes(rows.map((r) => r?.payload || {}).filter((v) => v.date === d)
+        .sort((a, b) => String(a.ratedAt || "").localeCompare(String(b.ratedAt || ""))));
+    } catch (e) {
+      console.error(e);
+      setVotes([]);
+    }
+  }
+  useEffect(() => { loadVotes(day); }, [day]);
 
   const treeItems = useMemo(() => reports
     .map((r) => {
@@ -77,14 +109,26 @@ export default function FTR1FoodTastingView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [treeItems, loading, selected]);
 
-  const p = selected?.payload || {};
   const cur = editMode ? draft : p;
   const entries = Array.isArray(cur?.entries) ? cur.entries : [];
-  const accepted = entries.filter((e) => (e.result || tastingResult(e).key) === "accept").length;
-  const rejected = entries.filter((e) => (e.result || tastingResult(e).key) === "reject").length;
+  const accepted = entries.filter((e) => tastingResult(e).key === "accept").length;
+  const rejected = entries.filter((e) => tastingResult(e).key === "reject").length;
+
+  // Tasters' average per product (over every taster who scored it).
+  const panelAvg = useMemo(() => {
+    const acc = new Map();
+    votes.forEach((v) => (v.ratings || []).forEach((r) => {
+      const a = avgScore(r.scores);
+      if (a == null) return;
+      const k = r.key || productKey(r.itemCode, r.productName);
+      const x = acc.get(k) || { sum: 0, n: 0 };
+      acc.set(k, { sum: x.sum + a, n: x.n + 1 });
+    }));
+    return new Map([...acc].map(([k, x]) => [k, { avg: x.sum / x.n, n: x.n }]));
+  }, [votes]);
 
   const startEdit = () => {
-    if (!selected || !requirePassword("edit this report")) return;
+    if (!selected || !requirePassword(ar, "edit this report")) return;
     setDraft({ ...p, entries: (p.entries || []).map((e) => ({ ...e })) });
     setEditMode(true);
   };
@@ -96,16 +140,14 @@ export default function FTR1FoodTastingView() {
     if (!draft || !selected || busy) return;
     const bad = [];
     draft.entries.forEach((e, i) => {
+      const row = ar ? `سطر ${i + 1}` : `Row ${i + 1}`;
       const res = tastingResult(e);
-      if (!res.key) bad.push(`Row ${i + 1}: mark all five checks.`);
-      if (res.key === "reject" && !String(e.correctiveAction || "").trim()) bad.push(`Row ${i + 1}: rejected — write the corrective action.`);
+      if (!res.key) bad.push(ar ? `${row}: حدّد الفحوصات الخمسة.` : `${row}: mark all five checks.`);
+      if (res.key === "reject" && !String(e.correctiveAction || "").trim())
+        bad.push(ar ? `${row}: مرفوض — اكتب الإجراء التصحيحي.` : `${row}: rejected — write the corrective action.`);
     });
-    if (bad.length) return alert("⚠️ Please fix:\n\n- " + bad.join("\n- "));
-    const payload = {
-      ...draft,
-      entries: draft.entries.map((e) => ({ ...e, result: tastingResult(e).key })),
-      savedAt: Date.now(),
-    };
+    if (bad.length) return alert((ar ? "⚠️ يرجى التصحيح:\n\n- " : "⚠️ Please fix:\n\n- ") + bad.join("\n- "));
+    const payload = { ...draft, entries: draft.entries.map((e) => ({ ...e, result: tastingResult(e).key })), savedAt: Date.now() };
     try {
       setBusy(true);
       const res = await fetch(`${API_BASE}/api/reports/${encodeURIComponent(getId(selected))}`, {
@@ -117,37 +159,36 @@ export default function FTR1FoodTastingView() {
       setSelected((s) => ({ ...s, payload }));
       setEditMode(false);
       setDraft(null);
-      alert("✅ Changes saved.");
+      alert(ar ? "✅ تم حفظ التعديلات." : "✅ Changes saved.");
     } catch (e) {
       console.error(e);
-      alert(`❌ Failed to save changes.\n${e?.message || ""}`);
+      alert((ar ? "❌ فشل حفظ التعديلات.\n" : "❌ Failed to save changes.\n") + (e?.message || ""));
     } finally {
       setBusy(false);
     }
   }
 
   async function handleDelete() {
-    if (!selected || !requirePassword("delete this report")) return;
-    if (!window.confirm("Are you sure you want to delete this report?")) return;
+    if (!selected || !requirePassword(ar, "delete this report")) return;
+    if (!window.confirm(ar ? "هل أنت متأكد من حذف هذا التقرير؟" : "Are you sure you want to delete this report?")) return;
     try {
       const res = await fetch(`${API_BASE}/api/reports/${encodeURIComponent(getId(selected))}`, { method: "DELETE" });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      alert("✅ Report deleted.");
+      alert(ar ? "✅ تم حذف التقرير." : "✅ Report deleted.");
       setSelected(null);
       autoOpenedRef.current = false;
       fetchReports();
     } catch (e) {
       console.error(e);
-      alert("⚠️ Failed to delete report.");
+      alert(ar ? "⚠️ فشل حذف التقرير." : "⚠️ Failed to delete report.");
     }
   }
 
   async function handleExportPDF() {
     if (!reportRef.current) return;
     const [{ default: html2canvas }, { default: jsPDF }] = await Promise.all([import("html2canvas"), import("jspdf")]);
-    const toolbar = reportRef.current.querySelector(".action-toolbar");
-    const prev = toolbar?.style.display;
-    if (toolbar) toolbar.style.display = "none";
+    const hidden = reportRef.current.querySelectorAll(".no-pdf");
+    hidden.forEach((el) => { el.dataset.prev = el.style.display; el.style.display = "none"; });
     try {
       const canvas = await html2canvas(reportRef.current, { scale: 3, windowWidth: reportRef.current.scrollWidth });
       const pdf = new jsPDF("l", "pt", "a4");
@@ -157,46 +198,51 @@ export default function FTR1FoodTastingView() {
       let imgH = (canvas.height * imgW) / canvas.width;
       if (imgH > h - 20) { imgH = h - 20; imgW = (canvas.width * imgH) / canvas.height; }
       pdf.addImage(canvas.toDataURL("image/png"), "PNG", (w - imgW) / 2, 10, imgW, imgH);
-      pdf.save(`FTR1_FoodTasting_${p.reportDate || "report"}.pdf`);
+      pdf.save(`FTR1_FoodTasting_${day || "report"}.pdf`);
     } finally {
-      if (toolbar) toolbar.style.display = prev || "flex";
+      hidden.forEach((el) => { el.style.display = el.dataset.prev || ""; });
     }
   }
+
+  const options = senseOptions(ar);
 
   return (
     <div style={{ display: "grid", gridTemplateColumns: "280px minmax(0, 1fr)", gap: "1rem", alignItems: "start", direction: "ltr" }}>
       <DateTreeSidebar
-        title="🗓️ Saved Reports"
+        title={ar ? "🗓️ التقارير المحفوظة" : "🗓️ Saved Reports"}
         items={treeItems}
         activeKey={getId(selected) || null}
         onPick={(it) => { openRow(it.data); cancelEdit(); }}
         loading={loading}
-        emptyText="No reports"
+        emptyText={ar ? "لا توجد تقارير" : "No reports"}
       />
 
-      <div style={{ minWidth: 0, background: "#eef3f8", padding: "1.5rem", borderRadius: 14, boxShadow: "0 4px 18px #d2b4de44" }}>
+      <div dir={ar ? "rtl" : "ltr"} style={{ minWidth: 0, background: "#eef3f8", padding: "1.5rem", borderRadius: 14, boxShadow: "0 4px 18px #d2b4de44" }}>
         {loadingReport ? (
-          <p>⏳ Loading…</p>
+          <p>⏳ {T("loading")}</p>
         ) : !selected ? (
-          <p>📅 Pick a date from the list to open its report.</p>
+          <p>{ar ? "📅 اختر تاريخاً من القائمة لفتح تقريره." : "📅 Pick a date from the list to open its report."}</p>
         ) : (
           <div ref={reportRef}>
-            <div className="action-toolbar" style={{ display: "flex", justifyContent: "flex-end", gap: "0.6rem", padding: "0 0 12px", flexWrap: "wrap" }}>
-              {!editMode && <button onClick={startEdit} style={btn("#8b5cf6")}>✏️ Edit</button>}
+            <div className="no-pdf" style={{ display: "flex", justifyContent: "flex-end", gap: "0.6rem", padding: "0 0 12px", flexWrap: "wrap" }}>
+              {!editMode && <button onClick={startEdit} style={btn("#8b5cf6")}>✏️ {ar ? "تعديل" : "Edit"}</button>}
               {editMode && (
                 <>
-                  <button onClick={saveEdit} disabled={busy} style={btn("#22c55e")}>{busy ? "Saving…" : "💾 Save Changes"}</button>
-                  <button onClick={cancelEdit} style={btn("#ef4444")}>✖ Cancel</button>
+                  <button onClick={saveEdit} disabled={busy} style={btn("#22c55e")}>{busy ? T("saving") : (ar ? "💾 حفظ التعديلات" : "💾 Save Changes")}</button>
+                  <button onClick={cancelEdit} style={btn("#ef4444")}>✖ {ar ? "إلغاء" : "Cancel"}</button>
                 </>
               )}
               {canDelete("daily") && (
-                <button onClick={handleDelete} style={btn("#c0392b")} data-delete-action="true">🗑 Delete</button>
+                <button onClick={handleDelete} style={btn("#c0392b")} data-delete-action="true">🗑 {ar ? "حذف" : "Delete"}</button>
               )}
-              <button onClick={handleExportPDF} style={btn("#27ae60")}>⬇ Export PDF</button>
-              <button onClick={fetchReports} style={btn("#16a34a")} disabled={loading}>{loading ? "Refreshing…" : "⟳ Refresh"}</button>
+              <button onClick={handleExportPDF} style={btn("#27ae60")}>⬇ PDF</button>
+              <button onClick={() => { fetchReports(); loadVotes(day); }} style={btn("#16a34a")} disabled={loading}>⟳ {ar ? "تحديث" : "Refresh"}</button>
             </div>
 
-            <table style={topTable}>
+            <div className="no-pdf"><TastingQrPanel date={day} ar={ar} /></div>
+
+            {/* Document-control header stays English (the controlled form's identity). */}
+            <table dir="ltr" style={topTable}>
               <tbody>
                 <tr>
                   <td rowSpan={4} style={{ ...tdHeader, width: 140, textAlign: "center" }}>
@@ -221,20 +267,20 @@ export default function FTR1FoodTastingView() {
             </table>
 
             <div style={band1}>TRANS EMIRATES LIVESTOCK MEAT TRADING LLC</div>
-            <div style={band2}>FOOD TASTING RECORD — {dmy(p.reportDate)}</div>
+            <div style={band2}>{T("title")} — {dmy(day)}</div>
 
             <div style={rulesBox}>
-              <div>
-                Every dish is tasted before service with a clean disposable spoon used once. Only products received at FTR 1
-                in the last {RECEIVED_DAYS} days are tasted
-                {p.receivedWindow?.from ? ` (this sheet: ${dmy(p.receivedWindow.from)} – ${dmy(p.receivedWindow.to)})` : ""}.
-              </div>
-              <div style={{ marginTop: 6 }}>
-                <b>Limit:</b> appearance, colour, odour, taste and texture all OK. One Not OK = rejected, not served, corrective action recorded.
-              </div>
-              <div style={{ marginTop: 8, display: "flex", gap: 10 }}>
-                <span style={pill("#dcfce7", "#166534")}>Accepted: {accepted}</span>
-                <span style={pill("#fee2e2", "#991b1b")}>Rejected: {rejected}</span>
+              <div>{T("directionBody", { n: RECEIVED_DAYS })}</div>
+              {p.receivedWindow?.from && (
+                <div style={{ marginTop: 4, fontWeight: 700 }}>
+                  📦 {dmy(p.receivedWindow.from)} – {dmy(p.receivedWindow.to)}
+                </div>
+              )}
+              <div style={{ marginTop: 6 }}><b>{T("limit")}:</b> {T("limitBody")}</div>
+              <div style={{ marginTop: 8, display: "flex", gap: 10, flexWrap: "wrap" }}>
+                <span style={pill("#dcfce7", "#166534")}>{T("accepted")}: {accepted}</span>
+                <span style={pill("#fee2e2", "#991b1b")}>{T("rejected")}: {rejected}</span>
+                <span style={pill("#e0f2fe", "#075985")}>👥 {T("tasters")}: {votes.length}</span>
               </div>
             </div>
 
@@ -243,20 +289,22 @@ export default function FTR1FoodTastingView() {
                 <thead>
                   <tr>
                     <th style={thW(36)}>#</th>
-                    <th style={thW(80)}>Time</th>
-                    <th style={thW(260)}>Product (code — name)</th>
-                    <th style={thW(95)}>Received on</th>
-                    <th style={thW(75)}>Temp (°C)</th>
-                    {SENSES.map((s) => <th key={s.key} style={thW(editMode ? 100 : 85)}>{s.label}</th>)}
-                    <th style={thW(95)}>Result</th>
-                    <th style={thW(170)}>Remarks</th>
-                    <th style={thW(200)}>Corrective action</th>
-                    <th style={thW(150)}>Checked by</th>
+                    <th style={thW(75)}>{T("time")}</th>
+                    <th style={thW(240)}>{T("product")}</th>
+                    <th style={thW(95)}>{T("receivedOn")}</th>
+                    <th style={thW(75)}>{T("temp")}</th>
+                    {SENSES.map((s) => <th key={s.key} style={thW(editMode ? 110 : 80)}>{senseName(s, ar)}</th>)}
+                    <th style={thW(90)}>{T("result")}</th>
+                    <th style={thW(95)}>{T("panelAvg")}</th>
+                    <th style={thW(160)}>{T("remarks")}</th>
+                    <th style={thW(190)}>{T("corrective")}</th>
+                    <th style={thW(140)}>Checked by</th>
                   </tr>
                 </thead>
                 <tbody>
                   {entries.map((e, i) => {
-                    const res = tastingResult(e);
+                    const res = tastingResult(e, ar);
+                    const pa = panelAvg.get(productKey(e.itemCode, e.productName));
                     return (
                       <tr key={i} style={{ background: res.key === "reject" ? "#fff5f5" : undefined }}>
                         <td style={tdC}>{i + 1}</td>
@@ -268,13 +316,17 @@ export default function FTR1FoodTastingView() {
                           <td key={s.key} style={{ ...tdC, color: e[s.key] === "nok" ? "#b91c1c" : "#166534", fontWeight: 800 }}>
                             {editMode ? (
                               <select value={e[s.key] || ""} onChange={(ev) => updateDraftRow(i, s.key, ev.target.value)} style={input}>
-                                {SENSE_OPTIONS.map((o) => <option key={o.v} value={o.v}>{o.label}</option>)}
+                                {options.map((o) => <option key={o.v} value={o.v}>{o.label}</option>)}
                               </select>
                             ) : senseLabel(e[s.key])}
                           </td>
                         ))}
                         <td style={tdC}>
                           <span style={{ display: "inline-block", padding: "2px 10px", borderRadius: 999, background: res.bg, color: res.color, fontWeight: 800 }}>{res.label}</span>
+                        </td>
+                        <td style={{ ...tdC, color: scoreColor(pa?.avg ?? null), fontWeight: 900 }}>
+                          {pa ? `${pa.avg.toFixed(1)} / 5` : "—"}
+                          {pa && <div style={{ fontSize: 10, color: "#64748b", fontWeight: 600 }}>👥 {pa.n}</div>}
                         </td>
                         <td style={tdL}>
                           {editMode
@@ -291,13 +343,62 @@ export default function FTR1FoodTastingView() {
                     );
                   })}
                   {!entries.length && (
-                    <tr><td colSpan={10 + SENSES.length} style={{ ...tdC, fontStyle: "italic" }}>No entries.</td></tr>
+                    <tr><td colSpan={11 + SENSES.length} style={{ ...tdC, fontStyle: "italic" }}>—</td></tr>
                   )}
                 </tbody>
               </table>
             </div>
 
-            <div style={signRow}>
+            {/* Tasters' ratings: one block per taster */}
+            <div style={{ marginTop: 14 }}>
+              <div style={{ fontWeight: 900, fontSize: 16, marginBottom: 8 }}>👥 {T("tasters")} ({votes.length})</div>
+              {!votes.length ? (
+                <div style={{ ...rulesBox, marginBottom: 0 }}>{T("noTasters")}</div>
+              ) : (
+                <div style={{ overflowX: "auto" }}>
+                  <table style={gridTable}>
+                    <thead>
+                      <tr>
+                        <th style={thW(170)}>{T("taster")}</th>
+                        <th style={thW(90)}>{T("empNo")}</th>
+                        <th style={thW(75)}>{T("ratedAt")}</th>
+                        <th style={thW(220)}>{T("product")}</th>
+                        {SENSES.map((s) => <th key={s.key} style={thW(70)}>{senseName(s, ar)}</th>)}
+                        <th style={thW(80)}>{T("average")}</th>
+                        <th style={thW(200)}>{T("comment")}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {votes.flatMap((v, vi) => {
+                        const ratings = v.ratings || [];
+                        return ratings.map((r, ri) => {
+                          const a = avgScore(r.scores);
+                          return (
+                            <tr key={`${vi}-${ri}`} style={{ background: vi % 2 ? "#f8fafc" : "#fff" }}>
+                              {ri === 0 && (
+                                <>
+                                  <td rowSpan={ratings.length} style={{ ...tdL, fontWeight: 800 }}>{v.name}</td>
+                                  <td rowSpan={ratings.length} style={tdC}>{v.empNo}</td>
+                                  <td rowSpan={ratings.length} style={tdC}>{fmtTime(v.ratedAt)}</td>
+                                </>
+                              )}
+                              <td style={tdL}>{[r.itemCode, r.productName].filter(Boolean).join(" — ")}</td>
+                              {SENSES.map((s) => (
+                                <td key={s.key} style={{ ...tdC, color: scoreColor(r.scores?.[s.key] ?? null), fontWeight: 800 }}>{r.scores?.[s.key] ?? ""}</td>
+                              ))}
+                              <td style={{ ...tdC, color: scoreColor(a), fontWeight: 900 }}>{a == null ? "" : a.toFixed(1)}</td>
+                              <td style={tdL}>{r.comment || ""}</td>
+                            </tr>
+                          );
+                        });
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+
+            <div dir="ltr" style={signRow}>
               {p.createdBy ? <CreatorBadge name={p.createdBy} empNo={p.createdByEmpNo} /> : null}
               <div>Verified By:- <SignatureName name={p.verifiedBy} underline={false} inline /></div>
               <div>Branch:- <span style={{ fontWeight: 500 }}>{p.branch || BRANCH}</span></div>
@@ -314,13 +415,13 @@ const topTable = { width: "100%", borderCollapse: "collapse", marginBottom: 8, f
 const tdHeader = { border: "1px solid #9aa4ae", padding: "6px 8px", verticalAlign: "middle" };
 const band1 = { textAlign: "center", background: "#bfc7cf", color: "#2c3e50", fontWeight: 700, padding: "6px 4px", border: "1px solid #9aa4ae", borderTop: "none" };
 const band2 = { textAlign: "center", background: "#dde3e9", color: "#2c3e50", fontWeight: 700, padding: "6px 4px", border: "1px solid #9aa4ae", borderTop: "none", marginBottom: 8 };
-const rulesBox = { border: "1px solid #9aa4ae", background: "#f1f5f9", padding: "8px 10px", fontSize: "0.92rem", marginBottom: 10 };
+const rulesBox = { border: "1px solid #9aa4ae", background: "#f1f5f9", padding: "8px 10px", fontSize: "0.92rem", marginBottom: 10, lineHeight: 1.6 };
 const gridTable = { width: "100%", borderCollapse: "collapse", border: "1px solid #9aa4ae", background: "#ffffff", tableLayout: "fixed" };
 const thCell = { border: "1px solid #9aa4ae", padding: "6px 6px", textAlign: "center", background: "#e0e6ed", fontWeight: 700, fontSize: "0.9rem" };
 /* globals.css wipes <col> widths — widths sit on the header cells. */
 const thW = (w) => ({ ...thCell, width: w, minWidth: w, maxWidth: w });
 const tdC = { border: "1px solid #9aa4ae", padding: "6px 6px", textAlign: "center", color: "#2c3e50", fontWeight: 600 };
-const tdL = { border: "1px solid #9aa4ae", padding: "6px 6px", textAlign: "left", wordBreak: "break-word" };
+const tdL = { border: "1px solid #9aa4ae", padding: "6px 6px", textAlign: "start", wordBreak: "break-word" };
 const signRow = { display: "flex", justifyContent: "space-between", marginTop: 12, fontWeight: 700, gap: 12, flexWrap: "wrap" };
 const btn = (bg) => ({ padding: "6px 12px", borderRadius: 6, background: bg, color: "#fff", fontWeight: 600, border: "none", cursor: "pointer" });
 const input = { width: "100%", boxSizing: "border-box", border: "1px solid #cbd5e1", borderRadius: 6, padding: "4px 6px" };

@@ -75,6 +75,7 @@ const QCSReport = lazy(() => import("./pages/monitor/branches/QCSReport"));
 const QcsCoolerQuick = lazy(() => import("./pages/monitor/branches/qcs/QcsCoolerQuick"));
 const BranchTempQuick = lazy(() => import("./pages/monitor/branches/qcs/BranchTempQuick"));
 const Pos19KitchenQuick = lazy(() => import("./pages/monitor/branches/pos19/Pos19KitchenQuick"));
+const FTR1TastingPhone = lazy(() => import("./pages/monitor/branches/ftr1/FTR1TastingPhone"));
 
 // 🆕 Internal Audit – Reports Viewer
 const InternalAuditReportsView = lazy(() =>
@@ -636,7 +637,7 @@ function ProtectedRoute({ children, allowExpired = false }) {
   }
   if (!isAuthed) {
     // A QR sticker scanned while signed out: come back to it after the sign-in.
-    if (pathname.startsWith("/monitor/qcs/coolers/quick") || pathname.startsWith("/monitor/branch-temp/") || pathname.startsWith("/monitor/pos19-quick") || pathname.startsWith("/car/driver/")) {
+    if (pathname.startsWith("/monitor/qcs/coolers/quick") || pathname.startsWith("/monitor/branch-temp/") || pathname.startsWith("/monitor/pos19-quick") || pathname.startsWith("/monitor/ftr1-tasting/") || pathname.startsWith("/car/driver/")) {
       try { sessionStorage.setItem("afterLoginPath", pathname); } catch {}
     }
     return <Navigate to="/" replace />;
@@ -1290,6 +1291,16 @@ export default function App() {
           {["branch-temp/:branch", "branch-temp/:branch/:unit"].map((path) => (
             <Route key={path} path={path} element={<BranchTempRoute />} />
           ))}
+
+          {/* 📱 FTR 1 — كل متذوق يقيّم أصناف يوم التذوق من الجوال (QR على تقرير التذوق) */}
+          <Route
+            path="ftr1-tasting/:date"
+            element={
+              <SectionRoute section="daily" branch="FTR 1">
+                <BranchSuspense><FTR1TastingPhone /></BranchSuspense>
+              </SectionRoute>
+            }
+          />
 
           {/* 📱 مطبخ الورقاء (POS 19) من الجوال — QR على وحدة الحفظ الساخن / الشواية / الفرن */}
           {["pos19-quick", "pos19-quick/:kind", "pos19-quick/:kind/:unit"].map((path) => (
