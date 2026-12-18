@@ -59,7 +59,10 @@ export default function ProductRejectionView() {
       const res = await fetch(`${API_BASE}/api/reports?type=${encodeURIComponent(TYPE)}`, { cache: "no-store", credentials: IS_SAME_ORIGIN ? "include" : "omit" });
       const json = await res.json().catch(() => null);
       const arr = Array.isArray(json) ? json : json?.data || json?.items || [];
-      arr.sort((a, b) => new Date(b?.payload?.reportDate || 0) - new Date(a?.payload?.reportDate || 0));
+      // Several rejections a day: newest day first, and inside a day the latest saved first.
+      const stamp = (r) => Number(r?.payload?.savedAt) || new Date(r?.created_at || r?.createdAt || 0).getTime() || 0;
+      arr.sort((a, b) =>
+        String(b?.payload?.reportDate || "").localeCompare(String(a?.payload?.reportDate || "")) || stamp(b) - stamp(a));
       setItems(arr);
     } catch { setItems([]); }
     finally { setLoading(false); }
@@ -173,7 +176,10 @@ export default function ProductRejectionView() {
                 const photoList = Array.isArray(p.photos) ? p.photos : [];
                 return (
                   <tr key={rec.id || i} style={{ background: i % 2 ? "#f8fafc" : "#fff" }}>
-                    <td style={S.td}>{fmtDate(p.reportDate)}</td>
+                    <td style={S.td}>
+                      {fmtDate(p.reportDate)}
+                      {p.refNo && <div style={{ fontSize: 11, color: "#64748b", fontWeight: 700 }}>{p.refNo}</div>}
+                    </td>
                     <td style={S.td}><strong>{p.productName || "—"}</strong></td>
                     <td style={S.td}>{p.category || "—"}</td>
                     <td style={S.td}>{p.batchNo || "—"}</td>
