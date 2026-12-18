@@ -13,16 +13,21 @@ import { useStaffDirectory, normalizeEmpNo } from "../_shared/staffRegistry";
 import { makeEmployeeFinder } from "./ftr1Signatures";
 import { getReportRowByDate, listReports } from "../_shared/reportApi";
 import {
-  TASTING_TYPE, VOTE_TYPE, SENSES, SCORES, senseName, avgScore, scoreColor, voteReportDate, productKey, dmy, t,
+  tastingSite, SENSES, SCORES, senseName, avgScore, scoreColor, voteReportDate, productKey, dmy, t,
 } from "./ftr1Tasting";
 
 const norm = (s) => String(s ?? "").trim();
 
-export default function FTR1TastingPhone() {
+/* site = a key of TASTING_SITES; App.jsx mounts this page once per truck
+   (/monitor/ftr1-tasting/:date, /monitor/ftr2-tasting/:date). */
+export default function FTR1TastingPhone({ site = "ftr1" }) {
+  const S = tastingSite(site);
+  const TASTING_TYPE = S.type;
+  const VOTE_TYPE = S.voteType;
   const { date = "" } = useParams();
   const [lang, setLang] = useLangState("ar");
   const ar = lang === "ar";
-  const T = t(ar);
+  const T = t(ar, { b: S.code });
 
   const directory = useStaffDirectory();
   const find = makeEmployeeFinder(directory.byNo);
@@ -88,7 +93,7 @@ export default function FTR1TastingPhone() {
     const payload = {
       reportDate: voteReportDate(date, normalizeEmpNo(empNo) || norm(empNo)),
       date,
-      branch: "FTR 1",
+      branch: S.code,
       empNo: norm(empNo),
       name: norm(name),
       nameFromDirectory: !!match,
@@ -110,7 +115,7 @@ export default function FTR1TastingPhone() {
       const res = await fetch(`${API_BASE}/api/reports`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ reporter: "ftr1", type: VOTE_TYPE, payload }),
+        body: JSON.stringify({ reporter: S.key, type: VOTE_TYPE, payload }),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       try {
@@ -132,7 +137,7 @@ export default function FTR1TastingPhone() {
       <div style={S.head}>
         <div>
           <div style={{ fontWeight: 900, fontSize: 18 }}>{T("phoneTitle")}</div>
-          <div style={{ opacity: 0.85, fontWeight: 700 }}>FTR 1 · {dmy(date)}</div>
+          <div style={{ opacity: 0.85, fontWeight: 700 }}>{S.code} · {dmy(date)}</div>
         </div>
         {!hideSectionLangToggle() && (
           <button type="button" onClick={() => setLang(ar ? "en" : "ar")} style={S.langBtn}>{ar ? "EN" : "ع"}</button>

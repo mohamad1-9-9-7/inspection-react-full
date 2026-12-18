@@ -144,6 +144,8 @@ export const BRANCHES = [
       ["ftr2_cooking_temperature_log", "Cooking Temperature Log"],
       ["ftr2_receiving_log_butchery",  "Receiving Log"],
       ["ftr2_receiving_rejection",     "Receiving Rejection"],
+      ["ftr2_food_tasting",            "Food Tasting Record"],
+      ["ftr2_food_tasting_vote",       "Food Tasting — taster ratings"],
       ["ftr2_preloading_inspection",   "Preloading Inspection"],
     ],
   },

@@ -208,7 +208,7 @@ function rememberedHome() {
    screen. Meat accounts and the platform owner (whose home is the company
    picker — the owner scanning a sticker used to land there and never reach
    the temperature page). Read once, then forgotten. */
-const QR_RETURN_PATHS = ["/monitor/qcs/coolers/quick", "/monitor/branch-temp/", "/monitor/pos19-quick", "/monitor/ftr1-tasting/", "/car/driver/"];
+const QR_RETURN_PATHS = ["/monitor/qcs/coolers/quick", "/monitor/branch-temp/", "/monitor/pos19-quick", "/monitor/ftr1-tasting/", "/monitor/ftr2-tasting/", "/car/driver/"];
 function qrReturnOr(target) {
   try {
     const back = sessionStorage.getItem("afterLoginPath") || "";

@@ -18,13 +18,32 @@ export const TASTING_BRANCH = "FTR 1 Food Truck";
 export const TASTING_DOC_NO = "FS-QM/REC/FTR"; // Food Tasting Record
 export const TASTING_TITLE = "Food Tasting Record";
 
-/* Only products received at FTR 1 in the last RECEIVED_DAYS days (the
+/* Only products received at the truck in the last RECEIVED_DAYS days (the
    tasting day and the days before it) may be tasted. */
 export const RECEIVING_TYPE = "ftr1_receiving_log_butchery";
 export const RECEIVED_DAYS = 3;
 
+/* Every food-truck branch that keeps a tasting record. Each one has its own
+   report types (sheets + taster ratings never mix between trucks), its own
+   receiving log for the "received in the last 3 days" rule, and its own QR
+   phone route (/monitor/<key>-tasting/:date, registered in App.jsx). */
+export const TASTING_SITES = {
+  ftr1: {
+    key: "ftr1", code: "FTR 1", branchName: "FTR 1 Food Truck",
+    type: "ftr1_food_tasting", voteType: "ftr1_food_tasting_vote",
+    receivingType: "ftr1_receiving_log_butchery", draftKey: "ftr1_food_tasting_draft_v1",
+  },
+  ftr2: {
+    key: "ftr2", code: "FTR 2", branchName: "FTR 2 Food Truck",
+    type: "ftr2_food_tasting", voteType: "ftr2_food_tasting_vote",
+    receivingType: "ftr2_receiving_log_butchery", draftKey: "ftr2_food_tasting_draft_v1",
+  },
+};
+export const tastingSite = (key) => TASTING_SITES[key] || TASTING_SITES.ftr1;
+
 /** Phone page a sheet's QR opens. */
-export const tastingPhonePath = (date) => `/monitor/ftr1-tasting/${encodeURIComponent(date)}`;
+export const tastingPhonePath = (date, site = "ftr1") =>
+  `/monitor/${tastingSite(site).key}-tasting/${encodeURIComponent(date)}`;
 /** One taster's record key for one day. */
 export const voteReportDate = (date, empNo) => `${date}#${String(empNo || "").trim()}`;
 
@@ -125,14 +144,14 @@ const TEXT = {
   addRow:         ["➕ Add Row", "➕ إضافة سطر"],
   save:           ["💾 Save to Server", "💾 حفظ على السيرفر"],
   saving:         ["Saving…", "جاري الحفظ…"],
-  recvLoading:    ["⏳ Loading products received at FTR 1…", "⏳ جاري تحميل الأصناف المستلمة في FTR 1…"],
-  recvError:      ["Could not load the FTR 1 Receiving Log.", "تعذّر تحميل سجل استلام FTR 1."],
+  recvLoading:    ["⏳ Loading products received at {b}…", "⏳ جاري تحميل الأصناف المستلمة في {b}…"],
+  recvError:      ["Could not load the {b} Receiving Log.", "تعذّر تحميل سجل استلام {b}."],
   recvCount:      ["📦 {n} product(s) received {from} – {to} can be tasted.", "📦 {n} صنف مستلم بين {from} و{to} يمكن تذوقه."],
-  recvNone:       ["⚠️ Nothing was received at FTR 1 between {from} and {to} — file the Receiving Log first.", "⚠️ لا يوجد استلام في FTR 1 بين {from} و{to} — سجّل الاستلام أولاً."],
+  recvNone:       ["⚠️ Nothing was received at {b} between {from} and {to} — file the Receiving Log first.", "⚠️ لا يوجد استلام في {b} بين {from} و{to} — سجّل الاستلام أولاً."],
   direction:      ["Direction", "التوجيه"],
   directionBody:  [
-    "Taste every dish before it is served. Only products received at FTR 1 in the last {n} days can be chosen. Record the time, the product and its temperature, then check appearance, colour, odour, taste and texture. Use a clean disposable spoon once only — never put a used spoon back into the food. Every other taster scans the QR code and adds a 1–5 score.",
-    "تذوّق كل طبق قبل تقديمه. لا يُختار إلا صنف استُلم في FTR 1 خلال آخر {n} أيام. سجّل الوقت والصنف ودرجة حرارته، ثم افحص الشكل واللون والرائحة والطعم والقوام. استعمل ملعقة نظيفة تُستعمل مرة واحدة فقط — ولا ترجع ملعقة مستعملة للأكل. باقي المتذوقين يمسحون رمز QR ويضيفون تقييماً من 1 إلى 5.",
+    "Taste every dish before it is served. Only products received at {b} in the last {n} days can be chosen. Record the time, the product and its temperature, then check appearance, colour, odour, taste and texture. Use a clean disposable spoon once only — never put a used spoon back into the food. Every other taster scans the QR code and adds a 1–5 score.",
+    "تذوّق كل طبق قبل تقديمه. لا يُختار إلا صنف استُلم في {b} خلال آخر {n} أيام. سجّل الوقت والصنف ودرجة حرارته، ثم افحص الشكل واللون والرائحة والطعم والقوام. استعمل ملعقة نظيفة تُستعمل مرة واحدة فقط — ولا ترجع ملعقة مستعملة للأكل. باقي المتذوقين يمسحون رمز QR ويضيفون تقييماً من 1 إلى 5.",
   ],
   limit:          ["Limit", "الحد"],
   limitBody:      [
@@ -174,9 +193,9 @@ const TEXT = {
   commentHint:    ["Optional comment", "تعليق (اختياري)"],
 };
 
-export const t = (ar) => (key, vars = {}) => {
+export const t = (ar, base = {}) => (key, vars = {}) => {
   const pair = TEXT[key];
   let s = pair ? pair[ar ? 1 : 0] : key;
-  Object.entries(vars).forEach(([k, v]) => { s = s.split(`{${k}}`).join(String(v)); });
+  Object.entries({ ...base, ...vars }).forEach(([k, v]) => { s = s.split(`{${k}}`).join(String(v)); });
   return s;
 };

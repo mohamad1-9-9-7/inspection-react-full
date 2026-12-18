@@ -1,11 +1,14 @@
 // src/pages/monitor/branches/ftr2/FTR2ReportView.jsx
 // FTR 2 - Daily Viewer Hub.
-import React from "react";
+import React, { lazy, Suspense } from "react";
 import BranchDailyView from "../_shared/BranchDailyView";
 import BranchDashboard from "../_shared/BranchDashboard";
 import FTR2UnifiedReportView from "./FTR2UnifiedReportView";
 import FTR2ReceivingLogView from "./FTR2ReceivingLogView";
 import { lazyRejectionView } from "../_shared/receivingRejectionTabs";
+
+// Same tasting viewer as FTR 1, on FTR 2's own report types.
+const FoodTastingView = lazy(() => import("../ftr1/FTR1FoodTastingView"));
 
 const ReceivingRejectionView = lazyRejectionView("FTR 2", "ftr2");
 
@@ -16,6 +19,7 @@ const DASH_TYPES = [
   { type: "ftr2_personal_hygiene", key: "hygiene", icon: "🧑‍🔬", titleEn: "Personal Hygiene", titleAr: "Personal Hygiene", accent: "#0ea5e9" },
   { type: "ftr2_receiving_log_butchery", key: "receiving", icon: "🚚", titleEn: "Receiving Log", titleAr: "Receiving Log", accent: "#a855f7" },
   { type: "ftr2_receiving_rejection", key: "rejection", icon: "🚫", titleEn: "Receiving Rejection", titleAr: "Receiving Rejection", accent: "#dc2626" },
+  { type: "ftr2_food_tasting", key: "tasting", icon: "👅", titleEn: "Food Tasting", titleAr: "تقرير التذوق", accent: "#d97706" },
   { type: "ftr2_cooking_temperature_log", key: "cook", icon: "🍳", titleEn: "Cooking Temperature", titleAr: "Cooking Temperature", accent: "#e11d48" },
 ];
 
@@ -180,6 +184,16 @@ const TABS = [
         columns={COOKING_COLUMNS}
         rowNumbers
       />
+    ),
+  },
+  {
+    key: "tasting",
+    icon: "👅",
+    label: "Food Tasting",
+    element: (
+      <Suspense fallback={<div style={{ padding: 16 }}>Loading Food Tasting…</div>}>
+        <FoodTastingView site="ftr2" />
+      </Suspense>
     ),
   },
 ];

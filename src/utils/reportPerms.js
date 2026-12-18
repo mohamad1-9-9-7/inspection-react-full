@@ -142,7 +142,7 @@ Object.assign(BRANCH_REPORTS, {
   "POS 24": PLACEHOLDER_BRANCH,
   "POS 26": PLACEHOLDER_BRANCH,
   "FTR 1": [...ftr("cook").slice(0, -2), r("tasting", "Food Tasting", "tasting", "tasting"), OVERVIEW, CERTS],
-  "FTR 2": ftr("cooklog"),
+  "FTR 2": [...ftr("cooklog").slice(0, -2), r("tasting", "Food Tasting", "tasting", "tasting"), OVERVIEW, CERTS],
   PRODUCTION: [
     r("hygiene",       "Personal Hygiene",                  "personal",      "hygiene"),
     r("cleaning",      "Cleaning Checklist",                "cleaning",      "cleaning"),

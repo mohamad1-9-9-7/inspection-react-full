@@ -637,7 +637,7 @@ function ProtectedRoute({ children, allowExpired = false }) {
   }
   if (!isAuthed) {
     // A QR sticker scanned while signed out: come back to it after the sign-in.
-    if (pathname.startsWith("/monitor/qcs/coolers/quick") || pathname.startsWith("/monitor/branch-temp/") || pathname.startsWith("/monitor/pos19-quick") || pathname.startsWith("/monitor/ftr1-tasting/") || pathname.startsWith("/car/driver/")) {
+    if (pathname.startsWith("/monitor/qcs/coolers/quick") || pathname.startsWith("/monitor/branch-temp/") || pathname.startsWith("/monitor/pos19-quick") || pathname.startsWith("/monitor/ftr1-tasting/") || pathname.startsWith("/monitor/ftr2-tasting/") || pathname.startsWith("/car/driver/")) {
       try { sessionStorage.setItem("afterLoginPath", pathname); } catch {}
     }
     return <Navigate to="/" replace />;
@@ -1297,7 +1297,16 @@ export default function App() {
             path="ftr1-tasting/:date"
             element={
               <SectionRoute section="daily" branch="FTR 1">
-                <BranchSuspense><FTR1TastingPhone /></BranchSuspense>
+                <BranchSuspense><FTR1TastingPhone site="ftr1" /></BranchSuspense>
+              </SectionRoute>
+            }
+          />
+          {/* 📱 FTR 2 (الممزر) — نفس صفحة التذوق، تقارير FTR 2 */}
+          <Route
+            path="ftr2-tasting/:date"
+            element={
+              <SectionRoute section="daily" branch="FTR 2">
+                <BranchSuspense><FTR1TastingPhone site="ftr2" /></BranchSuspense>
               </SectionRoute>
             }
           />

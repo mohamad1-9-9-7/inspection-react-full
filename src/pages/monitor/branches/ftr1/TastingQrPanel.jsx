@@ -5,15 +5,16 @@ import React, { useRef } from "react";
 import { Link } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
 import { buildPublicUrl } from "../../../../config/publicOrigin";
-import { tastingPhonePath, dmy, t } from "./ftr1Tasting";
+import { tastingPhonePath, tastingSite, dmy, t } from "./ftr1Tasting";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
-export default function TastingQrPanel({ date, ar = false }) {
+export default function TastingQrPanel({ date, ar = false, site = "ftr1" }) {
   const boxRef = useRef(null);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date || ""))) return null;
-  const T = t(ar);
-  const path = tastingPhonePath(date);
+  const code = tastingSite(site).code;
+  const T = t(ar, { b: code });
+  const path = tastingPhonePath(date, site);
   const url = buildPublicUrl(path);
 
   function print() {
@@ -26,7 +27,7 @@ export default function TastingQrPanel({ date, ar = false }) {
       .s{border:3px solid #0b1f4d;border-radius:16px;padding:18px;display:inline-block}
       .h{font-weight:900;font-size:20px;margin-bottom:4px}.d{font-size:15px;margin-bottom:12px}
       .n{font-size:12px;color:#334155;margin-top:10px;max-width:280px}</style></head><body>
-      <div class="s"><div class="h">FTR 1 — Food Tasting</div><div class="h" dir="rtl">تذوق الطعام</div>
+      <div class="s"><div class="h">${esc(code)} — Food Tasting</div><div class="h" dir="rtl">تذوق الطعام</div>
       <div class="d">${esc(dmy(date))}</div>${svg}
       <div class="n">Scan, enter your name + employee number and rate each product.</div>
       <div class="n" dir="rtl">امسح الرمز، اكتب اسمك ورقمك الوظيفي وقيّم كل صنف.</div></div>

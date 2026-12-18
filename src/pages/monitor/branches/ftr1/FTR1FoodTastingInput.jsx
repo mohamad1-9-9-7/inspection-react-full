@@ -14,15 +14,14 @@ import { listReports, reportDateOf } from "../_shared/reportApi";
 import { useFtrSignatures, FtrSignatureBlock } from "./ftr1Signatures";
 import TastingQrPanel from "./TastingQrPanel";
 import {
-  TASTING_TYPE as TYPE, TASTING_BRANCH as BRANCH, TASTING_DOC_NO as DOC_NO, TASTING_TITLE,
-  RECEIVING_TYPE, RECEIVED_DAYS, SENSES, senseName, senseOptions, emptyTastingRow, tastingResult,
+  tastingSite, TASTING_DOC_NO as DOC_NO, TASTING_TITLE,
+  RECEIVED_DAYS, SENSES, senseName, senseOptions, emptyTastingRow, tastingResult,
   shiftISO, productKey, dmy, t,
 } from "./ftr1Tasting";
 
 /* Draft cache only — the server copy is the record. */
-const DRAFT_KEY = "ftr1_food_tasting_draft_v1";
-const loadDraft = () => {
-  try { return JSON.parse(localStorage.getItem(DRAFT_KEY) || "{}") || {}; } catch { return {}; }
+const loadDraft = (key) => {
+  try { return JSON.parse(localStorage.getItem(key) || "{}") || {}; } catch { return {}; }
 };
 
 const todayDubai = () => {
@@ -37,14 +36,14 @@ const isBlankRow = (r) => !Object.values(r).some((v) => String(v || "").trim() !
 
 /** Products received at FTR 1 in the window ending on `date` (the tasting
     day and the two before it), newest receipt per product. */
-function useReceivedProducts(date) {
+function useReceivedProducts(date, receivingType) {
   const [state, setState] = useState({ loading: true, error: false, items: [], from: "", to: "" });
   useEffect(() => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date || ""))) return undefined;
     const ctrl = new AbortController();
     const from = shiftISO(date, -(RECEIVED_DAYS - 1));
     setState((s) => ({ ...s, loading: true, error: false, from, to: date }));
-    listReports(RECEIVING_TYPE, { from, to: date, signal: ctrl.signal })
+    listReports(receivingType, { from, to: date, signal: ctrl.signal })
       .then((rows) => {
         const map = new Map();
         rows.forEach((row) => {
@@ -72,24 +71,29 @@ function useReceivedProducts(date) {
         setState({ loading: false, error: true, items: [], from, to: date });
       });
     return () => ctrl.abort();
-  }, [date]);
+  }, [date, receivingType]);
   return state;
 }
 
-export default function FTR1FoodTastingInput() {
+/* site = a key of TASTING_SITES ("ftr1", "ftr2"): FTR 2 renders this same form. */
+export default function FTR1FoodTastingInput({ site = "ftr1" }) {
+  const S = tastingSite(site);
+  const TYPE = S.type;
+  const BRANCH = S.branchName;
+  const DRAFT_KEY = S.draftKey;
   const [lang] = useLangState("en");
   const ar = lang === "ar";
-  const T = t(ar);
+  const T = t(ar, { b: S.code });
 
-  const [reportDate, setReportDate] = useState(() => loadDraft().reportDate || todayDubai());
+  const [reportDate, setReportDate] = useState(() => loadDraft(DRAFT_KEY).reportDate || todayDubai());
   const [rows, setRows] = useState(() => {
-    const d = loadDraft();
+    const d = loadDraft(DRAFT_KEY);
     return Array.isArray(d.rows) && d.rows.length ? d.rows : Array.from({ length: 3 }, emptyTastingRow);
   });
   const [saving, setSaving] = useState(false);
   const sig = useFtrSignatures(useStaffDirectory(), { verifiedKey: "verifiedBy" });
   const day = useDayTaken(TYPE, reportDate);
-  const received = useReceivedProducts(reportDate);
+  const received = useReceivedProducts(reportDate, S.receivingType);
   const receivedByKey = useMemo(() => new Map(received.items.map((it) => [it.key, it])), [received.items]);
   const keyOf = (r) => (String(r.productName || "").trim() ? productKey(r.itemCode, r.productName) : "");
   const win = { from: dmy(received.from), to: dmy(received.to) };
@@ -114,7 +118,7 @@ export default function FTR1FoodTastingInput() {
     if (saving) return;
     const entries = rows.filter((r) => !isBlankRow(r));
     if (!entries.length) return alert(ar ? "لا يوجد بيانات للحفظ." : "Nothing to save.");
-    if (received.loading) return alert(ar ? "⏳ جاري تحميل سجل الاستلام — حاول بعد لحظة." : "⏳ Still loading the FTR 1 Receiving Log — try again in a moment.");
+    if (received.loading) return alert(ar ? "⏳ جاري تحميل سجل الاستلام — حاول بعد لحظة." : `⏳ Still loading the ${S.code} Receiving Log — try again in a moment.`);
     if (received.error) return alert("⚠️ " + T("recvError") + (ar ? " لا يمكن التحقق من الأصناف، فلم يُحفظ شيء." : " The products cannot be checked, so nothing was saved."));
     const rowErrors = [];
     entries.forEach((r) => {
@@ -124,8 +128,8 @@ export default function FTR1FoodTastingInput() {
       if (!key) rowErrors.push(ar ? `${row}: اختر الصنف.` : `${row}: choose the product.`);
       else if (!receivedByKey.has(key))
         rowErrors.push(ar
-          ? `${row}: «${r.productName}» لم يُستلم في FTR 1 بين ${win.from} و${win.to} — يُتذوق فقط ما استُلم خلال آخر ${RECEIVED_DAYS} أيام.`
-          : `${row}: "${r.productName}" was not received at FTR 1 between ${win.from} and ${win.to} — only products received in the last ${RECEIVED_DAYS} days can be tasted.`);
+          ? `${row}: «${r.productName}» لم يُستلم في ${S.code} بين ${win.from} و${win.to} — يُتذوق فقط ما استُلم خلال آخر ${RECEIVED_DAYS} أيام.`
+          : `${row}: "${r.productName}" was not received at ${S.code} between ${win.from} and ${win.to} — only products received in the last ${RECEIVED_DAYS} days can be tasted.`);
       if (!String(r.time || "").trim()) rowErrors.push(ar ? `${row}: أدخل وقت التذوق.` : `${row}: enter the tasting time.`);
       const res = tastingResult(r);
       if (!res.key) rowErrors.push(ar ? `${row}: حدّد الفحوصات الخمسة (الشكل، اللون، الرائحة، الطعم، القوام).` : `${row}: mark all five checks (appearance, colour, odour, taste, texture).`);
@@ -166,7 +170,7 @@ export default function FTR1FoodTastingInput() {
       const res = await fetch(`${API_BASE}/api/reports`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ reporter: "ftr1", type: TYPE, payload }),
+        body: JSON.stringify({ reporter: S.key, type: TYPE, payload }),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       day.markTaken();
@@ -215,7 +219,7 @@ export default function FTR1FoodTastingInput() {
 
       <h3 style={{ margin: "0 0 10px", color: "#0b1f4d" }}>👅 {T("title")}</h3>
 
-      <TastingQrPanel date={reportDate} ar={ar} />
+      <TastingQrPanel date={reportDate} ar={ar} site={site} />
 
       <div style={{ marginBottom: "0.8rem", display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
         <label style={{ fontWeight: 700 }}>{T("reportDate")}:</label>

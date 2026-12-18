@@ -15,7 +15,7 @@ import { DateTreeSidebar } from "../_shared/branchViewKit";
 import EmailSendModal from "../../../shared/EmailSendModal";
 import { escapeHtml } from "../../../shared/emailReportUtils";
 import {
-  TASTING_TYPE as TYPE, VOTE_TYPE, TASTING_BRANCH as BRANCH, TASTING_DOC_NO as DOC_NO, TASTING_TITLE,
+  tastingSite, TASTING_DOC_NO as DOC_NO, TASTING_TITLE,
   RECEIVED_DAYS, SENSES, senseName, senseOptions, senseLabel, tastingResult, avgScore, scoreColor,
   productKey, dmy, t,
 } from "./ftr1Tasting";
@@ -35,10 +35,15 @@ const fmtTime = (iso) => {
   try { return d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Dubai" }); } catch { return ""; }
 };
 
-export default function FTR1FoodTastingView() {
+/* site = a key of TASTING_SITES ("ftr1", "ftr2"): FTR 2 renders this same viewer. */
+export default function FTR1FoodTastingView({ site = "ftr1" }) {
+  const S = tastingSite(site);
+  const TYPE = S.type;
+  const VOTE_TYPE = S.voteType;
+  const BRANCH = S.branchName;
   const [lang] = useLangState("en");
   const ar = lang === "ar";
-  const T = t(ar);
+  const T = t(ar, { b: S.code });
 
   const [reports, setReports] = useState([]);
   const [selected, setSelected] = useState(null);
@@ -156,7 +161,7 @@ export default function FTR1FoodTastingView() {
       const res = await fetch(`${API_BASE}/api/reports/${encodeURIComponent(getId(selected))}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ reporter: "ftr1", type: TYPE, payload }),
+        body: JSON.stringify({ reporter: S.key, type: TYPE, payload }),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       setSelected((s) => ({ ...s, payload }));
@@ -226,7 +231,7 @@ export default function FTR1FoodTastingView() {
       node.style.width = prevW;
     }
   }
-  const pdfName = () => `FTR1_FoodTasting_${day || "report"}.pdf`;
+  const pdfName = () => `${S.code.replace(/\s+/g, "")}_FoodTasting_${day || "report"}.pdf`;
 
   async function handleExportPDF() {
     const pdf = await renderPdf();
@@ -254,7 +259,7 @@ export default function FTR1FoodTastingView() {
   } : null), [selected, p, day, panelAvg, accepted, rejected, votes.length, ar]);
 
   const emailConfig = useMemo(() => {
-    const title = `${T("title")} — FTR 1`;
+    const title = `${T("title")} — ${S.code}`;
     const head = [T("product"), T("result"), T("panelAvg"), T("remarks")];
     return {
       reportTitle: title,
@@ -344,7 +349,7 @@ export default function FTR1FoodTastingView() {
               <button onClick={() => { fetchReports(); loadVotes(day); }} style={btn("#16a34a")} disabled={loading}>⟳ {ar ? "تحديث" : "Refresh"}</button>
             </div>
 
-            <div className="no-pdf"><TastingQrPanel date={day} ar={ar} /></div>
+            <div className="no-pdf"><TastingQrPanel date={day} ar={ar} site={site} /></div>
 
             {/* Document-control header stays English (the controlled form's identity). */}
             <table dir="ltr" style={topTable}>
