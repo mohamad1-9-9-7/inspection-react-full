@@ -11,6 +11,7 @@ const FTR1OilCalibrationView         = lazy(() => import("./FTR1OilCalibrationVi
 const FTR1PersonalHygieneView        = lazy(() => import("./FTR1PersonalHygieneView"));
 const FTR1ReceivingLogView           = lazy(() => import("./FTR1ReceivingLogView"));
 const FTR1CookingTemperatureLogView  = lazy(() => import("./FTR1CookingTemperatureLogView"));
+const FTR1FoodTastingView           = lazy(() => import("./FTR1FoodTastingView"));
 const ReceivingRejectionView = lazyRejectionView("FTR 1", "ftr1");
 
 const DASH_TYPES = [
@@ -21,6 +22,7 @@ const DASH_TYPES = [
   { type: "ftr1_receiving_log_butchery",  key: "receiving",   icon: "🚚",     titleEn: "Receiving Log",       titleAr: "سجل الاستلام",         accent: "#a855f7" },
   { type: "ftr1_receiving_rejection", key: "rejection", icon: "🚫", titleEn: "Receiving Rejection", titleAr: "رفض استلام المنتج", accent: "#dc2626" },
   { type: "ftr1_cooking_temperature_log", key: "cook",        icon: "🍳",     titleEn: "Cooking Temperature", titleAr: "حرارة الطبخ",         accent: "#e11d48" },
+  { type: "ftr1_food_tasting",            key: "tasting",     icon: "👅",     titleEn: "Food Tasting",        titleAr: "تقرير التذوق",        accent: "#d97706" },
 ];
 
 const TABS = [
@@ -34,6 +36,7 @@ const TABS = [
   { key: "receiving",    icon: "🚚",     label: "Receiving Log", labelAr: "سجل الاستلام",        element: <FTR1ReceivingLogView /> },
   { key: "rejection", icon: "🚫", label: "Receiving Rejection", labelAr: "رفض استلام المنتج", element: <ReceivingRejectionView /> },
   { key: "cook",         icon: "🍳",     label: "Cooking Temperature", labelAr: "حرارة الطبخ",  element: <FTR1CookingTemperatureLogView /> },
+  { key: "tasting",      icon: "👅",     label: "Food Tasting", labelAr: "تقرير التذوق",  element: <FTR1FoodTastingView /> },
 ];
 
 export default function FTR1ReportView() {

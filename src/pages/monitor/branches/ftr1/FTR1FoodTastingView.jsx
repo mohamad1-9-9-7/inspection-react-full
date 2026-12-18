@@ -1,0 +1,327 @@
+// src/pages/monitor/branches/ftr1/FTR1FoodTastingView.jsx
+// FTR 1 — Food Tasting Record viewer: date tree, one sheet per day,
+// edit (PUT by id, keeps the reference number), delete, PDF.
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import API_BASE from "../../../../config/api";
+import SignatureName from "../../../shared/SignatureName";
+import CreatorBadge from "./CreatorBadge";
+import { canDelete } from "../../../../utils/perms";
+import { listReportDates, getReportById, getReportRowByDate, reportDateOf } from "../_shared/reportApi";
+import { DateTreeSidebar } from "../_shared/branchViewKit";
+import {
+  TASTING_TYPE as TYPE, TASTING_BRANCH as BRANCH, TASTING_DOC_NO as DOC_NO, TASTING_TITLE,
+  RECEIVED_DAYS, SENSES, SENSE_OPTIONS, senseLabel, tastingResult, dmy,
+} from "./ftr1Tasting";
+
+const getId = (r) => r?.id || r?._id || r?.payload?.id || r?.payload?._id;
+
+const requirePassword = (actionLabel) => {
+  const pwd = window.prompt(`Enter password to ${actionLabel}:`);
+  if (pwd === null) return false;
+  if (pwd.trim() !== "9999") { alert("❌ Wrong password."); return false; }
+  return true;
+};
+
+export default function FTR1FoodTastingView() {
+  const [reports, setReports] = useState([]);
+  const [selected, setSelected] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [loadingReport, setLoadingReport] = useState(false);
+  const [editMode, setEditMode] = useState(false);
+  const [draft, setDraft] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const reportRef = useRef(null);
+
+  async function fetchReports() {
+    setLoading(true);
+    try {
+      const arr = await listReportDates(TYPE);
+      setReports(arr);
+      setEditMode(false);
+      setDraft(null);
+    } catch (e) {
+      console.error(e);
+      alert("⚠️ Failed to fetch data from server.");
+    } finally {
+      setLoading(false);
+    }
+  }
+  useEffect(() => { fetchReports(); }, []);
+
+  async function openRow(row) {
+    setLoadingReport(true);
+    try {
+      const id = getId(row);
+      let full = id ? await getReportById(id) : null;
+      if (!full) full = await getReportRowByDate(TYPE, reportDateOf(row));
+      setSelected(full);
+    } finally {
+      setLoadingReport(false);
+    }
+  }
+
+  const treeItems = useMemo(() => reports
+    .map((r) => {
+      const iso = reportDateOf(r);
+      return { key: getId(r) || iso, dateISO: iso, label: dmy(iso) || "No date", data: r };
+    })
+    .filter((it) => /^\d{4}-\d{2}-\d{2}$/.test(it.dateISO)), [reports]);
+
+  // Open the newest sheet on arrival instead of an empty panel.
+  const autoOpenedRef = useRef(false);
+  useEffect(() => {
+    if (autoOpenedRef.current || loading || selected || !treeItems.length) return;
+    autoOpenedRef.current = true;
+    const newest = treeItems.reduce((a, b) => (b.dateISO > a.dateISO ? b : a), treeItems[0]);
+    openRow(newest.data);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [treeItems, loading, selected]);
+
+  const p = selected?.payload || {};
+  const cur = editMode ? draft : p;
+  const entries = Array.isArray(cur?.entries) ? cur.entries : [];
+  const accepted = entries.filter((e) => (e.result || tastingResult(e).key) === "accept").length;
+  const rejected = entries.filter((e) => (e.result || tastingResult(e).key) === "reject").length;
+
+  const startEdit = () => {
+    if (!selected || !requirePassword("edit this report")) return;
+    setDraft({ ...p, entries: (p.entries || []).map((e) => ({ ...e })) });
+    setEditMode(true);
+  };
+  const cancelEdit = () => { setEditMode(false); setDraft(null); };
+  const updateDraftRow = (i, key, val) =>
+    setDraft((prev) => ({ ...prev, entries: prev.entries.map((e, j) => (j === i ? { ...e, [key]: val } : e)) }));
+
+  async function saveEdit() {
+    if (!draft || !selected || busy) return;
+    const bad = [];
+    draft.entries.forEach((e, i) => {
+      const res = tastingResult(e);
+      if (!res.key) bad.push(`Row ${i + 1}: mark all five checks.`);
+      if (res.key === "reject" && !String(e.correctiveAction || "").trim()) bad.push(`Row ${i + 1}: rejected — write the corrective action.`);
+    });
+    if (bad.length) return alert("⚠️ Please fix:\n\n- " + bad.join("\n- "));
+    const payload = {
+      ...draft,
+      entries: draft.entries.map((e) => ({ ...e, result: tastingResult(e).key })),
+      savedAt: Date.now(),
+    };
+    try {
+      setBusy(true);
+      const res = await fetch(`${API_BASE}/api/reports/${encodeURIComponent(getId(selected))}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reporter: "ftr1", type: TYPE, payload }),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      setSelected((s) => ({ ...s, payload }));
+      setEditMode(false);
+      setDraft(null);
+      alert("✅ Changes saved.");
+    } catch (e) {
+      console.error(e);
+      alert(`❌ Failed to save changes.\n${e?.message || ""}`);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleDelete() {
+    if (!selected || !requirePassword("delete this report")) return;
+    if (!window.confirm("Are you sure you want to delete this report?")) return;
+    try {
+      const res = await fetch(`${API_BASE}/api/reports/${encodeURIComponent(getId(selected))}`, { method: "DELETE" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      alert("✅ Report deleted.");
+      setSelected(null);
+      autoOpenedRef.current = false;
+      fetchReports();
+    } catch (e) {
+      console.error(e);
+      alert("⚠️ Failed to delete report.");
+    }
+  }
+
+  async function handleExportPDF() {
+    if (!reportRef.current) return;
+    const [{ default: html2canvas }, { default: jsPDF }] = await Promise.all([import("html2canvas"), import("jspdf")]);
+    const toolbar = reportRef.current.querySelector(".action-toolbar");
+    const prev = toolbar?.style.display;
+    if (toolbar) toolbar.style.display = "none";
+    try {
+      const canvas = await html2canvas(reportRef.current, { scale: 3, windowWidth: reportRef.current.scrollWidth });
+      const pdf = new jsPDF("l", "pt", "a4");
+      const w = pdf.internal.pageSize.getWidth();
+      const h = pdf.internal.pageSize.getHeight();
+      let imgW = w - 20;
+      let imgH = (canvas.height * imgW) / canvas.width;
+      if (imgH > h - 20) { imgH = h - 20; imgW = (canvas.width * imgH) / canvas.height; }
+      pdf.addImage(canvas.toDataURL("image/png"), "PNG", (w - imgW) / 2, 10, imgW, imgH);
+      pdf.save(`FTR1_FoodTasting_${p.reportDate || "report"}.pdf`);
+    } finally {
+      if (toolbar) toolbar.style.display = prev || "flex";
+    }
+  }
+
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: "280px minmax(0, 1fr)", gap: "1rem", alignItems: "start", direction: "ltr" }}>
+      <DateTreeSidebar
+        title="🗓️ Saved Reports"
+        items={treeItems}
+        activeKey={getId(selected) || null}
+        onPick={(it) => { openRow(it.data); cancelEdit(); }}
+        loading={loading}
+        emptyText="No reports"
+      />
+
+      <div style={{ minWidth: 0, background: "#eef3f8", padding: "1.5rem", borderRadius: 14, boxShadow: "0 4px 18px #d2b4de44" }}>
+        {loadingReport ? (
+          <p>⏳ Loading…</p>
+        ) : !selected ? (
+          <p>📅 Pick a date from the list to open its report.</p>
+        ) : (
+          <div ref={reportRef}>
+            <div className="action-toolbar" style={{ display: "flex", justifyContent: "flex-end", gap: "0.6rem", padding: "0 0 12px", flexWrap: "wrap" }}>
+              {!editMode && <button onClick={startEdit} style={btn("#8b5cf6")}>✏️ Edit</button>}
+              {editMode && (
+                <>
+                  <button onClick={saveEdit} disabled={busy} style={btn("#22c55e")}>{busy ? "Saving…" : "💾 Save Changes"}</button>
+                  <button onClick={cancelEdit} style={btn("#ef4444")}>✖ Cancel</button>
+                </>
+              )}
+              {canDelete("daily") && (
+                <button onClick={handleDelete} style={btn("#c0392b")} data-delete-action="true">🗑 Delete</button>
+              )}
+              <button onClick={handleExportPDF} style={btn("#27ae60")}>⬇ Export PDF</button>
+              <button onClick={fetchReports} style={btn("#16a34a")} disabled={loading}>{loading ? "Refreshing…" : "⟳ Refresh"}</button>
+            </div>
+
+            <table style={topTable}>
+              <tbody>
+                <tr>
+                  <td rowSpan={4} style={{ ...tdHeader, width: 140, textAlign: "center" }}>
+                    <div style={{ fontWeight: 900, color: "#a00", fontSize: 14, lineHeight: 1.2 }}>AL<br />MAWASHI</div>
+                  </td>
+                  <td style={tdHeader}><b>Document Title:</b> {TASTING_TITLE}</td>
+                  <td style={tdHeader}><b>Document No:</b> {p.documentNo || DOC_NO}</td>
+                </tr>
+                <tr>
+                  <td style={tdHeader}><b>Issue Date:</b> 18/12/2026</td>
+                  <td style={tdHeader}><b>Revision No:</b> 0</td>
+                </tr>
+                <tr>
+                  <td style={tdHeader}><b>Area:</b> QA</td>
+                  <td style={tdHeader}><b>Issued by:</b> MOHAMAD ABDULLAH</td>
+                </tr>
+                <tr>
+                  <td style={tdHeader}><b>Controlling Officer:</b> Quality Controller</td>
+                  <td style={tdHeader}><b>Approved by:</b> Hussam O. Sarhan</td>
+                </tr>
+              </tbody>
+            </table>
+
+            <div style={band1}>TRANS EMIRATES LIVESTOCK MEAT TRADING LLC</div>
+            <div style={band2}>FOOD TASTING RECORD — {dmy(p.reportDate)}</div>
+
+            <div style={rulesBox}>
+              <div>
+                Every dish is tasted before service with a clean disposable spoon used once. Only products received at FTR 1
+                in the last {RECEIVED_DAYS} days are tasted
+                {p.receivedWindow?.from ? ` (this sheet: ${dmy(p.receivedWindow.from)} – ${dmy(p.receivedWindow.to)})` : ""}.
+              </div>
+              <div style={{ marginTop: 6 }}>
+                <b>Limit:</b> appearance, colour, odour, taste and texture all OK. One Not OK = rejected, not served, corrective action recorded.
+              </div>
+              <div style={{ marginTop: 8, display: "flex", gap: 10 }}>
+                <span style={pill("#dcfce7", "#166534")}>Accepted: {accepted}</span>
+                <span style={pill("#fee2e2", "#991b1b")}>Rejected: {rejected}</span>
+              </div>
+            </div>
+
+            <div style={{ overflowX: "auto" }}>
+              <table style={gridTable}>
+                <thead>
+                  <tr>
+                    <th style={thW(36)}>#</th>
+                    <th style={thW(80)}>Time</th>
+                    <th style={thW(260)}>Product (code — name)</th>
+                    <th style={thW(95)}>Received on</th>
+                    <th style={thW(75)}>Temp (°C)</th>
+                    {SENSES.map((s) => <th key={s.key} style={thW(editMode ? 100 : 85)}>{s.label}</th>)}
+                    <th style={thW(95)}>Result</th>
+                    <th style={thW(170)}>Remarks</th>
+                    <th style={thW(200)}>Corrective action</th>
+                    <th style={thW(150)}>Checked by</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {entries.map((e, i) => {
+                    const res = tastingResult(e);
+                    return (
+                      <tr key={i} style={{ background: res.key === "reject" ? "#fff5f5" : undefined }}>
+                        <td style={tdC}>{i + 1}</td>
+                        <td style={tdC}>{e.time || ""}</td>
+                        <td style={tdL}>{[e.itemCode, e.productName].filter(Boolean).join(" — ")}</td>
+                        <td style={tdC}>{dmy(e.receivedOn)}</td>
+                        <td style={tdC}>{e.temp || ""}</td>
+                        {SENSES.map((s) => (
+                          <td key={s.key} style={{ ...tdC, color: e[s.key] === "nok" ? "#b91c1c" : "#166534", fontWeight: 800 }}>
+                            {editMode ? (
+                              <select value={e[s.key] || ""} onChange={(ev) => updateDraftRow(i, s.key, ev.target.value)} style={input}>
+                                {SENSE_OPTIONS.map((o) => <option key={o.v} value={o.v}>{o.label}</option>)}
+                              </select>
+                            ) : senseLabel(e[s.key])}
+                          </td>
+                        ))}
+                        <td style={tdC}>
+                          <span style={{ display: "inline-block", padding: "2px 10px", borderRadius: 999, background: res.bg, color: res.color, fontWeight: 800 }}>{res.label}</span>
+                        </td>
+                        <td style={tdL}>
+                          {editMode
+                            ? <input value={e.remarks || ""} onChange={(ev) => updateDraftRow(i, "remarks", ev.target.value)} style={input} />
+                            : (e.remarks || "")}
+                        </td>
+                        <td style={tdL}>
+                          {editMode
+                            ? <input value={e.correctiveAction || ""} onChange={(ev) => updateDraftRow(i, "correctiveAction", ev.target.value)} style={input} />
+                            : (e.correctiveAction || "")}
+                        </td>
+                        <td style={tdL}>{e.checkedBy || ""}</td>
+                      </tr>
+                    );
+                  })}
+                  {!entries.length && (
+                    <tr><td colSpan={10 + SENSES.length} style={{ ...tdC, fontStyle: "italic" }}>No entries.</td></tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            <div style={signRow}>
+              {p.createdBy ? <CreatorBadge name={p.createdBy} empNo={p.createdByEmpNo} /> : null}
+              <div>Verified By:- <SignatureName name={p.verifiedBy} underline={false} inline /></div>
+              <div>Branch:- <span style={{ fontWeight: 500 }}>{p.branch || BRANCH}</span></div>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* === Styles (same family as the Cooking Temperature Log viewer) === */
+const topTable = { width: "100%", borderCollapse: "collapse", marginBottom: 8, fontSize: "0.9rem", border: "1px solid #9aa4ae", background: "#f8fbff" };
+const tdHeader = { border: "1px solid #9aa4ae", padding: "6px 8px", verticalAlign: "middle" };
+const band1 = { textAlign: "center", background: "#bfc7cf", color: "#2c3e50", fontWeight: 700, padding: "6px 4px", border: "1px solid #9aa4ae", borderTop: "none" };
+const band2 = { textAlign: "center", background: "#dde3e9", color: "#2c3e50", fontWeight: 700, padding: "6px 4px", border: "1px solid #9aa4ae", borderTop: "none", marginBottom: 8 };
+const rulesBox = { border: "1px solid #9aa4ae", background: "#f1f5f9", padding: "8px 10px", fontSize: "0.92rem", marginBottom: 10 };
+const gridTable = { width: "100%", borderCollapse: "collapse", border: "1px solid #9aa4ae", background: "#ffffff", tableLayout: "fixed" };
+const thCell = { border: "1px solid #9aa4ae", padding: "6px 6px", textAlign: "center", background: "#e0e6ed", fontWeight: 700, fontSize: "0.9rem" };
+/* globals.css wipes <col> widths — widths sit on the header cells. */
+const thW = (w) => ({ ...thCell, width: w, minWidth: w, maxWidth: w });
+const tdC = { border: "1px solid #9aa4ae", padding: "6px 6px", textAlign: "center", color: "#2c3e50", fontWeight: 600 };
+const tdL = { border: "1px solid #9aa4ae", padding: "6px 6px", textAlign: "left", wordBreak: "break-word" };
+const signRow = { display: "flex", justifyContent: "space-between", marginTop: 12, fontWeight: 700, gap: 12, flexWrap: "wrap" };
+const btn = (bg) => ({ padding: "6px 12px", borderRadius: 6, background: bg, color: "#fff", fontWeight: 600, border: "none", cursor: "pointer" });
+const input = { width: "100%", boxSizing: "border-box", border: "1px solid #cbd5e1", borderRadius: 6, padding: "4px 6px" };
+const pill = (bg, color) => ({ background: bg, color, borderRadius: 999, padding: "2px 12px", fontWeight: 800 });

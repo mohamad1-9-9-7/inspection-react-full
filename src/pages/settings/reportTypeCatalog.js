@@ -127,6 +127,7 @@ export const BRANCHES = [
       ["ftr1_oil_calibration",         "Oil Calibration"],
       ["ftr1_daily_cleanliness",       "Daily Cleanliness"],
       ["ftr1_cooking_temperature_log", "Cooking Temperature Log"],
+      ["ftr1_food_tasting",            "Food Tasting Record"],
       ["ftr1_receiving_log_butchery",  "Receiving Log"],
       ["ftr1_receiving_rejection",     "Receiving Rejection"],
       ["ftr1_preloading_inspection",   "Preloading Inspection"],

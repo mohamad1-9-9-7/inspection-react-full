@@ -141,7 +141,7 @@ Object.assign(BRANCH_REPORTS, {
   "POS 19": [...POS19_KEYS.map(([k, label]) => r(k, label, k, k)), OVERVIEW, CERTS],
   "POS 24": PLACEHOLDER_BRANCH,
   "POS 26": PLACEHOLDER_BRANCH,
-  "FTR 1": ftr("cook"),
+  "FTR 1": [...ftr("cook").slice(0, -2), r("tasting", "Food Tasting", "tasting", "tasting"), OVERVIEW, CERTS],
   "FTR 2": ftr("cooklog"),
   PRODUCTION: [
     r("hygiene",       "Personal Hygiene",                  "personal",      "hygiene"),

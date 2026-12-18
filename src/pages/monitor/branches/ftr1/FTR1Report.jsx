@@ -13,13 +13,14 @@ const FTR1Temperature                = lazy(() => import("./FTR1Temperature"));
 const FTR1OilCalibration             = lazy(() => import("./FTR1OilCalibration"));
 const FTR1ReceivingLog               = lazy(() => import("./FTR1ReceivingLog"));
 const FTR1CookingTemperatureLogInput = lazy(() => import("./FTR1CookingTemperatureLogInput"));
+const FTR1FoodTastingInput           = lazy(() => import("./FTR1FoodTastingInput"));
 
 const config = {
   branch: "FTR 1",
   source: "ftr1-tabs",
   title: "📋 FTR 1 — Operations Inputs",
   description:
-    "All input tabs (Personal Hygiene, Daily Cleanliness, Temperature, Oil Calibration, Receiving Log and Cooking Temperature Log) in one place.",
+    "All input tabs (Personal Hygiene, Daily Cleanliness, Temperature, Oil Calibration, Receiving Log, Cooking Temperature Log and Food Tasting) in one place.",
   defaultTab: "personal",
   // keys kept from the old tab bar so existing links/bookmarks still land
   tabs: [
@@ -30,6 +31,7 @@ const config = {
     { key: "receiving", label: "🚚 Receiving Log",        Component: FTR1ReceivingLog,               loadingText: "Loading Receiving Log…" },
     { key: "rejection", label: "🚫 Receiving Rejection", Component: ReceivingRejectionInput, loadingText: "Loading Receiving Rejection…" },
     { key: "cook",     label: "🍳 Cooking Temp Log",     Component: FTR1CookingTemperatureLogInput, loadingText: "Loading Cooking Temp Log…" },
+    { key: "tasting",  label: "👅 Food Tasting",         Component: FTR1FoodTastingInput,           loadingText: "Loading Food Tasting…" },
   ],
 };
 

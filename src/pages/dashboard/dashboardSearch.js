@@ -53,7 +53,7 @@ const AR_WORDS = [
   ["clean", "نظافه تنظيف"], ["receiving", "استلام"], ["raw material", "مواد خام شحنه استلام"],
   ["traceability", "تتبع"], ["pest", "افات حشرات مكافحه"], ["sanitiz", "تعقيم معقم"],
   ["sanitation", "تعقيم خضار"], ["equipment", "معدات"], ["calibration", "معايره"],
-  ["oil", "زيت"], ["cook", "طبخ طهي"], ["garbage", "نفايات قمامه"], ["waste", "نفايات هدر"],
+  ["oil", "زيت"], ["cook", "طبخ طهي"], ["tasting", "تذوق"], ["garbage", "نفايات قمامه"], ["waste", "نفايات هدر"],
   ["visitor", "زائر زوار"], ["non-conformance", "عدم مطابقه"], ["corrective", "اجراء تصحيحي"],
   ["audit", "تدقيق"], ["sickness", "مرض اصابه"], ["return to work", "عوده للعمل"],
   ["chicken", "دجاج"], ["meat", "لحم لحوم"], ["defrost", "تذويب اذابه"], ["cutting", "تقطيع"],
