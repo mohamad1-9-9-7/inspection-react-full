@@ -12,6 +12,8 @@ import TastingQrPanel from "./TastingQrPanel";
 import { canDelete } from "../../../../utils/perms";
 import { listReportDates, listReports, getReportById, getReportRowByDate, reportDateOf } from "../_shared/reportApi";
 import { DateTreeSidebar } from "../_shared/branchViewKit";
+import EmailSendModal from "../../../shared/EmailSendModal";
+import { escapeHtml } from "../../../shared/emailReportUtils";
 import {
   TASTING_TYPE as TYPE, VOTE_TYPE, TASTING_BRANCH as BRANCH, TASTING_DOC_NO as DOC_NO, TASTING_TITLE,
   RECEIVED_DAYS, SENSES, senseName, senseOptions, senseLabel, tastingResult, avgScore, scoreColor,
@@ -46,6 +48,7 @@ export default function FTR1FoodTastingView() {
   const [editMode, setEditMode] = useState(false);
   const [draft, setDraft] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [emailOpen, setEmailOpen] = useState(false);
   const reportRef = useRef(null);
 
   async function fetchReports() {
@@ -184,25 +187,115 @@ export default function FTR1FoodTastingView() {
     }
   }
 
-  async function handleExportPDF() {
-    if (!reportRef.current) return;
-    const [{ default: html2canvas }, { default: jsPDF }] = await Promise.all([import("html2canvas"), import("jspdf")]);
-    const hidden = reportRef.current.querySelectorAll(".no-pdf");
+  /* One PDF builder for the download button and the e-mail attachment. */
+  async function renderPdf() {
+    const node = reportRef.current;
+    if (!node) return null;
+    const { renderNodeToPdf } = await import("../../../../utils/nodeToPdf");
+    const hidden = node.querySelectorAll(".no-pdf");
     hidden.forEach((el) => { el.dataset.prev = el.style.display; el.style.display = "none"; });
     try {
-      const canvas = await html2canvas(reportRef.current, { scale: 3, windowWidth: reportRef.current.scrollWidth });
-      const pdf = new jsPDF("l", "pt", "a4");
-      const w = pdf.internal.pageSize.getWidth();
-      const h = pdf.internal.pageSize.getHeight();
-      let imgW = w - 20;
-      let imgH = (canvas.height * imgW) / canvas.width;
-      if (imgH > h - 20) { imgH = h - 20; imgW = (canvas.width * imgH) / canvas.height; }
-      pdf.addImage(canvas.toDataURL("image/png"), "PNG", (w - imgW) / 2, 10, imgW, imgH);
-      pdf.save(`FTR1_FoodTasting_${day || "report"}.pdf`);
+      /* Was: one PNG at scale 3 squeezed onto a single A4 page — ~45 MB and the
+         top of the sheet cut off when the page was scrolled. Now: scale 2,
+         JPEG pages, split over as many A4 pages as the report needs, and the
+         capture ignores the window's scroll position. */
+      return await renderNodeToPdf(node, {
+        orientation: "l",
+        margin: 18,
+        scale: 2,
+        quality: 0.82,
+        canvasOptions: {
+          scrollX: -window.scrollX,
+          scrollY: -window.scrollY,
+          windowWidth: node.scrollWidth,
+          windowHeight: node.scrollHeight,
+        },
+      });
     } finally {
       hidden.forEach((el) => { el.style.display = el.dataset.prev || ""; });
     }
   }
+  const pdfName = () => `FTR1_FoodTasting_${day || "report"}.pdf`;
+
+  async function handleExportPDF() {
+    const pdf = await renderPdf();
+    if (pdf) pdf.save(pdfName());
+  }
+
+  /* E-mail: the same shared modal the other reports use (recipients, templates,
+     server send / Outlook / WhatsApp, /api/email-history audit). The PDF is the
+     report on screen, so it is generated while this view stays mounted. */
+  const emailPayload = useMemo(() => (selected ? {
+    ...p,
+    reportDate: day,
+    _rows: (Array.isArray(p.entries) ? p.entries : []).map((e) => {
+      const pa = panelAvg.get(productKey(e.itemCode, e.productName));
+      return {
+        product: [e.itemCode, e.productName].filter(Boolean).join(" — ") || "—",
+        result: tastingResult(e, ar).label || "—",
+        panel: pa ? `${pa.avg.toFixed(1)} / 5 (${pa.n})` : "—",
+        remarks: e.remarks || "",
+      };
+    }),
+    _accepted: accepted,
+    _rejected: rejected,
+    _tasters: votes.length,
+  } : null), [selected, p, day, panelAvg, accepted, rejected, votes.length, ar]);
+
+  const emailConfig = useMemo(() => {
+    const title = `${T("title")} — FTR 1`;
+    const head = [T("product"), T("result"), T("panelAvg"), T("remarks")];
+    return {
+      reportTitle: title,
+      reportType: TYPE,
+      allowServerSend: true,
+      getSubject: (rep) => `${title} — ${dmy(rep?.reportDate)}${rep?.refNo ? ` (${rep.refNo})` : ""}`,
+      generatePdf: async () => {
+        const pdf = await renderPdf();
+        if (!pdf) return null;
+        return { blob: pdf.output("blob"), filename: pdfName() };
+      },
+      buildHtml: (rep, { note, intro, includeTable } = {}) => {
+        const rows = rep?._rows || [];
+        const para = (x) => (x ? `<p style="white-space:pre-wrap;margin:0 0 12px">${escapeHtml(x)}</p>` : "");
+        const table = includeTable === false || !rows.length ? "" :
+          `<table style="border-collapse:collapse;font-size:13px;margin-top:8px" dir="${ar ? "rtl" : "ltr"}">
+            <tr>${head.map((h) => `<th style="border:1px solid #cbd5e1;background:#e0e7ff;padding:6px 8px">${escapeHtml(h)}</th>`).join("")}</tr>
+            ${rows.map((r) => `<tr>${[r.product, r.result, r.panel, r.remarks].map((c) => `<td style="border:1px solid #cbd5e1;padding:6px 8px">${escapeHtml(c)}</td>`).join("")}</tr>`).join("")}
+          </table>`;
+        return `<div dir="${ar ? "rtl" : "ltr"}" style="font-family:Arial,sans-serif;color:#0f172a">
+          ${para(intro)}
+          <p style="margin:0 0 8px"><b>${escapeHtml(title)}</b> — ${escapeHtml(dmy(rep?.reportDate))}</p>
+          <p style="margin:0 0 8px">${escapeHtml(T("accepted"))}: ${rep?._accepted || 0} · ${escapeHtml(T("rejected"))}: ${rep?._rejected || 0} · ${escapeHtml(T("tasters"))}: ${rep?._tasters || 0}</p>
+          ${table}
+          ${para(note)}
+        </div>`;
+      },
+      buildText: (rep, { note, pdfUrl, intro } = {}) => [
+        intro || "",
+        `${title} — ${dmy(rep?.reportDate)}`,
+        `${T("accepted")}: ${rep?._accepted || 0} · ${T("rejected")}: ${rep?._rejected || 0} · ${T("tasters")}: ${rep?._tasters || 0}`,
+        ...(rep?._rows || []).map((r) => `• ${r.product}: ${r.result} · ${r.panel}`),
+        note || "",
+        pdfUrl ? `PDF: ${pdfUrl}` : "",
+      ].filter(Boolean).join("\n"),
+      getImages: () => [],
+      getCertificate: () => null,
+      getSummary: (rep) => ({
+        fields: [
+          { label: T("reportDate"), value: dmy(rep?.reportDate) },
+          { label: T("accepted"), value: String(rep?._accepted || 0) },
+          { label: T("rejected"), value: String(rep?._rejected || 0) },
+          { label: T("tasters"), value: String(rep?._tasters || 0) },
+        ],
+      }),
+      getDefaultTo: () => [],
+      getDefaultCc: () => [],
+      getReportDate: (rep) => rep?.reportDate || null,
+      getReportRef: (rep) => rep?.refNo || (rep?.reportDate ? `FTR1 tasting ${rep.reportDate}` : null),
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ar, day]);
 
   const options = senseOptions(ar);
 
@@ -236,6 +329,7 @@ export default function FTR1FoodTastingView() {
                 <button onClick={handleDelete} style={btn("#c0392b")} data-delete-action="true">🗑 {ar ? "حذف" : "Delete"}</button>
               )}
               <button onClick={handleExportPDF} style={btn("#27ae60")}>⬇ PDF</button>
+              {!editMode && <button onClick={() => setEmailOpen(true)} style={btn("#2563eb")}>📧 {ar ? "إرسال بالإيميل" : "Send by e-mail"}</button>}
               <button onClick={() => { fetchReports(); loadVotes(day); }} style={btn("#16a34a")} disabled={loading}>⟳ {ar ? "تحديث" : "Refresh"}</button>
             </div>
 

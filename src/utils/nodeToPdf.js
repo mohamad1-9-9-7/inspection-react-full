@@ -9,15 +9,25 @@
  * @param {{orientation?: "p"|"l", margin?: number, scale?: number}} opts
  */
 export async function exportNodeToPdf(node, filename, opts = {}) {
+  const pdf = await renderNodeToPdf(node, opts);
+  pdf.save(/\.pdf$/i.test(filename) ? filename : `${filename}.pdf`);
+}
+
+/**
+ * Same capture as exportNodeToPdf, but returns the jsPDF document instead of
+ * downloading it (for e-mail attachments: pdf.output("blob")).
+ * opts.quality = JPEG quality of each page; opts.canvasOptions go to html2canvas.
+ */
+export async function renderNodeToPdf(node, opts = {}) {
   if (!node) throw new Error("PDF content not ready.");
-  const { orientation = "p", margin = 26, scale = 2 } = opts;
+  const { orientation = "p", margin = 26, scale = 2, quality = 0.96, canvasOptions = {} } = opts;
 
   const [{ default: html2canvas }, { default: jsPDF }] = await Promise.all([
     import("html2canvas"),
     import("jspdf"),
   ]);
 
-  const canvas = await html2canvas(node, { scale, backgroundColor: "#ffffff", useCORS: true });
+  const canvas = await html2canvas(node, { scale, backgroundColor: "#ffffff", useCORS: true, ...canvasOptions });
   const pdf = new jsPDF(orientation, "pt", "a4");
   const pageW = pdf.internal.pageSize.getWidth();
   const pageH = pdf.internal.pageSize.getHeight();
@@ -40,12 +50,12 @@ export async function exportNodeToPdf(node, filename, opts = {}) {
     ctx.fillRect(0, 0, slice.width, slice.height);
     ctx.drawImage(canvas, 0, y, canvas.width, h, 0, 0, canvas.width, h);
     if (!first) pdf.addPage("a4", orientation);
-    pdf.addImage(slice.toDataURL("image/jpeg", 0.96), "JPEG", margin, margin, imgW, h * ratio);
+    pdf.addImage(slice.toDataURL("image/jpeg", quality), "JPEG", margin, margin, imgW, h * ratio);
     first = false;
     y += h;
   }
 
-  pdf.save(/\.pdf$/i.test(filename) ? filename : `${filename}.pdf`);
+  return pdf;
 }
 
 /**
