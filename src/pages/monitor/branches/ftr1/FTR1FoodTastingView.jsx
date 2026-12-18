@@ -204,6 +204,9 @@ export default function FTR1FoodTastingView() {
         margin: 18,
         scale: 2,
         quality: 0.82,
+        // Keep the sheet on ONE page (scaled down) unless it is over 2 pages
+        // tall — a split cut the tasters' table in half.
+        fitOnePageUpTo: 2,
         canvasOptions: {
           scrollX: -window.scrollX,
           scrollY: -window.scrollY,
@@ -467,21 +470,25 @@ export default function FTR1FoodTastingView() {
                         const ratings = v.ratings || [];
                         return ratings.map((r, ri) => {
                           const a = avgScore(r.scores);
+                          /* Background on the cells, not the <tr>: the PDF capture
+                             paints each later row's background over the taster's
+                             rowSpan cells, which left name / number / time blank. */
+                          const bg = vi % 2 ? "#f8fafc" : "#fff";
                           return (
-                            <tr key={`${vi}-${ri}`} style={{ background: vi % 2 ? "#f8fafc" : "#fff" }}>
+                            <tr key={`${vi}-${ri}`}>
                               {ri === 0 && (
                                 <>
-                                  <td rowSpan={ratings.length} style={{ ...tdL, fontWeight: 800 }}>{v.name}</td>
-                                  <td rowSpan={ratings.length} style={tdC}>{v.empNo}</td>
-                                  <td rowSpan={ratings.length} style={tdC}>{fmtTime(v.ratedAt)}</td>
+                                  <td rowSpan={ratings.length} style={{ ...tdL, background: bg, fontWeight: 800 }}>{v.name}</td>
+                                  <td rowSpan={ratings.length} style={{ ...tdC, background: bg }}>{v.empNo}</td>
+                                  <td rowSpan={ratings.length} style={{ ...tdC, background: bg }}>{fmtTime(v.ratedAt)}</td>
                                 </>
                               )}
-                              <td style={tdL}>{[r.itemCode, r.productName].filter(Boolean).join(" — ")}</td>
+                              <td style={{ ...tdL, background: bg }}>{[r.itemCode, r.productName].filter(Boolean).join(" — ")}</td>
                               {SENSES.map((s) => (
-                                <td key={s.key} style={{ ...tdC, color: scoreColor(r.scores?.[s.key] ?? null), fontWeight: 800 }}>{r.scores?.[s.key] ?? ""}</td>
+                                <td key={s.key} style={{ ...tdC, background: bg, color: scoreColor(r.scores?.[s.key] ?? null), fontWeight: 800 }}>{r.scores?.[s.key] ?? ""}</td>
                               ))}
-                              <td style={{ ...tdC, color: scoreColor(a), fontWeight: 900 }}>{a == null ? "" : a.toFixed(1)}</td>
-                              <td style={tdL}>{r.comment || ""}</td>
+                              <td style={{ ...tdC, background: bg, color: scoreColor(a), fontWeight: 900 }}>{a == null ? "" : a.toFixed(1)}</td>
+                              <td style={{ ...tdL, background: bg }}>{r.comment || ""}</td>
                             </tr>
                           );
                         });

@@ -20,7 +20,7 @@ export async function exportNodeToPdf(node, filename, opts = {}) {
  */
 export async function renderNodeToPdf(node, opts = {}) {
   if (!node) throw new Error("PDF content not ready.");
-  const { orientation = "p", margin = 26, scale = 2, quality = 0.96, canvasOptions = {} } = opts;
+  const { orientation = "p", margin = 26, scale = 2, quality = 0.96, canvasOptions = {}, fitOnePageUpTo = 0 } = opts;
 
   const [{ default: html2canvas }, { default: jsPDF }] = await Promise.all([
     import("html2canvas"),
@@ -34,6 +34,16 @@ export async function renderNodeToPdf(node, opts = {}) {
   const imgW = pageW - margin * 2;
   const ratio = imgW / canvas.width;
   const sliceH = Math.floor((pageH - margin * 2) / ratio);
+
+  /* Optional: content up to N pages tall goes on ONE page, scaled down to fit,
+     so a table is never split across pages. */
+  if (fitOnePageUpTo > 0 && canvas.height <= sliceH * fitOnePageUpTo) {
+    const s = Math.min(1, sliceH / canvas.height);
+    const w = imgW * s;
+    const h = canvas.height * ratio * s;
+    pdf.addImage(canvas.toDataURL("image/jpeg", quality), "JPEG", (pageW - w) / 2, margin, w, h);
+    return pdf;
+  }
 
   let y = 0;
   let first = true;
