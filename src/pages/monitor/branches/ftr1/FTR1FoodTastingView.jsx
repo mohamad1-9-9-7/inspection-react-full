@@ -194,6 +194,12 @@ export default function FTR1FoodTastingView() {
     const { renderNodeToPdf } = await import("../../../../utils/nodeToPdf");
     const hidden = node.querySelectorAll(".no-pdf");
     hidden.forEach((el) => { el.dataset.prev = el.style.display; el.style.display = "none"; });
+    /* The product table is wider than the screen panel and scrolls sideways, so
+       the capture cut its last column (Checked by). Unclip it for the capture. */
+    const scrollers = [...node.querySelectorAll("[data-pdf-unclip]")];
+    scrollers.forEach((el) => { el.dataset.prevOv = el.style.overflowX; el.style.overflowX = "visible"; });
+    const prevW = node.style.width;
+    node.style.width = `${Math.max(node.scrollWidth, ...scrollers.map((el) => el.scrollWidth + 4))}px`;
     try {
       /* Was: one PNG at scale 3 squeezed onto a single A4 page — ~45 MB and the
          top of the sheet cut off when the page was scrolled. Now: scale 2,
@@ -204,9 +210,9 @@ export default function FTR1FoodTastingView() {
         margin: 18,
         scale: 2,
         quality: 0.82,
-        // Keep the sheet on ONE page (scaled down) unless it is over 2 pages
-        // tall — a split cut the tasters' table in half.
-        fitOnePageUpTo: 2,
+        // Pages fill the full width; a page only ends where a section or a
+        // taster's block starts, never inside one.
+        breakSelector: "[data-pdf-break]",
         canvasOptions: {
           scrollX: -window.scrollX,
           scrollY: -window.scrollY,
@@ -216,6 +222,8 @@ export default function FTR1FoodTastingView() {
       });
     } finally {
       hidden.forEach((el) => { el.style.display = el.dataset.prev || ""; });
+      scrollers.forEach((el) => { el.style.overflowX = el.dataset.prevOv || ""; });
+      node.style.width = prevW;
     }
   }
   const pdfName = () => `FTR1_FoodTasting_${day || "report"}.pdf`;
@@ -381,7 +389,7 @@ export default function FTR1FoodTastingView() {
               </div>
             </div>
 
-            <div style={{ overflowX: "auto" }}>
+            <div data-pdf-unclip style={{ overflowX: "auto" }}>
               <table style={gridTable}>
                 <thead>
                   <tr>
@@ -447,12 +455,12 @@ export default function FTR1FoodTastingView() {
             </div>
 
             {/* Tasters' ratings: one block per taster */}
-            <div style={{ marginTop: 14 }}>
+            <div style={{ marginTop: 14 }} data-pdf-break="">
               <div style={{ fontWeight: 900, fontSize: 16, marginBottom: 8 }}>👥 {T("tasters")} ({votes.length})</div>
               {!votes.length ? (
                 <div style={{ ...rulesBox, marginBottom: 0 }}>{T("noTasters")}</div>
               ) : (
-                <div style={{ overflowX: "auto" }}>
+                <div data-pdf-unclip style={{ overflowX: "auto" }}>
                   <table style={gridTable}>
                     <thead>
                       <tr>
@@ -475,7 +483,7 @@ export default function FTR1FoodTastingView() {
                              rowSpan cells, which left name / number / time blank. */
                           const bg = vi % 2 ? "#f8fafc" : "#fff";
                           return (
-                            <tr key={`${vi}-${ri}`}>
+                            <tr key={`${vi}-${ri}`} data-pdf-break={ri === 0 ? "" : undefined}>
                               {ri === 0 && (
                                 <>
                                   <td rowSpan={ratings.length} style={{ ...tdL, background: bg, fontWeight: 800 }}>{v.name}</td>
@@ -499,7 +507,7 @@ export default function FTR1FoodTastingView() {
               )}
             </div>
 
-            <div dir="ltr" style={signRow}>
+            <div dir="ltr" style={signRow} data-pdf-break="">
               {p.createdBy ? <CreatorBadge name={p.createdBy} empNo={p.createdByEmpNo} /> : null}
               <div>Verified By:- <SignatureName name={p.verifiedBy} underline={false} inline /></div>
               <div>Branch:- <span style={{ fontWeight: 500 }}>{p.branch || BRANCH}</span></div>

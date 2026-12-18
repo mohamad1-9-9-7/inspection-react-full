@@ -20,7 +20,15 @@ export async function exportNodeToPdf(node, filename, opts = {}) {
  */
 export async function renderNodeToPdf(node, opts = {}) {
   if (!node) throw new Error("PDF content not ready.");
-  const { orientation = "p", margin = 26, scale = 2, quality = 0.96, canvasOptions = {}, fitOnePageUpTo = 0 } = opts;
+  const { orientation = "p", margin = 26, scale = 2, quality = 0.96, canvasOptions = {}, fitOnePageUpTo = 0, breakSelector = "" } = opts;
+
+  /* Allowed cut points (top edge of each matching element), in node pixels —
+     measured before the capture, converted to canvas pixels after it. */
+  const nodeTop = node.getBoundingClientRect().top;
+  const nodeH = node.getBoundingClientRect().height || 1;
+  const breaksPx = breakSelector
+    ? [...node.querySelectorAll(breakSelector)].map((el) => el.getBoundingClientRect().top - nodeTop).filter((v) => v > 0)
+    : [];
 
   const [{ default: html2canvas }, { default: jsPDF }] = await Promise.all([
     import("html2canvas"),
@@ -34,6 +42,8 @@ export async function renderNodeToPdf(node, opts = {}) {
   const imgW = pageW - margin * 2;
   const ratio = imgW / canvas.width;
   const sliceH = Math.floor((pageH - margin * 2) / ratio);
+  const k = canvas.height / nodeH;
+  const breaks = breaksPx.map((v) => Math.round(v * k)).sort((a, b) => a - b);
 
   /* Optional: content up to N pages tall goes on ONE page, scaled down to fit,
      so a table is never split across pages. */
@@ -51,7 +61,13 @@ export async function renderNodeToPdf(node, opts = {}) {
     let h = Math.min(sliceH, canvas.height - y);
     // Don't cut through a table row or a boxed block: back off to the nearest
     // blank scanline above the ideal cut (up to 22% of a page).
-    if (y + h < canvas.height) h = safeSliceHeight(canvas, y, h);
+    if (y + h < canvas.height) {
+      // Prefer the last allowed cut point on this page (if it leaves the page
+      // at least 30% full); otherwise fall back to a blank scanline.
+      let cut = 0;
+      for (const b of breaks) if (b > y + sliceH * 0.3 && b <= y + h) cut = b;
+      h = cut ? cut - y : safeSliceHeight(canvas, y, h);
+    }
     const slice = document.createElement("canvas");
     slice.width = canvas.width;
     slice.height = h;
