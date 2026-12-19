@@ -103,6 +103,35 @@ export async function fetchServerItems() {
   }
 }
 
+/* ===== Shared server-catalog cache =====
+   Every coded cell on a sheet mounts its own catalog hook, and each used to
+   read the server list once, on mount, and never again. A branch tablet keeps
+   the same page open all day, so a product added in the Products Catalog
+   after it opened stayed "No match in catalog" there until someone reloaded.
+   Now one cache is shared by every hook on the page and is re-read when the
+   tab comes back into view, and when someone types a code nobody knows. */
+let serverCache = null;
+let serverAt = 0;
+let serverInflight = null;
+const serverSubs = new Set();
+
+export function refreshServerItems({ maxAgeMs = 0 } = {}) {
+  if (serverInflight) return serverInflight;
+  if (serverCache && Date.now() - serverAt < maxAgeMs) return Promise.resolve(serverCache);
+  serverInflight = fetchServerItems().then((list) => {
+    serverInflight = null;
+    if (Array.isArray(list)) {
+      serverCache = list;
+      serverAt = Date.now();
+      serverSubs.forEach((fn) => { try { fn(list); } catch { /* ignore */ } });
+    }
+    return serverCache;
+  });
+  return serverInflight;
+}
+
+let baseOnce = null;
+
 export async function saveServerItem(item, oldCode = "") {
   const normalized = normalizeCatalogItem(item);
   if (!normalized) throw new Error("code & name required");
@@ -161,44 +190,50 @@ export function useProductCatalog() {
     return () => { alive = false; window.removeEventListener(MEDIA_EVENT, onChange); };
   }, []);
   const [itemsAll, setItemsAll] = useState([]);
-  const [serverItems, setServerItems] = useState([]);
+  const [serverItems, setServerItems] = useState(() => serverCache || []);
   const [customItems, setCustomItems] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
+    serverSubs.add(setServerItems);
     (async () => {
       setLoading(true);
-      const [base, server] = await Promise.all([fetchBaseItems(), fetchServerItems()]);
+      if (!baseOnce) baseOnce = fetchBaseItems();
+      // A list read in the last minute is reused (40 cells → one request).
+      const [base] = await Promise.all([baseOnce, refreshServerItems({ maxAgeMs: 60000 })]);
       if (!cancelled) {
         setItemsAll(base);
-        if (Array.isArray(server)) setServerItems(server);
+        if (serverCache) setServerItems(serverCache);
         setLoading(false);
       }
     })();
     return () => {
       cancelled = true;
+      serverSubs.delete(setServerItems);
     };
   }, []);
 
   // Custom layer: read on mount + refresh live when edited (same tab or other tabs)
   useEffect(() => {
     const read = () => setCustomItems(loadCustomItems());
-    const refreshServer = async () => {
-      const server = await fetchServerItems();
-      if (Array.isArray(server)) setServerItems(server);
-    };
     read();
     const onStorage = (e) => { if (!e || e.key === CUSTOM_ITEMS_KEY) read(); };
     const onCatalogChange = () => {
       read();
-      refreshServer();
+      refreshServerItems();
+    };
+    // Back on a page left open for hours: pick up products added meanwhile.
+    const onVisible = () => {
+      if (document.visibilityState === "visible") refreshServerItems({ maxAgeMs: 60000 });
     };
     window.addEventListener(CATALOG_EVENT, onCatalogChange);
     window.addEventListener("storage", onStorage);
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       window.removeEventListener(CATALOG_EVENT, onCatalogChange);
       window.removeEventListener("storage", onStorage);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, []);
 

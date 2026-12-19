@@ -17,7 +17,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { usePopupPlace } from "./floatingPopup";
-import { useProductCatalog, normalizeCode } from "./ProductPicker";
+import { useProductCatalog, normalizeCode, refreshServerItems } from "./ProductPicker";
 
 /** Some screens write the code into the name: "[22160] BONES - KG" from the
  *  Final Product report, "22160 · BONES - KG" from our own coded cells. When a
@@ -249,6 +249,16 @@ export function ItemCodeInput({
   const box = useSuggestBox({ matches, onCommit: commit });
 
   const known = byCode.get(normalizeCode(code));
+
+  // An unknown code may simply be newer than this page's copy of the catalog
+  // (added in the Products Catalog after the page opened): re-read it once the
+  // typing pauses. The shared cache caps this at one request per 20 s.
+  const missKey = !loading && !known ? normalizeCode(code) : "";
+  useEffect(() => {
+    if (missKey.length < 4) return undefined;
+    const t = setTimeout(() => refreshServerItems({ maxAgeMs: 20000 }), 600);
+    return () => clearTimeout(t);
+  }, [missKey]);
 
   return (
     <div ref={box.boxRef} style={{ position: "relative", width: "100%" }}>
