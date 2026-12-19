@@ -1,6 +1,7 @@
-// src/pages/recipes/RecipesPage.jsx — /recipes
+// src/pages/recipes/RecipesPage.jsx — /haccp-iso/kitchen/recipes
 //
-// 🍲 Kitchen recipes card: every recipe (BOM) with its finished product linked
+// 🍲 Kitchen recipes (a module of the Kitchen hub, item "kitchen.recipes" of
+// the "iso" section): every recipe (BOM) with its finished product linked
 // to the products catalog by item code, the raw materials inside it, and a
 // batch calculator. Data: recipesApi.js (one kitchen_recipes record).
 // ?code=<item code> opens that recipe directly (the catalog links here).
@@ -20,7 +21,7 @@ import { RECIPES_CSS } from "./recipesCss";
 import RecipeDetail, { Avatar } from "./RecipeDetail";
 import RecipeEditor from "./RecipeEditor";
 
-const SECTION = "recipes";
+const SECTION = "iso"; // add / edit / delete follow the ISO & HACCP section's ops
 const who = () => { const u = getCurrentUser(); return u.displayName || u.username || u.name || ""; };
 const dateKey = (d) => { const m = String(d || "").match(/^(\d{2})\/(\d{2})\/(\d{4})$/); return m ? `${m[3]}${m[2]}${m[1]}` : ""; };
 
@@ -202,7 +203,7 @@ export default function RecipesPage() {
           <div><h1>{t.title}</h1><p>{t.subtitle}</p></div>
         </div>
         <div className="acts">
-          <button type="button" className="b" onClick={() => nav("/named-dashboard")}>{L === "ar" ? "→" : "←"} {t.back}</button>
+          <button type="button" className="b" onClick={() => nav("/haccp-iso/kitchen")}>{L === "ar" ? "→" : "←"} {t.back}</button>
           <button type="button" className="b" onClick={() => nav("/inventory/products")}>{t.catalog}</button>
           {mayWrite && <button type="button" className="b" disabled={busy} onClick={() => fileRef.current?.click()}>{t.import}</button>}
           {mayWrite && <button type="button" className="b pri" onClick={() => setEditing({})}>{t.add}</button>}

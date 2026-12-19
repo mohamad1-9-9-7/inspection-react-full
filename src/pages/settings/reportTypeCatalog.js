@@ -358,6 +358,7 @@ export const BRANCHES = [
       ["fsms_food_defense_item",          "Food Defense Plan (TACCP-VACCP)",    "Risk & Opportunity"],
       ["product_details",                 "Product Details & Specifications",   "Product & Kitchen"],
       ["kitchen_menu_nutrition_item",     "Kitchen Menu Calories & Nutrition",  "Product & Kitchen"],
+      ["kitchen_recipes",                 "Kitchen Recipes / BOMs (config)",    "Product & Kitchen"],
       ["kitchen_haccp_manual_register",   "Kitchen HACCP Manual Register",      "Product & Kitchen"],
       ["kitchen_haccp_manual_bookmarks",  "Kitchen HACCP Manual Bookmarks",     "Product & Kitchen"],
       ["licenses_contracts",              "Licenses & Contracts",               "Licenses & Legal"],
@@ -453,12 +454,6 @@ export const BRANCHES = [
     types: [
       ["products_list", "Products Catalog (config)"],
       ["product_media", "Product photos, storage & allergens (config)"],
-    ],
-  },
-  {
-    id: "RECIPES", card: "inventory", label: "Kitchen Recipes", emoji: "🍲", accent: "#0369a1",
-    types: [
-      ["kitchen_recipes", "Kitchen Recipes / BOMs (config)"],
     ],
   },
   {

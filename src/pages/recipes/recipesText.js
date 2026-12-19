@@ -4,7 +4,7 @@
 export const T = {
   en: {
     title: "Kitchen Recipes", subtitle: "Recipes (BOMs) linked to the products catalog — what each dish is made of",
-    back: "Dashboard", import: "📥 Import Excel", add: "＋ New recipe", catalog: "📦 Products catalog",
+    back: "Kitchen", import: "📥 Import Excel", add: "＋ New recipe", catalog: "📦 Products catalog",
     search: "Search a dish, a code or an ingredient…", loading: "Loading recipes…",
     offline: "The server can't be reached — showing this device's last copy (read only).",
     empty: "No recipes yet. Import the Odoo BoM export or add one.", noMatch: "No recipe matches.",
@@ -50,7 +50,7 @@ export const T = {
   },
   ar: {
     title: "وصفات المطبخ", subtitle: "الوصفات (BOM) مربوطة بكتالوج المنتجات — مما يتكوّن كل طبق",
-    back: "الرئيسية", import: "📥 استيراد Excel", add: "＋ وصفة جديدة", catalog: "📦 كتالوج المنتجات",
+    back: "المطبخ", import: "📥 استيراد Excel", add: "＋ وصفة جديدة", catalog: "📦 كتالوج المنتجات",
     search: "ابحث عن طبق أو كود أو مكوّن…", loading: "جارٍ تحميل الوصفات…",
     offline: "تعذّر الوصول للخادم — تُعرض آخر نسخة محفوظة على هذا الجهاز (للعرض فقط).",
     empty: "لا توجد وصفات بعد. استورد ملف BoM من Odoo أو أضف وصفة.", noMatch: "لا توجد وصفة مطابقة.",

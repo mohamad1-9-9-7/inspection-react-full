@@ -45,6 +45,19 @@ export const MODULES = [
     tags: ["FSM-CCP01", "Codex 2022", "EN / العربية"],
     ready: true,
   },
+  {
+    id: "recipes",
+    permId: "kitchen.recipes",
+    category: "recipes",
+    icon: "🍲",
+    titleEn: "Kitchen Recipes (BOMs)",
+    titleAr: "وصفات المطبخ (BOM)",
+    subEn: "Every dish linked to the products catalog — raw materials, % of mix, batch calculator by final weight",
+    subAr: "كل طبق مربوط بكتالوج المنتجات — المواد الخام، النسبة من الخلطة، حاسبة الدفعة حسب الوزن النهائي",
+    route: "/haccp-iso/kitchen/recipes",
+    tags: ["Odoo BoM", "Excel", "EN / العربية"],
+    ready: true,
+  },
 ];
 
 /** Category labels — kept local to the hub (bilingual). */

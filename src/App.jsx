@@ -679,6 +679,12 @@ function BranchTempRoute() {
   );
 }
 
+/* /recipes lived on the dashboard for a day — keep old links (and ?code=) working. */
+function RecipesRedirect() {
+  const { search } = useLocation();
+  return <Navigate to={`/haccp-iso/kitchen/recipes${search}`} replace />;
+}
+
 function SectionRoute({ section, branch, item, children }) {
   const allowed =
     hasSection(section) &&
@@ -1059,15 +1065,8 @@ export default function App() {
           }
         />
 
-        {/* 🍲 وصفات المطبخ — الوصفات مربوطة بكتالوج المنتجات + حاسبة الدفعة */}
-        <Route
-          path="/recipes"
-          element={
-            <SectionRoute section="recipes">
-              <RecipesPage />
-            </SectionRoute>
-          }
-        />
+        {/* 🍲 العنوان القديم للوصفات — صارت جوّا المطبخ */}
+        <Route path="/recipes" element={<RecipesRedirect />} />
 
         {/* 👥 القوى العاملة — الملاحم والجزارون والمشرفون (وحدة مستقلّة) */}
         <Route
@@ -2319,6 +2318,15 @@ export default function App() {
             <ProtectedRoute>
               <MenuNutritionInput />
             </ProtectedRoute>
+          }
+        />
+        {/* 🍲 وصفات المطبخ — مربوطة بكتالوج المنتجات + حاسبة الدفعة */}
+        <Route
+          path="/haccp-iso/kitchen/recipes"
+          element={
+            <SectionRoute section="iso" item="kitchen.recipes">
+              <RecipesPage />
+            </SectionRoute>
           }
         />
         <Route

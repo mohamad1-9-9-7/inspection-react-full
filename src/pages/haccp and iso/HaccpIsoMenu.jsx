@@ -240,7 +240,7 @@ const MODULES = [
 // Sub-hubs are gated by their leaf permission ids, not by the card id itself.
 const SUBHUB_LEAVES = {
   "product-details": ["product-details.entry", "product-details.view"],
-  kitchen: ["kitchen.menu-nutrition", "kitchen.haccp-manual"],
+  kitchen: ["kitchen.menu-nutrition", "kitchen.haccp-manual", "kitchen.recipes"],
 };
 
 function moduleVisible(item) {

@@ -36,6 +36,7 @@ import { PCS_UNITS } from "../coldrooms/coldRoomsStock";
 import { fetchSuppliers } from "../complaints/complaintsCore";
 import { splitGtin } from "../../utils/gs1Barcode";
 import { getCurrentUser, hasSection } from "../../utils/perms";
+import { isItemAllowed } from "../../utils/sectionItems";
 import { cachedRecipes, fetchRecipes, RECIPES_EVENT } from "../recipes/recipesApi";
 import useWedgeScanner from "../../utils/useWedgeScanner";
 import { resolveShelfLife, useShelfLife } from "../monitor/branches/_shared/shelfLife";
@@ -278,7 +279,7 @@ export default function ProductsTab({ navActions = null }) {
   /* 🍲 the recipes card links by item code: a product that HAS a recipe opens
      it, an ingredient shows how many recipes use it (recipes/recipesApi). */
   const navigate = useNavigate();
-  const recipesOk = hasSection("recipes");
+  const recipesOk = hasSection("iso") && isItemAllowed("iso", "kitchen.recipes");
   const [recipes, setRecipes] = useState(() => cachedRecipes());
   useEffect(() => {
     if (!recipesOk) return undefined;
@@ -1012,12 +1013,12 @@ export default function ProductsTab({ navActions = null }) {
                         <span style={{ display: "inline-flex", flexDirection: "column", gap: 2, alignItems: "flex-start" }}>
                           {has && (
                             <button type="button" className="b" title="Open this product's recipe"
-                              onClick={(e) => { e.stopPropagation(); navigate(`/recipes?code=${encodeURIComponent(row.code)}`); }}>🍲 Recipe</button>
+                              onClick={(e) => { e.stopPropagation(); navigate(`/haccp-iso/kitchen/recipes?code=${encodeURIComponent(row.code)}`); }}>🍲 Recipe</button>
                           )}
                           {n > 0 && (
                             <button type="button" title="Recipes that use this product"
                               style={{ background: "none", border: 0, padding: 0, cursor: "pointer", color: "#0369a1", fontWeight: 800, fontFamily: "inherit", textDecoration: "underline" }}
-                              onClick={(e) => { e.stopPropagation(); navigate(`/recipes?q=${encodeURIComponent(row.code)}`); }}>
+                              onClick={(e) => { e.stopPropagation(); navigate(`/haccp-iso/kitchen/recipes?q=${encodeURIComponent(row.code)}`); }}>
                               in {n} recipe{n === 1 ? "" : "s"}
                             </button>
                           )}
