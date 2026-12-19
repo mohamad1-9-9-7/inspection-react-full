@@ -13,7 +13,7 @@ export const T = {
     sortName: "Name", sortCode: "Code", sortLines: "Ingredients", sortDate: "Newest",
     colCode: "Code", colProduct: "Product", colYield: "Batch", colLines: "Ingredients", colLevels: "Levels",
     colChef: "Chef", colDate: "Date", colCatalog: "Catalog",
-    inCat: "Linked", notInCat: "Not in catalog", gapsN: (n) => `${n} ingredient${n === 1 ? "" : "s"} not in catalog`,
+    inCat: "Linked", notInCat: "Not in catalog", gapsN: (n) => `${n} ingredient${n === 1 ? "" : "s"} not in catalog`, gapsShort: (n) => `${n} not in catalog`,
     sub: "Sub-recipe", dish: "Dish",
     // detail
     close: "✕ Close", edit: "✏️ Edit", del: "🗑 Delete", print: "🖨 Print",
@@ -59,7 +59,7 @@ export const T = {
     sortName: "الاسم", sortCode: "الكود", sortLines: "المكوّنات", sortDate: "الأحدث",
     colCode: "الكود", colProduct: "المنتج", colYield: "الدفعة", colLines: "المكوّنات", colLevels: "المستويات",
     colChef: "الشيف", colDate: "التاريخ", colCatalog: "الكتالوج",
-    inCat: "مربوط", notInCat: "غير موجود بالكتالوج", gapsN: (n) => `${n} مكوّن غير موجود بالكتالوج`,
+    inCat: "مربوط", notInCat: "غير موجود بالكتالوج", gapsN: (n) => `${n} مكوّن غير موجود بالكتالوج`, gapsShort: (n) => `${n} ناقص بالكتالوج`,
     sub: "وصفة فرعية", dish: "طبق",
     close: "✕ إغلاق", edit: "✏️ تعديل", del: "🗑 حذف", print: "🖨 طباعة",
     baseBatch: "الدفعة الأساسية", calcTitle: "⚖️ حاسبة الدفعة",

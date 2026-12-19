@@ -79,15 +79,20 @@ export const RECIPES_CSS = `
 #root .rcp.rcp .rc.subr{--c:#7c3aed}
 #root .rcp.rcp .rc.sel{box-shadow:0 0 0 3px #fbbf24}
 #root .rcp.rcp .rc-h{display:flex;gap:12px;align-items:center}
-#root .rcp.rcp .rc-h .nm{font-size:${fs(17.5)};font-weight:900;color:var(--ink);line-height:1.3}
+#root .rcp.rcp .rc-h .nm{font-size:${fs(17.5)};font-weight:900;color:var(--ink);line-height:1.3;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.6em}
 #root .rcp.rcp .rc-m{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 #root .rcp.rcp .rc-n{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 #root .rcp.rcp .rc-n div{background:#f5f9fd;border-radius:12px;padding:6px 8px;text-align:center}
-#root .rcp.rcp .rc-n b{display:block;font-size:${fs(19)};font-weight:900;color:var(--c)}
-#root .rcp.rcp .rc-n small{font-size:${fs(13)};color:var(--muted);font-weight:800}
+#root .rcp.rcp .rc-n b{display:block;font-size:${fs(20)};font-weight:900;color:var(--c);white-space:nowrap}
+#root .rcp.rcp .rc-n b em{font-style:normal;font-size:${fs(14)};font-weight:800;opacity:.8}
+#root .rcp.rcp .rc-n small{font-size:${fs(13.5)};color:var(--muted);font-weight:800;white-space:nowrap}
 #root .rcp.rcp .rc-k{display:flex;height:9px;border-radius:99px;overflow:hidden;background:#eef2f7}
 #root .rcp.rcp .rc-k i{display:block;height:100%}
-#root .rcp.rcp .rc-f{display:flex;justify-content:space-between;gap:8px;align-items:center;color:var(--muted);font-weight:700;font-size:${fs(14)}}
+#root .rcp.rcp .rc-f{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 8px;align-items:center;color:var(--muted);font-weight:700;
+  font-size:${fs(14)};margin-top:auto;padding-top:8px;border-top:1px dashed #e2e8f0}
+#root .rcp.rcp .rc-f .who{display:inline-flex;gap:10px;white-space:nowrap}
+#root .rcp.rcp .rc-f .dt{white-space:nowrap}
 #root .rcp.rcp .emptybox{background:#fff;border-radius:18px;border:2px dashed #93c5fd;padding:40px 20px;text-align:center;color:var(--muted);font-weight:800;
   font-size:${fs(17)}}
 

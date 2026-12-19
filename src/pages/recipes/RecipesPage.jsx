@@ -275,7 +275,7 @@ export default function RecipesPage() {
                 </div>
               </div>
               <div className="rc-n">
-                <div><b>{fmtQty(x.r.yieldQty)}</b><small>{t.colYield} · {u(x.r.uom)}</small></div>
+                <div><b>{fmtQty(x.r.yieldQty)} <em>{u(x.r.uom)}</em></b><small>{t.colYield}</small></div>
                 <div><b>{x.r.lines.length}</b><small>{t.colLines}</small></div>
                 <div><b>{x.depth}</b><small>{t.colLevels}</small></div>
               </div>
@@ -285,8 +285,8 @@ export default function RecipesPage() {
                 ))}
               </div>
               <div className="rc-f">
-                <span>{x.r.chef ? `👨‍🍳 ${x.r.chef}` : ""}{x.r.date ? ` · ${x.r.date}` : ""}</span>
-                {x.gaps ? <span className="tag gap" title={t.gapsN(x.gaps)}>⚠️ {t.gapsN(x.gaps)}</span> : <span className="tag ok">📦 {t.inCat}</span>}
+                <span className="who">{x.r.chef ? `👨‍🍳 ${x.r.chef}` : ""}{x.r.date ? <span className="dt">📅 {x.r.date}</span> : null}</span>
+                {x.gaps ? <span className="tag gap" title={t.gapsN(x.gaps)}>⚠️ {t.gapsShort(x.gaps)}</span> : <span className="tag ok">✅ {t.inCat}</span>}
               </div>
             </button>
           ))}
