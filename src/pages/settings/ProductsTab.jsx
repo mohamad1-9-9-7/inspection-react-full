@@ -44,8 +44,9 @@ import ShelfLifeModal from "../monitor/branches/_shared/ShelfLifeModal";
 import ProductFormModal from "./ProductFormModal";
 import { labelLink, canPrintLabels } from "../labels/labelLink";
 import {
-  ALLERGENS, allergenOf, allergensOf, changeOf, fetchProductMedia, imagesOf, isActive, PRODUCT_TYPES, ptypeOf, setProductExtras, STORAGE, storageOf,
+  ALLERGENS, allergenOf, allergensOf, changeOf, fetchProductMedia, imagesOf, isActive, nameArOf, PRODUCT_TYPES, ptypeOf, setProductExtras, STORAGE, storageOf,
 } from "../../utils/productMedia";
+import ArabicNamesTool from "./ArabicNamesTool";
 import { deleteImage, thumbUrl } from "../../utils/imageUpload";
 
 const SHELF_SRC = { code: "own", category: "category", default: "default" };
@@ -492,7 +493,7 @@ export default function ProductsTab({ navActions = null }) {
     const days = (r) => { const x = shelfOf(r); return x && x.days > 0 ? x.days : 0; };
     let list = rows;
     if (s || ns) {
-      list = list.filter((r) => (ns && normalizeCode(r.code).includes(ns)) || (s && r.name.toLowerCase().includes(s))
+      list = list.filter((r) => (ns && normalizeCode(r.code).includes(ns)) || (s && (r.name.toLowerCase().includes(s) || nameArOf(media, r.code).includes(q.trim())))
         || (s && r.category.toLowerCase().includes(s))
         || (bq.length >= 4 && barcodesOf(r).some((b) => b.includes(bq)))
         || (s && barcodesOf(r).some((b) => { const a = barcodeAttrs(bcMap[b]); return a.brand.toLowerCase().includes(s) || a.supplier.toLowerCase().includes(s); })));
@@ -601,7 +602,7 @@ export default function ProductsTab({ navActions = null }) {
     setPf({
       row,
       initial: {
-        code: row.code, name: row.name,
+        code: row.code, name: row.name, nameAr: nameArOf(media, row.code),
         tab: pendingBc.length && !have.includes(pendingBc[0]) ? "barcodes" : "info",
         barcodes: [...mine.map((b) => ({ barcode: showBarcode(b), ...barcodeAttrs(bcMap[b]) })), ...pendingBc.filter((b) => !have.includes(b))],
         shelfDays: own ? own.days : "",
@@ -677,6 +678,8 @@ export default function ProductsTab({ navActions = null }) {
     if ([...hadAlg].sort().join("|") !== [...(data.allergens || [])].sort().join("|")) extras.allergens = data.allergens || [];
     const hadAct = editing ? isActive(media, oldCode) : true;
     if (hadAct !== (data.active !== false)) extras.active = data.active !== false;
+    const hadAr = editing ? nameArOf(media, oldCode) : "";
+    if (hadAr !== (data.nameAr || "")) extras.nameAr = data.nameAr || "";
     const hadType = editing ? ptypeOf(media, oldCode)?.id || null : null;
     if (hadType !== (data.ptype || null)) extras.ptype = data.ptype || null;
     const moved = editing && code !== oldCode && media[String(oldCode).trim()];
@@ -768,6 +771,7 @@ export default function ProductsTab({ navActions = null }) {
           <button type="button" className="b" onClick={exportCsv} disabled={!filtered.length} title="Download the products shown as a CSV file (opens in Excel)">
             ⬇ Export
           </button>
+          <ArabicNamesTool rows={rows} media={media} onDone={(m) => setMedia(m)} user={userName} flash={flash} />
           {navActions}
           <button type="button" className="add" onClick={() => openAdd()} title="Add product" aria-label="Add product"><span>+</span></button>
         </div>

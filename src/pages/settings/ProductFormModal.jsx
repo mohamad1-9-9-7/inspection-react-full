@@ -36,7 +36,7 @@ import { normBarcode, showBarcode, suggestAttrs } from "../../utils/barcodeMap";
 const BC = { barcode: "", brand: "", pack: "", uom: "", supplier: "", kg: "", origin: "" };
 const hasAttrs = (b) => !!(b.brand.trim() || b.pack || b.uom.trim() || b.supplier.trim() || String(b.kg).trim() || b.origin);
 const bcRow = (x) => (typeof x === "string" ? { ...BC, barcode: x } : { ...BC, ...x, barcode: String(x?.barcode || "") });
-const BLANK = { code: "", name: "", barcodes: [BC], shelfDays: "", images: [], mode: "", tMin: "", tMax: "", allergens: [], active: true, ptype: "", tgroup: "" };
+const BLANK = { code: "", name: "", nameAr: "", barcodes: [BC], shelfDays: "", images: [], mode: "", tMin: "", tMax: "", allergens: [], active: true, ptype: "", tgroup: "" };
 
 /* Sizes follow the Aa text-size control (--app-fs on <html>), like the rest of the app. */
 const z = (px) => `calc(${px}px * var(--app-fs, 1))`;
@@ -149,6 +149,7 @@ export default function ProductFormModal({ open, mode = "add", initial, codeLock
     setF({
       code: i.code || "",
       name: i.name || "",
+      nameAr: i.nameAr || "",
       barcodes: i.barcodes && i.barcodes.length ? i.barcodes.map(bcRow) : [BC],
       shelfDays: i.shelfDays === 0 || i.shelfDays ? String(i.shelfDays) : "",
       images: [...(i.images || [])],
@@ -314,7 +315,7 @@ export default function ProductFormModal({ open, mode = "add", initial, codeLock
     if (uploading) return setErr({ text: "Wait for the photos to finish uploading." });
     setBusy(true); setErr(null);
     try {
-      await onSave({ code, name, barcodes: bcs, shelfDays: sd, images: f.images, storage, allergens: f.allergens, active: f.active, ptype: f.ptype || null });
+      await onSave({ code, name, nameAr: f.nameAr.replace(/\s+/g, " ").trim(), barcodes: bcs, shelfDays: sd, images: f.images, storage, allergens: f.allergens, active: f.active, ptype: f.ptype || null });
       // the photos taken out in this window are deleted from the store now that the save is done
       (initial?.images || []).filter((u) => !f.images.includes(u)).forEach((u) => deleteImage(u).catch(() => {}));
       fresh.current = [];
@@ -362,6 +363,11 @@ export default function ProductFormModal({ open, mode = "add", initial, codeLock
                 placeholder="e.g. 20060" disabled={codeLocked}
                 title={codeLocked ? "Master codes can't be changed — only the name." : undefined} />
               {codeLocked && <div className="hint">Master code — it can't be changed.</div>}
+            </div>
+            <div style={{ gridColumn: "1 / -1" }}>
+              <label className="l" htmlFor="pfm-name-ar">Arabic name <span className="hint" style={{ display: "inline" }}>— shown to Arabic accounts everywhere (recipes, reports); empty = the English name</span></label>
+              <input id="pfm-name-ar" className="i" dir="rtl" lang="ar" value={f.nameAr} onChange={(e) => set("nameAr", e.target.value)}
+                placeholder="مثال: لحم برازيلي توب سايد - كغ" />
             </div>
           </div>
 

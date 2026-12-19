@@ -18,7 +18,7 @@ export function ItemSearch({ value, options, onPick, placeholder, autoFocus }) {
   const hits = useMemo(() => {
     if (!typing) return [];
     const s = q.trim().toLowerCase();
-    const list = !s ? options : options.filter((o) => o.code.toLowerCase().includes(s) || o.name.toLowerCase().includes(s));
+    const list = !s ? options : options.filter((o) => o.code.toLowerCase().includes(s) || o.name.toLowerCase().includes(s) || (o.alt || "").includes(q.trim()));
     return list.slice(0, 40);
   }, [typing, q, options]);
   const pick = (o) => { onPick(o); setQ(null); };
@@ -43,7 +43,7 @@ export function ItemSearch({ value, options, onPick, placeholder, autoFocus }) {
           {hits.map((o, i) => (
             <div key={`${o.code}-${i}`} className={i === sel ? "on" : ""} onMouseDown={(e) => e.preventDefault()} onClick={() => pick(o)}>
               <span className="mono" style={{ minWidth: 60 }}>{o.code || "—"}</span>
-              <span>{o.name}</span>
+              <span>{o.label || o.name}</span>
               {o.recipe && <span className="tag sub">🍲</span>}
             </div>
           ))}
@@ -55,7 +55,7 @@ export function ItemSearch({ value, options, onPick, placeholder, autoFocus }) {
 
 const blankLine = () => ({ code: "", name: "", uom: "KG", qty: "" });
 
-export default function RecipeEditor({ initial, list, options, lang, onCancel, onSave }) {
+export default function RecipeEditor({ initial, list, options, lang, nameOf = (c, n) => n, onCancel, onSave }) {
   const t = T[lang];
   const [r, setR] = useState(() => ({
     id: initial?.id || "",
@@ -113,7 +113,7 @@ export default function RecipeEditor({ initial, list, options, lang, onCancel, o
           <div className="fld wide">
             <label>{t.product}</label>
             <ItemSearch
-              value={r.code ? `${r.code} — ${r.name}` : ""}
+              value={r.code ? `${r.code} — ${nameOf(r.code, r.name)}` : ""}
               options={options.filter((o) => !o.recipe || o.code === r.code)}
               placeholder={t.pickProduct}
               onPick={(o) => setR((x) => ({ ...x, code: o.code, name: o.name, uom: unitOf(o) || x.uom }))}
@@ -153,7 +153,7 @@ export default function RecipeEditor({ initial, list, options, lang, onCancel, o
                   <td className="muted">{i + 1}</td>
                   <td>
                     <ItemSearch
-                      value={l.code || l.name ? `${l.code} — ${l.name}` : ""}
+                      value={l.code || l.name ? `${l.code} — ${nameOf(l.code, l.name)}` : ""}
                       options={options.filter((o) => o.code !== r.code)}
                       placeholder={t.pickProduct}
                       onPick={(o) => setLine(i, { code: o.code, name: o.name, uom: unitOf(o) || l.uom })}

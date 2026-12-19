@@ -13,6 +13,8 @@
 //     allergens: ["milk", "gluten"],                 // ALLERGENS ids
 //     active:    false,                             // only stored when stopped
 //     ptype:     "raw" | "raw_marinated" | "cooked" | "ready",   // PRODUCT_TYPES
+//     nameAr:    "سلطة فتوش - صحن",                // the product's Arabic name
+//                                                  // (English = the catalog name)
 //     by, at } }                                    // the last change
 // The photo files are on Cloudinary (utils/imageUpload) — never base64.
 // Saving re-reads the record and changes only its own code.
@@ -116,6 +118,8 @@ export const storageOf = (map, code) => {
   return s && STORAGE[s.mode] ? s : null;
 };
 export const ptypeOf = (map, code) => typeOfId(entryOf(map, code)?.ptype);
+/** The product's Arabic name ("" when none yet). */
+export const nameArOf = (map, code) => String(entryOf(map, code)?.nameAr || "").trim();
 export const allergensOf = (map, code) => {
   const a = entryOf(map, code)?.allergens;
   return Array.isArray(a) ? a.filter(Boolean) : [];
@@ -128,7 +132,7 @@ export const changeOf = (map, code) => {
 };
 
 const isEmpty = (v) => !v || (
-  !(v.images && v.images.length) && !v.storage && !(v.allergens && v.allergens.length) && v.active !== false && !v.ptype
+  !(v.images && v.images.length) && !v.storage && !(v.allergens && v.allergens.length) && v.active !== false && !v.ptype && !v.nameAr
 );
 
 /**
@@ -150,6 +154,11 @@ export async function setProductExtras(code, patch, user = "", oldCode = "") {
     if (patch.storage && STORAGE[patch.storage.mode]) next.storage = patch.storage;
     else delete next.storage;
   }
+  if ("nameAr" in patch) {
+    const n = String(patch.nameAr || "").replace(/\s+/g, " ").trim();
+    if (n) next.nameAr = n;
+    else delete next.nameAr;
+  }
   if ("ptype" in patch) {
     if (typeOfId(patch.ptype)) next.ptype = patch.ptype;
     else delete next.ptype;
@@ -165,6 +174,32 @@ export async function setProductExtras(code, patch, user = "", oldCode = "") {
   if (isEmpty(next)) delete map[c];
   else map[c] = next;
   return writeMap(map, user);
+}
+
+/**
+ * Many Arabic names in ONE write: { code: "الاسم" } ("" clears one).
+ * Returns { map, changed } — only codes whose name really changed are stamped.
+ */
+export async function setArabicNames(names, user = "") {
+  const map = await readRecord();
+  const at = new Date().toISOString();
+  let changed = 0;
+  Object.entries(names || {}).forEach(([code, raw]) => {
+    const c = String(code || "").trim();
+    if (!c) return;
+    const n = String(raw || "").replace(/\s+/g, " ").trim();
+    const prev = map[c] || {};
+    if ((prev.nameAr || "") === n) return;
+    const next = { ...prev, by: user || "", at };
+    if (n) next.nameAr = n;
+    else delete next.nameAr;
+    if (isEmpty(next)) delete map[c];
+    else map[c] = next;
+    changed += 1;
+  });
+  if (changed) await writeMap(map, user);
+  else writeCache(map);
+  return { map, changed };
 }
 
 /** Photos only — kept for callers that change nothing else. */

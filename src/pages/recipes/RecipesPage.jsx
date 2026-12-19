@@ -18,7 +18,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useLangState, getAppLang } from "../../utils/appLang";
 import { can, getCurrentUser } from "../../utils/perms";
-import { fetchProductMedia, cachedProductMedia, MEDIA_EVENT } from "../../utils/productMedia";
+import { fetchProductMedia, cachedProductMedia, MEDIA_EVENT, nameArOf } from "../../utils/productMedia";
+import { resolveName } from "../../utils/productNames";
 import { normalizeCode, useProductCatalog } from "../monitor/branches/_shared/ProductPicker";
 import {
   cachedRecipes, depthOf, fetchRecipes, fmtQty, importPlan, parseRecipesWorkbook,
@@ -109,6 +110,9 @@ export default function RecipesPage() {
   }, [allItems]);
   const catalogReady = allItems.length > 0;
   const inCatalog = useCallback((code) => !!code && catalog.has(normalizeCode(code)), [catalog]);
+  /* one name per product, in the account's language (utils/productNames) */
+  const nameOf = useCallback((code, fallback) => resolveName(code, fallback, L, catalog, media), [L, catalog, media]);
+  const both = useCallback((code, fallback) => `${resolveName(code, fallback, "en", catalog, media)} ${nameArOf(media, code)}`, [catalog, media]);
   const index = useMemo(() => recipeIndex(list), [list]);
 
   const options = useMemo(() => {
@@ -118,11 +122,11 @@ export default function RecipesPage() {
       const code = String(it.item_code || "").trim();
       if (!code) return;
       seen.add(normalizeCode(code));
-      out.push({ code, name: it.description, uom: it.uom, recipe: index.has(code.toUpperCase()) });
+      out.push({ code, name: it.description, label: nameOf(code, it.description), alt: nameArOf(media, code), uom: it.uom, recipe: index.has(code.toUpperCase()) });
     });
-    list.forEach((r) => { if (r.code && !seen.has(normalizeCode(r.code))) out.push({ code: r.code, name: r.name, uom: r.uom, recipe: true }); });
+    list.forEach((r) => { if (r.code && !seen.has(normalizeCode(r.code))) out.push({ code: r.code, name: r.name, label: nameOf(r.code, r.name), alt: nameArOf(media, r.code), uom: r.uom, recipe: true }); });
     return out;
-  }, [allItems, list, index]);
+  }, [allItems, list, index, nameOf, media]);
 
   /* ── per-recipe facts ── */
   const usedSet = useMemo(() => {
@@ -145,9 +149,9 @@ export default function RecipesPage() {
       issues,
       level: worstLevel(issues),
       mix: r.lines.reduce((m, l) => { const k = lineKind(l, index); m[k] = (m[k] || 0) + 1; return m; }, {}),
-      hay: [r.code, r.name, r.chef, r.ref, ...r.lines.flatMap((l) => [l.code, l.name])].join(" ").toLowerCase(),
+      hay: [r.code, both(r.code, r.name), r.chef, r.ref, ...r.lines.flatMap((l) => [l.code, both(l.code, l.name)])].join(" ").toLowerCase(),
     };
-  }), [active, usedSet, index, gapsOf, issuesOf, catalogReady]);
+  }), [active, usedSet, index, gapsOf, issuesOf, catalogReady, both]);
 
   const stats = useMemo(() => {
     const raw = new Set();
@@ -237,7 +241,7 @@ export default function RecipesPage() {
     if (recipe.code) openRecipe(recipe.code);
   };
   const setDisabled = async (recipe, off) => {
-    if (off && !window.confirm(t.confirmDisable(recipe.name))) return;
+    if (off && !window.confirm(t.confirmDisable(nameOf(recipe.code, recipe.name)))) return;
     try {
       setBusy(true);
       const patch = off
@@ -265,7 +269,7 @@ export default function RecipesPage() {
     } finally { setBusy(false); }
   };
   const restoreVersion = async (version, liveRecipe) => {
-    if (!window.confirm(t.restoreQ(version.name, dt(version.replacedAt)))) return false;
+    if (!window.confirm(t.restoreQ(nameOf(version.code, version.name), dt(version.replacedAt)))) return false;
     try {
       setBusy(true);
       const base = liveRecipe ? { _baseAt: liveRecipe.at || "", id: liveRecipe.id } : {};
@@ -340,7 +344,7 @@ export default function RecipesPage() {
       {x.level === "error" ? "⛔" : "⚠️"} {x.issues.filter((i) => i.level !== "info").map((i) => t.hcShort[i.id]).join(" · ")}
     </span>);
   const photo = (x, size) => show.photo && (
-    <RecipePhoto media={media} code={x.r.code} name={x.r.name} size={size} canAdd={mayEdit} t={t}
+    <RecipePhoto media={media} code={x.r.code} name={nameOf(x.r.code, x.r.name)} size={size} canAdd={mayEdit} t={t}
       onSaved={() => flash(t.photoSaved)} onError={(m) => flash(t.failed + m)} />
   );
 
@@ -351,7 +355,7 @@ export default function RecipesPage() {
       <div className="rc-h">
         {photo(x, 52)}
         <div style={{ minWidth: 0 }}>
-          <div className="nm">{x.r.name}</div>
+          <div className="nm">{nameOf(x.r.code, x.r.name)}</div>
           <div className="rc-m" style={{ marginTop: 4 }}>
             {show.code && <span className="mono">{x.r.code}</span>}
             <span className={`tag ${x.isSub ? "sub" : "dish"}`}>{x.isSub ? `🍲 ${t.sub}` : `🍽️ ${t.dish}`}</span>
@@ -404,7 +408,7 @@ export default function RecipesPage() {
               <td>
                 <div className="prod">
                   {photo(x, 40)}
-                  <div><div className="nm">{x.r.name}</div><span className={`tag ${x.isSub ? "sub" : "dish"}`}>{x.isSub ? `🍲 ${t.sub}` : `🍽️ ${t.dish}`}</span></div>
+                  <div><div className="nm">{nameOf(x.r.code, x.r.name)}</div><span className={`tag ${x.isSub ? "sub" : "dish"}`}>{x.isSub ? `🍲 ${t.sub}` : `🍽️ ${t.dish}`}</span></div>
                 </div>
               </td>
               {show.stats && <>
@@ -429,7 +433,7 @@ export default function RecipesPage() {
         <div key={x.r.id} role="button" tabIndex={0} className={`cl-row ${x.isSub ? "subr" : "dish"} lv-${x.level} ${current?.id === x.r.id ? "sel" : ""}`}
           onClick={() => openRecipe(x.r.code)} onKeyDown={(e) => { if (e.key === "Enter") openRecipe(x.r.code); }}>
           {photo(x, 34)}
-          <span className="nm">{x.r.name}</span>
+          <span className="nm">{nameOf(x.r.code, x.r.name)}</span>
           {show.code && <span className="mono">{x.r.code}</span>}
           {show.stats && <span className="cl-y">{fmtQty(x.r.yieldQty)} {u(x.r.uom)} · {x.r.lines.length} {t.colLines}</span>}
           {show.status && (x.r.status === "approved" ? <span title={t.approved}>✅</span> : <span title={t.draft}>📝</span>)}
@@ -586,9 +590,9 @@ export default function RecipesPage() {
               {disabledList.map((r) => (
                 <div key={r.id} className="hv off">
                   <div className="prod">
-                    <RecipePhoto media={media} code={r.code} name={r.name} size={40} t={t} />
+                    <RecipePhoto media={media} code={r.code} name={nameOf(r.code, r.name)} size={40} t={t} />
                     <div>
-                      <b>{r.name}</b> <span className="mono">{r.code}</span>
+                      <b>{nameOf(r.code, r.name)}</b> <span className="mono">{r.code}</span>
                       <div className="muted small">🚫 {dt(r.disabledAt)}{r.disabledBy ? ` · ${r.disabledBy}` : ""} · {fmtQty(r.yieldQty)} {u(r.uom)} · {t.impLines(r.lines.length)}</div>
                     </div>
                   </div>
@@ -624,7 +628,7 @@ export default function RecipesPage() {
 
       {current && (
         <RecipeDetail
-          recipe={current} list={list} index={index} media={media} inCatalog={inCatalog} lang={L}
+          recipe={current} list={list} index={index} media={media} inCatalog={inCatalog} lang={L} nameOf={nameOf}
           canEdit={mayEdit} canDisable={mayDisable} busy={busy}
           issues={rows.find((x) => x.r.id === current.id)?.issues || []}
           onEdit={() => setEditing(current)} onDisable={(off) => setDisabled(current, off)}
@@ -635,7 +639,7 @@ export default function RecipesPage() {
 
       {editing && (
         <RecipeEditor
-          initial={editing.id ? editing : null} list={list} options={options} lang={L}
+          initial={editing.id ? editing : null} list={list} options={options} lang={L} nameOf={nameOf}
           onCancel={() => setEditing(null)} onSave={save}
         />
       )}
