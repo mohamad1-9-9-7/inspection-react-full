@@ -476,6 +476,97 @@ function applyRecipeRows(batch, out, recipes) {
   return { ...batch, inputs: inputs.length ? inputs : [emptyInput()] };
 }
 
+/* ===== Page look — scoped (#root * forces font sizes; doubled class wins) ===== */
+function F({ label, wide, children }) {
+  return (
+    <div className={`tl-f${wide ? " tl-wide" : ""}`}>
+      <span className="tl-l">{label}</span>
+      {children}
+    </div>
+  );
+}
+
+const fs = (px) => `calc(${px}px * var(--app-fs, 1)) !important`;
+const TL_CSS = `
+#root .tl.tl{background:#f5f9ff;border:1px solid #dbe7f7;border-radius:18px;padding:18px;color:#0b1f4d}
+#root .tl.tl .tl-doc{display:grid;grid-template-columns:120px 1fr;background:#fff;border:1px solid #dbe7f7;border-radius:14px;overflow:hidden}
+#root .tl.tl .tl-logo{display:flex;align-items:center;justify-content:center;text-align:center;font-weight:900;color:#a00;line-height:1.1;border-inline-end:1px solid #dbe7f7;font-size:${fs(15)}}
+#root .tl.tl .tl-doc-grid{display:grid;grid-template-columns:repeat(3,1fr)}
+#root .tl.tl .tl-doc-grid>div{padding:8px 12px;border-bottom:1px solid #eef3fb;border-inline-end:1px solid #eef3fb;display:flex;flex-direction:column;gap:2px}
+#root .tl.tl .tl-doc-grid span{color:#64748b;font-weight:700;font-size:${fs(11)}}
+#root .tl.tl .tl-doc-grid b{font-size:${fs(13.5)}}
+#root .tl.tl .tl-band{margin:14px 0;padding:14px 18px;border-radius:14px;background:linear-gradient(120deg,#0ea5e9,#2563eb);color:#fff;box-shadow:0 8px 22px rgba(37,99,235,.18)}
+#root .tl.tl .tl-band-t{font-weight:900;letter-spacing:.3px;font-size:${fs(19)}}
+#root .tl.tl .tl-band-s{direction:rtl;opacity:.92;margin-top:2px;font-weight:700;font-size:${fs(13.5)}}
+#root .tl.tl .tl-meta{display:grid;grid-template-columns:minmax(200px,1fr) minmax(200px,1fr) minmax(320px,1.4fr);gap:12px;align-items:start;background:#fff;border:1px solid #dbe7f7;border-radius:14px;padding:14px;margin-bottom:14px}
+#root .tl.tl .tl-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+#root .tl.tl .tl-stats>div{background:#f0f7ff;border:1px solid #d6e6fb;border-radius:12px;padding:8px 10px;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:62px}
+#root .tl.tl .tl-stats b{color:#1d4ed8;font-weight:900;font-size:${fs(20)}}
+#root .tl.tl .tl-stats span{color:#64748b;font-weight:700;text-align:center;font-size:${fs(11)}}
+#root .tl.tl .tl-note{font-weight:700;direction:rtl;text-align:right;font-size:${fs(11.5)}}
+#root .tl.tl .tl-note.ok{color:#166534} #root .tl.tl .tl-note.bad{color:#991b1b}
+#root .tl.tl .tl-alert{background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;border-radius:12px;padding:10px 14px;font-weight:700;margin-bottom:14px}
+#root .tl.tl .tl-f{display:flex;flex-direction:column;gap:5px;min-width:0}
+#root .tl.tl .tl-wide{grid-column:1/-1}
+#root .tl.tl .tl-l{color:#475569;font-weight:800;font-size:${fs(12)}}
+#root .tl.tl .tl-in{width:100%;box-sizing:border-box;min-height:46px;height:46px;padding:8px 12px !important;border:1.5px solid #cbd8ea;border-radius:10px !important;background:#fff;color:#0b1f4d;font-weight:600;outline:none;transition:border-color .15s,box-shadow .15s;font-size:${fs(15)}}
+#root .tl.tl .tl-in:focus{border-color:#3b82f6 !important;box-shadow:0 0 0 3px rgba(59,130,246,.18)}
+#root .tl.tl .tl-in.ro{background:#f1f5f9;color:#334155;font-weight:800;cursor:not-allowed}
+#root .tl.tl .tl-num-in{text-align:right;font-variant-numeric:tabular-nums}
+#root .tl.tl .tl-row{display:flex;gap:8px;align-items:stretch}
+#root .tl.tl .tl-batch{background:#fff;border:1px solid #dbe7f7;border-radius:16px;box-shadow:0 6px 18px rgba(15,23,42,.05);margin-bottom:16px;overflow:hidden}
+#root .tl.tl .tl-bh{display:flex;flex-wrap:wrap;align-items:flex-end;gap:14px;padding:14px 16px;background:linear-gradient(180deg,#f8fbff,#eef5ff);border-bottom:1px solid #dbe7f7}
+#root .tl.tl .tl-num{width:42px;height:42px;border-radius:12px;background:#2563eb;color:#fff;font-weight:900;display:flex;align-items:center;justify-content:center;align-self:center;font-size:${fs(17)}}
+#root .tl.tl .tl-bid{flex:1 1 360px}
+#root .tl.tl .tl-bh-act{display:flex;gap:8px;flex-wrap:wrap}
+#root .tl.tl .tl-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:16px;padding:16px}
+#root .tl.tl .tl-col{display:flex;flex-direction:column;gap:12px;min-width:0}
+#root .tl.tl .tl-ch{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:8px;border-bottom:3px solid #06b6d4;font-weight:900;font-size:${fs(15)}}
+#root .tl.tl .tl-col.raw .tl-ch{border-color:#16a34a}
+#root .tl.tl .tl-col.fin .tl-ch span{color:#0e7490} #root .tl.tl .tl-col.raw .tl-ch span{color:#166534}
+#root .tl.tl .tl-item{display:flex;flex-direction:column;gap:12px;border:1.5px solid #dbe7f7;border-radius:14px;padding:14px;background:#fff}
+#root .tl.tl .tl-item.fin{border-inline-start:5px solid #06b6d4}
+#root .tl.tl .tl-item.raw{border-inline-start:5px solid #16a34a}
+#root .tl.tl .tl-item.locked{background:#fffcf2;border-color:#fde68a;border-inline-start-color:#f59e0b}
+#root .tl.tl .tl-item.expired{border-color:#fca5a5;border-inline-start-color:#dc2626}
+#root .tl.tl .tl-lockbar{display:flex;justify-content:space-between;align-items:center;gap:8px;color:#92400e;font-weight:800;font-size:${fs(12.5)}}
+#root .tl.tl .tl-lockbar b{background:#fde68a;border-radius:999px;padding:3px 12px;color:#78350f;font-size:${fs(13)}}
+#root .tl.tl .tl-grid{display:grid;gap:12px}
+#root .tl.tl .g-name{grid-template-columns:minmax(120px,.8fr) 2fr}
+#root .tl.tl .g2{grid-template-columns:1fr 1fr}
+#root .tl.tl .g3{grid-template-columns:1fr 1fr minmax(110px,.8fr)}
+#root .tl.tl .tl-chip{border-radius:10px;padding:8px 12px;font-weight:700;border:1px solid;font-size:${fs(12.5)}}
+#root .tl.tl .tl-chip.ok{background:#f0fdf4;border-color:#86efac;color:#166534}
+#root .tl.tl .tl-chip.warn{background:#fffbeb;border-color:#fcd34d;color:#92400e}
+#root .tl.tl .tl-chip.bad{background:#fef2f2;border-color:#fca5a5;color:#b91c1c;font-weight:800}
+#root .tl.tl .tl-foot{display:flex;justify-content:flex-end}
+#root .tl.tl .tl-btn{border-radius:10px;border:1.5px solid transparent;padding:0 14px;min-height:46px;font-weight:800;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;font-size:${fs(13)}}
+#root .tl.tl .tl-btn.ghost{background:#fff;border-color:#94a3b8;color:#0f172a}
+#root .tl.tl .tl-btn.soft{background:#eef2ff;border-color:#c7d2fe;color:#3730a3}
+#root .tl.tl .tl-btn.danger{background:#fff1f2;border-color:#fecdd3;color:#be123c}
+#root .tl.tl .tl-btn.add{min-height:38px;padding:0 12px}
+#root .tl.tl .tl-btn.add.fin{background:#ecfeff;border-color:#67e8f9;color:#0e7490}
+#root .tl.tl .tl-btn.add.raw{background:#f0fdf4;border-color:#86efac;color:#166534}
+#root .tl.tl .tl-btn.link{min-height:34px;background:transparent;border-color:transparent;padding:0 6px}
+#root .tl.tl .tl-btn.link:hover{background:#fff1f2}
+#root .tl.tl .tl-btn:hover{filter:brightness(.97)}
+#root .tl.tl .tl-addbatch{width:100%;min-height:54px;border:2px dashed #93c5fd;border-radius:14px;background:#f0f7ff;color:#1d4ed8;font-weight:900;cursor:pointer;font-size:${fs(15)}}
+#root .tl.tl .tl-addbatch:hover{background:#e0efff}
+#root .tl.tl .tl-sign{display:grid;grid-template-columns:1fr 1fr auto;gap:14px;align-items:end;margin-top:16px;background:#fff;border:1px solid #dbe7f7;border-radius:14px;padding:14px}
+#root .tl.tl .tl-save{min-height:52px;padding:0 26px;border:none;border-radius:12px;background:linear-gradient(120deg,#2563eb,#1d4ed8);color:#fff;font-weight:900;cursor:pointer;box-shadow:0 6px 16px rgba(37,99,235,.25);font-size:${fs(15)}}
+#root .tl.tl .tl-save:disabled{opacity:.55;cursor:not-allowed;box-shadow:none}
+@media (max-width:900px){
+  #root .tl.tl .tl-meta,#root .tl.tl .tl-sign{grid-template-columns:1fr}
+  #root .tl.tl .tl-cols{grid-template-columns:1fr}
+  #root .tl.tl .tl-doc-grid{grid-template-columns:1fr 1fr}
+  #root .tl.tl .g3{grid-template-columns:1fr 1fr}
+}
+@media (max-width:520px){
+  #root .tl.tl .g-name,#root .tl.tl .g2,#root .tl.tl .g3,#root .tl.tl .tl-stats{grid-template-columns:1fr 1fr}
+  #root .tl.tl .g-name>:last-child{grid-column:1/-1}
+}
+`;
+
 export default function TraceabilityLogInput() {
   /* ===== ترويسة ===== */
   const [section, setSection] = useState("");
@@ -620,75 +711,9 @@ export default function TraceabilityLogInput() {
   };
 
   /* ===== تنسيقات عامة ===== */
-  const gridStyle = useMemo(
-    () => ({
-      width: "100%",
-      borderCollapse: "collapse",
-      tableLayout: "fixed",
-      fontSize: 12,
-    }),
-    []
-  );
-  const thCell = {
-    border: "1px solid #1f3b70",
-    padding: "6px 4px",
-    textAlign: "center",
-    whiteSpace: "pre-line",
-    fontWeight: 700,
-    background: "#f5f8ff",
-    color: "#0b1f4d",
-  };
-  const tdCell = {
-    border: "1px solid #1f3b70",
-    padding: "6px 4px",
-    textAlign: "center",
-    verticalAlign: "top",
-  };
-  const inputStyle = {
-    width: "100%",
-    boxSizing: "border-box",
-    border: "1px solid #c7d2fe",
-    borderRadius: 6,
-    padding: "4px 6px",
-    display: "block",
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-    whiteSpace: "nowrap",
-    minWidth: 0,
-  };
-
-  const topTable = {
-    width: "100%",
-    borderCollapse: "collapse",
-    marginBottom: 10,
-    fontSize: "0.9rem",
-    border: "1px solid #9aa4ae",
-    background: "#f8fbff",
-  };
-  const tdHeader = {
-    border: "1px solid #9aa4ae",
-    padding: "6px 8px",
-    verticalAlign: "middle",
-  };
-  const bandTitle = {
-    textAlign: "center",
-    background: "#dde3e9",
-    fontWeight: 700,
-    padding: "6px 4px",
-    border: "1px solid #9aa4ae",
-    borderTop: "none",
-    marginBottom: 10,
-  };
-
-  const colDefs = useMemo(
-    () => [
-      <col key="actions" style={{ width: 180 }} />,
-      <col key="batchId" style={{ width: 260 }} />,
-      <col key="inputs" style={{ width: 520 }} />,
-      <col key="outputs" style={{ width: 520 }} />,
-    ],
-    []
-  );
+  // the look lives in TL_CSS (.tl-in); inline keeps only what the coded
+  // product fields read back (their border is recoloured for unknown codes)
+  const inputStyle = { border: "1.5px solid #cbd8ea" };
 
   /* ===== عمليات الدُفعات ===== */
   const addBatch = () =>
@@ -984,321 +1009,218 @@ export default function TraceabilityLogInput() {
     }
   }
 
+  const rawCount = batches.reduce((s, b) => s + b.inputs.filter((x) => x.rawCode || x.rawName).length, 0);
+  const finalCount = batches.reduce((s, b) => s + b.outputs.filter((x) => x.finalCode || x.finalName).length, 0);
+  const finalKg = batches.reduce((s, b) => s + b.outputs.reduce((t, o) => t + (toNum(o.finalWeight) || 0), 0), 0);
+  const saveBlocked = saving || hasExistingForDate || checkingExisting;
   return (
-    <div
-      style={{
-        background: "#fff",
-        border: "1px solid #dbe3f4",
-        borderRadius: 12,
-        padding: 16,
-        color: "#0b1f4d",
-      }}
-    >
-      <table style={topTable}>
-        <tbody>
-          <tr>
-            <td rowSpan={3} style={{ ...tdHeader, width: 120, textAlign: "center" }}>
-              <div style={{ fontWeight: 900, color: "#a00", lineHeight: 1.1 }}>AL<br />MAWASHI</div>
-            </td>
-            <td style={tdHeader}><b>Document Title:</b> Traceability Log</td>
-            <td style={tdHeader}><b>Document No:</b> FS-QM/REC/TL</td>
-          </tr>
-          <tr>
-            <td style={tdHeader}><b>Issue Date:</b> 05/02/2020</td>
-            <td style={tdHeader}><b>Revision No:</b> 0</td>
-          </tr>
-          <tr>
-            <td style={tdHeader}><b>Area:</b> {BRANCH}</td>
-            <td style={tdHeader}><b>Date:</b> {date || "—"}</td>
-          </tr>
-        </tbody>
-      </table>
-      <div style={bandTitle}>
-        TRACEABILITY LOG — {BRANCH}
-        <div style={{ direction: "rtl", fontSize: 13, marginTop: 4, color: "#fef3c7" }}>سجل التتبع - {BRANCH} / مطبخ الورقاء</div>
+    <div className="tl tl-root">
+      <style>{TL_CSS}</style>
+
+      {/* Document control */}
+      <div className="tl-doc">
+        <div className="tl-logo">AL<br />MAWASHI</div>
+        <div className="tl-doc-grid">
+          <div><span>Document Title</span><b>Traceability Log</b></div>
+          <div><span>Document No</span><b>FS-QM/REC/TL</b></div>
+          <div><span>Issue Date</span><b>05/02/2020</b></div>
+          <div><span>Revision No</span><b>0</b></div>
+          <div><span>Area</span><b>{BRANCH}</b></div>
+          <div><span>Date</span><b>{date || "—"}</b></div>
+        </div>
       </div>
 
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12, gap: 12 }}>
-        <div style={{ fontWeight: 800, fontSize: 18 }}>
-          Traceability Log – {BRANCH}
-          <div style={{ direction: "rtl", fontSize: 13, color: "#475569", marginTop: 3 }}>سجل التتبع - مطبخ الورقاء</div>
-        </div>
-        <div style={{ display: "grid", gridTemplateColumns: "auto 180px", gap: 6, alignItems: "center", fontSize: 12 }}>
-          <div>Section :<br /><span style={{ direction: "rtl", display: "block", color: "#475569", fontWeight: 700 }}>القسم :</span></div>
-          <input value={section} onChange={(e) => setSection(e.target.value)} style={{ ...inputStyle, borderColor: "#1f3b70" }} />
-          <div>Date :<br /><span style={{ direction: "rtl", display: "block", color: "#475569", fontWeight: 700 }}>التاريخ :</span></div>
-          <div>
-            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} style={{ ...inputStyle, borderColor: "#1f3b70" }} />
-            <div style={{ marginTop: 3, fontSize: 10.5, fontWeight: 700, direction: "rtl", textAlign: "right", color: dateStatus.blocked ? "#991b1b" : "#166534" }}>{dateStatus.note.text}</div>
-          </div>
+      <div className="tl-band">
+        <div className="tl-band-t">Traceability Log — {BRANCH}</div>
+        <div className="tl-band-s">سجل التتبع · مطبخ الورقاء</div>
+      </div>
+
+      {/* Day + summary */}
+      <div className="tl-meta">
+        <F label="Section / القسم">
+          <input className="tl-in" value={section} onChange={(e) => setSection(e.target.value)} style={inputStyle} placeholder="Kitchen / Hot section…" />
+        </F>
+        <F label="Date / التاريخ">
+          <input className="tl-in" type="date" value={date} onChange={(e) => setDate(e.target.value)} style={inputStyle} />
+          <span className={`tl-note ${dateStatus.blocked ? "bad" : "ok"}`}>{dateStatus.note.text}</span>
+        </F>
+        <div className="tl-stats">
+          <div><b>{batches.length}</b><span>Batches / دفعات</span></div>
+          <div><b>{finalCount}</b><span>Final / نهائي</span></div>
+          <div><b>{rawCount}</b><span>Raw / خام</span></div>
+          <div><b>{finalKg ? finalKg.toLocaleString("en-US", { maximumFractionDigits: 2 }) : "0"}</b><span>Final kg / كغ</span></div>
         </div>
       </div>
 
       {hasExistingForDate && (
-        <div
-          style={{
-            marginBottom: 12,
-            fontSize: 12,
-            color: "#b91c1c",
-          }}
-        >
-          ⚠️ تم العثور على تقرير محفوظ لنفس التاريخ لهذا
-          الفرع. لا يمكن حفظ تقرير جديد لنفس اليوم.
-        </div>
+        <div className="tl-alert">⚠️ A report is already saved for this date / يوجد تقرير محفوظ لنفس التاريخ — لا يمكن حفظ تقرير جديد لنفس اليوم.</div>
       )}
 
-      {/* Table */}
-      <div style={{ overflowX: "auto" }}>
-        <table style={gridStyle}>
-          <colgroup>{colDefs}</colgroup>
-          <thead>
-            <tr>
-              <th style={thCell}>Actions{"\n"}الإجراءات</th>
-              <th style={thCell}>Batch / Lot ID{"\n"}رقم التشغيلة / الدفعة</th>
-              <th style={thCell}>Inputs (Raw Materials){"\n"}المدخلات (مواد خام)</th>
-              <th style={thCell}>Outputs (Final Products){"\n"}المخرجات (منتجات نهائية)</th>
-            </tr>
-          </thead>
-          <tbody>
-            {batches.map((b, bi) => (
-              <tr key={bi}>
-                {/* Actions */}
-                <td style={{ ...tdCell, textAlign: "left" }}>
-                  <div style={{ display: "grid", gap: 6 }}>
-                    <button onClick={() => duplicateBatch(bi)} style={{ ...miniBtn, background: "#eef2ff", borderColor: "#4f46e5", color: "#3730a3" }} title="Duplicate batch (new Batch ID)">
-                      ⎘ Duplicate / نسخ
-                    </button>
-                    <button onClick={() => addInput(bi)} style={{ ...miniBtn, background: "#f0fdf4", borderColor: "#16a34a", color: "#166534" }} title="Add raw material row to this batch">
-                      + Add RAW / خام
-                    </button>
-                    <button onClick={() => addOutput(bi)} style={{ ...miniBtn, background: "#ecfeff", borderColor: "#06b6d4", color: "#0e7490" }} title="Add final product row to this batch">
-                      + Add FINAL / نهائي
-                    </button>
-                    <button onClick={() => deleteBatch(bi)} style={{ ...miniBtn, background: "#fef2f2", borderColor: "#ef4444", color: "#b91c1c" }} title="Delete batch">
-                      × Delete / حذف
-                    </button>
-                  </div>
-                </td>
+      {/* Batches */}
+      {batches.map((b, bi) => (
+        <section key={bi} className="tl-batch">
+          <header className="tl-bh">
+            <span className="tl-num">{bi + 1}</span>
+            <div className="tl-f tl-bid">
+              <span className="tl-l">Batch / Lot ID — رقم الدفعة</span>
+              <div className="tl-row">
+                <input className="tl-in" type="text" placeholder="B-YYYYMMDD-001 or AWB" value={b.batchId} onChange={(e) => updateBatchField(bi, "batchId", e.target.value)} style={inputStyle} />
+                <button type="button" className="tl-btn ghost" onClick={() => openRawModal(bi)} title="Link Batch / Lot ID from RAW shipments">🔗 Link from RAW / ربط</button>
+              </div>
+            </div>
+            <div className="tl-bh-act">
+              <button type="button" className="tl-btn soft" onClick={() => duplicateBatch(bi)} title="Duplicate batch (new Batch ID)">⎘ Duplicate / نسخ</button>
+              <button type="button" className="tl-btn danger" onClick={() => deleteBatch(bi)} title="Delete batch">🗑 Delete / حذف</button>
+            </div>
+          </header>
 
-                {/* Batch / Lot ID + Link from RAW */}
-                <td style={{ ...tdCell, textAlign: "left" }}>
-                  <div style={{ display: "grid", gap: 6 }}>
-                    <input
-                      type="text"
-                      placeholder="e.g., B-YYYYMMDD-001 or AWB"
-                      value={b.batchId}
-                      onChange={(e) => updateBatchField(bi, "batchId", e.target.value)}
-                      style={inputStyle}
-                    />
-                    <button onClick={() => openRawModal(bi)} style={{ ...miniBtn, background: "#e2e8f0", borderColor: "#475569", color: "#0f172a" }} title="Link Batch / Lot ID from RAW shipments">
-                      Link from RAW / ربط
-                    </button>
-                  </div>
-                </td>
-
-                {/* Inputs */}
-                <td style={{ ...tdCell, textAlign: "left" }}>
-                  <div style={{ display: "grid", gap: 8 }}>
-                    {b.inputs.map((inp, ii) => {
-                      const locked = !!inp.recipeOut;
-                      const lockedStyle = { ...inputStyle, background: "#f1f5f9", color: "#334155", fontWeight: 700 };
-                      return (
-                      <div key={ii} style={{ border: locked ? "1px solid #f59e0b" : "1px dashed #c7d2fe", background: locked ? "#fffbeb" : undefined, borderRadius: 8, padding: 8 }}>
-                        {locked && (
-                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, marginBottom: 6, fontSize: 11.5, fontWeight: 800, color: "#92400e" }}>
-                            <span>🔒 From recipe {inp.recipeCode} / من كرت الوصفة</span>
-                            {inp.rawPct !== "" && <span style={{ background: "#fde68a", borderRadius: 6, padding: "2px 8px" }}>{inp.rawPct}%</span>}
-                          </div>
-                        )}
-                        <div style={{ display: "grid", gridTemplateColumns: "160px 1fr", gap: 6, alignItems: "center", marginBottom: 6 }}>
-                          <label>Item Code / كود المنتج</label>
-                          {locked
-                            ? <input value={inp.rawCode || ""} readOnly style={lockedStyle} />
-                            : <ItemCodeInput code={inp.rawCode || ""} name={inp.rawName || ""} onChange={(pair) => updateInputProduct(bi, ii, pair)} style={inputStyle} />}
-                          <label>Name / الاسم</label>
-                          {locked
-                            ? <input value={inp.rawName || ""} readOnly style={lockedStyle} />
-                            : <ItemNameInput code={inp.rawCode || ""} name={inp.rawName || ""} onChange={(pair) => updateInputProduct(bi, ii, pair)} style={inputStyle} placeholder="Raw material name" />}
-                        </div>
-                        <div style={{ display: "grid", gridTemplateColumns: "160px 1fr", gap: 6, alignItems: "center" }}>
-                          {(() => {
-                            const lots = inp.recvKey ? lotsFor(lotIndex, inp.rawCode, inp.rawName, date) : [];
-                            if (!inp.recvKey) {
-                              const hasProduct = !!(inp.rawCode || inp.rawName);
-                              return (
-                                <>
-                                  <label>Original Production Date / تاريخ الإنتاج الأصلي</label>
-                                  <input type="date" value={inp.origProdDate} onChange={(e) => updateInputField(bi, ii, "origProdDate", e.target.value)} style={inputStyle} />
-                                  <label>Original Expiry Date / تاريخ الانتهاء الأصلي</label>
-                                  <input type="date" value={inp.origExpDate} onChange={(e) => updateInputField(bi, ii, "origExpDate", e.target.value)} style={inputStyle} />
-                                  {hasProduct && lotIndex && (
-                                    <div style={{ gridColumn: "1 / -1", fontSize: 11, fontWeight: 700, color: "#9a3412" }}>
-                                      ⚠️ Not found in POS 19 receiving (last 180 days) — enter the dates by hand / غير موجود بتقارير الاستلام
-                                    </div>
-                                  )}
-                                </>
-                              );
-                            }
-                            return (
-                              <>
-                                <label>Original Production Date / تاريخ الإنتاج الأصلي 🔒</label>
-                                <input type="date" value={inp.origProdDate} readOnly disabled style={lockedStyle} title="From the POS 19 receiving log" />
-                                <label>Original Expiry Date / تاريخ الانتهاء الأصلي 🔒</label>
-                                <input type="date" value={inp.origExpDate} readOnly disabled style={lockedStyle} title="From the POS 19 receiving log" />
-                                <label>Receiving lot / دفعة الاستلام</label>
-                                {lots.length > 1 ? (
-                                  <select value={inp.recvKey} onChange={(e) => pickLot(bi, ii, e.target.value)} style={inputStyle}>
-                                    {lots.map((l) => (
-                                      <option key={l.key} value={l.key}>
-                                        {`${l.prod || "—"} → ${l.exp || "—"} · ${lotLabel(l)}${date && l.exp && l.exp < date ? " · EXPIRED" : ""}`}
-                                      </option>
-                                    ))}
-                                  </select>
-                                ) : (
-                                  <div style={{ fontSize: 11.5, fontWeight: 700, color: "#166534" }}>📦 {inp.recvRef || "POS 19 receiving"}</div>
-                                )}
-                                {date && inp.origExpDate && inp.origExpDate < date && (
-                                  <div style={{ gridColumn: "1 / -1", fontSize: 11.5, fontWeight: 800, color: "#b91c1c" }}>
-                                    ⛔ This lot expired on {inp.origExpDate} / هذه الدفعة منتهية الصلاحية
-                                  </div>
-                                )}
-                              </>
-                            );
-                          })()}
-                          <label>Opened Date / تاريخ الفتح</label>
-                          <input type="date" value={inp.openedDate} onChange={(e) => updateInputField(bi, ii, "openedDate", e.target.value)} style={inputStyle} />
-                          <label>Best Before Date / الأفضل قبل</label>
-                          <input type="date" value={inp.bestBefore} onChange={(e) => updateInputField(bi, ii, "bestBefore", e.target.value)} style={inputStyle} />
-                          {locked && inp.rawUnit && inp.rawUnit !== "KG"
-                            ? <label>Quantity ({inp.rawUnit}) / الكمية</label>
-                            : <label>Weight (kg) / الوزن (كجم)</label>}
-                          {locked
-                            ? <input value={inp.rawWeight} readOnly style={lockedStyle} />
-                            : <input type="number" step="0.01" min="0" value={inp.rawWeight} onChange={(e) => updateInputField(bi, ii, "rawWeight", e.target.value)} style={inputStyle} placeholder="e.g., 2.50" />}
-                        </div>
-                        {!locked && (
-                          <div style={{ marginTop: 6, textAlign: "right" }}>
-                            <button onClick={() => deleteInput(bi, ii)} style={{ ...miniBtn, background: "#fff7ed", borderColor: "#f97316", color: "#9a3412" }} title="Remove this raw line">
-                              – Remove RAW / حذف الخام
-                            </button>
-                          </div>
-                        )}
+          <div className="tl-cols">
+            {/* ① Final products */}
+            <div className="tl-col fin">
+              <div className="tl-ch">
+                <span>① Final products / المنتجات النهائية</span>
+                <button type="button" className="tl-btn add fin" onClick={() => addOutput(bi)}>+ Add final / نهائي</button>
+              </div>
+              {b.outputs.map((out, oi) => {
+                const rc = findRecipe(recipes, out.finalCode, out.finalName);
+                const n = rc ? b.inputs.filter((x) => x.recipeOut && x.recipeOut === out.uid).length : 0;
+                return (
+                  <div key={out.uid || oi} className="tl-item fin">
+                    <div className="tl-grid g-name">
+                      <F label="Item code / الكود">
+                        <ItemCodeInput className="tl-in" code={out.finalCode || ""} name={out.finalName || ""} onChange={(pair) => updateOutputProduct(bi, oi, pair)} style={inputStyle} />
+                      </F>
+                      <F label="Final product / المنتج النهائي">
+                        <ItemNameInput className="tl-in" code={out.finalCode || ""} name={out.finalName || ""} onChange={(pair) => updateOutputProduct(bi, oi, pair)} style={inputStyle} placeholder="Final product name" />
+                      </F>
+                    </div>
+                    <div className="tl-grid g3">
+                      <F label="Production date / الإنتاج">
+                        <input className="tl-in" type="date" value={out.finalProdDate} onChange={(e) => updateOutputField(bi, oi, "finalProdDate", e.target.value)} style={inputStyle} />
+                      </F>
+                      <F label="Expiry date / الانتهاء">
+                        <input className="tl-in" type="date" value={out.finalExpDate} onChange={(e) => updateOutputField(bi, oi, "finalExpDate", e.target.value)} style={inputStyle} />
+                      </F>
+                      <F label="Weight (kg) / الوزن">
+                        <input className="tl-in tl-num-in" type="number" step="0.01" min="0" value={out.finalWeight} onChange={(e) => updateOutputField(bi, oi, "finalWeight", e.target.value)} style={inputStyle} placeholder="0.00" />
+                      </F>
+                    </div>
+                    {rc && (
+                      <div className={`tl-chip ${n ? "ok" : "warn"}`}>
+                        {n
+                          ? `📋 ${rc.name} — ${n} raw materials from the recipe card / تمت إضافة ${n} مادة خام`
+                          : "📋 Recipe card found — enter the weight to load its raw materials / أدخل الوزن لإضافة المواد الخام"}
                       </div>
-                      );
-                    })}
+                    )}
+                    <div className="tl-foot">
+                      <button type="button" className="tl-btn link danger" onClick={() => deleteOutput(bi, oi)} title="Remove this final line">✕ Remove final / حذف</button>
+                    </div>
                   </div>
-                </td>
+                );
+              })}
+            </div>
 
-                {/* Outputs */}
-                <td style={{ ...tdCell, textAlign: "left" }}>
-                  <div style={{ display: "grid", gap: 8 }}>
-                    {b.outputs.map((out, oi) => (
-                      <div key={oi} style={{ border: "1px dashed #bae6fd", borderRadius: 8, padding: 8 }}>
-                        <div style={{ display: "grid", gridTemplateColumns: "160px 1fr", gap: 6, alignItems: "center", marginBottom: 6 }}>
-                          <label>Item Code / كود المنتج</label>
-                          <ItemCodeInput code={out.finalCode || ""} name={out.finalName || ""} onChange={(pair) => updateOutputProduct(bi, oi, pair)} style={inputStyle} />
-                          <label>Final Product Name / اسم المنتج النهائي</label>
-                          <ItemNameInput code={out.finalCode || ""} name={out.finalName || ""} onChange={(pair) => updateOutputProduct(bi, oi, pair)} style={inputStyle} placeholder="Final product name" />
-                        </div>
-                        <div style={{ display: "grid", gridTemplateColumns: "160px 1fr", gap: 6, alignItems: "center" }}>
-                          <label>Production Date / تاريخ الإنتاج</label>
-                          <input type="date" value={out.finalProdDate} onChange={(e) => updateOutputField(bi, oi, "finalProdDate", e.target.value)} style={inputStyle} />
-                          <label>Expiry Date / تاريخ الانتهاء</label>
-                          <input type="date" value={out.finalExpDate} onChange={(e) => updateOutputField(bi, oi, "finalExpDate", e.target.value)} style={inputStyle} />
-                          <label>Weight (kg) / الوزن (كجم)</label>
-                          <input type="number" step="0.01" min="0" value={out.finalWeight} onChange={(e) => updateOutputField(bi, oi, "finalWeight", e.target.value)} style={inputStyle} placeholder="e.g., 1.20" />
-                        </div>
-                        {(() => {
-                          const rc = findRecipe(recipes, out.finalCode, out.finalName);
-                          if (!rc) return null;
-                          const n = b.inputs.filter((x) => x.recipeOut && x.recipeOut === out.uid).length;
-                          return (
-                            <div style={{ marginTop: 6, fontSize: 11.5, fontWeight: 700, color: n ? "#166534" : "#92400e", background: n ? "#f0fdf4" : "#fffbeb", border: `1px solid ${n ? "#86efac" : "#fcd34d"}`, borderRadius: 6, padding: "4px 8px" }}>
-                              {n
-                                ? `📋 ${rc.name}: ${n} raw materials loaded from the recipe card / تمت إضافة ${n} مادة خام من كرت الوصفة`
-                                : `📋 Recipe card found — enter the weight to load its raw materials / أدخل الوزن لإضافة المواد الخام`}
-                            </div>
-                          );
-                        })()}
-                        <div style={{ marginTop: 6, textAlign: "right" }}>
-                          <button onClick={() => deleteOutput(bi, oi)} style={{ ...miniBtn, background: "#fff1f2", borderColor: "#fb7185", color: "#9f1239" }} title="Remove this final line">
-                            – Remove FINAL / حذف النهائي
-                          </button>
-                        </div>
+            {/* ② Raw materials */}
+            <div className="tl-col raw">
+              <div className="tl-ch">
+                <span>② Raw materials / المواد الخام</span>
+                <button type="button" className="tl-btn add raw" onClick={() => addInput(bi)}>+ Add raw / خام</button>
+              </div>
+              {b.inputs.map((inp, ii) => {
+                const locked = !!inp.recipeOut;
+                const lots = inp.recvKey ? lotsFor(lotIndex, inp.rawCode, inp.rawName, date) : [];
+                const hasProduct = !!(inp.rawCode || inp.rawName);
+                const expired = date && inp.origExpDate && inp.origExpDate < date;
+                const counted = locked && inp.rawUnit && inp.rawUnit !== "KG";
+                return (
+                  <div key={ii} className={`tl-item raw${locked ? " locked" : ""}${expired ? " expired" : ""}`}>
+                    {locked && (
+                      <div className="tl-lockbar">
+                        <span>🔒 From recipe {inp.recipeCode} / من كرت الوصفة</span>
+                        {inp.rawPct !== "" && <b>{inp.rawPct}%</b>}
                       </div>
-                    ))}
+                    )}
+                    <div className="tl-grid g-name">
+                      <F label="Item code / الكود">
+                        {locked
+                          ? <input className="tl-in ro" value={inp.rawCode || ""} readOnly style={inputStyle} />
+                          : <ItemCodeInput className="tl-in" code={inp.rawCode || ""} name={inp.rawName || ""} onChange={(pair) => updateInputProduct(bi, ii, pair)} style={inputStyle} />}
+                      </F>
+                      <F label="Raw material / المادة الخام">
+                        {locked
+                          ? <input className="tl-in ro" value={inp.rawName || ""} readOnly style={inputStyle} />
+                          : <ItemNameInput className="tl-in" code={inp.rawCode || ""} name={inp.rawName || ""} onChange={(pair) => updateInputProduct(bi, ii, pair)} style={inputStyle} placeholder="Raw material name" />}
+                      </F>
+                    </div>
+                    <div className="tl-grid g2">
+                      <F label={`Original production${inp.recvKey ? " 🔒" : ""} / الإنتاج الأصلي`}>
+                        {inp.recvKey
+                          ? <input className="tl-in ro" type="date" value={inp.origProdDate} readOnly disabled style={inputStyle} title="From the POS 19 receiving log" />
+                          : <input className="tl-in" type="date" value={inp.origProdDate} onChange={(e) => updateInputField(bi, ii, "origProdDate", e.target.value)} style={inputStyle} />}
+                      </F>
+                      <F label={`Original expiry${inp.recvKey ? " 🔒" : ""} / الانتهاء الأصلي`}>
+                        {inp.recvKey
+                          ? <input className="tl-in ro" type="date" value={inp.origExpDate} readOnly disabled style={inputStyle} title="From the POS 19 receiving log" />
+                          : <input className="tl-in" type="date" value={inp.origExpDate} onChange={(e) => updateInputField(bi, ii, "origExpDate", e.target.value)} style={inputStyle} />}
+                      </F>
+                    </div>
+                    {inp.recvKey ? (
+                      lots.length > 1 ? (
+                        <F label="Receiving lot / دفعة الاستلام" wide>
+                          <select className="tl-in" value={inp.recvKey} onChange={(e) => pickLot(bi, ii, e.target.value)} style={inputStyle}>
+                            {lots.map((l) => (
+                              <option key={l.key} value={l.key}>
+                                {`${l.prod || "—"} → ${l.exp || "—"} · ${lotLabel(l)}${date && l.exp && l.exp < date ? " · EXPIRED" : ""}`}
+                              </option>
+                            ))}
+                          </select>
+                        </F>
+                      ) : (
+                        <div className="tl-chip ok">📦 {inp.recvRef || "POS 19 receiving"}</div>
+                      )
+                    ) : hasProduct && lotIndex ? (
+                      <div className="tl-chip warn">⚠️ Not found in POS 19 receiving (last 180 days) — enter the dates by hand / غير موجود بتقارير الاستلام</div>
+                    ) : null}
+                    {expired && <div className="tl-chip bad">⛔ This lot expired on {inp.origExpDate} / هذه الدفعة منتهية الصلاحية</div>}
+                    <div className="tl-grid g3">
+                      <F label="Opened date / تاريخ الفتح">
+                        <input className="tl-in" type="date" value={inp.openedDate} onChange={(e) => updateInputField(bi, ii, "openedDate", e.target.value)} style={inputStyle} />
+                      </F>
+                      <F label="Best before / الأفضل قبل">
+                        <input className="tl-in" type="date" value={inp.bestBefore} onChange={(e) => updateInputField(bi, ii, "bestBefore", e.target.value)} style={inputStyle} />
+                      </F>
+                      <F label={counted ? `Quantity (${inp.rawUnit}) / الكمية` : "Weight (kg) / الوزن"}>
+                        {locked
+                          ? <input className="tl-in ro tl-num-in" value={inp.rawWeight} readOnly style={inputStyle} />
+                          : <input className="tl-in tl-num-in" type="number" step="0.01" min="0" value={inp.rawWeight} onChange={(e) => updateInputField(bi, ii, "rawWeight", e.target.value)} style={inputStyle} placeholder="0.00" />}
+                      </F>
+                    </div>
+                    {!locked && (
+                      <div className="tl-foot">
+                        <button type="button" className="tl-btn link danger" onClick={() => deleteInput(bi, ii)} title="Remove this raw line">✕ Remove raw / حذف</button>
+                      </div>
+                    )}
                   </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+      ))}
 
-      {/* Controls */}
-      <div
-        style={{
-          display: "flex",
-          gap: 8,
-          marginTop: 12,
-          flexWrap: "wrap",
-        }}
-      >
-        <button
-          onClick={addBatch}
-          style={btnStyle("#10b981")}
-        >
-          + Add Batch / إضافة دفعة
-        </button>
-        <button
-          onClick={handleSave}
-          disabled={
-            saving ||
-            hasExistingForDate ||
-            checkingExisting
-          }
-          style={{ ...btnStyle("#2563eb"), opacity: saving || hasExistingForDate || checkingExisting ? 0.6 : 1 }}
-        >
-          {hasExistingForDate
-            ? "Report exists / التقرير موجود"
-            : saving
-            ? "Saving… / جارٍ الحفظ"
-            : "Save Log / حفظ السجل"}
-        </button>
-      </div>
+      <button type="button" className="tl-addbatch" onClick={addBatch}>+ Add batch / إضافة دفعة</button>
 
-      {/* Footer */}
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          marginTop: 16,
-          gap: 12,
-          width: "100%",
-          flexWrap: "wrap",
-        }}
-      >
+      {/* Sign-off + save */}
+      <div className="tl-sign">
         <CheckedByField sig={sig} label="Checked by / تم الفحص بواسطة:" />
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 8,
-            minWidth: 260,
-          }}
-        >
-          <span style={{ fontSize: 12 }}>Verified by / تم التحقق بواسطة:</span>
-          <input
-            value={verifiedBy}
-            onChange={(e) =>
-              setVerifiedBy(e.target.value)
-            }
-            style={inputStyle}
-            placeholder="Supervisor / QA"
-          />
-        </div>
+        <F label="Verified by / تم التحقق بواسطة">
+          <input className="tl-in" value={verifiedBy} onChange={(e) => setVerifiedBy(e.target.value)} style={inputStyle} placeholder="Supervisor / QA" />
+        </F>
+        <button type="button" className="tl-save" onClick={handleSave} disabled={saveBlocked}>
+          {hasExistingForDate ? "Report exists / التقرير موجود" : saving ? "Saving… / جارٍ الحفظ" : "💾 Save log / حفظ السجل"}
+        </button>
       </div>
+
 
       {/* ===== RAW Modal ===== */}
       {showRawModal && (
@@ -1474,22 +1396,4 @@ export default function TraceabilityLogInput() {
       )}
     </div>
   );
-}
-
-function btnStyle(bg) {
-  return {
-    background: bg,
-    color: "#fff",
-    border: "none",
-    borderRadius: 7,
-    padding: "9px 12px",
-    minHeight: 36,
-    fontWeight: 700,
-    fontSize: 12,
-    cursor: "pointer",
-    display: "inline-flex",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-  };
 }
