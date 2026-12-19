@@ -8,7 +8,7 @@ import { useKitchenLang } from "../_shared/ReportHeader";
 import API_BASE from "../../../../../config/api";
 import { listReportDates, getReportByDate, invalidateReportDates } from "../_shared/reportsApi";
 import SignatureName from "../../../../shared/SignatureName";
-import { canEdit, canDelete } from "../../../../../utils/perms";
+import { canEdit, canDelete, getCurrentUser } from "../../../../../utils/perms";
 import { vehicleTempSummary, vehicleTempValue, applyVehicleTemp } from "../../_shared/vehicleTemp";
 import RemarkPhotos from "../../_shared/RemarkPhotos";
 import { DateTreeSidebar } from "../../_shared/branchViewKit";
@@ -117,7 +117,6 @@ export default function ReceivingLogView() {
   const resetSearchCache = () => { setPayloadsLoaded(false); setAllPayloads([]); };
 
   const [quickFilter, setQuickFilter] = useState("all"); // all | ok | nc
-  const [exportOpen, setExportOpen] = useState(false);
 
   // one language per page — follows the account's ع / EN choice
   const lang = useKitchenLang();
@@ -705,107 +704,125 @@ export default function ReceivingLogView() {
 
   const vtSummary = record ? (vehicleTempSummary(record.payload || {}) || "—") : "—";
 
+  /* ====== Compliance score: rows with no NC and not expired ====== */
+  const compliancePct = stats.items ? Math.round(((stats.items - stats.ncRows) / stats.items) * 100) : null;
+
+  /* ====== Signed-in account (badge) ====== */
+  const me = getCurrentUser();
+  const meName = String(me.displayName || me.username || "").trim();
+  const meRole = me.isSuperAdmin ? t.roleSuper : me.isAdmin ? t.roleAdmin : t.roleUser;
+  const meInitials = meName
+    ? meName.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase()
+    : "?";
+
   /* ====== UI ====== */
   return (
     <div className="rlv19" style={S.shell} dir={dir}>
       <style>{RLV_CSS}</style>
 
+      {/* ── Top strip: logo · signed-in account · today ── */}
+      <div style={S.navbar}>
+        <img src={kitchenLogo} alt="Al Mawashi" style={S.navLogo} />
+        <div style={{ display:"flex", alignItems:"center", gap:10, flexWrap:"wrap" }}>
+          {meName && (
+            <div style={S.userBadge} title={meName}>
+              <div style={S.userAvatar}>{meInitials}</div>
+              <div style={{ minWidth:0 }}>
+                <div style={{ fontSize:13, fontWeight:700, color:"#0f172a", whiteSpace:"nowrap" }}>{meName}</div>
+                <div style={{ fontSize:11, color:"#64748b" }}>{meRole}</div>
+              </div>
+            </div>
+          )}
+          <div style={S.dateBadge}>📅 {formatDMY(todayDubai)}</div>
+        </div>
+      </div>
+
       {/* ── Page header ── */}
-      <div className="rlv19-head">
+      <div style={S.topBar}>
         <div style={{ display:"flex", alignItems:"center", gap:12, minWidth:0 }}>
-          <img src={kitchenLogo} alt="Al Mawashi" style={S.logo} />
+          <span style={{ fontSize:32, lineHeight:1 }}>📦</span>
           <div style={{ minWidth:0 }}>
-            <div style={S.title}>📦 {t.title}</div>
-            <div style={S.subtitle}>{t.subtitle}{record ? ` · ${formatDMY(reportDateISO)}` : ""}</div>
+            <h1 style={S.title}>{t.title}</h1>
+            <p style={S.subtitle}>
+              {t.subtitle}{record ? <> · {t.reportDate}: <strong>{formatDMY(reportDateISO)}</strong></> : null}
+            </p>
           </div>
         </div>
 
-        <div style={{ display:"flex", gap:8, alignItems:"center", flexWrap:"wrap" }}>
+        <div style={S.actionGroup}>
           {canEdit("daily") && (
-            <button onClick={toggleEdit} disabled={!record} style={editing ? S.btnGhost : S.btnViolet}>
-              {editing ? `✖ ${t.cancelEdit}` : `✏️ ${t.editRecord}`}
+            <button onClick={toggleEdit} disabled={!record} style={S.btnEdit(editing)}>
+              {editing ? `✕ ${t.cancelEdit}` : `✏️ ${t.editRecord}`}
             </button>
           )}
           {editing && (
-            <button onClick={saveEdit} style={S.btnGreen}>💾 {t.save}</button>
+            <button onClick={saveEdit} style={S.btnSave}>💾 {t.save}</button>
           )}
-
-          <div style={{ position:"relative" }}>
-            <button onClick={() => setExportOpen((v) => !v)} style={S.btnGhost} aria-expanded={exportOpen}>
-              ⬇️ {t.export} ▾
-            </button>
-            {exportOpen && (
-              <>
-                <div style={S.menuBackdrop} onClick={() => setExportOpen(false)} />
-                <div style={{ ...S.menu, [dir === "rtl" ? "left" : "right"]: 0 }}>
-                  <button className="rlv19-mi" disabled={!record} onClick={() => { setExportOpen(false); exportXLSX(); }}>📗 Excel (XLSX)</button>
-                  <button className="rlv19-mi" disabled={!record} onClick={() => { setExportOpen(false); exportPDF(); }}>📕 PDF</button>
-                  <button className="rlv19-mi" disabled={!record} onClick={() => { setExportOpen(false); exportJSON(); }}>🧾 JSON</button>
-                  <label className="rlv19-mi" style={{ borderTop:"1px solid #eef2f7" }}>
-                    📥 {t.importJson}
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      accept="application/json"
-                      onChange={(e) => { setExportOpen(false); importJSON(e.target.files?.[0]); }}
-                      style={{ display:"none" }}
-                    />
-                  </label>
-                </div>
-              </>
-            )}
-          </div>
-
-          <Link to="/monitor/pos19?tab=receivingLog" style={S.btnGreenLink}>＋ {t.addEntry}</Link>
-
+          <button onClick={exportXLSX} disabled={!record} style={S.btnOutline("#059669")}>📥 XLSX</button>
+          <button onClick={exportPDF} disabled={!record} style={S.btnOutline("#d97706")}>📄 {t.printPdf}</button>
+          <button onClick={exportJSON} disabled={!record} style={S.btnOutline("#0284c7")}>{"{ } JSON"}</button>
+          <label style={S.btnImport}>
+            {t.importJson}
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="application/json"
+              onChange={(e) => importJSON(e.target.files?.[0])}
+              style={{ display:"none" }}
+            />
+          </label>
+          <Link to="/monitor/pos19?tab=receivingLog" style={S.btnAdd}>＋ {t.addEntry}</Link>
           {canDelete("daily") && (
-            <button onClick={handleDelete} disabled={!record} style={S.btnDanger} data-delete-action="true">🗑️ {t.deleteRecord}</button>
+            <button onClick={handleDelete} disabled={!record} style={S.btnDelete} data-delete-action="true">🗑️ {t.deleteRecord}</button>
           )}
         </div>
       </div>
 
       {/* ── Search ── */}
       <div style={S.searchCard}>
-        <span style={{ fontSize:16, color:"#64748b" }}>🔎</span>
-        <input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder={t.searchPh}
-          style={S.searchInput}
-          aria-label={t.searchPh}
-        />
-        {search && (
-          <button onClick={() => setSearch("")} style={S.clearBtn} title={t.clear}>✕</button>
-        )}
-        {q && (
-          <div style={S.searchCount}>
-            {payloadsLoading ? t.searching : (
-              <>
-                <b style={{ color:"#0369a1" }}>{globalResults.length}</b> {t.inAllDays}
-                {record && <> · <b style={{ color:"#0369a1" }}>{searchedRows.length}</b> {t.inThisDay}</>}
-              </>
-            )}
-          </div>
-        )}
+        <div style={{ position:"relative", flex:"1 1 360px", minWidth:220 }}>
+          <span style={{ ...S.searchIcon, [dir === "rtl" ? "right" : "left"]: 12 }}>🔎</span>
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={t.searchPh}
+            aria-label={t.searchPh}
+            style={{ ...S.searchInput, [dir === "rtl" ? "paddingRight" : "paddingLeft"]: 36 }}
+          />
+          {search && (
+            <button
+              onClick={() => setSearch("")}
+              style={{ ...S.clearBtn, [dir === "rtl" ? "left" : "right"]: 10 }}
+              title={t.clear}
+            >✕</button>
+          )}
+        </div>
+        <div style={S.searchMeta}>
+          {!q ? t.searchHint : payloadsLoading ? t.searching : (
+            <>
+              <strong style={{ color:"#0284c7" }}>{globalResults.length}</strong> {t.inAllDays}
+              {record && <> · <strong style={{ color:"#10b981" }}>{searchedRows.length}</strong> {t.inThisDay}</>}
+            </>
+          )}
+        </div>
       </div>
 
       {/* ── KPI cards ── */}
       {record && !loading && (
-        <div className="rlv19-kpis">
-          <Kpi icon="📦" label={t.totalDeliveries} value={`${stats.deliveries} ${t.deliveries}`} sub={`${stats.items} ${t.items}`} />
-          <Kpi icon="🚚" label={t.suppliers} value={`${stats.supplierNames.length} ${t.suppliersWord}`} sub={supplierLine || "—"} />
-          <Kpi
-            icon="🛡️"
-            label={t.nonConformity}
+        <div style={S.kpiRow}>
+          <KpiCard icon="📦" color="#0284c7" bg="#e0f2fe" title={t.totalDeliveries}
+            value={`${stats.deliveries} ${t.deliveries}`} sub={`${stats.items} ${t.items}`} />
+          <KpiCard icon="🤝" color="#6366f1" bg="#e0e7ff" title={t.suppliers}
+            value={`${stats.supplierNames.length} ${t.suppliersWord}`} sub={supplierLine || "—"} />
+          <KpiCard icon="⚠️" title={t.nonConformity}
+            color={stats.ncChecks ? "#ef4444" : "#10b981"} bg={stats.ncChecks ? "#fee2e2" : "#dcfce7"}
             value={`${stats.ncChecks} NC`}
-            valueColor={stats.ncChecks ? "#b91c1c" : undefined}
-            pill={{ text: `${stats.ncRows} ${t.incidents}`, bad: stats.ncRows > 0 }}
-          />
-          <Kpi icon="📅" label={t.expiredOnArrival} value={`${stats.expired} ${t.items}`} valueColor={stats.expired ? "#b91c1c" : undefined} />
-          <Kpi
-            icon="🌡️"
-            label={t.avgFoodTemp}
-            small
+            sub={stats.ncRows ? `${stats.ncRows} ${t.incidents}` : t.allCompliant} />
+          <KpiCard icon="⏳" title={t.expiredOnArrival}
+            color={stats.expired ? "#ef4444" : "#10b981"} bg={stats.expired ? "#fee2e2" : "#dcfce7"}
+            value={`${stats.expired} ${t.items}`}
+            sub={stats.expired ? t.checkExpiry : t.withinShelfLife} />
+          <KpiCard icon="🌡️" color="#0284c7" bg="#e0f2fe" title={t.avgFoodTemp} small
             value={
               stats.chilledAvg == null && stats.frozenAvg == null ? "—" : (
                 [
@@ -814,17 +831,19 @@ export default function ReceivingLogView() {
                 ].filter(Boolean).join(" • ")
               )
             }
-          />
+            sub={t.inferredTemp} />
+          <KpiCard icon="🚛" color="#0d9488" bg="#ccfbf1" title={t.vehicleTemp}
+            value={vtSummary === "—" ? "—" : `${vtSummary} °C`} sub={t.vehicleTarget} />
         </div>
       )}
 
       {/* ── Layout ── */}
       <div className="rlv19-grid">
         {/* Sidebar */}
-        <aside style={{ minWidth:0, display:"flex", flexDirection:"column", gap:14 }}>
+        <aside style={S.sidebar}>
           {q && (
-            <div style={S.card}>
-              <div style={S.cardTitle}>🧭 {t.resultsAllDays}</div>
+            <div style={S.sidebarCard}>
+              <div style={S.sidebarHeader}>🧭 {t.resultsAllDays}</div>
               {payloadsLoading ? (
                 <div style={S.muted}>{t.loadingDays}</div>
               ) : globalResults.length === 0 ? (
@@ -862,27 +881,40 @@ export default function ReceivingLogView() {
               onPick={(it) => setDate(it.dateISO)}
               title={`📅 ${t.reportDates}`}
               emptyText={t.noReportsYet}
-              maxHeight={460}
+              maxHeight={380}
             />
           </div>
 
           {record && !editing && (
-            <div style={S.card}>
-              <div style={S.cardTitle}>{t.quickFilter}</div>
-              <div style={{ display:"flex", gap:6, flexWrap:"wrap" }}>
+            <div style={S.sidebarCard}>
+              <div style={S.sidebarHeader}>📊 {t.quickFilter}</div>
+              <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
                 {[
-                  ["all", `${t.all} (${searchedRows.length})`],
-                  ["ok", `${t.compliant} (${searchedRows.length - ncCountInSearch})`],
-                  ["nc", `${t.nonConformity} (${ncCountInSearch})`],
+                  ["all", `🌐 ${t.all} (${searchedRows.length})`],
+                  ["ok", `✅ ${t.compliant} (${searchedRows.length - ncCountInSearch})`],
+                  ["nc", `⚠️ ${t.nonConformity} (${ncCountInSearch})`],
                 ].map(([k, label]) => (
-                  <button
-                    key={k}
-                    onClick={() => setQuickFilter(k)}
-                    className={`rlv19-chip${quickFilter === k ? " is-on" : ""}${k === "nc" && ncCountInSearch ? " is-bad" : ""}`}
-                  >
+                  <button key={k} onClick={() => setQuickFilter(k)} style={S.filterBtn(quickFilter === k)}>
                     {label}
                   </button>
                 ))}
+              </div>
+            </div>
+          )}
+
+          {record && compliancePct != null && (
+            <div style={S.sidebarCard}>
+              <div style={S.sidebarHeader}>🛡️ {t.complianceScore}</div>
+              <div style={{ display:"flex", flexDirection:"column", alignItems:"center", padding:"6px 0" }}>
+                <div style={S.gaugeCircle(compliancePct)}>
+                  <div style={S.gaugeInner}>
+                    <div style={{ fontSize:22, fontWeight:900, color:"#1e293b" }}>{compliancePct}%</div>
+                    <div style={{ fontSize:11, color:"#64748b" }}>{t.passed}</div>
+                  </div>
+                </div>
+                <div style={{ fontSize:12.5, fontWeight:600, color:"#334155", marginTop:8, textAlign:"center" }}>
+                  {stats.items - stats.ncRows}/{stats.items} {t.rowsCompliant}
+                </div>
               </div>
             </div>
           )}
@@ -890,214 +922,223 @@ export default function ReceivingLogView() {
 
         {/* Report */}
         <section style={{ minWidth: 0 }}>
-          {loading && <div style={{ ...S.card, ...S.muted, textAlign:"center", padding:24 }}>{t.loading}</div>}
-          {err && <div style={{ ...S.card, color:"#b91c1c", fontWeight:700 }}>{err}</div>}
+          {loading && <div style={S.loadingCard}>🔄 {t.loading}</div>}
+          {err && <div style={S.errorCard}>⚠️ {err}</div>}
 
           {!loading && !err && !record && (
-            <div style={{ ...S.card, textAlign:"center", padding:32, color:"#64748b" }}>
-              <div style={{ fontSize:30 }}>📭</div>
-              <div style={{ fontWeight:800, marginTop:6 }}>{t.noReportFor} {formatDMY(date)}</div>
+            <div style={S.emptyState}>
+              <div style={{ fontSize:44 }}>📭</div>
+              <div style={{ fontWeight:800, fontSize:16, marginTop:6 }}>{t.noReportFor} {formatDMY(date)}</div>
               <div style={{ fontSize:13, marginTop:4 }}>{t.pickAnother}</div>
             </div>
           )}
 
           {record && !loading && (
-            <div style={{ ...S.card, padding:16 }}>
-              <div ref={reportRef} style={{ background:"#fff" }}>
-                <div style={S.sectionTitle}>{t.logReport}</div>
+            <div ref={reportRef} style={S.documentCard}>
+              {/* Meta banner */}
+              <div style={S.metaBanner}>
+                <Meta label={t.formRef} value={safe(record.payload?.formRef || "FS-HACCP/Al Warqa Kitchen/RCV/06")} />
+                <Meta label={t.classification} value={safe(record.payload?.classification || "Official")} />
+                <Meta label={t.branch} value="Al Warqa Kitchen" />
+                <Meta label={t.date} value={formatDMY(reportDateISO)} />
+                <Meta
+                  label={`${t.vehicleTemp} (°C)`}
+                  value={editing ? (
+                    <input
+                      type="number"
+                      step="0.1"
+                      value={editVehicleTemp}
+                      onChange={(e) => setEditVehicleTemp(e.target.value)}
+                      style={{ ...S.input, width:90 }}
+                    />
+                  ) : vtSummary === "—" ? "—" : <span style={S.metaValBadge}>{vtSummary}</span>}
+                />
+              </div>
 
-                {/* Meta strip */}
-                <div className="rlv19-meta">
-                  <Meta label={t.formRef} value={safe(record.payload?.formRef || "FS-HACCP/Al Warqa Kitchen/RCV/06")} />
-                  <Meta label={t.classification} value={safe(record.payload?.classification || "Official")} />
-                  <Meta label={t.branch} value="Al Warqa Kitchen" />
-                  <Meta label={t.date} value={formatDMY(reportDateISO)} />
-                  <Meta
-                    label={t.vehicleTemp}
-                    value={editing ? (
-                      <input
-                        type="number"
-                        step="0.1"
-                        value={editVehicleTemp}
-                        onChange={(e) => setEditVehicleTemp(e.target.value)}
-                        style={{ ...S.input, width:110 }}
-                      />
-                    ) : (vtSummary === "—" ? "—" : `${vtSummary} °C`)}
-                  />
+              {!editing ? (
+                /* ── Compact view table ── */
+                <div className="rlv19-scroll" style={{ margin:"16px 0" }}>
+                  <table className="rlv19-table">
+                    <thead>
+                      <tr>
+                        <th>{t.supplier}</th>
+                        <th>{t.code}</th>
+                        <th>{t.foodItem}</th>
+                        <th>{t.temp}</th>
+                        <th>
+                          {t.checks}
+                          <div style={S.checksSub}>{TICK_COLS.map((c) => (lang === "ar" ? c.shortAr : c.short)).join(" · ")}</div>
+                        </th>
+                        <th>{t.origin}</th>
+                        <th>{t.prodExp}</th>
+                        <th>{t.lotNo}</th>
+                        <th>{t.invoiceNo}</th>
+                        <th>{t.remarks}</th>
+                        <th>{t.receivedBy}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {viewRows.length === 0 ? (
+                        <tr>
+                          <td colSpan={11} style={{ padding:24, color:"#64748b" }}>
+                            {q ? <>{t.noRowsMatch} <b>“{search}”</b></> : quickFilter !== "all" ? t.noRowsFilter : t.noRows}
+                          </td>
+                        </tr>
+                      ) : viewRows.map((r, idx) => {
+                        const expired = isExpired(r);
+                        return (
+                          <tr key={idx} className={rowIsNC(r) ? "is-nc" : undefined}>
+                            <td style={{ textAlign:"start", fontWeight:700, color:"#1e293b" }}>
+                              <Hi text={safe(r.supplier) || "—"} q={search} />
+                            </td>
+                            <td>
+                              {r.itemCode ? <span style={S.codeBadge}><Hi text={safe(r.itemCode)} q={search} /></span> : "—"}
+                            </td>
+                            <td style={{ textAlign:"start", fontWeight:600, color:"#0f172a" }}>
+                              <Hi text={safe(r.foodItem)} q={search} />
+                            </td>
+                            <td><TempBadge v={r.foodTemp} /></td>
+                            <td style={{ whiteSpace:"nowrap" }}>
+                              {TICK_COLS.map((c) => (
+                                <Tick key={c.key} v={r[c.key]} title={lang === "ar" ? c.labelAr : c.label} />
+                              ))}
+                            </td>
+                            <td><Hi text={safe(r.countryOfOrigin) || "—"} q={search} /></td>
+                            <td style={{ whiteSpace:"nowrap", lineHeight:1.5 }}>
+                              <div>{formatDMY(safe(r.productionDate)) || "—"}</div>
+                              <div
+                                style={expired ? S.expiredDate : { color:"#64748b" }}
+                                title={expired ? t.expiredTip : ""}
+                              >
+                                {formatDMY(safe(r.expiryDate)) || "—"}{expired && " ⚠️"}
+                              </div>
+                            </td>
+                            <td style={{ whiteSpace:"nowrap", fontWeight:700, color:"#312e81" }}><Hi text={safe(r.lotNo) || "—"} q={search} /></td>
+                            <td style={{ whiteSpace:"nowrap" }}><Hi text={safe(r.invoiceNo) || "—"} q={search} /></td>
+                            <td style={{ textAlign:"start", minWidth:140 }}><Hi text={safe(r.remarks)} q={search} /><RemarkPhotos row={r} /></td>
+                            <td style={{ fontWeight:500 }}><Hi text={safe(r.receivedBy) || "—"} q={search} /></td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
                 </div>
-
-                {!editing ? (
-                  /* ── Compact view table ── */
-                  <div className="rlv19-scroll">
-                    <table className="rlv19-table">
-                      <thead>
-                        <tr>
-                          <th>{t.supplier}</th>
-                          <th>{t.code}</th>
-                          <th>{t.foodItem}</th>
-                          <th>{t.temp}</th>
-                          <th style={{ textAlign:"center" }}>
-                            {t.checks}
-                            <div style={S.checksSub}>{TICK_COLS.map((c) => (lang === "ar" ? c.shortAr : c.short)).join(" · ")}</div>
-                          </th>
-                          <th>{t.origin}</th>
-                          <th>{t.prodExp}</th>
-                          <th>{t.lotNo}</th>
-                          <th>{t.invoiceNo}</th>
-                          <th>{t.remarks}</th>
-                          <th>{t.receivedBy}</th>
+              ) : (
+                /* ── Edit table (every column editable) ── */
+                <div className="rlv19-scroll" dir="ltr" style={{ margin:"16px 0" }}>
+                  <table style={gridStyle} className="rlv19-edit">
+                    <colgroup>{colDefs}</colgroup>
+                    <thead>
+                      <tr>
+                        <th style={thCell}>Name of the Supplier</th>
+                        <th style={thCell}>Item Code</th>
+                        <th style={thCell}>Food Item</th>
+                        <th style={thCell}>Food Temp (°C)</th>
+                        <th style={thCell}>Vehicle clean</th>
+                        <th style={thCell}>Food handler hygiene</th>
+                        <th style={thCell}>Appearance</th>
+                        <th style={thCell}>Firmness</th>
+                        <th style={thCell}>Smell</th>
+                        <th style={thCell}>Packaging of food is good and undamaged, clean and no signs of pest infestation</th>
+                        <th style={thCell}>Country of origin</th>
+                        <th style={thCell}>Production Date</th>
+                        <th style={thCell}>Expiry Date</th>
+                        <th style={thCell} title="🔒 from the QCS shipments — not editable">Lot No.</th>
+                        <th style={thCell}>Invoice No:</th>
+                        <th style={thCell}>Remarks (if any)</th>
+                        <th style={thCell}>Received by</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {editRows.map((r, idx) => (
+                        <tr key={idx} className={q && isFilledRow(r) && rowMatches(r) ? "rlv19-match" : undefined}>
+                          {["supplier", "itemCode", "foodItem"].map((k) => (
+                            <td key={k} style={tdCell}>
+                              <input type="text" value={r[k] || ""} onChange={(e) => setCell(idx, k, e.target.value)} style={S.input} />
+                            </td>
+                          ))}
+                          <td style={tdCell}>
+                            <input type="number" step="0.1" value={r.foodTemp || ""} onChange={(e) => setCell(idx, "foodTemp", e.target.value)} style={S.input} />
+                          </td>
+                          {TICK_COLS.map((c) => (
+                            <td key={c.key} style={tdCell}>
+                              <select
+                                value={r[c.key] || ""}
+                                onChange={(e) => setCell(idx, c.key, e.target.value)}
+                                style={S.input}
+                                title="C = Conform, NC = Non-conform (older sheets: √ / ✗)"
+                              >
+                                <option value=""></option>
+                                <option value="C">C</option>
+                                <option value="NC">NC</option>
+                                {/* sheets saved before the shared form used √ / ✗ */}
+                                {(r[c.key] === "√" || r[c.key] === "✗") && <option value={r[c.key]}>{r[c.key]}</option>}
+                              </select>
+                            </td>
+                          ))}
+                          <td style={tdCell}>
+                            <input type="text" value={r.countryOfOrigin || ""} onChange={(e) => setCell(idx, "countryOfOrigin", e.target.value)} style={S.input} />
+                          </td>
+                          {["productionDate", "expiryDate"].map((k) => (
+                            <td key={k} style={tdCell}>
+                              <input type="date" value={r[k] || ""} onChange={(e) => setCell(idx, k, e.target.value)} style={S.input} />
+                            </td>
+                          ))}
+                          <td style={{ ...tdCell, fontWeight: 800, color: "#312e81", whiteSpace: "nowrap" }} title="🔒">{r.lotNo || "—"}</td>
+                          {["invoiceNo", "remarks", "receivedBy"].map((k) => (
+                            <td key={k} style={tdCell}>
+                              <input type="text" value={r[k] || ""} onChange={(e) => setCell(idx, k, e.target.value)} style={S.input} />
+                            </td>
+                          ))}
                         </tr>
-                      </thead>
-                      <tbody>
-                        {viewRows.length === 0 ? (
-                          <tr>
-                            <td colSpan={11} style={{ textAlign:"center", padding:22, color:"#64748b" }}>
-                              {q ? <>{t.noRowsMatch} <b>“{search}”</b></> : quickFilter !== "all" ? t.noRowsFilter : t.noRows}
-                            </td>
-                          </tr>
-                        ) : viewRows.map((r, idx) => {
-                          const expired = isExpired(r);
-                          const bad = rowIsNC(r);
-                          return (
-                            <tr key={idx} className={bad ? "is-nc" : undefined}>
-                              <td>
-                                <div style={{ display:"flex", alignItems:"center", gap:8 }}>
-                                  <span style={S.avatar}>{initial(r.supplier)}</span>
-                                  <span><Hi text={safe(r.supplier) || "—"} q={search} /></span>
-                                </div>
-                              </td>
-                              <td style={{ whiteSpace:"nowrap", fontWeight:600, color:"#334155" }}><Hi text={safe(r.itemCode) || "—"} q={search} /></td>
-                              <td style={{ fontWeight:600, color:"#0f172a" }}><Hi text={safe(r.foodItem)} q={search} /></td>
-                              <td><TempBadge v={r.foodTemp} /></td>
-                              <td style={{ textAlign:"center", whiteSpace:"nowrap" }}>
-                                {TICK_COLS.map((c) => (
-                                  <Tick key={c.key} v={r[c.key]} title={lang === "ar" ? c.labelAr : c.label} />
-                                ))}
-                              </td>
-                              <td><Hi text={safe(r.countryOfOrigin) || "—"} q={search} /></td>
-                              <td style={{ whiteSpace:"nowrap", lineHeight:1.5 }}>
-                                <div>{formatDMY(safe(r.productionDate)) || "—"} •</div>
-                                <div
-                                  style={expired ? { color:"#b91c1c", fontWeight:800 } : undefined}
-                                  title={expired ? t.expiredTip : ""}
-                                >
-                                  {formatDMY(safe(r.expiryDate)) || "—"}{expired && " ⚠️"}
-                                </div>
-                              </td>
-                              <td style={{ whiteSpace:"nowrap" }}><Hi text={safe(r.lotNo) || "—"} q={search} /></td>
-                              <td style={{ whiteSpace:"nowrap" }}><Hi text={safe(r.invoiceNo) || "—"} q={search} /></td>
-                              <td style={{ minWidth:140 }}><Hi text={safe(r.remarks)} q={search} /><RemarkPhotos row={r} /></td>
-                              <td><Hi text={safe(r.receivedBy) || "—"} q={search} /></td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                ) : (
-                  /* ── Edit table (every column editable) ── */
-                  <div className="rlv19-scroll" dir="ltr">
-                    <table style={gridStyle} className="rlv19-edit">
-                      <colgroup>{colDefs}</colgroup>
-                      <thead>
-                        <tr>
-                          <th style={thCell}>Name of the Supplier</th>
-                          <th style={thCell}>Item Code</th>
-                          <th style={thCell}>Food Item</th>
-                          <th style={thCell}>Food Temp (°C)</th>
-                          <th style={thCell}>Vehicle clean</th>
-                          <th style={thCell}>Food handler hygiene</th>
-                          <th style={thCell}>Appearance</th>
-                          <th style={thCell}>Firmness</th>
-                          <th style={thCell}>Smell</th>
-                          <th style={thCell}>Packaging of food is good and undamaged, clean and no signs of pest infestation</th>
-                          <th style={thCell}>Country of origin</th>
-                          <th style={thCell}>Production Date</th>
-                          <th style={thCell}>Expiry Date</th>
-                          <th style={thCell} title="🔒 from the QCS shipments — not editable">Lot No.</th>
-                          <th style={thCell}>Invoice No:</th>
-                          <th style={thCell}>Remarks (if any)</th>
-                          <th style={thCell}>Received by</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {editRows.map((r, idx) => (
-                          <tr key={idx} className={q && isFilledRow(r) && rowMatches(r) ? "rlv19-match" : undefined}>
-                            {["supplier", "itemCode", "foodItem"].map((k) => (
-                              <td key={k} style={tdCell}>
-                                <input type="text" value={r[k] || ""} onChange={(e) => setCell(idx, k, e.target.value)} style={S.input} />
-                              </td>
-                            ))}
-                            <td style={tdCell}>
-                              <input type="number" step="0.1" value={r.foodTemp || ""} onChange={(e) => setCell(idx, "foodTemp", e.target.value)} style={S.input} />
-                            </td>
-                            {TICK_COLS.map((c) => (
-                              <td key={c.key} style={tdCell}>
-                                <select
-                                  value={r[c.key] || ""}
-                                  onChange={(e) => setCell(idx, c.key, e.target.value)}
-                                  style={S.input}
-                                  title="C = Conform, NC = Non-conform (older sheets: √ / ✗)"
-                                >
-                                  <option value=""></option>
-                                  <option value="C">C</option>
-                                  <option value="NC">NC</option>
-                                  {/* sheets saved before the shared form used √ / ✗ */}
-                                  {(r[c.key] === "√" || r[c.key] === "✗") && <option value={r[c.key]}>{r[c.key]}</option>}
-                                </select>
-                              </td>
-                            ))}
-                            <td style={tdCell}>
-                              <input type="text" value={r.countryOfOrigin || ""} onChange={(e) => setCell(idx, "countryOfOrigin", e.target.value)} style={S.input} />
-                            </td>
-                            {["productionDate", "expiryDate"].map((k) => (
-                              <td key={k} style={tdCell}>
-                                <input type="date" value={r[k] || ""} onChange={(e) => setCell(idx, k, e.target.value)} style={S.input} />
-                              </td>
-                            ))}
-                            <td style={{ ...tdCell, fontWeight: 800, color: "#312e81", whiteSpace: "nowrap" }} title="🔒">{r.lotNo || "—"}</td>
-                            {["invoiceNo", "remarks", "receivedBy"].map((k) => (
-                              <td key={k} style={tdCell}>
-                                <input type="text" value={r[k] || ""} onChange={(e) => setCell(idx, k, e.target.value)} style={S.input} />
-                              </td>
-                            ))}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
 
-                {/* Legend + verification */}
-                <div className="rlv19-foot">
-                  <div style={S.legend}>
-                    <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
-                      <b>{t.legend}:</b>
-                      <Tick v="C" /> {t.satisfactory}
-                      <Tick v="NC" /> {t.needsImprovement}
+              {/* Legend & notes */}
+              <div style={S.notesSection}>
+                <div style={{ display:"flex", gap:14, flexWrap:"wrap", alignItems:"center", marginBottom:8 }}>
+                  <b style={{ fontSize:13, color:"#1e293b" }}>{t.legend}:</b>
+                  <span style={{ display:"inline-flex", alignItems:"center", gap:6, fontSize:12 }}><Tick v="C" /> {t.satisfactory}</span>
+                  <span style={{ display:"inline-flex", alignItems:"center", gap:6, fontSize:12 }}><Tick v="NC" /> {t.needsImprovement}</span>
+                </div>
+                <div style={{ fontSize:12, lineHeight:1.6, color:"#475569" }}>
+                  <div><b style={{ color:"#0f172a" }}>{t.organoleptic}:</b> {t.organolepticText}</div>
+                  <div><b style={{ color:"#0f172a" }}>{t.criticalLimits}:</b> {t.criticalText}</div>
+                  {t.guidance.map((g, i) => <div key={i}>• {g}</div>)}
+                </div>
+              </div>
+
+              {/* Verification footer — real values only */}
+              <div style={S.footerVerification}>
+                <div style={{ display:"flex", flexDirection:"column", gap:4 }}>
+                  <span style={{ fontSize:12, fontWeight:700, color:"#64748b" }}>{t.verifiedBy}:</span>
+                  {!editing ? (
+                    <div style={S.signatureArea}>
+                      {record.payload?.verifiedBy
+                        ? <SignatureName name={safe(record.payload?.verifiedBy)} underline={false} />
+                        : <span style={{ color:"#b45309", fontWeight:700, fontSize:13 }}>{t.notVerified}</span>}
                     </div>
-                    <div><b>{t.organoleptic}:</b> {t.organolepticText}</div>
-                    <div><b>{t.criticalLimits}:</b> {t.criticalText}</div>
-                    {t.guidance.map((g, i) => <div key={i}>• {g}</div>)}
-                  </div>
-
-                  <div style={S.verify}>
-                    <div style={{ fontSize:12, color:"#64748b", fontWeight:600 }}>{t.verifiedBy}</div>
-                    {!editing ? (
-                      <div style={{ fontSize:15, fontWeight:800, color:"#0f172a", marginTop:4, minHeight:24 }}>
-                        {record.payload?.verifiedBy
-                          ? <SignatureName name={safe(record.payload?.verifiedBy)} underline={false} />
-                          : "—"}
-                      </div>
-                    ) : (
-                      <input
-                        value={editVerifiedBy}
-                        onChange={(e) => setEditVerifiedBy(e.target.value)}
-                        style={{ ...S.input, marginTop:4 }}
-                      />
-                    )}
-                    <div style={{ fontSize:12, color:"#64748b", marginTop:4 }}>{formatDMY(reportDateISO)}</div>
-                  </div>
+                  ) : (
+                    <input
+                      value={editVerifiedBy}
+                      onChange={(e) => setEditVerifiedBy(e.target.value)}
+                      placeholder={t.verifiedBy}
+                      style={{ ...S.input, width:260, padding:"6px 10px", fontSize:13 }}
+                    />
+                  )}
+                </div>
+                <div style={{ textAlign:"end", fontSize:11, color:"#64748b", lineHeight:1.6 }}>
+                  <div>{t.formRef}: {safe(record.payload?.formRef || "FS-HACCP/Al Warqa Kitchen/RCV/06")}</div>
+                  {(record.payload?.revNo || record.payload?.revDate) && (
+                    <div>
+                      {record.payload?.revNo ? `${t.revNo}: ${record.payload.revNo}` : ""}
+                      {record.payload?.revNo && record.payload?.revDate ? " | " : ""}
+                      {record.payload?.revDate ? `${t.revDate}: ${record.payload.revDate}` : ""}
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
@@ -1146,6 +1187,12 @@ const TEXT = {
       "Record every deviation and its corrective action before accepting the delivery.",
     ],
     verifiedBy: "Verified by",
+    reportDate: "Report date", printPdf: "Print Report (PDF)", searchHint: "Searches every saved day",
+    allCompliant: "All checks compliant", checkExpiry: "Check expiry dates", withinShelfLife: "All within shelf life",
+    inferredTemp: "Frozen = reading ≤ -10 °C", vehicleTarget: "Chilled truck target ≤ 5 °C",
+    complianceScore: "Compliance Score", passed: "Passed", rowsCompliant: "rows fully compliant",
+    notVerified: "Not verified yet", revNo: "Revision No", revDate: "Rev. date",
+    roleSuper: "Super Admin", roleAdmin: "Admin", roleUser: "User",
   },
   ar: {
     title: "سجل الاستلام (الملحمة)",
@@ -1183,6 +1230,12 @@ const TEXT = {
       "سجّل كل انحراف وإجراءه التصحيحي قبل قبول الاستلام.",
     ],
     verifiedBy: "تحقّق بواسطة",
+    reportDate: "تاريخ التقرير", printPdf: "طباعة التقرير (PDF)", searchHint: "يبحث في كل الأيام المحفوظة",
+    allCompliant: "كل الفحوص مطابقة", checkExpiry: "راجع تواريخ الانتهاء", withinShelfLife: "كلها ضمن الصلاحية",
+    inferredTemp: "المجمّد = قراءة ≤ -10°م", vehicleTarget: "هدف الشاحنة المبرّدة ≤ 5°م",
+    complianceScore: "نسبة المطابقة", passed: "مطابق", rowsCompliant: "صفوف مطابقة بالكامل",
+    notVerified: "لم يتم التحقق بعد", revNo: "رقم المراجعة", revDate: "تاريخ المراجعة",
+    roleSuper: "مدير النظام", roleAdmin: "مسؤول", roleUser: "مستخدم",
   },
 };
 
@@ -1217,9 +1270,8 @@ function Hi({ text, q }) {
 }
 
 const isNC = (v) => v === "NC" || v === "✗";
-const initial = (s) => (String(s || "").trim()[0] || "?").toUpperCase();
 
-/** C / NC as a small square pill (older sheets: √ / ✗). */
+/** C / NC as a round pill (older sheets: √ / ✗). */
 function Tick({ v, title }) {
   const bad = isNC(v);
   const empty = !v;
@@ -1228,145 +1280,166 @@ function Tick({ v, title }) {
       title={title ? `${title}: ${v || "—"}` : undefined}
       style={{
         display:"inline-flex", alignItems:"center", justifyContent:"center",
-        minWidth:22, height:22, padding:"0 4px", margin:"0 2px", borderRadius:5,
-        fontWeight:700, fontSize:11,
-        background: empty ? "#f8fafc" : bad ? "#fee2e2" : "#ecfdf5",
-        color: empty ? "#cbd5e1" : bad ? "#b91c1c" : "#047857",
-        border: `1px solid ${empty ? "#e2e8f0" : bad ? "#fca5a5" : "#a7f3d0"}`,
+        minWidth:22, height:22, padding:"0 3px", margin:"0 2px", borderRadius:999,
+        fontSize:10.5, fontWeight:800,
+        background: empty ? "#f8fafc" : bad ? "#fee2e2" : "#dcfce7",
+        color: empty ? "#cbd5e1" : bad ? "#ef4444" : "#10b981",
+        border: `1px solid ${empty ? "#e2e8f0" : bad ? "#fca5a5" : "#86efac"}`,
       }}
     >{v || "—"}</span>
   );
 }
 
-/** Food temperature badge — light blue chilled, dark blue frozen, red above 5 °C. */
+/** Food temperature badge — light blue chilled, dark blue frozen, amber/red above 5 °C. */
 function TempBadge({ v }) {
   const n = parseFloat(v);
   if (!Number.isFinite(n)) return <span style={{ color:"#94a3b8" }}>—</span>;
-  const frozen = n <= -10;
-  const warm = n > 5;
-  const style = frozen
-    ? { background:"#1e40af", color:"#fff", border:"1px solid #1e3a8a" }
-    : warm
-      ? { background:"#fee2e2", color:"#b91c1c", border:"1px solid #fca5a5" }
-      : { background:"#dbeafe", color:"#1e40af", border:"1px solid #bfdbfe" };
+  const style = n <= -10
+    ? { background:"#1e40af", color:"#fff" }
+    : n > 5
+      ? { background:"#fef3c7", color:"#b45309" }
+      : { background:"#e0f2fe", color:"#0369a1" };
   return (
-    <span style={{ ...style, display:"inline-block", padding:"3px 8px", borderRadius:6, fontWeight:700, fontSize:12, whiteSpace:"nowrap" }}>
+    <span style={{ ...style, display:"inline-block", padding:"2px 7px", borderRadius:6, fontWeight:700, fontSize:11, whiteSpace:"nowrap" }}>
       {v} °C
     </span>
   );
 }
 
-function Kpi({ icon, label, value, sub, pill, valueColor, small = false }) {
+function KpiCard({ title, value, sub, icon, color, bg, small = false }) {
   return (
-    <div style={S.kpi}>
+    <div style={S.kpiCard}>
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", gap:8 }}>
-        <div style={{ fontSize:13, fontWeight:600, color:"#334155" }}>{label}</div>
-        <span style={{ fontSize:18, lineHeight:1 }}>{icon}</span>
+        <div style={{ minWidth:0 }}>
+          <div style={{ fontSize:11.5, fontWeight:700, color:"#64748b", textTransform:"uppercase", letterSpacing:0.4 }}>{title}</div>
+          <div style={{ fontSize: small ? 14 : 21, fontWeight:900, color, marginTop:4, lineHeight:1.25 }}>{value}</div>
+        </div>
+        <div style={{ ...S.kpiIcon, backgroundColor:bg, color }}>{icon}</div>
       </div>
-      <div style={{ fontSize: small ? 14 : 20, fontWeight:800, color: valueColor || "#0f172a", marginTop:8, lineHeight:1.3 }}>{value}</div>
-      {sub && <div style={{ fontSize:12, color:"#64748b", marginTop:4, lineHeight:1.4 }}>{sub}</div>}
-      {pill && (
-        <span style={{
-          display:"inline-block", marginTop:6, padding:"2px 10px", borderRadius:999, fontSize:11, fontWeight:700,
-          background: pill.bad ? "#fee2e2" : "#ecfdf5", color: pill.bad ? "#b91c1c" : "#047857",
-          border: `1px solid ${pill.bad ? "#fca5a5" : "#a7f3d0"}`,
-        }}>{pill.text}</span>
-      )}
+      {sub && <div style={{ fontSize:11, color:"#64748b", marginTop:8, lineHeight:1.4 }}>{sub}</div>}
     </div>
   );
 }
 
 function Meta({ label, value }) {
   return (
-    <div className="rlv19-meta-cell">
-      <div style={{ fontSize:11, color:"#64748b", fontWeight:600 }}>{label}</div>
-      <div style={{ fontSize:13.5, fontWeight:700, color:"#0f172a", marginTop:3 }}>{value || "—"}</div>
+    <div style={{ display:"flex", flexDirection:"column", gap:3, minWidth:0 }}>
+      <span style={{ fontSize:11, color:"#64748b", fontWeight:600, textTransform:"uppercase" }}>{label}</span>
+      <span style={{ fontSize:13, fontWeight:700, color:"#0f172a" }}>{value || "—"}</span>
     </div>
   );
 }
 
-/* ===== Soft Sky look ===== */
+/* ===== Look (light, from the approved design) ===== */
+const btnBase = { borderRadius:8, padding:"8px 14px", fontWeight:600, fontSize:13, cursor:"pointer", fontFamily:"inherit", whiteSpace:"nowrap" };
+
 const S = {
-  shell: { background:"#f8fafc", borderRadius:16, padding:18, color:"#0f172a" },
-  logo: { width:48, height:48, objectFit:"contain", borderRadius:10, background:"#fff", border:"1px solid #e2e8f0" },
-  title: { fontWeight:800, fontSize:24, lineHeight:1.2 },
-  subtitle: { fontSize:14, color:"#475569", marginTop:3 },
-  btnBase: {},
-  btnViolet: { background:"#7c3aed", color:"#fff", border:"1px solid #6d28d9", borderRadius:8, padding:"8px 14px", fontWeight:700, fontSize:13, cursor:"pointer" },
-  btnGreen: { background:"#16a34a", color:"#fff", border:"1px solid #15803d", borderRadius:8, padding:"8px 14px", fontWeight:700, fontSize:13, cursor:"pointer" },
-  btnGreenLink: { background:"#16a34a", color:"#fff", border:"1px solid #15803d", borderRadius:8, padding:"8px 14px", fontWeight:700, fontSize:13, textDecoration:"none", display:"inline-block" },
-  btnGhost: { background:"#fff", color:"#0f172a", border:"1px solid #cbd5e1", borderRadius:8, padding:"8px 14px", fontWeight:700, fontSize:13, cursor:"pointer" },
-  btnDanger: { background:"#fef2f2", color:"#b91c1c", border:"1px solid #fca5a5", borderRadius:8, padding:"8px 14px", fontWeight:700, fontSize:13, cursor:"pointer" },
-  menuBackdrop: { position:"fixed", inset:0, zIndex:40 },
-  menu: {
-    position:"absolute", top:"calc(100% + 6px)", zIndex:41, minWidth:190, background:"#fff",
-    border:"1px solid #e2e8f0", borderRadius:10, boxShadow:"0 12px 30px rgba(15,23,42,0.14)", overflow:"hidden",
+  shell: {
+    fontFamily: "'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
+    background:"#f8fafc", borderRadius:16, padding:24, color:"#0f172a",
+    boxShadow:"0 10px 30px rgba(0,0,0,0.03)", border:"1px solid #e2e8f0",
   },
+  navbar: {
+    display:"flex", justifyContent:"space-between", alignItems:"center", gap:12, flexWrap:"wrap",
+    paddingBottom:16, borderBottom:"1px solid #e2e8f0", marginBottom:20,
+  },
+  navLogo: { height:44, objectFit:"contain" },
+  userBadge: {
+    display:"flex", alignItems:"center", gap:8, background:"#fff",
+    padding:"6px 12px", borderRadius:12, border:"1px solid #e2e8f0", maxWidth:320,
+  },
+  userAvatar: {
+    flex:"0 0 auto", width:32, height:32, borderRadius:"50%", backgroundColor:"#0284c7", color:"#fff",
+    display:"flex", alignItems:"center", justifyContent:"center", fontSize:12, fontWeight:700,
+  },
+  dateBadge: { fontSize:12, fontWeight:700, backgroundColor:"#f1f5f9", padding:"6px 12px", borderRadius:8, color:"#334155" },
+  topBar: { display:"flex", justifyContent:"space-between", alignItems:"center", flexWrap:"wrap", gap:16, marginBottom:20 },
+  title: { fontSize:24, fontWeight:800, color:"#0f172a", margin:0 },
+  subtitle: { fontSize:13, color:"#64748b", margin:"4px 0 0 0" },
+  actionGroup: { display:"flex", gap:8, flexWrap:"wrap", alignItems:"center" },
+  btnEdit: (editing) => ({
+    ...btnBase, backgroundColor: editing ? "#64748b" : "#6366f1", color:"#fff", border:"none",
+    boxShadow:"0 2px 4px rgba(99,102,241,0.15)",
+  }),
+  btnSave: { ...btnBase, backgroundColor:"#10b981", color:"#fff", border:"none", boxShadow:"0 2px 4px rgba(16,185,129,0.15)" },
+  btnOutline: (c) => ({ ...btnBase, backgroundColor:"#fff", color:c, border:`1px solid ${c}` }),
+  btnImport: { ...btnBase, backgroundColor:"#f1f5f9", color:"#334155", border:"1px solid #cbd5e1", display:"inline-flex", alignItems:"center" },
+  btnAdd: { ...btnBase, backgroundColor:"#0284c7", color:"#fff", border:"none", textDecoration:"none", display:"inline-flex", alignItems:"center" },
+  btnDelete: { ...btnBase, backgroundColor:"#ef4444", color:"#fff", border:"none" },
   searchCard: {
-    display:"flex", alignItems:"center", gap:10, flexWrap:"wrap",
-    padding:"8px 12px", marginBottom:16, borderRadius:10, background:"#fff", border:"1px solid #e2e8f0",
+    background:"#fff", border:"1px solid #e2e8f0", borderRadius:12, padding:"10px 16px",
+    display:"flex", alignItems:"center", justifyContent:"space-between", gap:16, flexWrap:"wrap", marginBottom:20,
   },
+  searchIcon: { position:"absolute", top:"50%", transform:"translateY(-50%)", color:"#94a3b8", pointerEvents:"none" },
   searchInput: {
-    flex:"1 1 360px", minWidth:200, border:"none", outline:"none", fontSize:14,
-    padding:"6px 4px", background:"transparent", color:"#0f172a",
+    width:"100%", padding:"8px 36px", border:"1px solid #cbd5e1", borderRadius:8, fontSize:14,
+    outline:"none", color:"#0f172a", backgroundColor:"#f8fafc", boxSizing:"border-box", fontFamily:"inherit",
   },
   clearBtn: {
-    border:"1px solid #cbd5e1", background:"#fff", color:"#475569", borderRadius:999,
-    width:28, height:28, cursor:"pointer", fontWeight:800,
+    position:"absolute", top:"50%", transform:"translateY(-50%)", border:"none",
+    background:"transparent", color:"#94a3b8", cursor:"pointer", fontWeight:"bold",
   },
-  searchCount: { marginInlineStart:"auto", fontSize:13, fontWeight:600, color:"#475569" },
-  card: {
-    background:"#fff", border:"1px solid #e2e8f0", borderRadius:12, padding:14,
-    boxShadow:"0 1px 3px rgba(15,23,42,0.04)",
+  searchMeta: { fontSize:12, color:"#64748b", fontWeight:500 },
+  kpiRow: { display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(170px, 1fr))", gap:14, marginBottom:20 },
+  kpiCard: { background:"#fff", borderRadius:12, border:"1px solid #e2e8f0", padding:14, boxShadow:"0 2px 8px rgba(0,0,0,0.015)", minWidth:0 },
+  kpiIcon: { flex:"0 0 auto", width:36, height:36, borderRadius:8, display:"flex", alignItems:"center", justifyContent:"center", fontSize:18 },
+  sidebar: { display:"flex", flexDirection:"column", gap:16, minWidth:0 },
+  sidebarCard: { background:"#fff", borderRadius:12, border:"1px solid #e2e8f0", padding:14 },
+  sidebarHeader: { fontSize:13, fontWeight:700, color:"#1e293b", marginBottom:10, borderBottom:"1px solid #f1f5f9", paddingBottom:6 },
+  filterBtn: (active) => ({
+    textAlign:"start", padding:"8px 12px", fontSize:12, fontWeight:600, borderRadius:8, cursor:"pointer", fontFamily:"inherit",
+    border: active ? "1px solid #0284c7" : "1px solid #e2e8f0",
+    backgroundColor: active ? "#e0f2fe" : "#fff",
+    color: active ? "#0369a1" : "#475569",
+  }),
+  gaugeCircle: (pct) => ({
+    width:84, height:84, borderRadius:"50%",
+    background:`conic-gradient(${pct >= 90 ? "#10b981" : pct >= 70 ? "#f59e0b" : "#ef4444"} ${pct}%, #e2e8f0 ${pct}%)`,
+    display:"flex", alignItems:"center", justifyContent:"center",
+  }),
+  gaugeInner: {
+    width:70, height:70, borderRadius:"50%", backgroundColor:"#fff",
+    display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center",
   },
-  cardTitle: { fontWeight:700, fontSize:14, color:"#0f172a", marginBottom:10 },
-  sectionTitle: { fontWeight:700, fontSize:17, color:"#0f172a", marginBottom:12 },
-  muted: { color:"#64748b", fontSize:13 },
-  hitTag: {
-    fontSize:11, fontWeight:700, color:"#4f46e5", background:"#eef2ff",
-    border:"1px solid #c7d2fe", borderRadius:999, padding:"1px 7px",
+  documentCard: { background:"#fff", borderRadius:14, border:"1px solid #e2e8f0", padding:16, boxShadow:"0 4px 12px rgba(0,0,0,0.015)" },
+  metaBanner: {
+    display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(130px, 1fr))", gap:12,
+    backgroundColor:"#f8fafc", borderRadius:10, padding:"12px 16px", border:"1px solid #e2e8f0",
   },
-  kpi: { background:"#fff", border:"1px solid #e2e8f0", borderRadius:12, padding:"14px 14px", boxShadow:"0 1px 3px rgba(15,23,42,0.04)", minWidth:0 },
+  metaValBadge: { color:"#0d9488", backgroundColor:"#ccfbf1", padding:"2px 6px", borderRadius:6, display:"inline-block" },
   checksSub: { fontSize:9.5, fontWeight:500, color:"#64748b", marginTop:2, whiteSpace:"nowrap" },
-  avatar: {
-    flex:"0 0 auto", width:24, height:24, borderRadius:999, display:"inline-flex", alignItems:"center", justifyContent:"center",
-    background:"#e0f2fe", color:"#0369a1", fontWeight:800, fontSize:11, border:"1px solid #bae6fd",
+  codeBadge: { backgroundColor:"#e0e7ff", color:"#4338ca", fontWeight:700, padding:"2px 6px", borderRadius:6, fontSize:11, whiteSpace:"nowrap" },
+  expiredDate: { color:"#ef4444", fontWeight:800, background:"#fee2e2", borderRadius:4, padding:"0 4px" },
+  hitTag: { fontSize:11, fontWeight:700, color:"#4338ca", background:"#e0e7ff", borderRadius:999, padding:"1px 7px" },
+  notesSection: { marginTop:4, padding:12, backgroundColor:"#f8fafc", borderRadius:10, border:"1px solid #e2e8f0" },
+  footerVerification: {
+    display:"flex", justifyContent:"space-between", alignItems:"flex-end", gap:16, flexWrap:"wrap",
+    marginTop:16, paddingTop:12, borderTop:"1px solid #e2e8f0",
   },
-  legend: {
-    flex:"1 1 480px", display:"grid", gap:6, fontSize:12, color:"#334155", lineHeight:1.5,
-    background:"#fff", border:"1px solid #e2e8f0", borderRadius:10, padding:"10px 12px",
-  },
-  verify: { flex:"0 1 280px", minWidth:220, background:"#fff", border:"1px solid #e2e8f0", borderRadius:10, padding:"10px 14px" },
-  input: { width:"100%", border:"1px solid #c7d2fe", borderRadius:6, padding:"4px 6px", boxSizing:"border-box", fontFamily:"inherit" },
+  signatureArea: { display:"flex", alignItems:"center", gap:12, borderBottom:"1px dashed #cbd5e1", paddingBottom:4, minWidth:260, minHeight:28 },
+  loadingCard: { padding:32, textAlign:"center", color:"#0284c7", fontWeight:600, background:"#fff", borderRadius:14, border:"1px solid #e2e8f0" },
+  errorCard: { padding:20, backgroundColor:"#fee2e2", color:"#b91c1c", borderRadius:10, fontWeight:700 },
+  emptyState: { textAlign:"center", padding:40, backgroundColor:"#fff", border:"2px dashed #cbd5e1", borderRadius:14, color:"#64748b" },
+  muted: { color:"#64748b", fontSize:13 },
+  input: { width:"100%", border:"1px solid #cbd5e1", borderRadius:4, padding:"4px 6px", fontSize:11.5, boxSizing:"border-box", fontFamily:"inherit" },
 };
 
 const RLV_CSS = `
-.rlv19-head { display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap; margin-bottom:14px; }
-.rlv19-grid { display:grid; grid-template-columns: 250px minmax(0,1fr); gap:16px; align-items:start; }
-@media (max-width: 1000px) { .rlv19-grid { grid-template-columns: 1fr; } }
-.rlv19-kpis { display:grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap:12px; margin-bottom:16px; }
-@media (max-width: 1200px) { .rlv19-kpis { grid-template-columns: repeat(3, minmax(0,1fr)); } }
-@media (max-width: 700px) { .rlv19-kpis { grid-template-columns: repeat(2, minmax(0,1fr)); } }
-.rlv19-meta { display:grid; grid-template-columns: repeat(auto-fit, minmax(150px,1fr)); border:1px solid #e2e8f0; border-radius:10px; background:#f8fafc; margin-bottom:14px; }
-.rlv19-meta-cell { padding:10px 14px; border-inline-end:1px solid #e2e8f0; min-width:0; }
-.rlv19-meta-cell:last-child { border-inline-end:none; }
+.rlv19, .rlv19 * { box-sizing: border-box; }
+.rlv19-grid { display:grid; grid-template-columns: 270px minmax(0,1fr); gap:16px; align-items:start; }
+@media (max-width: 1024px) { .rlv19-grid { grid-template-columns: 1fr; } }
 .rlv19-scroll { overflow-x:auto; -webkit-overflow-scrolling:touch; }
-.rlv19-table { width:100%; border-collapse:collapse; font-size:12.5px; }
-.rlv19-table th { background:#f1f5f9; color:#334155; font-weight:700; text-align:start; padding:10px 8px; border-bottom:1px solid #e2e8f0; vertical-align:bottom; }
-.rlv19-table td { padding:9px 8px; border-bottom:1px solid #eef2f7; vertical-align:middle; color:#334155; }
-.rlv19-table tbody tr:hover td { background:#f8fbff; }
+.rlv19-table { width:100%; border-collapse:separate; border-spacing:0; font-size:12px; }
+.rlv19-table th { background:#f1f5f9; color:#334155; font-weight:700; padding:10px 8px; border-top:1px solid #e2e8f0; border-bottom:2px solid #cbd5e1; text-align:center; vertical-align:middle; }
+.rlv19-table td { padding:8px; border-bottom:1px solid #e2e8f0; text-align:center; vertical-align:middle; color:#334155; transition:background .15s; }
+.rlv19-table tbody tr:hover td { background:#f8fafc; }
 .rlv19-table tbody tr.is-nc td { background:#fff7f7; }
 .rlv19-table tbody tr.is-nc td:first-child { box-shadow: inset 3px 0 0 #ef4444; }
 .rlv19-edit tbody tr.rlv19-match td { background:#fef9c3; }
-.rlv19-mark { background:#fde68a; color:inherit; padding:0 1px; border-radius:3px; }
-.rlv19-foot { display:flex; gap:12px; flex-wrap:wrap; margin-top:14px; align-items:stretch; }
-.rlv19-hit { display:block; width:100%; text-align:start; padding:8px 10px; border:none; border-bottom:1px solid #eef2f7; background:transparent; cursor:pointer; font-size:13px; font-family:inherit; }
+.rlv19-mark { background:#fef08a; color:#1e293b; padding:0 2px; border-radius:3px; font-weight:bold; }
+.rlv19-hit { display:block; width:100%; text-align:start; padding:8px 10px; border:none; border-bottom:1px solid #f1f5f9; background:transparent; cursor:pointer; font-size:12.5px; font-family:inherit; }
 .rlv19-hit:hover { background:#f0f9ff; }
 .rlv19-hit.is-active { background:#e0f2fe; }
-.rlv19-chip { border:1px solid #cbd5e1; background:#fff; color:#334155; border-radius:999px; padding:4px 11px; font-size:12px; font-weight:600; cursor:pointer; font-family:inherit; }
-.rlv19-chip.is-on { background:#e0f2fe; border-color:#7dd3fc; color:#075985; }
-.rlv19-chip.is-bad:not(.is-on) { color:#b91c1c; border-color:#fca5a5; }
-.rlv19-mi { display:block; width:100%; text-align:start; padding:10px 14px; border:none; background:#fff; cursor:pointer; font-size:13px; font-weight:600; color:#0f172a; font-family:inherit; }
-.rlv19-mi:hover { background:#f1f5f9; }
-.rlv19 button:disabled, .rlv19-mi:disabled { opacity:.5; cursor:not-allowed; }
+.rlv19 button:hover:not(:disabled), .rlv19 a:hover { filter: brightness(0.97); }
+.rlv19 button:disabled { opacity:.5; cursor:not-allowed; }
 `;
