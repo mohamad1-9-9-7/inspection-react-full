@@ -23,6 +23,8 @@ export const STR = {
   lang_toggle:        { en: "العربية",                  ar: "English" },
 
   // Tab names
+  tab_receiving:      { en: "Products Receiving",      ar: "استلام المنتجات" },
+  tab_receiving_sub:  { en: "Incoming deliveries log",  ar: "سجل البضائع الواردة" },
   tab_hygiene:        { en: "Personal Hygiene",        ar: "النظافة الشخصية" },
   tab_hygiene_sub:    { en: "Employee checklist",      ar: "قائمة فحص الموظفين" },
   tab_cleaning:       { en: "Cleaning Checklist",      ar: "قائمة النظافة" },

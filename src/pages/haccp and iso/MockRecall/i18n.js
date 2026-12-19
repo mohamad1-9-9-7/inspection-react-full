@@ -575,6 +575,7 @@ export const BRANCH_RECEIVING_TYPES = [
   "pos19_receiving_log_butchery",
   "ftr1_receiving_log_butchery",
   "ftr2_receiving_log_butchery",
+  "prod_receiving_log_butchery",
 ];
 
 // خريطة عكسية: type → اسم الفرع للعرض
@@ -599,6 +600,7 @@ export const TYPE_TO_BRANCH_LABEL = {
   "pos19_receiving_log_butchery": "POS 19 (Al Warqa)",
   "ftr1_receiving_log_butchery": "FTR 1",
   "ftr2_receiving_log_butchery": "FTR 2",
+  "prod_receiving_log_butchery": "Production",
 };
 
 export function branchTempTypeFor(branch) {

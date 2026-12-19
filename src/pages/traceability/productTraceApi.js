@@ -33,6 +33,7 @@ export const RECEIVING_SOURCES = [
   { type: "pos19_receiving_log_butchery", branch: "POS 19" },
   { type: "ftr1_receiving_log_butchery", branch: "FTR 1" },
   { type: "ftr2_receiving_log_butchery", branch: "FTR 2" },
+  { type: "prod_receiving_log_butchery", branch: "PRODUCTION" },
 ];
 
 export const TRACE_SOURCES = [

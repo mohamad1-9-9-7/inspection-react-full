@@ -5,7 +5,7 @@
 // three filled ones.
 import { makeFtrReceivingBuilder } from "./_ftr_receiving";
 
-const COLS = [
+export const COLS = [
   { key: "itemCode",        label: "Item Code",            width: 13, align: "left" },
   { key: "foodItem",        label: "Food Item",            width: 22, align: "left" },
   { key: "supplier",        label: "Name of the Supplier", width: 24, align: "left" },

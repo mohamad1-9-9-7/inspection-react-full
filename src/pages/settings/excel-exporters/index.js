@@ -65,6 +65,7 @@ import pos15_daily_cleanliness     from "./pos15_daily_cleanliness";
 import pos15_personal_hygiene      from "./pos15_personal_hygiene";
 import pos15_pest_control          from "./pos15_pest_control";
 import pos15_receiving_log_butchery from "./pos15_receiving_log_butchery";
+import prod_receiving_log_butchery from "./prod_receiving_log_butchery";
 import pos15_traceability_log      from "./pos15_traceability_log";
 import pos15_equipment_inspection  from "./pos15_equipment_inspection";
 
@@ -218,6 +219,7 @@ const CUSTOM = {
   "pos15_personal_hygiene":                 pos15_personal_hygiene,
   "pos15_pest_control":                     pos15_pest_control,
   "pos15_receiving_log_butchery":           pos15_receiving_log_butchery,
+  "prod_receiving_log_butchery":            prod_receiving_log_butchery,
   "pos15_traceability_log":                 pos15_traceability_log,
   "pos15_equipment_inspection":             pos15_equipment_inspection,
 

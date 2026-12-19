@@ -17,8 +17,9 @@ import { vehicleTempSummary, vehicleTempValue, applyVehicleTemp } from "../_shar
 import VehicleTempBox from "../_shared/VehicleTempBox";
 import RemarkPhotos from "../_shared/RemarkPhotos";
 
-const TYPE   = "pos15_receiving_log_butchery";
-const BRANCH = "POS 15";
+/* Defaults = POS 15. Production reuses this viewer with its own type/branch. */
+const DEFAULT_TYPE   = "pos15_receiving_log_butchery";
+const DEFAULT_BRANCH = "POS 15";
 
 /* Columns judged C / NC on arrival. `hint` carries the paper form's full
    wording for the short header — spelled out in the heading it was unreadable. */
@@ -156,7 +157,12 @@ const ISO = {
   },
 };
 
-export default function POS15ReceivingLogView() {
+export default function POS15ReceivingLogView({
+  type: TYPE = DEFAULT_TYPE,
+  branch: BRANCH = DEFAULT_BRANCH,
+  reporter = "pos15",
+  filePrefix = "POS15",
+} = {}) {
   const sheetRef = useRef(null);
   const fileInputRef = useRef(null);
 
@@ -368,7 +374,7 @@ export default function POS15ReceivingLogView() {
         : await fetch(`${API_BASE}/api/reports`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ reporter: "pos15", type: TYPE, payload }),
+            body: JSON.stringify({ reporter, type: TYPE, payload }),
           });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       alert("✅ Changes saved"); setEditing(false);
@@ -399,7 +405,7 @@ export default function POS15ReceivingLogView() {
     const out = { type: TYPE, payload: record.payload };
     const blob = new Blob([JSON.stringify(out, null, 2)], { type: "application/json" });
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
-    a.download = `POS15_ReceivingLog_${record?.payload?.reportDate || date}.json`; a.click(); URL.revokeObjectURL(a.href);
+    a.download = `${filePrefix}_ReceivingLog_${record?.payload?.reportDate || date}.json`; a.click(); URL.revokeObjectURL(a.href);
   }
 
   async function loadExcelJS() {
@@ -427,7 +433,7 @@ export default function POS15ReceivingLogView() {
     const csv = [["Vehicle Temp (°C)", vehicleTempSummary(p)], [], exportHeaders, ...rows].map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(",")).join("\r\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
-    a.download = `POS15_ReceivingLog_${p.reportDate || date}.csv`; a.click(); URL.revokeObjectURL(a.href);
+    a.download = `${filePrefix}_ReceivingLog_${p.reportDate || date}.csv`; a.click(); URL.revokeObjectURL(a.href);
   }
 
   async function exportXLSX() {
@@ -439,10 +445,10 @@ export default function POS15ReceivingLogView() {
       const NC = exportHeaders.length;             // S.No + every column
       const metaCol = Math.max(1, NC - 10);        // meta block sits on the right
       ws.mergeCells(1, 1, 1, NC);
-      const r1 = ws.getCell(1,1); r1.value = "POS 15 | Receiving Log (Butchery)";
+      const r1 = ws.getCell(1,1); r1.value = `${BRANCH} | Receiving Log (Butchery)`;
       r1.alignment = { horizontal: "center", vertical: "middle" }; r1.font = { size: 14, bold: true };
       r1.fill = { type: "pattern", pattern: "solid", fgColor: { argb: lightBlue } }; ws.getRow(1).height = 26;
-      const meta = [["Classification:", p.classification || "Official"],["Branch:", p.branch || "POS 15"],["Date:", formatDMY(p.reportDate || "")],["Form Ref:", p.formRef || "FSMS/BR/F01A"],["Vehicle Temp (°C):", vehicleTempSummary(p) || "—"]];
+      const meta = [["Classification:", p.classification || "Official"],["Branch:", p.branch || BRANCH],["Date:", formatDMY(p.reportDate || "")],["Form Ref:", p.formRef || "FSMS/BR/F01A"],["Vehicle Temp (°C):", vehicleTempSummary(p) || "—"]];
       for (let i = 0; i < meta.length; i++) {
         const rowIdx = 2 + i; ws.mergeCells(rowIdx, metaCol, rowIdx, NC);
         const c = ws.getCell(rowIdx, metaCol); c.value = `${meta[i][0]} ${meta[i][1]}`;
@@ -462,7 +468,7 @@ export default function POS15ReceivingLogView() {
       const signRow = legendRow + 2; ws.mergeCells(signRow, 1, signRow, Math.min(10, NC));
       const signCell = ws.getCell(signRow, 1); signCell.value = `Verified by: ${p.verifiedBy || ""}`; signCell.font = { bold: true }; signCell.alignment = { horizontal: "left", vertical: "middle" };
       const buf = await wb.xlsx.writeBuffer({ useStyles: true, useSharedStrings: true });
-      saveAs(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), `POS15_ReceivingLog_${p.reportDate || date}.xlsx`);
+      saveAs(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), `${filePrefix}_ReceivingLog_${p.reportDate || date}.xlsx`);
     } catch (err) {
       console.error("[XLSX export error]", err);
       try { fallbackCSV(record?.payload || {}); alert("⚠️ تعذر تصدير XLSX، تم تصدير CSV بدلاً منه.\n" + (err?.message || err)); }
@@ -477,7 +483,7 @@ export default function POS15ReceivingLogView() {
       const payload = parsed?.payload || parsed;
       if (!payload?.reportDate) throw new Error("Invalid payload: missing reportDate");
       setLoading(true);
-      const res = await fetch(`${API_BASE}/api/reports`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reporter: "pos15", type: TYPE, payload }) });
+      const res = await fetch(`${API_BASE}/api/reports`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reporter, type: TYPE, payload }) });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       alert("✅ Imported and saved"); setPickedId(""); setDate(payload.reportDate); await fetchAllDates(); await fetchRecord(payload.reportDate, "");
     } catch (e) { console.error(e); alert("❌ Invalid JSON or save failed"); }
@@ -501,7 +507,7 @@ export default function POS15ReceivingLogView() {
       thead th { background:#e2e8f0; font-weight:900; }
       tbody tr:nth-child(2n) td { background:#f8fafc; }
     `;
-    const html = `<html><head><meta charset="utf-8"/><title>POS 15 Receiving Log - ${escapeHtml(titleDate)}</title><style>${PRINT_CSS}</style></head><body>${sheetRef.current.outerHTML}</body></html>`;
+    const html = `<html><head><meta charset="utf-8"/><title>${escapeHtml(BRANCH)} Receiving Log - ${escapeHtml(titleDate)}</title><style>${PRINT_CSS}</style></head><body>${sheetRef.current.outerHTML}</body></html>`;
     const w = window.open("", "_blank");
     if (!w) return;
     w.document.open(); w.document.write(html); w.document.close();
@@ -516,7 +522,7 @@ export default function POS15ReceivingLogView() {
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
           <img src={mawashiLogo} alt="logo" style={{ width: 46, height: 46, borderRadius: 10, objectFit: "cover" }} />
           <div>
-            <div style={ISO.title}>📥 Receiving Log (Butchery) — POS 15</div>
+            <div style={ISO.title}>📥 Receiving Log (Butchery) — {BRANCH}</div>
             <div style={ISO.subtitle}>View, search and export saved receiving records</div>
           </div>
         </div>
@@ -657,7 +663,7 @@ export default function POS15ReceivingLogView() {
               </div>
 
               <div style={{ textAlign: "center", background: "#e0f2fe", border: "1px solid rgba(15,23,42,0.14)", borderRadius: 10, padding: "9px 6px", fontWeight: 800, fontSize: 16, color: "#0c4a6e", marginBottom: 10 }}>
-                📥 {isHistoricalSearch ? "HISTORICAL SEARCH RESULTS" : "RECEIVING LOG (BUTCHERY)"} — POS 15
+                📥 {isHistoricalSearch ? "HISTORICAL SEARCH RESULTS" : "RECEIVING LOG (BUTCHERY)"} — {BRANCH}
               </div>
 
               {!isHistoricalSearch && (

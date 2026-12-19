@@ -238,6 +238,7 @@ export const BRANCHES = [
   {
     id: "PRODUCTION", card: "daily", label: "Production", emoji: "⚙️", accent: "#dc2626",
     types: [
+      ["prod_receiving_log_butchery",  "Products Receiving Log"],
       ["prod_cleaning_checklist",      "Cleaning Checklist"],
       ["prod_personal_hygiene",        "Personal Hygiene"],
       ["prod_defrosting_record",       "Defrosting Record"],

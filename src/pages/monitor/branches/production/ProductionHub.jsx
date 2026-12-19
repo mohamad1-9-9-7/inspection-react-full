@@ -8,6 +8,7 @@ import BranchSidebarHub from "../_shared/BranchSidebarHub";
 import { useLang } from "./_shared/i18n";
 
 /* ===== Lazy Inputs ===== */
+const PRDReceivingLogInput       = lazy(() => import("./PRDReceivingLogInput"));
 const PersonalHygienePRDInput    = lazy(() => import("./PersonalHygienePRDInput"));
 const CleaningChecklistPRDInput  = lazy(() => import("./CleaningChecklistPRDInput"));
 const PRDDefrostingRecordInput   = lazy(() => import("./PRDDefrostingRecordInput"));
@@ -25,6 +26,7 @@ const Icon = ({ children, size = 20 }) => (
     {children}
   </svg>
 );
+const IconReceiving  = (p) => <Icon {...p}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="M7 10l5 5 5-5" /><path d="M12 15V3" /></Icon>;
 const IconHygiene    = (p) => <Icon {...p}><circle cx="12" cy="7" r="4" /><path d="M5 22v-2a7 7 0 0 1 14 0v2" /><path d="M12 11v2" /></Icon>;
 const IconCleaning   = (p) => <Icon {...p}><path d="M3 21h18" /><rect x="7" y="13" width="10" height="8" rx="1" /><path d="M12 13V3" /><path d="M9 6h6" /></Icon>;
 const IconDefrost    = (p) => <Icon {...p}><path d="M12 2v20" /><path d="M4.2 4.2l15.6 15.6" /><path d="M19.8 4.2L4.2 19.8" /><circle cx="12" cy="12" r="2" /></Icon>;
@@ -37,6 +39,14 @@ const IconDrop       = (p) => <Icon {...p}><path d="M12 2S5 10 5 15a7 7 0 0 0 14
 const IconEquipment  = (p) => <Icon {...p}><path d="M9 3h6l1 4 3 2v6l-3 2-1 4H9l-1-4-3-2V9l3-2z" /><circle cx="12" cy="12" r="3" /></Icon>;
 
 const TABS = [
+  {
+    key: "receiving",
+    titleKey: "tab_receiving",
+    subtitleKey: "tab_receiving_sub",
+    Icon: IconReceiving,
+    accent: "#f97316",
+    Comp: PRDReceivingLogInput,
+  },
   {
     key: "personal",
     titleKey: "tab_hygiene",
