@@ -20,7 +20,8 @@ import PRDReportHeader from "../production/_shared/PRDReportHeader";
 import { useLang } from "../pos6/pos6I18n";
 import FormShell, { FieldPanel, GuidanceNote, SaveBar, SignatureFooter } from "./BranchFormShell";
 import { RECEIVING_GUIDANCE } from "./receivingGuidance";
-import { ItemCodeInput, ItemNameInput, useCatalogIndex } from "./CodedProductField";
+import { parseClipboardGrid, pastedDateToIso, pastedTick } from "./receivingPaste";
+import { ItemCodeInput, ItemNameInput, useCatalogIndex, resolvePair } from "./CodedProductField";
 import { originOptions, countryFromTag } from "./originCountries";
 import { getReportRowByDate, payloadOf, reportId } from "./reportApi";
 import { queuedMessage, saveReport } from "../../../../utils/reportOutbox";
@@ -238,7 +239,7 @@ export default function ReceivingLogForm({
 
   /* Country of origin: a dropdown of the countries we receive from (catalog
      origin tags) + "Local"; picking a product fills it from the catalog. */
-  const { byCode: catalogByCode } = useCatalogIndex();
+  const { byCode: catalogByCode, byName: catalogByName } = useCatalogIndex();
   const catalogItems = useMemo(() => [...(catalogByCode?.values?.() || [])], [catalogByCode]);
   const countryList = useMemo(() => originOptions(catalogItems), [catalogItems]);
   const originByCode = useMemo(() => {
@@ -344,6 +345,52 @@ export default function ReceivingLogForm({
         return next;
       }),
     })));
+  /* Excel paste: a column (or block) lands from (ri, column) downward. */
+  const pasteGrid = (di, ri, colKey, e) => {
+    const text = e.clipboardData?.getData("text/plain") ?? "";
+    if (!/[\t\n]/.test(text.replace(/\r?\n$/, ""))) return; // one value → normal paste
+    const grid = parseClipboardGrid(text);
+    if (!grid.length) return;
+    e.preventDefault();
+    const cols = [...textCols, ...TICK_COLS, ...tailCols];
+    const start = cols.findIndex((c) => c.key === colKey);
+    if (start < 0) return;
+    const tickKeys = new Set(TICK_COLS.map((c) => c.key));
+    const countryOf = (v) => countryList.find((n) => n.toLowerCase() === String(v).trim().toLowerCase()) || String(v).trim();
+    setDeliveries((prev) => prev.map((d, i) => {
+      if (i !== di) return d;
+      const rows = d.rows.slice();
+      while (rows.length < ri + grid.length) rows.push(emptyRow());
+      grid.forEach((cells, k) => {
+        const r = { ...rows[ri + k] };
+        let code = null; let name = null;
+        cells.forEach((raw, j) => {
+          const c = cols[start + j];
+          if (!c) return;
+          if (c.type === "code") code = raw;
+          else if (c.type === "product") name = raw;
+          else if (tickKeys.has(c.key)) r[c.key] = pastedTick(raw);
+          else if (c.type === "number") r[c.key] = String(raw).replace(/,/g, ".").replace(/[^\d.-]/g, "");
+          else if (c.type === "date") r[c.key] = pastedDateToIso(raw);
+          else if (c.type === "country") r[c.key] = raw ? countryOf(raw) : "";
+          else r[c.key] = raw;
+        });
+        if (code !== null || name !== null) {
+          // a code alone fills the name from the catalog (and a name alone the code)
+          const pair = resolvePair({
+            code: code ?? (name !== null ? "" : r.itemCode), name: name ?? "",
+            byCode: catalogByCode, byName: catalogByName,
+          });
+          r.itemCode = code !== null || pair.code ? pair.code : r.itemCode;
+          r.foodItem = pair.name || (name ?? (code !== null ? "" : r.foodItem));
+          const origin = originByCode.get(String(r.itemCode ?? "").trim());
+          if (origin && !String(r.countryOfOrigin ?? "").trim()) r.countryOfOrigin = origin;
+        }
+        rows[ri + k] = r;
+      });
+      return { ...d, rows };
+    }));
+  };
   const addRow = (di) => patchDelivery(di, { rows: [...deliveries[di].rows, emptyRow()] });
   const removeRow = (di, ri) =>
     setDeliveries((prev) => prev.map((d, i) => (i !== di || d.rows.length <= 1 ? d : { ...d, rows: d.rows.filter((_, j) => j !== ri) })));
@@ -652,7 +699,7 @@ Save anyway?`,
                     <tr key={ri}>
                       <td {...stickyCell("no", "ph-num")}>{ri + 1}</td>
                       {textCols.map((c) => (
-                        <td key={c.key} {...stickyCell(c.key)}>
+                        <td key={c.key} {...stickyCell(c.key)} onPasteCapture={(e) => pasteGrid(di, ri, c.key, e)}>
                           {c.type === "code" ? (
                             <ItemCodeInput code={row.itemCode || ""} name={row.foodItem || ""}
                               onChange={(pair) => updateProduct(di, ri, pair)} className="ph-input" />
@@ -669,7 +716,7 @@ Save anyway?`,
                       {TICK_COLS.map((c) => {
                         const v = row[c.key];
                         return (
-                          <td key={c.key} className="ph-cell-select">
+                          <td key={c.key} className="ph-cell-select" onPasteCapture={(e) => pasteGrid(di, ri, c.key, e)}>
                             <select value={v} onChange={(e) => updateRow(di, ri, c.key, e.target.value)}
                               className={`ph-select ph-select-${v === "C" ? "ok" : v === "NC" ? "bad" : "empty"}`}>
                               <option value="">—</option>
@@ -680,7 +727,8 @@ Save anyway?`,
                         );
                       })}
                       {tailCols.map((c) => (
-                        <td key={c.key} className={c.type === "country" ? "ph-cell-select" : undefined}>
+                        <td key={c.key} className={c.type === "country" ? "ph-cell-select" : undefined}
+                          onPasteCapture={(e) => pasteGrid(di, ri, c.key, e)}>
                           {c.type === "country" ? (
                             <select value={row[c.key] || ""} className="ph-select"
                               onChange={(e) => updateRow(di, ri, c.key, e.target.value)}>
