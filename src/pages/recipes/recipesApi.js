@@ -149,11 +149,15 @@ export function normalizeRecipe(raw) {
     yieldQty: round(toNum(raw.yieldQty), 4),
     lines: (Array.isArray(raw.lines) ? raw.lines : []).map(normalizeLine).filter((l) => l.code || l.name),
   };
-  ["ref", "kitchen", "chef", "date", "notes", "by", "at", "approvedBy", "approvedAt"].forEach((k) => {
+  ["ref", "kitchen", "chef", "date", "notes", "by", "at", "approvedBy", "approvedAt", "disabledBy", "disabledAt"].forEach((k) => {
     const v = String(raw[k] ?? "").trim();
     if (v) out[k] = v;
   });
   if (raw.status === "approved") out.status = "approved";
+  /* disabled = taken out of use (never deleted): hidden from the list, kept
+     for sub-recipe maths, history and the 🚫 Disabled panel */
+  if (raw.disabled === true) out.disabled = true;
+  else { delete out.disabledBy; delete out.disabledAt; }
   return out;
 }
 
@@ -221,9 +225,11 @@ export class RecipeConflict extends Error {
 
 /**
  * Saves the recipes given (matched by id, then by code) on top of what the
- * server holds now; `removeIds` are deleted. Returns the full new list.
+ * server holds now; `removeIds` are deleted (the page no longer offers that —
+ * recipes are disabled instead). A save that does not mention `disabled`
+ * keeps the recipe's current state. Returns the full new list.
  */
-export async function saveRecipes(changed = [], { user = "", removeIds = [], approval = false, force = false } = {}) {
+export async function saveRecipes(changed = [], { user = "", removeIds = [], approval = false, force = false, action = "" } = {}) {
   const live = await readRecord();
   const gone = new Set(removeIds);
   const at = new Date().toISOString();
@@ -235,7 +241,9 @@ export async function saveRecipes(changed = [], { user = "", removeIds = [], app
     const was = i >= 0 ? list[i] : null;
     /* someone saved this recipe after it was opened here */
     if (!force && was && raw._baseAt !== undefined && (was.at || "") !== (raw._baseAt || "")) throw new RecipeConflict(was);
-    const r = normalizeRecipe({ ...raw, by: user || raw.by || "", at });
+    const keepOff = was && !("disabled" in raw) && was.disabled
+      ? { disabled: true, disabledBy: was.disabledBy, disabledAt: was.disabledAt } : {};
+    const r = normalizeRecipe({ ...raw, ...keepOff, by: user || raw.by || "", at });
     if (!r) return;
     /* approval belongs to the content it was given for: a real change
        drops it, an unchanged save keeps it, the approve action sets it */
@@ -244,7 +252,7 @@ export async function saveRecipes(changed = [], { user = "", removeIds = [], app
         r.status = "approved"; r.approvedBy = was.approvedBy; r.approvedAt = was.approvedAt;
       } else { delete r.status; delete r.approvedBy; delete r.approvedAt; }
     }
-    if (was) old.push({ recipe: was, action: approval ? "approval" : "edited" });
+    if (was) old.push({ recipe: was, action: action || (approval ? "approval" : "edited") });
     if (i >= 0) list[i] = { ...r, id: was.id };
     else list.push(r);
   });

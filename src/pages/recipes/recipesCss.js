@@ -264,6 +264,8 @@ export const RECIPES_CSS = `
 #root .rcp.rcp .hc.on{outline:3px solid #0369a1;outline-offset:2px}
 #root .rcp.rcp .hist{display:flex;flex-direction:column;gap:8px;max-height:340px;overflow-y:auto}
 #root .rcp.rcp .hv{display:flex;justify-content:space-between;gap:10px;align-items:center;border:1px solid #e2e8f0;border-radius:12px;padding:8px 12px;background:#f8fbff}
+#root .rcp.rcp .hv.off{background:#fafafa;border-style:dashed}
+#root .rcp.rcp .hv.off .av{filter:grayscale(1);opacity:.75}
 #root .rcp.rcp .iss{margin:6px 0 0;padding-inline-start:20px}
 #root .rcp.rcp .iss li{margin:2px 0}
 #root .rcp.rcp .tag.draft{background:#f1f5f9;color:#475569}

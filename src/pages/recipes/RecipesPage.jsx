@@ -10,6 +10,8 @@
 //   📤 Export    — Excel workbook (re-importable), CSV, JSON backup, print
 //   🩺 Readiness — checks every recipe (recipesHealth.js) so the page is ready
 //                  for an audit or a change at any moment; approval; history
+//   🚫 Disabled  — recipes are never deleted from here: disabling takes one out
+//                  of the list/counts/exports into its own panel, enable brings it back
 // ?code=<item code> opens a recipe directly (the catalog links here), ?q= searches.
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -19,7 +21,7 @@ import { can, getCurrentUser } from "../../utils/perms";
 import { fetchProductMedia, cachedProductMedia, MEDIA_EVENT } from "../../utils/productMedia";
 import { normalizeCode, useProductCatalog } from "../monitor/branches/_shared/ProductPicker";
 import {
-  cachedRecipes, depthOf, fetchDeletedRecipes, fetchRecipes, fmtQty, importPlan, parseRecipesWorkbook,
+  cachedRecipes, depthOf, fetchRecipes, fmtQty, importPlan, parseRecipesWorkbook,
   recipeIndex, RecipeConflict, saveRecipes, normUnit, lineKind, KINDS,
 } from "./recipesApi";
 import { checkRecipe, worstLevel } from "./recipesHealth";
@@ -54,8 +56,7 @@ export default function RecipesPage() {
   const [media, setMedia] = useState(() => cachedProductMedia());
   const [q, setQ] = useState(() => params.get("q") || "");
   const [filter, setFilter] = useState("all"); // all | dishes | subs | missing | issues | approved | draft | hc:<id>
-  const [panel, setPanel] = useState(null); // view | export | health | trash
-  const [trash, setTrash] = useState(null);
+  const [panel, setPanel] = useState(null); // view | export | health | disabled
   const [editing, setEditing] = useState(null); // {} = new, recipe = edit
   const [imp, setImp] = useState(null); // { plan, errors }
   const [busy, setBusy] = useState(false);
@@ -65,7 +66,8 @@ export default function RecipesPage() {
 
   const mayWrite = !offline && can(SECTION, "write");
   const mayEdit = !offline && can(SECTION, "edit");
-  const mayDelete = !offline && can(SECTION, "delete");
+  /* disabling replaces deleting: edit or delete permission may do it */
+  const mayDisable = !offline && (can(SECTION, "edit") || can(SECTION, "delete"));
 
   const flash = (m) => { setToast(m); setTimeout(() => setToast(""), 2800); };
 
@@ -125,12 +127,15 @@ export default function RecipesPage() {
   /* ── per-recipe facts ── */
   const usedSet = useMemo(() => {
     const s = new Set();
-    list.forEach((r) => r.lines.forEach((l) => { if (l.code) s.add(l.code.toUpperCase()); }));
+    list.forEach((r) => { if (!r.disabled) r.lines.forEach((l) => { if (l.code) s.add(l.code.toUpperCase()); }); });
     return s;
   }, [list]);
   const gapsOf = useCallback((r) => [...new Set([r, ...r.lines].filter((l) => l.code && !inCatalog(l.code)).map((l) => l.code))], [inCatalog]);
   const issuesOf = useCallback((r) => checkRecipe(r, index, catalogReady ? inCatalog : null), [index, inCatalog, catalogReady]);
-  const rows = useMemo(() => list.map((r) => {
+  const active = useMemo(() => list.filter((r) => !r.disabled), [list]);
+  const disabledList = useMemo(() => list.filter((r) => r.disabled)
+    .sort((a, b) => String(b.disabledAt || "").localeCompare(String(a.disabledAt || ""))), [list]);
+  const rows = useMemo(() => active.map((r) => {
     const issues = issuesOf(r);
     return {
       r,
@@ -142,11 +147,11 @@ export default function RecipesPage() {
       mix: r.lines.reduce((m, l) => { const k = lineKind(l, index); m[k] = (m[k] || 0) + 1; return m; }, {}),
       hay: [r.code, r.name, r.chef, r.ref, ...r.lines.flatMap((l) => [l.code, l.name])].join(" ").toLowerCase(),
     };
-  }), [list, usedSet, index, gapsOf, issuesOf, catalogReady]);
+  }), [active, usedSet, index, gapsOf, issuesOf, catalogReady]);
 
   const stats = useMemo(() => {
     const raw = new Set();
-    list.forEach((r) => r.lines.forEach((l) => { if (l.code && !index.has(l.code.toUpperCase())) raw.add(l.code.toUpperCase()); }));
+    active.forEach((r) => r.lines.forEach((l) => { if (l.code && !index.has(l.code.toUpperCase())) raw.add(l.code.toUpperCase()); }));
     return {
       all: rows.length,
       dishes: rows.filter((x) => !x.isSub).length,
@@ -156,7 +161,7 @@ export default function RecipesPage() {
       issues: rows.filter((x) => x.level !== "ok").length,
       approved: rows.filter((x) => x.r.status === "approved").length,
     };
-  }, [rows, list, index]);
+  }, [rows, active, index]);
 
   /* readiness summary: issue id → recipes */
   const health = useMemo(() => {
@@ -231,14 +236,17 @@ export default function RecipesPage() {
     flash(t.saved);
     if (recipe.code) openRecipe(recipe.code);
   };
-  const remove = async (recipe) => {
-    if (!window.confirm(t.confirmDel(recipe.name))) return;
+  const setDisabled = async (recipe, off) => {
+    if (off && !window.confirm(t.confirmDisable(recipe.name))) return;
     try {
       setBusy(true);
-      const next = await saveRecipes([], { user: who(), removeIds: [recipe.id] });
+      const patch = off
+        ? { ...recipe, disabled: true, disabledBy: who(), disabledAt: new Date().toISOString(), _baseAt: recipe.at || "" }
+        : { ...recipe, disabled: false, _baseAt: recipe.at || "" };
+      const next = await saveWithGuard([patch], { action: off ? "disabled" : "enabled" });
       setList(next);
-      closeRecipe();
-      flash(t.deleted);
+      if (off) closeRecipe();
+      flash(off ? t.disabledOk : t.enabledOk);
     } catch (e) {
       flash(t.failed + (e?.message || e));
     } finally { setBusy(false); }
@@ -302,7 +310,7 @@ export default function RecipesPage() {
   const doExport = async (kind) => {
     setPanel(null);
     try {
-      if (kind === "xlsx") await exportRecipesWorkbook(list, index, { issuesOf, gapsOf });
+      if (kind === "xlsx") await exportRecipesWorkbook(active, index, { issuesOf, gapsOf });
       else if (kind === "json") exportRecipesJson(list);
       else if (kind === "csv") {
         exportRecipesCsv(
@@ -322,11 +330,6 @@ export default function RecipesPage() {
     }
   };
 
-  const openTrash = async () => {
-    setPanel(panel === "trash" ? null : "trash");
-    setTrash(null);
-    try { setTrash(await fetchDeletedRecipes(list.map((r) => r.id))); } catch { setTrash([]); }
-  };
 
   const u = (x) => unitLabel(x, L);
   const statusTag = (x) => (x.r.status === "approved"
@@ -504,7 +507,11 @@ export default function RecipesPage() {
           <button type="button" className={`b ${panel === "health" ? "on" : ""} ${stats.issues ? "warnb" : ""}`} onClick={() => setPanel(panel === "health" ? null : "health")}>
             {t.healthBtn}{stats.issues ? ` (${stats.issues})` : " ✓"}
           </button>
-          {mayWrite && <button type="button" className={`b ${panel === "trash" ? "on" : ""}`} onClick={openTrash}>{t.trashBtn}</button>}
+          {(disabledList.length > 0 || mayDisable) && (
+            <button type="button" className={`b ${panel === "disabled" ? "on" : ""}`} onClick={() => setPanel(panel === "disabled" ? null : "disabled")}>
+              {t.disabledBtn(disabledList.length)}
+            </button>
+          )}
           <button type="button" className="b" disabled={loading} onClick={load} title={syncedAt ? t.synced(hhmm(syncedAt)) : ""}>
             {loading ? t.syncing : t.refresh}
           </button>
@@ -543,7 +550,7 @@ export default function RecipesPage() {
       {panel === "export" && (
         <div className="card pnl noprint">
           <div className="exl">
-            <button type="button" className="ex" disabled={!list.length} onClick={() => doExport("xlsx")}><b>{t.exXlsx}</b><small>{t.exXlsxSub}</small></button>
+            <button type="button" className="ex" disabled={!active.length} onClick={() => doExport("xlsx")}><b>{t.exXlsx}</b><small>{t.exXlsxSub}</small></button>
             <button type="button" className="ex" disabled={!shown.length} onClick={() => doExport("csv")}><b>{t.exCsv}</b><small>{t.exCsvSub(shown.length)}</small></button>
             <button type="button" className="ex" disabled={!list.length} onClick={() => doExport("json")}><b>{t.exJson}</b><small>{t.exJsonSub}</small></button>
             <button type="button" className="ex" disabled={!shown.length} onClick={() => doExport("print")}><b>{t.exPrint}</b><small>{t.exCsvSub(shown.length)}</small></button>
@@ -570,15 +577,25 @@ export default function RecipesPage() {
         </div>
       )}
 
-      {panel === "trash" && (
+      {panel === "disabled" && (
         <div className="card pnl noprint">
-          <h4>🗑 {t.trashTitle}</h4>
-          {trash == null ? <div className="muted">{t.loadingHist}</div> : !trash.length ? <div className="muted">{t.trashEmpty}</div> : (
+          <h4>🚫 {t.disabledTitle}</h4>
+          <div className="muted small" style={{ marginBottom: 8 }}>{t.disabledHint}</div>
+          {!disabledList.length ? <div className="muted">{t.disabledEmpty}</div> : (
             <div className="hist">
-              {trash.map((v) => (
-                <div key={v.id} className="hv">
-                  <div><b>{v.name}</b> <span className="mono">{v.code}</span><div className="muted small">{dt(v.replacedAt)}{v.replacedBy ? ` · ${v.replacedBy}` : ""}</div></div>
-                  <button type="button" className="b sm" disabled={busy} onClick={async () => { if (await restoreVersion(v, null)) openTrash(); }}>{t.restore}</button>
+              {disabledList.map((r) => (
+                <div key={r.id} className="hv off">
+                  <div className="prod">
+                    <RecipePhoto media={media} code={r.code} name={r.name} size={40} t={t} />
+                    <div>
+                      <b>{r.name}</b> <span className="mono">{r.code}</span>
+                      <div className="muted small">🚫 {dt(r.disabledAt)}{r.disabledBy ? ` · ${r.disabledBy}` : ""} · {fmtQty(r.yieldQty)} {u(r.uom)} · {t.impLines(r.lines.length)}</div>
+                    </div>
+                  </div>
+                  <div style={{ display: "flex", gap: 6 }}>
+                    <button type="button" className="b sm" onClick={() => openRecipe(r.code)}>{t.open}</button>
+                    {mayDisable && <button type="button" className="b sm okw" disabled={busy} onClick={() => setDisabled(r, false)}>{t.enable}</button>}
+                  </div>
                 </div>
               ))}
             </div>
@@ -608,9 +625,9 @@ export default function RecipesPage() {
       {current && (
         <RecipeDetail
           recipe={current} list={list} index={index} media={media} inCatalog={inCatalog} lang={L}
-          canEdit={mayEdit} canDelete={mayDelete && !busy} busy={busy}
+          canEdit={mayEdit} canDisable={mayDisable} busy={busy}
           issues={rows.find((x) => x.r.id === current.id)?.issues || []}
-          onEdit={() => setEditing(current)} onDelete={() => remove(current)}
+          onEdit={() => setEditing(current)} onDisable={(off) => setDisabled(current, off)}
           onApprove={(on) => setApproval(current, on)} onRestore={(v) => restoreVersion(v, current)}
           onOpen={openRecipe} onClose={closeRecipe} onFlash={flash}
         />

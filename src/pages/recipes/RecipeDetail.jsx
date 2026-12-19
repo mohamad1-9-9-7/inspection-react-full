@@ -22,8 +22,8 @@ const Pct = ({ pct }) => (pct == null ? <span className="muted">—</span> : (
 ));
 
 export default function RecipeDetail({
-  recipe, list, index, media, inCatalog, lang, canEdit, canDelete, busy, issues = [],
-  onEdit, onDelete, onApprove, onRestore, onOpen, onClose, onFlash = () => {},
+  recipe, list, index, media, inCatalog, lang, canEdit, canDisable, busy, issues = [],
+  onEdit, onDisable, onApprove, onRestore, onOpen, onClose, onFlash = () => {},
 }) {
   const [hist, setHist] = useState(null); // null = closed, [] = loaded
   const [histLoading, setHistLoading] = useState(false);
@@ -108,16 +108,25 @@ export default function RecipeDetail({
             <button type="button" className="b" onClick={doPrint}>{t.print}</button>
             <button type="button" className="b" onClick={() => exportRecipeSheet(recipe, index, target).catch((e) => onFlash(t.failed + (e?.message || e)))}>{t.exSheet}</button>
             <button type="button" className="b" onClick={toggleHist}>{t.history}</button>
-            {canEdit && (recipe.status === "approved"
+            {canEdit && !recipe.disabled && (recipe.status === "approved"
               ? <button type="button" className="b" disabled={busy} onClick={() => onApprove(false)}>{t.unapprove}</button>
               : <button type="button" className="b okw" disabled={busy || realIssues.some((i) => i.level === "error")} onClick={() => onApprove(true)}>{t.approve}</button>)}
             {canEdit && <button type="button" className="b" onClick={onEdit}>{t.edit}</button>}
-            {canDelete && <button type="button" className="b red" onClick={onDelete}>{t.del}</button>}
+            {canDisable && (recipe.disabled
+              ? <button type="button" className="b" disabled={busy} onClick={() => onDisable(false)}>{t.enable}</button>
+              : <button type="button" className="b red" disabled={busy} onClick={() => onDisable(true)}>{t.disable}</button>)}
             <button type="button" className="b" onClick={onClose}>{t.close}</button>
           </div>
         </div>
         </div>
         <div className="dbody">
+
+        {recipe.disabled && (
+          <div className="note err noprint" style={{ display: "flex", gap: 10, alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" }}>
+            <span>🚫 {t.disabledBanner(recipe.disabledBy, dt(recipe.disabledAt))} {t.disabledHint}</span>
+            {canDisable && <button type="button" className="b sm okw" disabled={busy} onClick={() => onDisable(false)}>{t.enable}</button>}
+          </div>
+        )}
 
         {realIssues.length > 0 && (
           <div className={`note ${realIssues.some((i) => i.level === "error") ? "err" : "warn"} noprint`}>
@@ -135,7 +144,7 @@ export default function RecipeDetail({
                   <div key={k} className="hv">
                     <div>
                       <b>{dt(v.replacedAt)}</b>{v.replacedBy ? ` · ${v.replacedBy}` : ""}
-                      <span className="tag dish" style={{ marginInlineStart: 6 }}>{v.action === "approval" ? t.actApproval : v.action === "deleted" ? t.actDeleted : t.actEdited}</span>
+                      <span className="tag dish" style={{ marginInlineStart: 6 }}>{v.action === "approval" ? t.actApproval : v.action === "deleted" ? t.actDeleted : v.action === "disabled" ? t.disable : v.action === "enabled" ? t.enable : t.actEdited}</span>
                       <div className="muted small">{fmtQty(v.yieldQty)} {u(v.uom)} · {t.impLines(v.lines.length)}{v.status === "approved" ? ` · ✅ ${t.approved}` : ""}</div>
                     </div>
                     {canEdit && <button type="button" className="b sm" disabled={busy} onClick={() => onRestore(v)}>{t.restore}</button>}

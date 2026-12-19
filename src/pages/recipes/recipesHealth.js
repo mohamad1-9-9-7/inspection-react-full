@@ -40,6 +40,9 @@ export function checkRecipe(r, index, inCatalog) {
     }
   });
 
+  const off = r.lines.map((l) => subRecipeOf(index, l.code)).filter((s) => s && s.disabled);
+  if (off.length) add("warn", "usesDisabled", { names: off.map((s) => s.name).join(", ") });
+
   const ex = explode(r, index, 1);
   if (ex.loops.length) add("error", "loop", { names: ex.loops.join(" · ") });
 
