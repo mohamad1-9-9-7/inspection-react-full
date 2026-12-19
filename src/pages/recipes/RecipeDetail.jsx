@@ -10,9 +10,10 @@ import React, { useEffect, useMemo, useState } from "react";
 import { allergenOf, allergensOf, imagesOf } from "../../utils/productMedia";
 import { thumbUrl } from "../../utils/imageUpload";
 import {
-  analyse, explode, factorFor, fmtPct, fmtQty, isWeightUnit, subRecipeOf, toNum, usedIn,
+  analyse, explode, factorFor, fmtPct, fmtQty, isWeightUnit, KINDS, lineKind, subRecipeOf, toNum, usedIn,
 } from "./recipesApi";
-import { T, unitLabel } from "./recipesText";
+import { KIND_ICON, KIND_LABEL, T, unitLabel } from "./recipesText";
+import { KIND_COLOR } from "./recipesCss";
 
 const initials = (s) => String(s || "?").replace(/[^A-Za-z؀-ۿ ]/g, "").trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "?";
 
@@ -25,13 +26,19 @@ export function Avatar({ media, code, name, size }) {
   );
 }
 
-const Bar = ({ pct }) => (pct == null ? null : <div className="pbar"><i style={{ width: `${Math.min(100, pct)}%` }} /></div>);
+/* % with a bar in the ingredient's own colour (the row's --kc). */
+const Pct = ({ pct }) => (pct == null ? <span className="muted">—</span> : (
+  <div className="pct"><b>{fmtPct(pct)}</b><div className="pbar"><i style={{ width: `${Math.min(100, pct)}%` }} /></div></div>
+));
 
 export default function RecipeDetail({
   recipe, list, index, media, inCatalog, lang, canEdit, canDelete, onEdit, onDelete, onOpen, onClose,
 }) {
   const t = T[lang];
   const u = (x) => unitLabel(x, lang);
+  const U = (x) => <span className={`unit u-${x}`}>{u(x)}</span>;
+  const kindOf = (l) => lineKind(l, index);
+  const Kind = ({ k }) => <span className={`kind k-${k}`}>{KIND_ICON[k]} {KIND_LABEL[lang][k]}</span>;
   const [target, setTarget] = useState(String(recipe.yieldQty || ""));
   const [tab, setTab] = useState("level");
   const [open, setOpen] = useState({});
@@ -74,6 +81,7 @@ export default function RecipeDetail({
   return (
     <div className="ov" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="drawer rcp-sheet" role="dialog" aria-label={recipe.name}>
+        <div className={`dtop ${parents.length ? "subr" : ""}`}>
         <div className="dhead">
           <div className="dprod">
             <Avatar media={media} code={recipe.code} name={recipe.name} />
@@ -82,7 +90,8 @@ export default function RecipeDetail({
               <div className="meta">
                 <span className="mono">{recipe.code}</span>
                 <span className={`tag ${inCatalog(recipe.code) ? "ok" : "gap"}`}>{inCatalog(recipe.code) ? `📦 ${t.inCat}` : `⚠️ ${t.notInCat}`}</span>
-                <span className={`tag ${parents.length ? "sub" : "dish"}`}>{parents.length ? t.sub : t.dish}</span>
+                <span className={`tag ${parents.length ? "sub" : "dish"}`}>{parents.length ? `🍲 ${t.sub}` : `🍽️ ${t.dish}`}</span>
+                <span className="tag yield">⚖️ {fmtQty(recipe.yieldQty)} {u(recipe.uom)}</span>
                 {recipe.ref && <span className="muted small">{t.source}: {recipe.ref}</span>}
               </div>
             </div>
@@ -94,6 +103,8 @@ export default function RecipeDetail({
             <button type="button" className="b" onClick={onClose}>{t.close}</button>
           </div>
         </div>
+        </div>
+        <div className="dbody">
 
         {/* ⚖️ batch calculator */}
         <div className="card calc">
@@ -108,13 +119,13 @@ export default function RecipeDetail({
                 <span>{u(recipe.uom)}</span>
               </div>
             </div>
-            <div className="kpi"><small>{t.baseBatch}</small><b>{fmtQty(recipe.yieldQty)} {u(recipe.uom)}</b></div>
-            <div className="kpi"><small>{t.factor}</small><b>× {fmtQty(factor, 3)}</b></div>
+            <div className="kpi c-blue"><small>{t.baseBatch}</small><b>{fmtQty(recipe.yieldQty)} {u(recipe.uom)}</b></div>
+            <div className="kpi c-violet"><small>{t.factor}</small><b>× {fmtQty(factor, 3)}</b></div>
             {lvl.totalKg > 0 && (
-              <div className="kpi"><small>{t.totalIn}</small><b>{fmtQty(lvl.scaledKg, 2)} {u("KG")}</b></div>
+              <div className="kpi c-green"><small>{t.totalIn}</small><b>{fmtQty(lvl.scaledKg, 2)} {u("KG")}</b></div>
             )}
             {lvl.processYield != null && (
-              <div className="kpi" title={t.approx}><small>{t.processYield}</small><b>{fmtPct(lvl.processYield)}</b></div>
+              <div className="kpi c-teal" title={t.approx}><small>{t.processYield}</small><b>{fmtPct(lvl.processYield)}</b></div>
             )}
             <div className="chips noprint">
               {presets.map((v) => (
@@ -126,6 +137,27 @@ export default function RecipeDetail({
             </div>
           </div>
         </div>
+
+        {(() => {
+          const kg = {};
+          raw.lines.forEach((l) => { if (l.kg) { const k = lineKind(l); kg[k] = (kg[k] || 0) + l.kg; } });
+          const tot = Object.values(kg).reduce((a, b) => a + b, 0);
+          if (!tot) return null;
+          return (
+            <div className="card blk">
+              <div className="mixbar">
+                {KINDS.filter((k) => kg[k]).map((k) => (
+                  <i key={k} title={`${KIND_LABEL[lang][k]} ${fmtPct((kg[k] / tot) * 100)}`} style={{ width: `${(kg[k] / tot) * 100}%`, background: KIND_COLOR[k] }} />
+                ))}
+              </div>
+              <div className="legend" style={{ margin: 0 }}>
+                {KINDS.filter((k) => kg[k]).map((k) => (
+                  <span key={k} className={`kind k-${k}`}>{KIND_ICON[k]} {KIND_LABEL[lang][k]} · {fmtPct((kg[k] / tot) * 100)}</span>
+                ))}
+              </div>
+            </div>
+          );
+        })()}
 
         <div className="tabs noprint">
           <button type="button" className={`chip ${tab === "level" ? "on" : ""}`} onClick={() => setTab("level")}>{t.tabLevel} ({recipe.lines.length})</button>
@@ -151,14 +183,14 @@ export default function RecipeDetail({
                   const subA = sub && isOpen ? analyse(sub, toNum(sub.yieldQty) > 0 ? l.scaled / toNum(sub.yieldQty) : 1) : null;
                   return (
                     <React.Fragment key={`${l.code}-${i}`}>
-                      <tr className={sub ? "subrow" : ""}>
+                      <tr className={`ing k-${kindOf(l)} ${sub ? "subrow" : ""}`}>
                         <td className="muted">{i + 1}</td>
                         <td>{codeCell(l.code)}</td>
                         <td>
                           <div className="nm">{l.name}</div>
+                          <div style={{ marginTop: 3 }}><Kind k={kindOf(l)} /></div>
                           {sub && (
                             <div className="noprint" style={{ display: "flex", gap: 10, marginTop: 2 }}>
-                              <span className="tag sub">{t.sub}</span>
                               <button type="button" className="lnk" onClick={() => setOpen((o) => ({ ...o, [i]: !o[i] }))}>
                                 {isOpen ? t.collapse : t.expand}
                               </button>
@@ -167,20 +199,20 @@ export default function RecipeDetail({
                           )}
                           {l.kg == null && <div className="muted small">{t.counted}</div>}
                         </td>
-                        <td>{u(l.uom)}</td>
+                        <td>{U(l.uom)}</td>
                         <td className="num">{fmtQty(l.qty, 4)}</td>
-                        <td className="num">{l.pctMix != null ? <>{fmtPct(l.pctMix)}<Bar pct={l.pctMix} /></> : <span className="muted">—</span>}</td>
+                        <td className="num"><Pct pct={l.pctMix} /></td>
                         <td className="num">{l.perUnit != null ? fmtQty(l.perUnit, 4) : "—"}</td>
                         <td className="num hi">{fmtQty(l.scaled, 3)} {u(l.uom)}</td>
                       </tr>
                       {subA && subA.lines.map((c, k) => (
-                        <tr key={`c-${i}-${k}`} className="child">
+                        <tr key={`c-${i}-${k}`} className={`child ing k-${kindOf(c)}`}>
                           <td className="muted">{i + 1}.{k + 1}</td>
                           <td>{codeCell(c.code)}</td>
                           <td>↳ {c.name}{subRecipeOf(index, c.code) && <span className="tag sub" style={{ marginInlineStart: 6 }}>{t.sub}</span>}</td>
-                          <td>{u(c.uom)}</td>
+                          <td>{U(c.uom)}</td>
                           <td className="num">{fmtQty(c.qty, 4)}</td>
-                          <td className="num">{c.pctMix != null ? fmtPct(c.pctMix) : "—"}</td>
+                          <td className="num"><Pct pct={c.pctMix} /></td>
                           <td className="num">—</td>
                           <td className="num hi">{fmtQty(c.scaled, 3)} {u(c.uom)}</td>
                         </tr>
@@ -195,7 +227,7 @@ export default function RecipeDetail({
                   <td className="num">{weighs && lvl.totalKg > 0 && toNum(recipe.yieldQty) > 0 ? fmtQty(lvl.totalKg / toNum(recipe.yieldQty), 4) : "—"}</td>
                   <td className="num hi">{lvl.totalKg > 0 ? `${fmtQty(lvl.scaledKg, 3)} ${u("KG")}` : "—"}</td>
                 </tr>
-                <tr className="tot">
+                <tr className="tot out">
                   <td colSpan={7}>{t.yieldOut}</td>
                   <td className="num hi">{fmtQty(toNum(target) || recipe.yieldQty, 3)} {u(recipe.uom)}</td>
                 </tr>
@@ -214,12 +246,12 @@ export default function RecipeDetail({
               </thead>
               <tbody>
                 {raw.lines.map((l, i) => (
-                  <tr key={`${l.code}-${i}`}>
+                  <tr key={`${l.code}-${i}`} className={`ing k-${lineKind(l)}`}>
                     <td className="muted">{i + 1}</td>
                     <td>{codeCell(l.code)}</td>
-                    <td><div className="nm">{l.name}</div>{l.kg == null && <div className="muted small">{t.counted}</div>}</td>
-                    <td>{u(l.uom)}</td>
-                    <td className="num">{l.pctMix != null ? <>{fmtPct(l.pctMix)}<Bar pct={l.pctMix} /></> : <span className="muted">—</span>}</td>
+                    <td><div className="nm">{l.name}</div><div style={{ marginTop: 3 }}><Kind k={lineKind(l)} /></div>{l.kg == null && <div className="muted small">{t.counted}</div>}</td>
+                    <td>{U(l.uom)}</td>
+                    <td className="num"><Pct pct={l.pctMix} /></td>
                     <td className="num hi">{fmtQty(l.qty, 3)} {u(l.uom)}</td>
                     <td className="small muted">{l.via.map((c) => subRecipeOf(index, c)?.name || c).join(", ")}</td>
                   </tr>
@@ -267,6 +299,7 @@ export default function RecipeDetail({
               )}
             </div>
           )}
+        </div>
         </div>
       </div>
     </div>

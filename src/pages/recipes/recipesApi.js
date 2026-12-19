@@ -383,3 +383,24 @@ export function importPlan(incoming, current) {
     return { kind: "changed", recipe: { ...r, id: was.id, notes: r.notes || was.notes }, was };
   });
 }
+
+/* ───────────────────────── colour groups ───────────────────────── */
+
+/* What kind of ingredient a line is — drives its colour on screen:
+   sub = another recipe · pack = packaging · spice = spices & seasoning ·
+   oil = oils, ghee & fats · liquid = milk, stock, sauces · raw = food. */
+const PACK_RX = /container|sleeve|\bbox\b|\bbag\b|\blid\b|foil|wrap|tray|cup holder|packaging|label/i;
+const SPICE_RX = /spice|powder|pepper|\bsalt\b|cumin|cardamom|cinnamon|clove|anise|bay lea|paprika|turmeric|seed|chill?i|nutmeg|coloring|colouring|masala|stock cube|sugar|thyme|oregano|sumac|za.?atar|ginger/i;
+const OIL_RX = /\boil\b|ghee|butter|margarine/i;
+const LIQ_RX = /milk|cream|\bwater\b(?!\s*(?:grass|cress))|vinegar|juice|sauce|stock|laban|yogurt|yoghurt|tahin/i;
+export function lineKind(line, index) {
+  if (index && subRecipeOf(index, line?.code)) return "sub";
+  const code = String(line?.code || "");
+  const name = String(line?.name || "");
+  if (/^61/.test(code) || PACK_RX.test(name)) return "pack";
+  if (SPICE_RX.test(name)) return "spice";
+  if (OIL_RX.test(name)) return "oil";
+  if (LIQ_RX.test(name)) return "liquid";
+  return "raw";
+}
+export const KINDS = ["raw", "liquid", "oil", "spice", "pack", "sub"];

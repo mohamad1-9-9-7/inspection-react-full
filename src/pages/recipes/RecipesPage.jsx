@@ -14,10 +14,10 @@ import { fetchProductMedia, cachedProductMedia, MEDIA_EVENT } from "../../utils/
 import { normalizeCode, useProductCatalog } from "../monitor/branches/_shared/ProductPicker";
 import {
   cachedRecipes, depthOf, fetchRecipes, fmtQty, importPlan, parseRecipesWorkbook,
-  recipeIndex, saveRecipes, normUnit,
+  recipeIndex, saveRecipes, normUnit, lineKind, KINDS,
 } from "./recipesApi";
-import { T, unitLabel } from "./recipesText";
-import { RECIPES_CSS } from "./recipesCss";
+import { KIND_ICON, KIND_LABEL, T, unitLabel } from "./recipesText";
+import { KIND_COLOR, RECIPES_CSS } from "./recipesCss";
 import RecipeDetail, { Avatar } from "./RecipeDetail";
 import RecipeEditor from "./RecipeEditor";
 
@@ -105,6 +105,7 @@ export default function RecipesPage() {
       isSub: usedSet.has(String(r.code).toUpperCase()),
       gaps: gaps.size,
       depth: depthOf(r, index),
+      mix: r.lines.reduce((m, l) => { const k = lineKind(l, index); m[k] = (m[k] || 0) + 1; return m; }, {}),
       hay: [r.code, r.name, r.chef, r.ref, ...r.lines.flatMap((l) => [l.code, l.name])].join(" ").toLowerCase(),
     };
   }), [list, usedSet, index, inCatalog]);
@@ -197,46 +198,47 @@ export default function RecipesPage() {
     <div className="rcp rcp" dir={L === "ar" ? "rtl" : "ltr"}>
       <style>{RECIPES_CSS}</style>
 
-      <div className="top">
-        <div className="ttl">
-          <div className="ic">🍲</div>
-          <div><h1>{t.title}</h1><p>{t.subtitle}</p></div>
+      <div className="hero">
+        <div className="top">
+          <div className="ttl">
+            <div className="ic">🍲</div>
+            <div><h1>{t.title}</h1><p>{t.subtitle}</p></div>
+          </div>
+          <div className="acts">
+            <button type="button" className="b" onClick={() => nav("/haccp-iso/kitchen")}>{L === "ar" ? "→" : "←"} {t.back}</button>
+            <button type="button" className="b" onClick={() => nav("/inventory/products")}>{t.catalog}</button>
+            {mayWrite && <button type="button" className="b" disabled={busy} onClick={() => fileRef.current?.click()}>{t.import}</button>}
+            {mayWrite && <button type="button" className="b pri" onClick={() => setEditing({})}>{t.add}</button>}
+            <input ref={fileRef} type="file" accept=".xlsx,.xls,.csv" style={{ display: "none" }} onChange={onFile} />
+          </div>
         </div>
-        <div className="acts">
-          <button type="button" className="b" onClick={() => nav("/haccp-iso/kitchen")}>{L === "ar" ? "→" : "←"} {t.back}</button>
-          <button type="button" className="b" onClick={() => nav("/inventory/products")}>{t.catalog}</button>
-          {mayWrite && <button type="button" className="b" disabled={busy} onClick={() => fileRef.current?.click()}>{t.import}</button>}
-          {mayWrite && <button type="button" className="b pri" onClick={() => setEditing({})}>{t.add}</button>}
-          <input ref={fileRef} type="file" accept=".xlsx,.xls,.csv" style={{ display: "none" }} onChange={onFile} />
+
+        <div className="stats">
+          {[
+            ["all", t.stRecipes, stats.all, "#0369a1"],
+            ["dishes", t.stDishes, stats.dishes, "#0284c7"],
+            ["subs", t.stSubs, stats.subs, "#7c3aed"],
+            [null, t.stRaw, stats.raw, "#16a34a"],
+            ["missing", t.stMissing, stats.missing, "#d97706"],
+          ].map(([f, label, n, c]) => (
+            <button key={label} type="button" className={`stat ${f && filter === f ? "on" : ""}`}
+              onClick={() => f && setFilter(f)} style={{ "--c": c, cursor: f ? "pointer" : "default" }}>
+              <b>{n}</b><span>{label}</span>
+            </button>
+          ))}
         </div>
       </div>
 
       {offline && <div className="note warn">{t.offline}</div>}
       {!offline && !loading && !can(SECTION, "write") && !can(SECTION, "edit") && <div className="note info">{t.noPerm}</div>}
 
-      <div className="stats">
-        {[
-          ["all", t.stRecipes, stats.all],
-          ["dishes", t.stDishes, stats.dishes],
-          ["subs", t.stSubs, stats.subs],
-          [null, t.stRaw, stats.raw],
-          ["missing", t.stMissing, stats.missing, "warn"],
-        ].map(([f, label, n, cls]) => (
-          <button key={label} type="button" className={`stat ${cls || ""} ${f && filter === f ? "on" : ""}`}
-            onClick={() => f && setFilter(f)} style={f ? undefined : { cursor: "default" }}>
-            <b>{n}</b><span>{label}</span>
-          </button>
-        ))}
-      </div>
-
       <div className="bar">
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t.search} />
-        <select value={filter} onChange={(e) => setFilter(e.target.value)}>
-          <option value="all">{t.fAll}</option>
-          <option value="dishes">{t.fDishes}</option>
-          <option value="subs">{t.fSubs}</option>
-          <option value="missing">{t.fMissing}</option>
-        </select>
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`🔍 ${t.search}`} />
+        <div className="chips">
+          {[["all", t.fAll], ["dishes", t.fDishes], ["subs", t.fSubs], ["missing", t.fMissing]].map(([k, label]) => (
+            <button key={k} type="button" className={`chip ${filter === k ? "on" : ""}`} onClick={() => setFilter(k)}>{label}</button>
+          ))}
+        </div>
         <select value={sort} onChange={(e) => setSort(e.target.value)}>
           <option value="name">↕ {t.sortName}</option>
           <option value="code">↕ {t.sortCode}</option>
@@ -245,46 +247,51 @@ export default function RecipesPage() {
         </select>
       </div>
 
-      <div className="card tw">
-        <table>
-          <thead>
-            <tr>
-              <th>#</th><th>{t.colCode}</th><th>{t.colProduct}</th><th className="num">{t.colYield}</th>
-              <th className="num">{t.colLines}</th><th className="num">{t.colLevels}</th>
-              <th>{t.colChef}</th><th>{t.colDate}</th><th>{t.colCatalog}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {loading && !list.length ? (
-              <tr><td colSpan={9} className="muted" style={{ padding: 24, textAlign: "center" }}>{t.loading}</td></tr>
-            ) : !shown.length ? (
-              <tr><td colSpan={9} className="muted" style={{ padding: 24, textAlign: "center" }}>{list.length ? t.noMatch : t.empty}</td></tr>
-            ) : shown.map((x, i) => (
-              <tr key={x.r.id} className={`row ${current?.id === x.r.id ? "sel" : ""}`} onClick={() => openRecipe(x.r.code)}>
-                <td className="muted">{i + 1}</td>
-                <td className="mono">{x.r.code}</td>
-                <td>
-                  <div className="prod">
-                    <Avatar media={media} code={x.r.code} name={x.r.name} />
-                    <div>
-                      <div className="nm">{x.r.name}</div>
-                      <span className={`tag ${x.isSub ? "sub" : "dish"}`}>{x.isSub ? t.sub : t.dish}</span>
-                    </div>
-                  </div>
-                </td>
-                <td className="num">{fmtQty(x.r.yieldQty)} {u(x.r.uom)}</td>
-                <td className="num">{x.r.lines.length}</td>
-                <td className="num">{x.depth}</td>
-                <td>{x.r.chef || <span className="muted">—</span>}</td>
-                <td className="num">{x.r.date || <span className="muted">—</span>}</td>
-                <td>
-                  {x.gaps ? <span className="tag gap" title={t.gapsN(x.gaps)}>⚠️ {x.gaps}</span> : <span className="tag ok">📦 {t.inCat}</span>}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className="legend">
+        {KINDS.map((k) => (
+          <span key={k} className={`kind k-${k}`}>{KIND_ICON[k]} {KIND_LABEL[L][k]}</span>
+        ))}
       </div>
+
+      {loading && !list.length ? (
+        <div className="emptybox">{t.loading}</div>
+      ) : !shown.length ? (
+        <div className="emptybox">
+          {list.length ? t.noMatch : <>{t.empty}{mayWrite && <div style={{ marginTop: 14 }}><button type="button" className="b pri" onClick={() => fileRef.current?.click()}>{t.import}</button></div>}</>}
+        </div>
+      ) : (
+        <div className="grid">
+          {shown.map((x) => (
+            <button key={x.r.id} type="button" className={`rc ${x.isSub ? "subr" : "dish"} ${current?.id === x.r.id ? "sel" : ""}`}
+              onClick={() => openRecipe(x.r.code)}>
+              <div className="rc-h">
+                <Avatar media={media} code={x.r.code} name={x.r.name} />
+                <div style={{ minWidth: 0 }}>
+                  <div className="nm">{x.r.name}</div>
+                  <div className="rc-m" style={{ marginTop: 4 }}>
+                    <span className="mono">{x.r.code}</span>
+                    <span className={`tag ${x.isSub ? "sub" : "dish"}`}>{x.isSub ? `🍲 ${t.sub}` : `🍽️ ${t.dish}`}</span>
+                  </div>
+                </div>
+              </div>
+              <div className="rc-n">
+                <div><b>{fmtQty(x.r.yieldQty)}</b><small>{t.colYield} · {u(x.r.uom)}</small></div>
+                <div><b>{x.r.lines.length}</b><small>{t.colLines}</small></div>
+                <div><b>{x.depth}</b><small>{t.colLevels}</small></div>
+              </div>
+              <div className="rc-k" title={KINDS.filter((k) => x.mix[k]).map((k) => `${KIND_LABEL[L][k]}: ${x.mix[k]}`).join(" · ")}>
+                {KINDS.filter((k) => x.mix[k]).map((k) => (
+                  <i key={k} style={{ width: `${(x.mix[k] / x.r.lines.length) * 100}%`, background: KIND_COLOR[k] }} />
+                ))}
+              </div>
+              <div className="rc-f">
+                <span>{x.r.chef ? `👨‍🍳 ${x.r.chef}` : ""}{x.r.date ? ` · ${x.r.date}` : ""}</span>
+                {x.gaps ? <span className="tag gap" title={t.gapsN(x.gaps)}>⚠️ {t.gapsN(x.gaps)}</span> : <span className="tag ok">📦 {t.inCat}</span>}
+              </div>
+            </button>
+          ))}
+        </div>
+      )}
 
       {current && (
         <RecipeDetail
@@ -305,16 +312,17 @@ export default function RecipesPage() {
       {imp && (
         <div className="modal" onMouseDown={(e) => { if (e.target === e.currentTarget && !busy) setImp(null); }}>
           <div className="mbox" role="dialog" aria-label={t.impTitle}>
-            <h2>{t.impTitle}</h2>
+            <h2>📥 {t.impTitle}</h2>
+            <div className="mbody">
             {imp.errors.length > 0 && (
               <div className="note warn"><b>{t.impWarn}:</b> {imp.errors.slice(0, 12).join(" · ")}{imp.errors.length > 12 ? ` · +${imp.errors.length - 12}` : ""}</div>
             )}
-            {[["new", t.impNew, "#166534"], ["changed", t.impChanged, "#b45309"], ["same", t.impSame, "#64748b"]].map(([k, label, color]) => {
+            {[["new", t.impNew, "k-raw"], ["changed", t.impChanged, "k-oil"], ["same", t.impSame, "k-pack"]].map(([k, label, cls]) => {
               const items = imp.plan.filter((p) => p.kind === k);
               if (!items.length) return null;
               return (
-                <div key={k} className="imp-sec">
-                  <h4 style={{ color }}>{label} ({items.length})</h4>
+                <div key={k} className={`imp-sec ${cls}`}>
+                  <h4>{label} ({items.length})</h4>
                   <div className="imp-list">
                     {items.map((p) => (
                       <span key={p.recipe.code || p.recipe.name} className="imp-it" title={t.impLines(p.recipe.lines.length)}>
@@ -337,6 +345,7 @@ export default function RecipesPage() {
                   </>
                 );
               })()}
+            </div>
             </div>
           </div>
         </div>

@@ -93,6 +93,12 @@ export const T = {
   },
 };
 
+export const KIND_LABEL = {
+  en: { raw: "Food", liquid: "Liquids & sauces", oil: "Oils & fats", spice: "Spices & seasoning", pack: "Packaging", sub: "Sub-recipe" },
+  ar: { raw: "مواد غذائية", liquid: "سوائل وصوصات", oil: "زيوت ودهون", spice: "بهارات وتوابل", pack: "تغليف", sub: "وصفة فرعية" },
+};
+export const KIND_ICON = { raw: "🥬", liquid: "🥛", oil: "🫒", spice: "🌶️", pack: "📦", sub: "🍲" };
+
 export const UNIT_LABEL = {
   en: { KG: "kg", L: "L", G: "g", ML: "ml", PC: "pc", PLATE: "plate", BOX: "box", PACK: "pack" },
   ar: { KG: "كغ", L: "لتر", G: "غ", ML: "مل", PC: "حبة", PLATE: "صحن", BOX: "بوكس", PACK: "باكيت" },

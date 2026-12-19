@@ -96,7 +96,8 @@ export default function RecipeEditor({ initial, list, options, lang, onCancel, o
   return (
     <div className="modal" onMouseDown={(e) => { if (e.target === e.currentTarget && !busy) onCancel(); }}>
       <div className="mbox" role="dialog" aria-label={initial ? t.editTitle : t.newTitle}>
-        <h2>{initial ? t.editTitle : t.newTitle}</h2>
+        <h2>{initial ? `✏️ ${t.editTitle}` : `🍲 ${t.newTitle}`}</h2>
+        <div className="mbody">
         <div className="fgrid">
           <div className="fld wide">
             <label>{t.product}</label>
@@ -175,7 +176,8 @@ export default function RecipeEditor({ initial, list, options, lang, onCancel, o
         <div className="mfoot">
           {errs.length > 0 && <div className="errs">{errs.join(" · ")}</div>}
           <button type="button" className="b" disabled={busy} onClick={onCancel}>{t.cancel}</button>
-          <button type="button" className="b pri" disabled={busy} onClick={submit}>{busy ? t.saving : t.save}</button>
+          <button type="button" className="b ok" disabled={busy} onClick={submit}>{busy ? t.saving : t.save}</button>
+        </div>
         </div>
       </div>
     </div>
