@@ -5,7 +5,7 @@
 // catalog yet can still be used); picking fills the name and the unit.
 // The % column updates live while quantities are typed.
 
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { analyse, fmtPct, normUnit, toNum, unitFromName } from "./recipesApi";
 import { T, UNIT_OPTIONS, unitLabel } from "./recipesText";
 
@@ -66,6 +66,17 @@ export default function RecipeEditor({ initial, list, options, lang, onCancel, o
     lines: initial?.lines?.length ? initial.lines.map((l) => ({ ...l, qty: String(l.qty) })) : [blankLine()],
   }));
   const [errs, setErrs] = useState([]);
+  /* unsaved-changes guard: closing the window or the tab asks first */
+  const startRef = useRef(null);
+  if (startRef.current === null) startRef.current = JSON.stringify(r);
+  const dirty = JSON.stringify(r) !== startRef.current;
+  useEffect(() => {
+    if (!dirty) return undefined;
+    const h = (ev) => { ev.preventDefault(); ev.returnValue = ""; };
+    window.addEventListener("beforeunload", h);
+    return () => window.removeEventListener("beforeunload", h);
+  }, [dirty]);
+  const cancel = () => { if (!dirty || window.confirm(t.unsaved)) onCancel(); };
   const [busy, setBusy] = useState(false);
   const set = (k, v) => setR((x) => ({ ...x, [k]: v }));
   const setLine = (i, patch) => setR((x) => ({ ...x, lines: x.lines.map((l, k) => (k === i ? { ...l, ...patch } : l)) }));
@@ -86,7 +97,7 @@ export default function RecipeEditor({ initial, list, options, lang, onCancel, o
     setBusy(true);
     try {
       const ref = [r.kitchen.trim().toUpperCase(), r.chef.trim() && `Chef ${r.chef.trim()}`, r.date.trim()].filter(Boolean).join(" · ");
-      await onSave({ ...r, ref: ref || r.ref, yieldQty: toNum(r.yieldQty), lines });
+      await onSave({ ...r, ref: ref || r.ref, yieldQty: toNum(r.yieldQty), lines, ...(initial ? { _baseAt: initial.at || "", status: initial.status, approvedBy: initial.approvedBy, approvedAt: initial.approvedAt } : {}) });
     } catch (err) {
       setErrs([String(err?.message || err)]);
       setBusy(false);
@@ -94,7 +105,7 @@ export default function RecipeEditor({ initial, list, options, lang, onCancel, o
   };
 
   return (
-    <div className="modal" onMouseDown={(e) => { if (e.target === e.currentTarget && !busy) onCancel(); }}>
+    <div className="modal" onMouseDown={(e) => { if (e.target === e.currentTarget && !busy) cancel(); }}>
       <div className="mbox" role="dialog" aria-label={initial ? t.editTitle : t.newTitle}>
         <h2>{initial ? `✏️ ${t.editTitle}` : `🍲 ${t.newTitle}`}</h2>
         <div className="mbody">
@@ -175,7 +186,7 @@ export default function RecipeEditor({ initial, list, options, lang, onCancel, o
 
         <div className="mfoot">
           {errs.length > 0 && <div className="errs">{errs.join(" · ")}</div>}
-          <button type="button" className="b" disabled={busy} onClick={onCancel}>{t.cancel}</button>
+          <button type="button" className="b" disabled={busy} onClick={cancel}>{t.cancel}</button>
           <button type="button" className="b ok" disabled={busy} onClick={submit}>{busy ? t.saving : t.save}</button>
         </div>
         </div>

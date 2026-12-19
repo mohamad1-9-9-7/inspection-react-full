@@ -228,12 +228,96 @@ export const RECIPES_CSS = `
 #root .rcp.rcp .imp-list{display:flex;flex-wrap:wrap;gap:6px}
 #root .rcp.rcp .imp-it{border-radius:10px;padding:5px 10px;background:#fff;font-size:${fs(14.5)};font-weight:700}
 
+/* ── toolbar tools & panels ── */
+#root .rcp.rcp .tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-inline-start:auto}
+#root .rcp.rcp .b.on{background:#0369a1;color:#fff;border-color:#0369a1}
+#root .rcp.rcp .b.warnb{border-color:#fca5a5;color:#b91c1c}
+#root .rcp.rcp .b.warnb.on{background:#dc2626;border-color:#dc2626;color:#fff}
+#root .rcp.rcp .b.okw{border-color:#86efac;color:#15803d}
+#root .rcp.rcp .b.okw:hover{background:#f0fdf4}
+#root .rcp.rcp .sync{color:#15803d;font-weight:800;font-size:${fs(13.5)};white-space:nowrap}
+#root .rcp.rcp .pnl{padding:16px 18px;margin-bottom:14px;border:2px solid #bae6fd}
+#root .rcp.rcp .pnl h4{margin:0 0 8px;font-size:${fs(15.5)};font-weight:900;color:#0c4a6e}
+#root .rcp.rcp .pgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+#root .rcp.rcp .pnl select{border:2px solid #cfe3f5;border-radius:12px;padding:9px 12px;font-family:inherit;font-weight:700;width:100%;background:#fff;color:var(--ink)}
+#root .rcp.rcp .seg{display:inline-flex;border:2px solid #cfe3f5;border-radius:12px;overflow:hidden;flex-wrap:wrap}
+#root .rcp.rcp .seg button{border:0;background:#fff;color:#075985;font-weight:800;padding:8px 14px;cursor:pointer;font-family:inherit}
+#root .rcp.rcp .seg button+button{border-inline-start:2px solid #cfe3f5}
+#root .rcp.rcp .seg button.on{background:#0369a1;color:#fff}
+#root .rcp.rcp .tgs{display:flex;flex-wrap:wrap;gap:8px}
+#root .rcp.rcp .tg{display:inline-flex;gap:7px;align-items:center;border:2px solid #e2e8f0;border-radius:999px;padding:5px 13px;cursor:pointer;font-weight:800;background:#f8fbff}
+#root .rcp.rcp .tg input{width:18px;height:18px;accent-color:#0369a1}
+#root .rcp.rcp .exl{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
+#root .rcp.rcp .ex{text-align:start;border:2px solid #cfe3f5;border-radius:16px;background:#f8fbff;padding:12px 14px;cursor:pointer;font-family:inherit;color:var(--ink)}
+#root .rcp.rcp .ex:hover{border-color:#0ea5e9;background:#fff;box-shadow:0 6px 16px rgba(2,132,199,.12)}
+#root .rcp.rcp .ex:disabled{opacity:.5;cursor:not-allowed}
+#root .rcp.rcp .ex b{display:block;font-weight:900;font-size:${fs(16)}}
+#root .rcp.rcp .ex small{color:var(--muted);font-weight:700;font-size:${fs(13.5)}}
+#root .rcp.rcp .hcl{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin-top:8px}
+#root .rcp.rcp .hc{text-align:start;border:2px solid;border-radius:14px;padding:10px 12px;cursor:pointer;font-family:inherit;display:flex;flex-direction:column;gap:2px}
+#root .rcp.rcp .hc b{font-size:${fs(26)};font-weight:900;line-height:1.1}
+#root .rcp.rcp .hc span{font-weight:900}
+#root .rcp.rcp .hc small{font-weight:700;opacity:.85;font-size:${fs(13)}}
+#root .rcp.rcp .hc-error{background:#fef2f2;border-color:#fca5a5;color:#991b1b}
+#root .rcp.rcp .hc-warn{background:#fffbeb;border-color:#fcd34d;color:#92400e}
+#root .rcp.rcp .hc-info{background:#f8fafc;border-color:#cbd5e1;color:#475569}
+#root .rcp.rcp .hc.on{outline:3px solid #0369a1;outline-offset:2px}
+#root .rcp.rcp .hist{display:flex;flex-direction:column;gap:8px;max-height:340px;overflow-y:auto}
+#root .rcp.rcp .hv{display:flex;justify-content:space-between;gap:10px;align-items:center;border:1px solid #e2e8f0;border-radius:12px;padding:8px 12px;background:#f8fbff}
+#root .rcp.rcp .iss{margin:6px 0 0;padding-inline-start:20px}
+#root .rcp.rcp .iss li{margin:2px 0}
+#root .rcp.rcp .tag.draft{background:#f1f5f9;color:#475569}
+#root .rcp.rcp .tag.bad{background:#fee2e2;color:#991b1b}
+#root .rcp.rcp .tag{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+
+/* ── groups ── */
+#root .rcp.rcp .grp{margin-bottom:18px}
+#root .rcp.rcp .gh{margin:4px 0 10px;font-size:${fs(18)};font-weight:900;color:#0c4a6e;display:flex;gap:8px;align-items:center}
+#root .rcp.rcp .gh span{background:#0369a1;color:#fff;border-radius:999px;padding:0 10px;font-size:${fs(14)}}
+
+/* ── readiness on the list ── */
+#root .rcp.rcp .rc.lv-error{box-shadow:0 0 0 2px #fca5a5,0 2px 10px rgba(11,37,64,.06)}
+#root .rcp.rcp tr.lv-error td:first-child{border-inline-start:5px solid #dc2626}
+#root .rcp.rcp tr.lv-warn td:first-child{border-inline-start:5px solid #f59e0b}
+#root .rcp.rcp tbody tr.row{cursor:pointer}
+#root .rcp.rcp tbody tr.row:hover td{background:#e0f2fe}
+#root .rcp.rcp tbody tr.sel td{background:#fef3c7 !important}
+#root .rcp.rcp .prod{display:flex;gap:10px;align-items:center}
+
+/* ── compact list ── */
+#root .rcp.rcp .cl{padding:4px 0}
+#root .rcp.rcp .cl-row{display:flex;gap:10px;align-items:center;padding:7px 14px;border-bottom:1px solid #edf2f7;cursor:pointer;border-inline-start:5px solid var(--c)}
+#root .rcp.rcp .cl-row.dish{--c:#0284c7} #root .rcp.rcp .cl-row.subr{--c:#7c3aed}
+#root .rcp.rcp .cl-row:hover{background:#f0f9ff}
+#root .rcp.rcp .cl-row.sel{background:#fef3c7}
+#root .rcp.rcp .cl-row .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#root .rcp.rcp .cl-y{color:var(--muted);font-weight:800;white-space:nowrap;font-size:${fs(14)}}
+#root .rcp.rcp .cl .av{width:34px;height:34px;border-radius:9px;font-size:${fs(12)}}
+
+/* ── photos ── */
+#root .rcp.rcp .av-add{cursor:pointer;position:relative}
+#root .rcp.rcp .av-add:hover{outline:3px solid #fbbf24;outline-offset:1px}
+#root .rcp.rcp .av .cam{font-size:${fs(20)};opacity:.75}
+#root .rcp.rcp .spin{width:20px;height:20px;border:3px solid #bae6fd;border-top-color:#0369a1;border-radius:50%;animation:rcpspin .8s linear infinite}
+@keyframes rcpspin{to{transform:rotate(360deg)}}
+#root .rcp.rcp td .av{width:40px;height:40px;flex-basis:40px;border-radius:10px;font-size:${fs(12)}}
+
+/* ── dense spacing ── */
+#root .rcp.rcp.dense .rc{padding:9px 11px;gap:6px}
+#root .rcp.rcp.dense .grid{gap:9px;grid-template-columns:repeat(auto-fill,minmax(270px,1fr))}
+#root .rcp.rcp.dense td{padding:6px 9px}
+#root .rcp.rcp.dense .rc-n div{padding:3px 6px}
+
 /* ── print: only the sheet ── */
 @media print{
   body.rcp-printing *{visibility:hidden !important}
   body.rcp-printing .rcp-sheet,body.rcp-printing .rcp-sheet *{visibility:visible !important}
   body.rcp-printing .rcp-sheet{position:absolute;left:0;top:0;width:100%;padding:0 !important;background:#fff !important;box-shadow:none !important}
   body.rcp-printing .noprint{display:none !important}
+  body.rcp-printing-list *{visibility:hidden !important}
+  body.rcp-printing-list .rcp-list,body.rcp-printing-list .rcp-list *{visibility:visible !important}
+  body.rcp-printing-list .rcp-list{position:absolute;left:0;top:0;width:100%}
+  body.rcp-printing-list .rc,body.rcp-printing-list tr{break-inside:avoid}
   #root .rcp.rcp .ov{position:static;background:none}
   #root .rcp.rcp .drawer{overflow:visible;height:auto;box-shadow:none}
   #root .rcp.rcp *{-webkit-print-color-adjust:exact;print-color-adjust:exact}

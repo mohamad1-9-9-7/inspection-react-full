@@ -7,24 +7,14 @@
 // recipes that use this product.
 
 import React, { useEffect, useMemo, useState } from "react";
-import { allergenOf, allergensOf, imagesOf } from "../../utils/productMedia";
-import { thumbUrl } from "../../utils/imageUpload";
+import { allergenOf, allergensOf } from "../../utils/productMedia";
 import {
-  analyse, explode, factorFor, fmtPct, fmtQty, isWeightUnit, KINDS, lineKind, subRecipeOf, toNum, usedIn,
+  analyse, explode, factorFor, fetchRecipeHistory, fmtPct, fmtQty, isWeightUnit, KINDS, lineKind, subRecipeOf, toNum, usedIn,
 } from "./recipesApi";
 import { KIND_ICON, KIND_LABEL, T, unitLabel } from "./recipesText";
 import { KIND_COLOR } from "./recipesCss";
-
-const initials = (s) => String(s || "?").replace(/[^A-Za-z؀-ۿ ]/g, "").trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "?";
-
-export function Avatar({ media, code, name, size }) {
-  const img = imagesOf(media, code)[0];
-  return (
-    <div className="av" style={size ? { width: size, height: size, flexBasis: size } : undefined}>
-      {img ? <img src={thumbUrl(img, 128)} alt="" loading="lazy" /> : initials(name)}
-    </div>
-  );
-}
+import { exportRecipeSheet } from "./recipesExport";
+import RecipePhoto from "./RecipePhoto";
 
 /* % with a bar in the ingredient's own colour (the row's --kc). */
 const Pct = ({ pct }) => (pct == null ? <span className="muted">—</span> : (
@@ -32,8 +22,23 @@ const Pct = ({ pct }) => (pct == null ? <span className="muted">—</span> : (
 ));
 
 export default function RecipeDetail({
-  recipe, list, index, media, inCatalog, lang, canEdit, canDelete, onEdit, onDelete, onOpen, onClose,
+  recipe, list, index, media, inCatalog, lang, canEdit, canDelete, busy, issues = [],
+  onEdit, onDelete, onApprove, onRestore, onOpen, onClose, onFlash = () => {},
 }) {
+  const [hist, setHist] = useState(null); // null = closed, [] = loaded
+  const [histLoading, setHistLoading] = useState(false);
+  const toggleHist = async () => {
+    if (hist) { setHist(null); return; }
+    setHistLoading(true);
+    try { setHist(await fetchRecipeHistory(recipe.id)); } catch { setHist([]); } finally { setHistLoading(false); }
+  };
+  useEffect(() => { setHist(null); }, [recipe.id, recipe.at]);
+  const dt = (iso) => (iso ? new Date(iso).toLocaleString("en-GB", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
+  const photo = (code, name, size, label) => (
+    <RecipePhoto media={media} code={code} name={name} size={size} canAdd={canEdit} t={T[lang]} label={label}
+      onSaved={() => onFlash(T[lang].photoSaved)} onError={(m) => onFlash(T[lang].failed + m)} />
+  );
+  const realIssues = issues.filter((i) => i.level !== "info");
   const t = T[lang];
   const u = (x) => unitLabel(x, lang);
   const U = (x) => <span className={`unit u-${x}`}>{u(x)}</span>;
@@ -84,7 +89,7 @@ export default function RecipeDetail({
         <div className={`dtop ${parents.length ? "subr" : ""}`}>
         <div className="dhead">
           <div className="dprod">
-            <Avatar media={media} code={recipe.code} name={recipe.name} />
+            {photo(recipe.code, recipe.name, 76, true)}
             <div>
               <h2>{recipe.name}</h2>
               <div className="meta">
@@ -92,12 +97,20 @@ export default function RecipeDetail({
                 <span className={`tag ${inCatalog(recipe.code) ? "ok" : "gap"}`}>{inCatalog(recipe.code) ? `📦 ${t.inCat}` : `⚠️ ${t.notInCat}`}</span>
                 <span className={`tag ${parents.length ? "sub" : "dish"}`}>{parents.length ? `🍲 ${t.sub}` : `🍽️ ${t.dish}`}</span>
                 <span className="tag yield">⚖️ {fmtQty(recipe.yieldQty)} {u(recipe.uom)}</span>
+                {recipe.status === "approved"
+                  ? <span className="tag ok" title={t.approveHint}>✅ {t.approvedBy(recipe.approvedBy || "—", dt(recipe.approvedAt))}</span>
+                  : <span className="tag draft" title={t.approveHint}>📝 {t.draft}</span>}
                 {recipe.ref && <span className="muted small">{t.source}: {recipe.ref}</span>}
               </div>
             </div>
           </div>
           <div className="acts noprint">
             <button type="button" className="b" onClick={doPrint}>{t.print}</button>
+            <button type="button" className="b" onClick={() => exportRecipeSheet(recipe, index, target).catch((e) => onFlash(t.failed + (e?.message || e)))}>{t.exSheet}</button>
+            <button type="button" className="b" onClick={toggleHist}>{t.history}</button>
+            {canEdit && (recipe.status === "approved"
+              ? <button type="button" className="b" disabled={busy} onClick={() => onApprove(false)}>{t.unapprove}</button>
+              : <button type="button" className="b okw" disabled={busy || realIssues.some((i) => i.level === "error")} onClick={() => onApprove(true)}>{t.approve}</button>)}
             {canEdit && <button type="button" className="b" onClick={onEdit}>{t.edit}</button>}
             {canDelete && <button type="button" className="b red" onClick={onDelete}>{t.del}</button>}
             <button type="button" className="b" onClick={onClose}>{t.close}</button>
@@ -105,6 +118,34 @@ export default function RecipeDetail({
         </div>
         </div>
         <div className="dbody">
+
+        {realIssues.length > 0 && (
+          <div className={`note ${realIssues.some((i) => i.level === "error") ? "err" : "warn"} noprint`}>
+            <b>🩺 {t.issues}:</b>
+            <ul className="iss">{realIssues.map((i) => <li key={i.id + JSON.stringify(i.args)}>{i.level === "error" ? "⛔" : "⚠️"} {t.hc[i.id](i.args)}</li>)}</ul>
+          </div>
+        )}
+
+        {hist && (
+          <div className="card blk noprint">
+            <h3>🕘 {t.histTitle}</h3>
+            {!hist.length ? <div className="muted">{t.histEmpty}</div> : (
+              <div className="hist">
+                {hist.map((v, k) => (
+                  <div key={k} className="hv">
+                    <div>
+                      <b>{dt(v.replacedAt)}</b>{v.replacedBy ? ` · ${v.replacedBy}` : ""}
+                      <span className="tag dish" style={{ marginInlineStart: 6 }}>{v.action === "approval" ? t.actApproval : v.action === "deleted" ? t.actDeleted : t.actEdited}</span>
+                      <div className="muted small">{fmtQty(v.yieldQty)} {u(v.uom)} · {t.impLines(v.lines.length)}{v.status === "approved" ? ` · ✅ ${t.approved}` : ""}</div>
+                    </div>
+                    {canEdit && <button type="button" className="b sm" disabled={busy} onClick={() => onRestore(v)}>{t.restore}</button>}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+        {histLoading && <div className="muted noprint" style={{ marginBottom: 10 }}>{t.loadingHist}</div>}
 
         {/* ⚖️ batch calculator */}
         <div className="card calc">
@@ -187,6 +228,9 @@ export default function RecipeDetail({
                         <td className="muted">{i + 1}</td>
                         <td>{codeCell(l.code)}</td>
                         <td>
+                          <div className="prod">
+                          {photo(l.code, l.name, 40)}
+                          <div>
                           <div className="nm">{l.name}</div>
                           <div style={{ marginTop: 3 }}><Kind k={kindOf(l)} /></div>
                           {sub && (
@@ -198,6 +242,8 @@ export default function RecipeDetail({
                             </div>
                           )}
                           {l.kg == null && <div className="muted small">{t.counted}</div>}
+                          </div>
+                          </div>
                         </td>
                         <td>{U(l.uom)}</td>
                         <td className="num">{fmtQty(l.qty, 4)}</td>
@@ -249,7 +295,7 @@ export default function RecipeDetail({
                   <tr key={`${l.code}-${i}`} className={`ing k-${lineKind(l)}`}>
                     <td className="muted">{i + 1}</td>
                     <td>{codeCell(l.code)}</td>
-                    <td><div className="nm">{l.name}</div><div style={{ marginTop: 3 }}><Kind k={lineKind(l)} /></div>{l.kg == null && <div className="muted small">{t.counted}</div>}</td>
+                    <td><div className="prod">{photo(l.code, l.name, 40)}<div><div className="nm">{l.name}</div><div style={{ marginTop: 3 }}><Kind k={lineKind(l)} /></div>{l.kg == null && <div className="muted small">{t.counted}</div>}</div></div></td>
                     <td>{U(l.uom)}</td>
                     <td className="num"><Pct pct={l.pctMix} /></td>
                     <td className="num hi">{fmtQty(l.qty, 3)} {u(l.uom)}</td>

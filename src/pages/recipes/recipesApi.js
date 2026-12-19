@@ -149,31 +149,110 @@ export function normalizeRecipe(raw) {
     yieldQty: round(toNum(raw.yieldQty), 4),
     lines: (Array.isArray(raw.lines) ? raw.lines : []).map(normalizeLine).filter((l) => l.code || l.name),
   };
-  ["ref", "kitchen", "chef", "date", "notes", "by", "at"].forEach((k) => {
+  ["ref", "kitchen", "chef", "date", "notes", "by", "at", "approvedBy", "approvedAt"].forEach((k) => {
     const v = String(raw[k] ?? "").trim();
     if (v) out[k] = v;
   });
+  if (raw.status === "approved") out.status = "approved";
   return out;
+}
+
+/* ───────────────────────── version history ───────────────────────── */
+
+/* Every save keeps the version it replaced (and a deleted recipe) in a second
+   record, newest first, HISTORY_KEEP per recipe:
+     type = kitchen_recipes_history , payload.reportDate = "history"
+     payload.versions = { "<recipe id>": [{ ...recipe, replacedAt, replacedBy, action }] } */
+export const HISTORY_TYPE = "kitchen_recipes_history";
+const HISTORY_KEY = "history";
+const HISTORY_KEEP = 15;
+
+async function readHistory() {
+  const res = await fetch(`${API_BASE}/api/reports?type=${encodeURIComponent(HISTORY_TYPE)}&limit=5`, {
+    cache: "no-store", headers: { Accept: "application/json" },
+  });
+  if (!res.ok) throw new Error(`History read failed (${res.status})`);
+  const json = await res.json().catch(() => null);
+  const rows = Array.isArray(json) ? json : json?.data || json?.items || [];
+  const row = rows.find((r) => String(r?.payload?.reportDate || "") === HISTORY_KEY) || null;
+  const v = row?.payload?.versions;
+  return v && typeof v === "object" ? v : {};
+}
+
+async function appendHistory(entries, user) {
+  if (!entries.length) return;
+  const versions = await readHistory();
+  const at = new Date().toISOString();
+  entries.forEach(({ recipe, action }) => {
+    const list = Array.isArray(versions[recipe.id]) ? versions[recipe.id] : [];
+    versions[recipe.id] = [{ ...recipe, replacedAt: at, replacedBy: user || "", action }, ...list].slice(0, HISTORY_KEEP);
+  });
+  const res = await fetch(`${API_BASE}/api/reports`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({ reporter: user || "kitchen-recipes", type: HISTORY_TYPE, payload: { reportDate: HISTORY_KEY, versions } }),
+  });
+  if (!res.ok) throw new Error(`History save failed (${res.status})`);
+}
+
+/** Earlier versions of one recipe, newest first. */
+export async function fetchRecipeHistory(id) {
+  const v = await readHistory();
+  return Array.isArray(v[id]) ? v[id].map((x) => ({ ...normalizeRecipe(x), replacedAt: x.replacedAt, replacedBy: x.replacedBy, action: x.action })) : [];
+}
+
+/** Everything that was deleted (last version of each), newest first. */
+export async function fetchDeletedRecipes(liveIds) {
+  const v = await readHistory();
+  const alive = new Set(liveIds);
+  return Object.entries(v)
+    .filter(([id, list]) => !alive.has(id) && Array.isArray(list) && list[0]?.action === "deleted")
+    .map(([, list]) => ({ ...normalizeRecipe(list[0]), replacedAt: list[0].replacedAt, replacedBy: list[0].replacedBy }))
+    .sort((a, b) => String(b.replacedAt).localeCompare(String(a.replacedAt)));
+}
+
+/** A save that found someone else's newer change on the same recipe. */
+export class RecipeConflict extends Error {
+  constructor(recipe) {
+    super("conflict");
+    this.recipe = recipe;
+  }
 }
 
 /**
  * Saves the recipes given (matched by id, then by code) on top of what the
  * server holds now; `removeIds` are deleted. Returns the full new list.
  */
-export async function saveRecipes(changed = [], { user = "", removeIds = [] } = {}) {
+export async function saveRecipes(changed = [], { user = "", removeIds = [], approval = false, force = false } = {}) {
   const live = await readRecord();
   const gone = new Set(removeIds);
   const at = new Date().toISOString();
+  const old = [];
+  live.filter((r) => gone.has(r.id)).forEach((r) => old.push({ recipe: r, action: "deleted" }));
   let list = live.filter((r) => !gone.has(r.id));
   changed.forEach((raw) => {
+    const i = list.findIndex((x) => x.id === raw.id || (raw.code && x.code === raw.code));
+    const was = i >= 0 ? list[i] : null;
+    /* someone saved this recipe after it was opened here */
+    if (!force && was && raw._baseAt !== undefined && (was.at || "") !== (raw._baseAt || "")) throw new RecipeConflict(was);
     const r = normalizeRecipe({ ...raw, by: user || raw.by || "", at });
     if (!r) return;
-    const i = list.findIndex((x) => x.id === r.id || (r.code && x.code === r.code));
-    if (i >= 0) list[i] = { ...r, id: list[i].id };
+    /* approval belongs to the content it was given for: a real change
+       drops it, an unchanged save keeps it, the approve action sets it */
+    if (!approval) {
+      if (was && recipeSig(was) === recipeSig(r) && was.status === "approved") {
+        r.status = "approved"; r.approvedBy = was.approvedBy; r.approvedAt = was.approvedAt;
+      } else { delete r.status; delete r.approvedBy; delete r.approvedAt; }
+    }
+    if (was) old.push({ recipe: was, action: approval ? "approval" : "edited" });
+    if (i >= 0) list[i] = { ...r, id: was.id };
     else list.push(r);
   });
   list = list.sort((a, b) => a.name.localeCompare(b.name));
-  return writeList(list, user);
+  const saved = await writeList(list, user);
+  /* history is a safety net — a failure there must not undo the save */
+  try { await appendHistory(old, user); } catch { /* recipe saved; history skipped */ }
+  return saved;
 }
 
 /* ───────────────────────── tree & maths ───────────────────────── */
@@ -368,7 +447,7 @@ export async function parseRecipesWorkbook(file, unitOf = () => "") {
   return { recipes: [...byCode.values()].map(normalizeRecipe).filter(Boolean), errors };
 }
 
-const sig = (r) => JSON.stringify([
+export const recipeSig = (r) => JSON.stringify([
   r.name, r.uom, round(r.yieldQty, 4),
   (r.lines || []).map((l) => [l.code, l.name, l.uom, round(l.qty, 4)]),
 ]);
@@ -379,7 +458,7 @@ export function importPlan(incoming, current) {
   return incoming.map((r) => {
     const was = r.code ? idx.get(r.code.toUpperCase()) : (current || []).find((x) => x.name === r.name);
     if (!was) return { kind: "new", recipe: r };
-    if (sig(was) === sig(r)) return { kind: "same", recipe: { ...r, id: was.id }, was };
+    if (recipeSig(was) === recipeSig(r)) return { kind: "same", recipe: { ...r, id: was.id }, was };
     return { kind: "changed", recipe: { ...r, id: was.id, notes: r.notes || was.notes }, was };
   });
 }
