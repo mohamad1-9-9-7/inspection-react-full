@@ -90,7 +90,7 @@ const CSS = `
 #root .dm.dm .dm-today-s { font-size:${fs(12)}; font-weight:700; color:#0369a1; margin-top:6px; }
 #root .dm.dm .dm-today-tools { margin-top:10px; padding-top:10px; border-top:1px solid #e2edf7; }
 #root .dm.dm .dm-today-tools:empty { display:none; }
-#root .dm.dm .dm-today-tools .top-tools { background:transparent; border:0; padding:0; justify-content:flex-start; gap:6px; }
+#root .dm.dm .dm-today-tools .top-tools { background:transparent; border:0; padding:0; box-shadow:none; justify-content:flex-start; gap:6px; }
 
 #root .dm.dm .dm-guide { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr); gap:12px; margin-top:14px; }
 #root .dm.dm .dm-panel { background:#fff; border:1px solid #e2e8f0; border-radius:16px; padding:14px 16px; display:flex; flex-direction:column; }

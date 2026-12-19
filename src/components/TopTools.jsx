@@ -20,30 +20,46 @@ import AlertsBell from "./AlertsBell";
 import EntryLogButton from "./EntryLogButton";
 
 const CSS = `
+/* ONE look on every page (same as the "Today" card on /monitor):
+   a white card, and inside it identical soft square buttons. */
 .top-tools {
-  position: fixed; top: 6px; right: 8px; z-index: 9990;
-  display: flex; align-items: center; gap: 8px;
-  padding: 4px 8px; border-radius: 999px;
-  background: rgba(255,255,255,.72); border: 1px solid rgba(15,23,42,.08);
-  box-shadow: 0 2px 8px rgba(15,23,42,.08);
-  opacity: .9; transition: opacity .15s;
+  position: fixed; top: 8px; right: 10px; z-index: 9990;
+  display: flex; align-items: center; gap: 6px;
+  padding: 6px; border-radius: 14px;
+  background: #fff; border: 1px solid #d6e6f5;
+  box-shadow: 0 4px 14px rgba(14,116,144,.09);
   direction: ltr;
 }
-.top-tools:hover, .top-tools:focus-within { opacity: 1; }
-html[data-theme="dark"] .top-tools { background: rgba(15,23,42,.72); border-color: rgba(255,255,255,.12); }
+html[data-theme="dark"] .top-tools { background: #0f172a; border-color: rgba(255,255,255,.14); }
 
-/* buttons: in the row, smaller, no own position */
+/* buttons: in the row, all the same size, shape and colours */
 #root .top-tools .theme-toggle-btn.theme-toggle-btn,
 #root .top-tools .lsw.lsw,
 #root .top-tools .a11y-fab,
+#root .top-tools .elb,
 #root .top-tools .abl.abl {
   position: relative !important; top: auto !important; bottom: auto !important;
   left: auto !important; right: auto !important;
-  width: 32px !important; height: 32px !important; min-width: 32px !important;
+  width: 34px !important; height: 34px !important; min-width: 34px !important;
+  border-radius: 10px !important; border: 1px solid #e2edf7 !important;
+  background: #f5f9fd !important; color: #1e3a5f !important;
   box-shadow: none !important; opacity: 1 !important; transform: none !important;
   font-size: 15px !important; line-height: 1 !important; margin: 0 !important;
   display: grid !important; place-items: center !important; padding: 0 !important;
+  cursor: pointer; transition: background .15s, border-color .15s !important;
 }
+#root .top-tools .theme-toggle-btn.theme-toggle-btn:hover,
+#root .top-tools .lsw.lsw:hover,
+#root .top-tools .a11y-fab:hover,
+#root .top-tools .elb:hover,
+#root .top-tools .abl.abl:hover,
+#root .top-tools .a11y-fab[aria-expanded="true"] { background: #e8f2fc !important; border-color: #bcd6ef !important; }
+#root .top-tools .abl.abl.on { background: #fff1f2 !important; border-color: #fecaca !important; }
+html[data-theme="dark"] #root .top-tools .theme-toggle-btn.theme-toggle-btn,
+html[data-theme="dark"] #root .top-tools .lsw.lsw,
+html[data-theme="dark"] #root .top-tools .a11y-fab,
+html[data-theme="dark"] #root .top-tools .elb,
+html[data-theme="dark"] #root .top-tools .abl.abl { background: rgba(255,255,255,.06) !important; border-color: rgba(255,255,255,.14) !important; color: #e2e8f0 !important; }
 #root .top-tools .lsw.lsw, #root .top-tools .lsw.lsw[lang] { font-size: 15px !important; font-weight: 900 !important; }
 #root .top-tools .a11y-fab { font-size: 13px !important; font-weight: 900 !important; }
 #root .top-tools .theme-toggle-btn.theme-toggle-btn { font-size: 14px !important; }
@@ -66,7 +82,7 @@ html[data-theme="dark"] .top-tools { background: rgba(15,23,42,.72); border-colo
    floating over the content */
 .top-tools.docked {
   position: static; top: auto; right: auto; z-index: auto;
-  opacity: 1; box-shadow: none; flex-shrink: 0;
+  box-shadow: none; flex-shrink: 0;
 }
 #root .top-tools.docked .a11y-panel,
 #root .top-tools.docked .abl-panel.abl-panel { top: var(--tt-panel-top, 52px) !important; }
