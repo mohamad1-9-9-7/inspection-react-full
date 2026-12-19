@@ -184,6 +184,12 @@ const ALL_ROLES = [
     grad: "linear-gradient(135deg,#0ea5e9,#1e3a8a)", glow: "rgba(14,165,233,.30)",
   },
   {
+    // 🍲 وصفات المطبخ — كل وصفة (BOM) مربوطة بكتالوج المنتجات + حاسبة الدفعة بالنِّسَب
+    id: "recipes", group: "ops", label: "Kitchen Recipes", route: "/recipes", icon: "🍲",
+    keywords: ["recipe", "recipes", "bom", "kitchen", "ingredients", "batch", "وصفة", "وصفات", "مطبخ", "مكونات", "دفعة"],
+    grad: "linear-gradient(135deg,#0ea5e9,#0369a1)", glow: "rgba(14,165,233,.30)",
+  },
+  {
     id: "emailCenter", group: "tools", label: "Email Center", route: "/email-center", icon: "📨",
     grad: "linear-gradient(135deg,#1e40af,#7c3aed)", glow: "rgba(30,64,175,.30)",
   },
@@ -217,6 +223,7 @@ const ROLE_INFO = {
   inventory:        "Butcher, manufacturing and workforce",
   productTrace:     "From shipment to customer by item code",
   coldRooms:        "3D view of the eight cold rooms with live temperatures",
+  recipes:          "Kitchen recipes linked to the products catalog, with a batch calculator",
   emailCenter:      "Send and track report e-mails",
   dmChecked:        "Dubai Municipality portal — opens in a new tab",
   settings:         "Accounts, permissions and setup",
@@ -240,6 +247,7 @@ const ROLE_INFO_AR = {
   inventory:        { label: "المخزون",                desc: "الجزارة والتصنيع والقوى العاملة" },
   productTrace:     { label: "تتبع المنتج",             desc: "من الشحنة حتى العميل برمز الصنف" },
   coldRooms:        { label: "غرف التبريد 3D",          desc: "عرض ثلاثي الأبعاد للغرف الثماني مع الحرارة الحالية" },
+  recipes:          { label: "وصفات المطبخ",            desc: "وصفات المطبخ مربوطة بكتالوج المنتجات مع حاسبة الدفعة" },
   emailCenter:      { label: "مركز البريد",             desc: "إرسال رسائل التقارير ومتابعتها" },
   dmChecked:        { label: "بلدية دبي",               desc: "بوابة بلدية دبي — تُفتح في تبويب جديد" },
   settings:         { label: "الإعدادات",               desc: "الحسابات والصلاحيات والإعداد" },

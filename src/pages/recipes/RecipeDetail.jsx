@@ -1,0 +1,274 @@
+// src/pages/recipes/RecipeDetail.jsx
+//
+// One recipe: the finished product (with its catalog photo), the batch
+// calculator — type the final weight and every raw material follows its
+// percentage — this level's ingredients (sub-recipes open inline), the full
+// raw-material explosion, allergens rolled up from the catalog and the
+// recipes that use this product.
+
+import React, { useEffect, useMemo, useState } from "react";
+import { allergenOf, allergensOf, imagesOf } from "../../utils/productMedia";
+import { thumbUrl } from "../../utils/imageUpload";
+import {
+  analyse, explode, factorFor, fmtPct, fmtQty, isWeightUnit, subRecipeOf, toNum, usedIn,
+} from "./recipesApi";
+import { T, unitLabel } from "./recipesText";
+
+const initials = (s) => String(s || "?").replace(/[^A-Za-z؀-ۿ ]/g, "").trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "?";
+
+export function Avatar({ media, code, name, size }) {
+  const img = imagesOf(media, code)[0];
+  return (
+    <div className="av" style={size ? { width: size, height: size, flexBasis: size } : undefined}>
+      {img ? <img src={thumbUrl(img, 128)} alt="" loading="lazy" /> : initials(name)}
+    </div>
+  );
+}
+
+const Bar = ({ pct }) => (pct == null ? null : <div className="pbar"><i style={{ width: `${Math.min(100, pct)}%` }} /></div>);
+
+export default function RecipeDetail({
+  recipe, list, index, media, inCatalog, lang, canEdit, canDelete, onEdit, onDelete, onOpen, onClose,
+}) {
+  const t = T[lang];
+  const u = (x) => unitLabel(x, lang);
+  const [target, setTarget] = useState(String(recipe.yieldQty || ""));
+  const [tab, setTab] = useState("level");
+  const [open, setOpen] = useState({});
+  useEffect(() => { setTarget(String(recipe.yieldQty || "")); setOpen({}); }, [recipe.id, recipe.yieldQty]);
+
+  const factor = factorFor(recipe, target);
+  const lvl = useMemo(() => analyse(recipe, factor), [recipe, factor]);
+  const raw = useMemo(() => explode(recipe, index, factor), [recipe, index, factor]);
+  const parents = useMemo(() => usedIn(list, recipe.code), [list, recipe.code]);
+
+  /* Allergens: the product's own + every raw material's, from the catalog. */
+  const allergens = useMemo(() => {
+    const m = new Map();
+    const add = (code, from) => allergensOf(media, code).forEach((a) => {
+      const e = m.get(a) || new Set();
+      e.add(from);
+      m.set(a, e);
+    });
+    add(recipe.code, recipe.name);
+    raw.lines.forEach((l) => add(l.code, l.name));
+    (recipe.lines || []).forEach((l) => add(l.code, l.name));
+    return [...m.entries()];
+  }, [media, raw, recipe]);
+
+  const presets = [0.5, 1, 2, 3].map((k) => toNum(recipe.yieldQty) * k).filter((v) => v > 0);
+  const weighs = isWeightUnit(recipe.uom);
+
+  const doPrint = () => {
+    document.body.classList.add("rcp-printing");
+    const done = () => { document.body.classList.remove("rcp-printing"); window.removeEventListener("afterprint", done); };
+    window.addEventListener("afterprint", done);
+    window.print();
+    setTimeout(done, 1500);
+  };
+
+  const codeCell = (code) => (
+    <span className="mono">{code || "—"}{code && !inCatalog(code) && <span title={t.notInCat}> ⚠️</span>}</span>
+  );
+
+  return (
+    <div className="ov" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="drawer rcp-sheet" role="dialog" aria-label={recipe.name}>
+        <div className="dhead">
+          <div className="dprod">
+            <Avatar media={media} code={recipe.code} name={recipe.name} />
+            <div>
+              <h2>{recipe.name}</h2>
+              <div className="meta">
+                <span className="mono">{recipe.code}</span>
+                <span className={`tag ${inCatalog(recipe.code) ? "ok" : "gap"}`}>{inCatalog(recipe.code) ? `📦 ${t.inCat}` : `⚠️ ${t.notInCat}`}</span>
+                <span className={`tag ${parents.length ? "sub" : "dish"}`}>{parents.length ? t.sub : t.dish}</span>
+                {recipe.ref && <span className="muted small">{t.source}: {recipe.ref}</span>}
+              </div>
+            </div>
+          </div>
+          <div className="acts noprint">
+            <button type="button" className="b" onClick={doPrint}>{t.print}</button>
+            {canEdit && <button type="button" className="b" onClick={onEdit}>{t.edit}</button>}
+            {canDelete && <button type="button" className="b red" onClick={onDelete}>{t.del}</button>}
+            <button type="button" className="b" onClick={onClose}>{t.close}</button>
+          </div>
+        </div>
+
+        {/* ⚖️ batch calculator */}
+        <div className="card calc">
+          <h3>{t.calcTitle}</h3>
+          <p>{t.calcHint}</p>
+          <div className="crow">
+            <div className="fld">
+              <label>{t.finalWeight}</label>
+              <div className="big">
+                <input type="number" inputMode="decimal" min="0" step="any" value={target}
+                  onChange={(e) => setTarget(e.target.value)} />
+                <span>{u(recipe.uom)}</span>
+              </div>
+            </div>
+            <div className="kpi"><small>{t.baseBatch}</small><b>{fmtQty(recipe.yieldQty)} {u(recipe.uom)}</b></div>
+            <div className="kpi"><small>{t.factor}</small><b>× {fmtQty(factor, 3)}</b></div>
+            {lvl.totalKg > 0 && (
+              <div className="kpi"><small>{t.totalIn}</small><b>{fmtQty(lvl.scaledKg, 2)} {u("KG")}</b></div>
+            )}
+            {lvl.processYield != null && (
+              <div className="kpi" title={t.approx}><small>{t.processYield}</small><b>{fmtPct(lvl.processYield)}</b></div>
+            )}
+            <div className="chips noprint">
+              {presets.map((v) => (
+                <button key={v} type="button" className={`chip ${Math.abs(toNum(target) - v) < 1e-9 ? "on" : ""}`}
+                  onClick={() => setTarget(String(Math.round(v * 1000) / 1000))}>
+                  {fmtQty(v)} {u(recipe.uom)}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="tabs noprint">
+          <button type="button" className={`chip ${tab === "level" ? "on" : ""}`} onClick={() => setTab("level")}>{t.tabLevel} ({recipe.lines.length})</button>
+          <button type="button" className={`chip ${tab === "raw" ? "on" : ""}`} onClick={() => setTab("raw")}>{t.tabRaw} ({raw.lines.length})</button>
+        </div>
+
+        {raw.loops.length > 0 && <div className="note err">{t.loop} {raw.loops.join(" · ")}</div>}
+
+        {tab === "level" ? (
+          <div className="card tw" style={{ marginBottom: 14 }}>
+            <table>
+              <thead>
+                <tr>
+                  <th>{t.cNo}</th><th>{t.cCode}</th><th>{t.cItem}</th><th>{t.cUnit}</th>
+                  <th className="num">{t.cBase}</th><th className="num">{t.cPct}</th>
+                  <th className="num">{t.cPer(u(recipe.uom))}</th><th className="num hi">{t.cBatch}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {lvl.lines.map((l, i) => {
+                  const sub = subRecipeOf(index, l.code);
+                  const isOpen = !!open[i];
+                  const subA = sub && isOpen ? analyse(sub, toNum(sub.yieldQty) > 0 ? l.scaled / toNum(sub.yieldQty) : 1) : null;
+                  return (
+                    <React.Fragment key={`${l.code}-${i}`}>
+                      <tr className={sub ? "subrow" : ""}>
+                        <td className="muted">{i + 1}</td>
+                        <td>{codeCell(l.code)}</td>
+                        <td>
+                          <div className="nm">{l.name}</div>
+                          {sub && (
+                            <div className="noprint" style={{ display: "flex", gap: 10, marginTop: 2 }}>
+                              <span className="tag sub">{t.sub}</span>
+                              <button type="button" className="lnk" onClick={() => setOpen((o) => ({ ...o, [i]: !o[i] }))}>
+                                {isOpen ? t.collapse : t.expand}
+                              </button>
+                              <button type="button" className="lnk" onClick={() => onOpen(sub.code)}>{t.openSub} ↗</button>
+                            </div>
+                          )}
+                          {l.kg == null && <div className="muted small">{t.counted}</div>}
+                        </td>
+                        <td>{u(l.uom)}</td>
+                        <td className="num">{fmtQty(l.qty, 4)}</td>
+                        <td className="num">{l.pctMix != null ? <>{fmtPct(l.pctMix)}<Bar pct={l.pctMix} /></> : <span className="muted">—</span>}</td>
+                        <td className="num">{l.perUnit != null ? fmtQty(l.perUnit, 4) : "—"}</td>
+                        <td className="num hi">{fmtQty(l.scaled, 3)} {u(l.uom)}</td>
+                      </tr>
+                      {subA && subA.lines.map((c, k) => (
+                        <tr key={`c-${i}-${k}`} className="child">
+                          <td className="muted">{i + 1}.{k + 1}</td>
+                          <td>{codeCell(c.code)}</td>
+                          <td>↳ {c.name}{subRecipeOf(index, c.code) && <span className="tag sub" style={{ marginInlineStart: 6 }}>{t.sub}</span>}</td>
+                          <td>{u(c.uom)}</td>
+                          <td className="num">{fmtQty(c.qty, 4)}</td>
+                          <td className="num">{c.pctMix != null ? fmtPct(c.pctMix) : "—"}</td>
+                          <td className="num">—</td>
+                          <td className="num hi">{fmtQty(c.scaled, 3)} {u(c.uom)}</td>
+                        </tr>
+                      ))}
+                    </React.Fragment>
+                  );
+                })}
+                <tr className="tot">
+                  <td colSpan={4}>{t.totalIn}</td>
+                  <td className="num">{lvl.totalKg > 0 ? `${fmtQty(lvl.totalKg, 3)} ${u("KG")}` : "—"}</td>
+                  <td className="num">{lvl.totalKg > 0 ? "100%" : "—"}</td>
+                  <td className="num">{weighs && lvl.totalKg > 0 && toNum(recipe.yieldQty) > 0 ? fmtQty(lvl.totalKg / toNum(recipe.yieldQty), 4) : "—"}</td>
+                  <td className="num hi">{lvl.totalKg > 0 ? `${fmtQty(lvl.scaledKg, 3)} ${u("KG")}` : "—"}</td>
+                </tr>
+                <tr className="tot">
+                  <td colSpan={7}>{t.yieldOut}</td>
+                  <td className="num hi">{fmtQty(toNum(target) || recipe.yieldQty, 3)} {u(recipe.uom)}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div className="card tw" style={{ marginBottom: 14 }}>
+            <div className="note info" style={{ margin: 10 }}>{t.rawHint}</div>
+            <table>
+              <thead>
+                <tr>
+                  <th>{t.cNo}</th><th>{t.cCode}</th><th>{t.cItem}</th><th>{t.cUnit}</th>
+                  <th className="num">{t.cPct}</th><th className="num hi">{t.cBatch}</th><th>{t.cVia}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {raw.lines.map((l, i) => (
+                  <tr key={`${l.code}-${i}`}>
+                    <td className="muted">{i + 1}</td>
+                    <td>{codeCell(l.code)}</td>
+                    <td><div className="nm">{l.name}</div>{l.kg == null && <div className="muted small">{t.counted}</div>}</td>
+                    <td>{u(l.uom)}</td>
+                    <td className="num">{l.pctMix != null ? <>{fmtPct(l.pctMix)}<Bar pct={l.pctMix} /></> : <span className="muted">—</span>}</td>
+                    <td className="num hi">{fmtQty(l.qty, 3)} {u(l.uom)}</td>
+                    <td className="small muted">{l.via.map((c) => subRecipeOf(index, c)?.name || c).join(", ")}</td>
+                  </tr>
+                ))}
+                <tr className="tot">
+                  <td colSpan={4}>{t.totalIn}</td>
+                  <td className="num">{raw.totalKg > 0 ? "100%" : "—"}</td>
+                  <td className="num hi">{raw.totalKg > 0 ? `${fmtQty(raw.totalKg, 3)} ${u("KG")}` : "—"}</td>
+                  <td />
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        )}
+        <div className="muted small" style={{ margin: "-6px 0 14px" }}>{t.approx}</div>
+
+        <div className="grid2">
+          <div className="card blk">
+            <h3>⚠️ {t.allergens}</h3>
+            {allergens.length ? (
+              <div className="chips" style={{ marginTop: 6 }}>
+                {allergens.map(([a, from]) => (
+                  <span key={a} className="alg" title={[...from].join("\n")}>{allergenOf(a).icon} {allergenOf(a).label}</span>
+                ))}
+              </div>
+            ) : <div className="muted small">{t.noAllergens}</div>}
+          </div>
+          <div className="card blk">
+            <h3>🔗 {t.usedIn}</h3>
+            {parents.length ? (
+              <div className="chips" style={{ marginTop: 6 }}>
+                {parents.map((p) => (
+                  <button key={p.id} type="button" className="chip" onClick={() => onOpen(p.code)}>{p.name}</button>
+                ))}
+              </div>
+            ) : <div className="muted small">{t.notUsed}</div>}
+          </div>
+          {(recipe.notes || recipe.at) && (
+            <div className="card blk">
+              {recipe.notes && <><h3>📝 {t.notes}</h3><div style={{ whiteSpace: "pre-wrap" }}>{recipe.notes}</div></>}
+              {recipe.at && (
+                <div className="muted small" style={{ marginTop: 6 }}>
+                  {t.lastChange}: {new Date(recipe.at).toLocaleString("en-GB")}{recipe.by ? ` · ${recipe.by}` : ""}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

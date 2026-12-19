@@ -456,6 +456,12 @@ export const BRANCHES = [
     ],
   },
   {
+    id: "RECIPES", card: "inventory", label: "Kitchen Recipes", emoji: "🍲", accent: "#0369a1",
+    types: [
+      ["kitchen_recipes", "Kitchen Recipes / BOMs (config)"],
+    ],
+  },
+  {
     id: "LABELS", card: "inventory", label: "Product Labels", emoji: "🖨️", accent: "#0369a1",
     types: [
       ["label_print_log", "Label Print Log"],

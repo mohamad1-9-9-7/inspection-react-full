@@ -18,6 +18,7 @@
 // class (#root .pc.pc) and sizes follow the Aa text-size control (--app-fs).
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   fetchBaseItems,
   fetchServerItems,
@@ -34,7 +35,8 @@ import {
 import { PCS_UNITS } from "../coldrooms/coldRoomsStock";
 import { fetchSuppliers } from "../complaints/complaintsCore";
 import { splitGtin } from "../../utils/gs1Barcode";
-import { getCurrentUser } from "../../utils/perms";
+import { getCurrentUser, hasSection } from "../../utils/perms";
+import { cachedRecipes, fetchRecipes, RECIPES_EVENT } from "../recipes/recipesApi";
 import useWedgeScanner from "../../utils/useWedgeScanner";
 import { resolveShelfLife, useShelfLife } from "../monitor/branches/_shared/shelfLife";
 import ShelfLifeModal from "../monitor/branches/_shared/ShelfLifeModal";
@@ -59,6 +61,7 @@ const COLS = [
   { id: "shelf", label: "Shelf life", w: 110 },
   { id: "storage", label: "Storage", w: 130 },
   { id: "allergens", label: "Allergens", w: 150 },
+  { id: "recipe", label: "Recipe", w: 130 },
   { id: "status", label: "Status", w: 90 },
   { id: "changed", label: "Last change", w: 140 },
   { id: "source", label: "Source", w: 90 },
@@ -272,6 +275,27 @@ const CSS = `
 
 export default function ProductsTab({ navActions = null }) {
   const labelsOk = canPrintLabels(); // the 🏷️ on each row opens /inventory/labels for that product
+  /* 🍲 the recipes card links by item code: a product that HAS a recipe opens
+     it, an ingredient shows how many recipes use it (recipes/recipesApi). */
+  const navigate = useNavigate();
+  const recipesOk = hasSection("recipes");
+  const [recipes, setRecipes] = useState(() => cachedRecipes());
+  useEffect(() => {
+    if (!recipesOk) return undefined;
+    fetchRecipes().then(({ list }) => setRecipes(list));
+    const on = () => setRecipes(cachedRecipes());
+    window.addEventListener(RECIPES_EVENT, on);
+    return () => window.removeEventListener(RECIPES_EVENT, on);
+  }, [recipesOk]);
+  const recipeLinks = useMemo(() => {
+    const own = new Set();
+    const used = new Map();
+    recipes.forEach((r) => {
+      if (r.code) own.add(normalizeCode(r.code));
+      new Set(r.lines.map((l) => normalizeCode(l.code)).filter(Boolean)).forEach((c) => used.set(c, (used.get(c) || 0) + 1));
+    });
+    return { own, used };
+  }, [recipes]);
   const [base, setBase] = useState([]);
   const [custom, setCustom] = useState(() => loadCustomItems());
   const [loading, setLoading] = useState(true);
@@ -979,6 +1003,27 @@ export default function ProductsTab({ navActions = null }) {
                         {algs.length > 3 && <span className="alg">+{algs.length - 3}</span>}
                       </div>
                     ) : <span className="none">—</span>,
+                    recipe: (() => {
+                      const k = normalizeCode(row.code);
+                      const has = k && recipeLinks.own.has(k);
+                      const n = (k && recipeLinks.used.get(k)) || 0;
+                      if (!recipesOk || (!has && !n)) return <span className="none">—</span>;
+                      return (
+                        <span style={{ display: "inline-flex", flexDirection: "column", gap: 2, alignItems: "flex-start" }}>
+                          {has && (
+                            <button type="button" className="b" title="Open this product's recipe"
+                              onClick={(e) => { e.stopPropagation(); navigate(`/recipes?code=${encodeURIComponent(row.code)}`); }}>🍲 Recipe</button>
+                          )}
+                          {n > 0 && (
+                            <button type="button" title="Recipes that use this product"
+                              style={{ background: "none", border: 0, padding: 0, cursor: "pointer", color: "#0369a1", fontWeight: 800, fontFamily: "inherit", textDecoration: "underline" }}
+                              onClick={(e) => { e.stopPropagation(); navigate(`/recipes?q=${encodeURIComponent(row.code)}`); }}>
+                              in {n} recipe{n === 1 ? "" : "s"}
+                            </button>
+                          )}
+                        </span>
+                      );
+                    })(),
                     status: <span className={`tag ${active ? "st-on" : "st-off"}`}>{active ? "Active" : "Stopped"}</span>,
                     changed: chg ? <span className="chg">{dmy(chg.at)}{chg.by && <small>{chg.by}</small>}</span> : <span className="none">—</span>,
                     source: <span className={`tag src-${row.source}`}>{row.source === "base" ? "Master" : row.source === "edited" ? "Edited" : "Custom"}</span>,

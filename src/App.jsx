@@ -56,6 +56,7 @@ const WorkforceHub = lazy(() => import("./pages/workforce/WorkforceHub"));
 // 🧬 منظومة تتبع المنتج بالكود — Product Traceability
 const ProductTracePage = lazy(() => import("./pages/traceability/ProductTracePage"));
 const ColdRooms3D = lazy(() => import("./pages/coldrooms/ColdRooms3D"));
+const RecipesPage = lazy(() => import("./pages/recipes/RecipesPage"));
 // كتالوج المنتجات — نفس أداة الإعدادات، بمدخل تاني من المخزون
 const ProductsCatalogPage = lazy(() => import("./pages/inventory/ProductsCatalogPage"));
 const LabelPrintPage = lazy(() => import("./pages/labels/LabelPrintPage"));
@@ -1054,6 +1055,16 @@ export default function App() {
           element={
             <SectionRoute section="coldRooms">
               <ColdRooms3D />
+            </SectionRoute>
+          }
+        />
+
+        {/* 🍲 وصفات المطبخ — الوصفات مربوطة بكتالوج المنتجات + حاسبة الدفعة */}
+        <Route
+          path="/recipes"
+          element={
+            <SectionRoute section="recipes">
+              <RecipesPage />
             </SectionRoute>
           }
         />
