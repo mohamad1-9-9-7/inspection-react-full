@@ -1,5 +1,5 @@
-jest.mock("../../../../../config/api", () => ({ __esModule: true, default: "" }));
 import { findRecipe, recipeRawRows } from "./recipeFill";
+jest.mock("../../../../../config/api", () => ({ __esModule: true, default: "" }));
 
 const list = [
   { id: "1", code: "SAUCE", name: "Garlic Sauce - KG", uom: "KG", yieldQty: 2,
