@@ -37,6 +37,15 @@ const isFilledRow = (r = {}) =>
   Object.values(r).some((v) => String(v ?? "").trim() !== "");
 
 // نموذج صف
+/* weight (or count) + the recipe share when the row came from a recipe card */
+const rawQtyText = (r) => {
+  const w = String(r?.rawWeight ?? "").trim();
+  if (!w) return "";
+  const unit = r?.rawUnit && r.rawUnit !== "KG" ? r.rawUnit : "kg";
+  const pct = String(r?.rawPct ?? "").trim();
+  return pct ? `${w} ${unit} (${pct}%)` : `${w} ${unit}`;
+};
+
 function emptyRow() {
   return {
     batchId: "",
@@ -151,6 +160,7 @@ export default function TraceabilityLogView() {
           rawCode: e.rawCode ?? "", rawName: e.rawName ?? "", origProdDate: e.origProdDate ?? "", origExpDate: e.origExpDate ?? "",
           openedDate: e.openedDate ?? "", bestBefore: e.bestBefore ?? "",
           rawWeight: e.rawWeight ?? "",
+          rawPct: e.rawPct ?? "", rawUnit: e.rawUnit ?? "", recipeCode: e.recipeCode ?? "",
           finalCode: e.finalCode ?? "", finalName: e.finalName ?? "", finalProdDate: e.finalProdDate ?? "", finalExpDate: e.finalExpDate ?? "",
           finalWeight: e.finalWeight ?? "",
         } : emptyRow();
@@ -181,6 +191,7 @@ export default function TraceabilityLogView() {
           rawCode: e.rawCode ?? "", rawName: e.rawName ?? "", origProdDate: e.origProdDate ?? "", origExpDate: e.origExpDate ?? "",
           openedDate: e.openedDate ?? "", bestBefore: e.bestBefore ?? "",
           rawWeight: e.rawWeight ?? "",
+          rawPct: e.rawPct ?? "", rawUnit: e.rawUnit ?? "", recipeCode: e.recipeCode ?? "",
           finalCode: e.finalCode ?? "", finalName: e.finalName ?? "", finalProdDate: e.finalProdDate ?? "", finalExpDate: e.finalExpDate ?? "",
           finalWeight: e.finalWeight ?? "",
         } : emptyRow();
@@ -669,7 +680,7 @@ export default function TraceabilityLogView() {
                                       <td style={tdCell} rowSpan={span}>{formatDMY(safe(rows[0].origExpDate))}</td>
                                       <td style={tdCell} rowSpan={span}>{formatDMY(safe(rows[0].openedDate))}</td>
                                       <td style={tdCell} rowSpan={span}>{formatDMY(safe(rows[0].bestBefore))}</td>
-                                      <td style={tdCell} rowSpan={span}>{safe(rows[0].rawWeight) ? `${rows[0].rawWeight} kg` : ""}</td>
+                                      <td style={tdCell} rowSpan={span}>{rawQtyText(rows[0])}</td>
                                     </>
                                   ) : null
                                 ) : (
@@ -679,7 +690,7 @@ export default function TraceabilityLogView() {
                                     <td style={tdCell}>{formatDMY(safe(r.origExpDate))}</td>
                                     <td style={tdCell}>{formatDMY(safe(r.openedDate))}</td>
                                     <td style={tdCell}>{formatDMY(safe(r.bestBefore))}</td>
-                                    <td style={tdCell}>{safe(r.rawWeight) ? `${r.rawWeight} kg` : ""}</td>
+                                    <td style={tdCell}>{rawQtyText(r)}</td>
                                   </>
                                 )}
 

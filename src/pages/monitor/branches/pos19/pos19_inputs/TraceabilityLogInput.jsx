@@ -7,6 +7,8 @@ import useReportDateStatus from "../_shared/useReportDateStatus";
 import { BilingualGuidance } from "../_shared/ReportHeader";
 import { ItemCodeInput, ItemNameInput } from "../../_shared/CodedProductField";
 import { usePos19CheckedBy, CheckedByField } from "../_shared/pos19EntryKit";
+import { cachedRecipes, fetchRecipes, RECIPES_EVENT, toNum } from "../../../../recipes/recipesApi";
+import { findRecipe, recipeRawRows } from "./recipeFill";
 
 /* ===== ثابت التقرير ===== */
 const TYPE   = "pos19_traceability_log";
@@ -38,8 +40,17 @@ const emptyInput = () => ({
   openedDate: "",
   bestBefore: "",
   rawWeight: "",
+  // filled from a recipe card: rawPct (% of the raw mix), rawUnit (KG unless
+  // counted), recipeOut = uid of the final row it belongs to, recipeCode = card
+  rawPct: "",
+  rawUnit: "",
+  recipeOut: "",
+  recipeCode: "",
 });
+let __outSeq = 1;
+const newOutUid = () => `o${Date.now().toString(36)}${__outSeq++}`;
 const emptyOutput = () => ({
+  uid: newOutUid(),
   finalCode: "",
   finalName: "",
   finalProdDate: "",
@@ -417,6 +428,47 @@ const miniBtn = {
   cursor: "pointer",
 };
 
+/* A RAW row the user hasn't touched at all. */
+const isBlankInput = (x) =>
+  !x.recipeOut && ["rawCode", "rawName", "origProdDate", "origExpDate", "openedDate", "bestBefore", "rawWeight"]
+    .every((k) => String(x[k] || "").trim() === "");
+
+/**
+ * Rewrites the recipe rows of one final row (by uid): old ones go, the
+ * recipe's raw materials come in (dates already typed for the same code are
+ * kept, so changing the weight never wipes them). No recipe / no weight =
+ * its rows are simply removed.
+ */
+function applyRecipeRows(batch, out, recipes) {
+  const uid = out.uid;
+  const old = batch.inputs.filter((x) => x.recipeOut === uid);
+  const rest = batch.inputs.filter((x) => x.recipeOut !== uid);
+  const recipe = findRecipe(recipes, out.finalCode, out.finalName);
+  const rows = recipe ? recipeRawRows(recipe, recipes, out.finalWeight) : [];
+  if (!rows.length && !old.length) return batch;
+  const kept = (code, name) => old.find((o) => (code ? o.rawCode === code : o.rawName === name)) || {};
+  const fresh = rows.map((r) => {
+    const was = kept(r.code, r.name);
+    return {
+      ...emptyInput(),
+      origProdDate: was.origProdDate || "",
+      origExpDate: was.origExpDate || "",
+      openedDate: was.openedDate || "",
+      bestBefore: was.bestBefore || "",
+      rawCode: r.code,
+      rawName: r.name,
+      rawWeight: r.weight,
+      rawPct: r.pct,
+      rawUnit: r.unit,
+      recipeOut: uid,
+      recipeCode: recipe.code || recipe.name,
+    };
+  });
+  const manual = fresh.length ? rest.filter((x) => !isBlankInput(x)) : rest;
+  const inputs = [...fresh, ...manual];
+  return { ...batch, inputs: inputs.length ? inputs : [emptyInput()] };
+}
+
 export default function TraceabilityLogInput() {
   /* ===== ترويسة ===== */
   const [section, setSection] = useState("");
@@ -435,6 +487,24 @@ export default function TraceabilityLogInput() {
 
   /* ===== بيانات الدفعات ===== */
   const [batches, setBatches] = useState(() => [emptyBatch()]);
+
+  /* ===== Kitchen recipe cards (final product → raw materials) ===== */
+  const [recipes, setRecipes] = useState(() => cachedRecipes());
+  useEffect(() => {
+    let alive = true;
+    fetchRecipes().then(({ list }) => { if (alive) setRecipes(list); });
+    const onChange = () => setRecipes(cachedRecipes());
+    window.addEventListener(RECIPES_EVENT, onChange);
+    return () => { alive = false; window.removeEventListener(RECIPES_EVENT, onChange); };
+  }, []);
+  /* the cards arrived (or changed) after rows were typed → refresh linked rows */
+  useEffect(() => {
+    if (!recipes.length) return;
+    setBatches((prev) => prev.map((b) => b.outputs.reduce((acc, o) => (
+      o.uid && toNum(o.finalWeight) > 0 && findRecipe(recipes, o.finalCode, o.finalName)
+        ? applyRecipeRows(acc, o, recipes) : acc
+    ), b)));
+  }, [recipes]);
   // Checked by = employee number → name from the Staff Directory (FTR 1 pattern)
   const sig = usePos19CheckedBy();
   const [verifiedBy, setVerifiedBy] = useState("");
@@ -592,6 +662,14 @@ export default function TraceabilityLogInput() {
     setBatches((prev) => {
       const copy = JSON.parse(JSON.stringify(prev[bi]));
       copy.batchId = genBatchId();
+      // new uids for the final rows; their recipe rows follow them
+      const map = {};
+      copy.outputs = copy.outputs.map((o) => {
+        const uid = newOutUid();
+        map[o.uid] = uid;
+        return { ...o, uid };
+      });
+      copy.inputs = copy.inputs.map((x) => (x.recipeOut ? { ...x, recipeOut: map[x.recipeOut] || "" } : x));
       return [
         ...prev.slice(0, bi + 1),
         copy,
@@ -619,6 +697,7 @@ export default function TraceabilityLogInput() {
     setBatches((prev) => {
       const next = [...prev];
       const arr = [...next[bi].inputs];
+      if (arr[ii]?.recipeOut) return prev; // recipe rows are locked
       arr.splice(ii, 1);
       next[bi] = {
         ...next[bi],
@@ -657,29 +736,31 @@ export default function TraceabilityLogInput() {
     setBatches((prev) => {
       const next = [...prev];
       const arr = [...next[bi].outputs];
-      arr.splice(oi, 1);
+      const [gone] = arr.splice(oi, 1);
+      // its recipe rows leave with it
+      const inputs = next[bi].inputs.filter((x) => !gone || !x.recipeOut || x.recipeOut !== gone.uid);
       next[bi] = {
         ...next[bi],
+        inputs: inputs.length ? inputs : [emptyInput()],
         outputs: arr.length ? arr : [emptyOutput()],
       };
       return next;
     });
+  // name / code / weight of a final row → its recipe rows are rebuilt
+  const patchOutput = (bi, oi, patch, refill) =>
+    setBatches((prev) => {
+      const next = [...prev];
+      const arr = [...next[bi].outputs];
+      arr[oi] = { ...arr[oi], uid: arr[oi].uid || newOutUid(), ...patch };
+      let batch = { ...next[bi], outputs: arr };
+      if (refill) batch = applyRecipeRows(batch, arr[oi], recipes);
+      next[bi] = batch;
+      return next;
+    });
   const updateOutputField = (bi, oi, key, val) =>
-    setBatches((prev) => {
-      const next = [...prev];
-      const arr = [...next[bi].outputs];
-      arr[oi] = { ...arr[oi], [key]: val };
-      next[bi] = { ...next[bi], outputs: arr };
-      return next;
-    });
+    patchOutput(bi, oi, { [key]: val }, key === "finalWeight");
   const updateOutputProduct = (bi, oi, { code, name }) =>
-    setBatches((prev) => {
-      const next = [...prev];
-      const arr = [...next[bi].outputs];
-      arr[oi] = { ...arr[oi], finalCode: code, finalName: name };
-      next[bi] = { ...next[bi], outputs: arr };
-      return next;
-    });
+    patchOutput(bi, oi, { finalCode: code, finalName: name }, true);
 
   /* ===== حفظ ===== */
   async function handleSave() {
@@ -705,8 +786,8 @@ export default function TraceabilityLogInput() {
           )
         ) ||
         (b.outputs ?? []).some((out) =>
-          Object.values(out).some(
-            (v) => String(v || "").trim() !== ""
+          Object.entries(out).some(
+            ([k, v]) => k !== "uid" && String(v || "").trim() !== ""
           )
         )
     );
@@ -737,8 +818,15 @@ export default function TraceabilityLogInput() {
         openedDate: (x.openedDate || "").trim(),
         bestBefore: (x.bestBefore || "").trim(),
         rawWeight: (x.rawWeight || "").toString().trim(),
+        ...(x.recipeOut ? {
+          rawPct: String(x.rawPct || ""),
+          rawUnit: x.rawUnit || "KG",
+          recipeCode: x.recipeCode || "",
+          _out: x.recipeOut,
+        } : {}),
       }));
       const outputs = (b.outputs ?? []).map((x) => ({
+        _uid: x.uid,
         finalCode: (x.finalCode || "").trim(),
         finalName: (x.finalName || "").trim(),
         finalProdDate: (x.finalProdDate || "").trim(),
@@ -764,18 +852,18 @@ export default function TraceabilityLogInput() {
         }
       }
 
-      const hasInputs = inputs.some((inp) =>
-        Object.values(inp).some((v) => v !== "")
-      );
-      const hasOutputs = outputs.some((out) =>
-        Object.values(out).some((v) => v !== "")
-      );
+      const filled = (o) => Object.entries(o).some(([k, v]) => !k.startsWith("_") && v !== "");
+      const hasInputs = inputs.some(filled);
+      const hasOutputs = outputs.some(filled);
+      const strip = ({ _out, _uid, ...rest }) => rest;
       if (hasInputs && hasOutputs) {
+        // a recipe row belongs to its own final product only
         for (const inp of inputs)
           for (const out of outputs)
-            entries.push({ batchId, ...inp, ...out });
+            if (!inp._out || inp._out === out._uid)
+              entries.push({ batchId, ...strip(inp), ...strip(out) });
       } else if (hasInputs) {
-        for (const inp of inputs)
+        for (const inp of inputs.map(strip))
           entries.push({
             batchId,
             ...inp,
@@ -786,7 +874,7 @@ export default function TraceabilityLogInput() {
             finalWeight: "",
           });
       } else if (hasOutputs) {
-        for (const out of outputs)
+        for (const out of outputs.map(strip))
           entries.push({
             batchId,
             rawCode: "",
@@ -966,13 +1054,26 @@ export default function TraceabilityLogInput() {
                 {/* Inputs */}
                 <td style={{ ...tdCell, textAlign: "left" }}>
                   <div style={{ display: "grid", gap: 8 }}>
-                    {b.inputs.map((inp, ii) => (
-                      <div key={ii} style={{ border: "1px dashed #c7d2fe", borderRadius: 8, padding: 8 }}>
+                    {b.inputs.map((inp, ii) => {
+                      const locked = !!inp.recipeOut;
+                      const lockedStyle = { ...inputStyle, background: "#f1f5f9", color: "#334155", fontWeight: 700 };
+                      return (
+                      <div key={ii} style={{ border: locked ? "1px solid #f59e0b" : "1px dashed #c7d2fe", background: locked ? "#fffbeb" : undefined, borderRadius: 8, padding: 8 }}>
+                        {locked && (
+                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, marginBottom: 6, fontSize: 11.5, fontWeight: 800, color: "#92400e" }}>
+                            <span>🔒 From recipe {inp.recipeCode} / من كرت الوصفة</span>
+                            {inp.rawPct !== "" && <span style={{ background: "#fde68a", borderRadius: 6, padding: "2px 8px" }}>{inp.rawPct}%</span>}
+                          </div>
+                        )}
                         <div style={{ display: "grid", gridTemplateColumns: "160px 1fr", gap: 6, alignItems: "center", marginBottom: 6 }}>
                           <label>Item Code / كود المنتج</label>
-                          <ItemCodeInput code={inp.rawCode || ""} name={inp.rawName || ""} onChange={(pair) => updateInputProduct(bi, ii, pair)} style={inputStyle} />
+                          {locked
+                            ? <input value={inp.rawCode || ""} readOnly style={lockedStyle} />
+                            : <ItemCodeInput code={inp.rawCode || ""} name={inp.rawName || ""} onChange={(pair) => updateInputProduct(bi, ii, pair)} style={inputStyle} />}
                           <label>Name / الاسم</label>
-                          <ItemNameInput code={inp.rawCode || ""} name={inp.rawName || ""} onChange={(pair) => updateInputProduct(bi, ii, pair)} style={inputStyle} placeholder="Raw material name" />
+                          {locked
+                            ? <input value={inp.rawName || ""} readOnly style={lockedStyle} />
+                            : <ItemNameInput code={inp.rawCode || ""} name={inp.rawName || ""} onChange={(pair) => updateInputProduct(bi, ii, pair)} style={inputStyle} placeholder="Raw material name" />}
                         </div>
                         <div style={{ display: "grid", gridTemplateColumns: "160px 1fr", gap: 6, alignItems: "center" }}>
                           <label>Original Production Date / تاريخ الإنتاج الأصلي</label>
@@ -983,16 +1084,23 @@ export default function TraceabilityLogInput() {
                           <input type="date" value={inp.openedDate} onChange={(e) => updateInputField(bi, ii, "openedDate", e.target.value)} style={inputStyle} />
                           <label>Best Before Date / الأفضل قبل</label>
                           <input type="date" value={inp.bestBefore} onChange={(e) => updateInputField(bi, ii, "bestBefore", e.target.value)} style={inputStyle} />
-                          <label>Weight (kg) / الوزن (كجم)</label>
-                          <input type="number" step="0.01" min="0" value={inp.rawWeight} onChange={(e) => updateInputField(bi, ii, "rawWeight", e.target.value)} style={inputStyle} placeholder="e.g., 2.50" />
+                          {locked && inp.rawUnit && inp.rawUnit !== "KG"
+                            ? <label>Quantity ({inp.rawUnit}) / الكمية</label>
+                            : <label>Weight (kg) / الوزن (كجم)</label>}
+                          {locked
+                            ? <input value={inp.rawWeight} readOnly style={lockedStyle} />
+                            : <input type="number" step="0.01" min="0" value={inp.rawWeight} onChange={(e) => updateInputField(bi, ii, "rawWeight", e.target.value)} style={inputStyle} placeholder="e.g., 2.50" />}
                         </div>
-                        <div style={{ marginTop: 6, textAlign: "right" }}>
-                          <button onClick={() => deleteInput(bi, ii)} style={{ ...miniBtn, background: "#fff7ed", borderColor: "#f97316", color: "#9a3412" }} title="Remove this raw line">
-                            – Remove RAW / حذف الخام
-                          </button>
-                        </div>
+                        {!locked && (
+                          <div style={{ marginTop: 6, textAlign: "right" }}>
+                            <button onClick={() => deleteInput(bi, ii)} style={{ ...miniBtn, background: "#fff7ed", borderColor: "#f97316", color: "#9a3412" }} title="Remove this raw line">
+                              – Remove RAW / حذف الخام
+                            </button>
+                          </div>
+                        )}
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </td>
 
@@ -1015,6 +1123,18 @@ export default function TraceabilityLogInput() {
                           <label>Weight (kg) / الوزن (كجم)</label>
                           <input type="number" step="0.01" min="0" value={out.finalWeight} onChange={(e) => updateOutputField(bi, oi, "finalWeight", e.target.value)} style={inputStyle} placeholder="e.g., 1.20" />
                         </div>
+                        {(() => {
+                          const rc = findRecipe(recipes, out.finalCode, out.finalName);
+                          if (!rc) return null;
+                          const n = b.inputs.filter((x) => x.recipeOut && x.recipeOut === out.uid).length;
+                          return (
+                            <div style={{ marginTop: 6, fontSize: 11.5, fontWeight: 700, color: n ? "#166534" : "#92400e", background: n ? "#f0fdf4" : "#fffbeb", border: `1px solid ${n ? "#86efac" : "#fcd34d"}`, borderRadius: 6, padding: "4px 8px" }}>
+                              {n
+                                ? `📋 ${rc.name}: ${n} raw materials loaded from the recipe card / تمت إضافة ${n} مادة خام من كرت الوصفة`
+                                : `📋 Recipe card found — enter the weight to load its raw materials / أدخل الوزن لإضافة المواد الخام`}
+                            </div>
+                          );
+                        })()}
                         <div style={{ marginTop: 6, textAlign: "right" }}>
                           <button onClick={() => deleteOutput(bi, oi)} style={{ ...miniBtn, background: "#fff1f2", borderColor: "#fb7185", color: "#9f1239" }} title="Remove this final line">
                             – Remove FINAL / حذف النهائي
