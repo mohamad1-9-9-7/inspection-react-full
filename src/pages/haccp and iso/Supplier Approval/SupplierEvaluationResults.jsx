@@ -1944,6 +1944,23 @@ export default function SupplierEvaluationResults() {
         const next = rowNextEval(r);
         const dd = rowDueDays(r);
         const id = String(getReportObj(r)?.id ?? r?.id);
+        // Halal expiry column: the certificate's own expiry date, or "Declaration"
+        // (+ the date it stops counting) for suppliers who hold no certificate.
+        const h = getHalal(p);
+        const evalIso = getSubmittedAtIso(r) || getRecordDate(r);
+        let halalExp = { kind: "none" };
+        if (hs !== "notRequired") {
+          const certDay = h.hasCertificate === true && h.certExpiry ? new Date(h.certExpiry) : null;
+          if (certDay && !isNaN(certDay)) {
+            halalExp = { kind: "cert", date: certDay.toLocaleDateString("en-GB"), expired: certDay < new Date(new Date().toDateString()) };
+          } else if (h.hasCertificate === true) {
+            halalExp = { kind: "certNoDate" };
+          } else if (hs === "received" || hs === "expired") {
+            const until = h.declarationFile?.url ? halalValidUntil(h) : halalValidUntil({}, evalIso);
+            halalExp = { kind: "decl", date: until ? until.toLocaleDateString("en-GB") : "", expired: hs === "expired" };
+          }
+        }
+        const evalDay = evalIso ? new Date(evalIso) : null;
         return {
           name: p?.fields?.company_name || "—",
           category: st ? getSupplierTypeLabel(st, lang) : "—",
@@ -1951,7 +1968,8 @@ export default function SupplierEvaluationResults() {
           pct,
           decl: ds === "signed" ? t.declShortOk : ds === "online" ? t.declShortOnline : t.declShortNo,
           halal: t["halal_" + hs],
-          evaluated: String(getSubmittedAtIso(r) || getRecordDate(r) || "").slice(0, 10),
+          halalExp,
+          evaluated: evalDay && !isNaN(evalDay) ? evalDay.toLocaleDateString("en-GB") : "—",
           next: next ? next.toLocaleDateString("en-GB") : "—",
           overdue: dd != null && dd < 0,
           deliveries: String(recvMatch.byEvaluated[id]?.deliveries ?? 0),

@@ -37,7 +37,8 @@ const TXT = {
     authorised: "Authorised by",
     authorisedV: "Director",
     printed: "Printed on",
-    cols: ["#", "Supplier", "Category", "Risk", "Compliance", "Declaration", "Halal", "Evaluated", "Next evaluation", "Deliveries (12 m)", "Status"],
+    cols: ["#", "Supplier", "Category", "Risk", "Compliance", "Declaration", "Halal", "Halal cert. expiry", "Evaluated", "Next evaluation", "Deliveries (12 m)", "Status"],
+    hx: { decl: "Declaration", until: "valid until", certNoDate: "Certificate — expiry not entered", expired: "Expired" },
     status: { approved: "Approved", conditional: "Conditional", rejected: "Not approved" },
     totals: (a, c, r) => `Approved: ${a} · Conditional: ${c} · Not approved: ${r}`,
     rule:
@@ -60,7 +61,8 @@ const TXT = {
     authorised: "المعتمِد",
     authorisedV: "المدير",
     printed: "تاريخ الطباعة",
-    cols: ["#", "المورد", "الفئة", "الخطر", "المطابقة", "الإقرار", "الحلال", "تاريخ التقييم", "التقييم القادم", "الاستلامات (12 شهر)", "الحالة"],
+    hx: { decl: "إقرار", until: "ساري حتى", certNoDate: "شهادة — تاريخ الانتهاء غير مُدخل", expired: "منتهي" },
+    cols: ["#", "المورد", "الفئة", "الخطر", "المطابقة", "الإقرار", "الحلال", "انتهاء شهادة الحلال", "تاريخ التقييم", "التقييم القادم", "الاستلامات (12 شهر)", "الحالة"],
     status: { approved: "معتمد", conditional: "معتمد بشروط", rejected: "غير معتمد" },
     totals: (a, c, r) => `معتمد: ${a} · بشروط: ${c} · غير معتمد: ${r}`,
     rule:
@@ -79,8 +81,20 @@ const STATUS_COLOR = {
   rejected: ["#fee2e2", "#991b1b"],
 };
 
+/* Halal expiry cell: certificate date, or "Declaration" (+ valid-until) when the supplier holds no certificate. */
+function halalExpCell(hx, L) {
+  const k = hx?.kind;
+  if (k === "cert") return `<span class="nw ${hx.expired ? "late" : ""}">${esc(hx.date)}${hx.expired ? ` (${esc(L.hx.expired)})` : ""}</span>`;
+  if (k === "certNoDate") return esc(L.hx.certNoDate);
+  if (k === "decl")
+    return `<b>${esc(L.hx.decl)}</b>${
+      hx.date ? `<span class="sub ${hx.expired ? "late" : ""}">${esc(hx.expired ? L.hx.expired : L.hx.until)} ${esc(hx.date)}</span>` : ""
+    }`;
+  return "—";
+}
+
 /**
- * rows: [{ name, category, risk, pct, decl, halal, evaluated, next, overdue, deliveries, status }]
+ * rows: [{ name, category, risk, pct, decl, halal, halalExp:{kind,date,expired}, evaluated, next, overdue, deliveries, status }]
  * (all display strings except pct/status/overdue)
  */
 export function printApprovedSupplierList({ lang = "en", rows = [], buyer = "", logoUrl = "" }) {
@@ -113,6 +127,9 @@ export function printApprovedSupplierList({ lang = "en", rows = [], buyer = "", 
   thead { display: table-header-group; }
   .st { font-weight: 700; border-radius: 4px; padding: 1px 5px; white-space: nowrap; }
   .late { color: #b91c1c; font-weight: 700; }
+  .nw { white-space: nowrap; }
+  .sub { display: block; font-size: 8.5px; color: #64748b; white-space: nowrap; }
+  .sub.late { color: #b91c1c; }
   .rule { margin-top: 6px; font-size: 9px; color: #475569; }
   .sign { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; margin-top: 14px; }
   .sign div { border-top: 1px solid #0f172a; padding-top: 3px; }
@@ -142,8 +159,9 @@ export function printApprovedSupplierList({ lang = "en", rows = [], buyer = "", 
             <td>${r.pct == null ? "—" : r.pct + "%"}</td>
             <td>${esc(r.decl)}</td>
             <td>${esc(r.halal)}</td>
-            <td>${esc(r.evaluated)}</td>
-            <td class="${r.overdue ? "late" : ""}">${esc(r.next)}</td>
+            <td>${halalExpCell(r.halalExp, L)}</td>
+            <td class="nw">${esc(r.evaluated)}</td>
+            <td class="nw ${r.overdue ? "late" : ""}">${esc(r.next)}</td>
             <td>${esc(r.deliveries)}</td>
             <td><span class="st" style="background:${bg};color:${fg}">${esc(L.status[r.status] || r.status)}</span></td>
           </tr>`;
