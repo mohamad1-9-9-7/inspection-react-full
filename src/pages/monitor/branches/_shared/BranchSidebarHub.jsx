@@ -10,6 +10,7 @@
 
 import React, { Suspense, useMemo, useState } from "react";
 import { reportTabFilter } from "../../../../utils/reportPerms";
+import { TopToolsDock } from "../../../../components/TopTools";
 import { hideSectionLangToggle } from "../../../../utils/appLang";
 
 export default function BranchSidebarHub({
@@ -151,6 +152,7 @@ export default function BranchSidebarHub({
                 {todayText}
               </div>
             )}
+            <TopToolsDock />
           </div>
         </header>
 

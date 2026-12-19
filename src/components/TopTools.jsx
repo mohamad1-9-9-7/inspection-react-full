@@ -11,7 +11,8 @@
 //
 // Note: the bar must NOT get a transform / filter / backdrop-filter — that
 // would make it the containing block of the panels' `position: fixed`.
-import React from "react";
+import React, { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import ThemeToggle from "./ThemeToggle";
 import AccessibilityMenu from "./AccessibilityMenu";
 import LanguageSwitcher from "./LanguageSwitcher";
@@ -61,12 +62,64 @@ html[data-theme="dark"] .top-tools { background: rgba(15,23,42,.72); border-colo
   right: 8px !important; left: auto !important;
 }
 
+/* docked: inside a page's own header (dashboard, report hubs) instead of
+   floating over the content */
+.top-tools.docked {
+  position: static; top: auto; right: auto; z-index: auto;
+  opacity: 1; box-shadow: none; flex-shrink: 0;
+}
+#root .top-tools.docked .a11y-panel,
+#root .top-tools.docked .abl-panel.abl-panel { top: var(--tt-panel-top, 52px) !important; }
+.top-tools-dock { display: contents; }
+
 @media print { .top-tools { display: none !important; } }
 `;
 
+const DOCK_ID = "top-tools-dock";
+
+/* A page with its own header puts <TopToolsDock /> where the buttons should
+   sit; the row then lives there instead of floating over the content. */
+export function TopToolsDock() {
+  return <div id={DOCK_ID} className="top-tools-dock" />;
+}
+
+function useDock() {
+  const [dock, setDock] = useState(() => document.getElementById(DOCK_ID));
+  useEffect(() => {
+    let raf = 0;
+    const sync = () => {
+      raf = 0;
+      const el = document.getElementById(DOCK_ID);
+      setDock((cur) => (cur === el ? cur : el));
+      // pop-up panels open just under the docked row, wherever it is
+      if (el) {
+        const row = el.querySelector(".top-tools");
+        if (row) {
+          const top = Math.max(8, Math.round(row.getBoundingClientRect().bottom + 8));
+          document.documentElement.style.setProperty("--tt-panel-top", `${top}px`);
+        }
+      }
+    };
+    const schedule = () => { if (!raf) raf = requestAnimationFrame(sync); };
+    const mo = new MutationObserver(schedule);
+    mo.observe(document.body, { childList: true, subtree: true });
+    window.addEventListener("resize", schedule);
+    window.addEventListener("scroll", schedule, true);
+    sync();
+    return () => {
+      mo.disconnect();
+      window.removeEventListener("resize", schedule);
+      window.removeEventListener("scroll", schedule, true);
+      if (raf) cancelAnimationFrame(raf);
+    };
+  }, []);
+  return dock;
+}
+
 export default function TopTools() {
-  return (
-    <div className="top-tools" role="toolbar" aria-label="Page tools">
+  const dock = useDock();
+  const row = (
+    <div className={`top-tools${dock ? " docked" : ""}`} role="toolbar" aria-label="Page tools">
       <style>{CSS}</style>
       <AlertsBell />
       <EntryLogButton />
@@ -75,4 +128,5 @@ export default function TopTools() {
       <ThemeToggle />
     </div>
   );
+  return dock ? createPortal(row, dock) : row;
 }

@@ -15,6 +15,7 @@
 // hub's pins / closed sections / collapsed rail separate.
 import React, { useEffect, useState, useMemo, useRef, useCallback, Suspense } from "react";
 import { useSearchParams } from "react-router-dom";
+import { TopToolsDock } from "../../../../components/TopTools";
 
 /* ===== Icons (modern stroke icons) ===== */
 export const Icon = ({ children, size = 20 }) => (
@@ -506,6 +507,7 @@ function QcsSidebarHubInner({
               </svg>
               {today}
             </div>
+            <TopToolsDock />
           </div>
         </header>
 
