@@ -118,7 +118,7 @@ export default function ReceivingLogView() {
   const resetSearchCache = () => { setPayloadsLoaded(false); setAllPayloads([]); };
 
   const gridStyle = useMemo(() => ({
-    width: "max-content",
+    width: "100%",
     borderCollapse: "collapse",
     tableLayout: "fixed",
     fontSize: 12,
@@ -803,7 +803,7 @@ export default function ReceivingLogView() {
 
               <div style={{ ...S.card, padding:12 }}>
                 <div className="rlv19-scroll">
-                  <div ref={reportRef} style={{ width: "max-content", background:"#fff", padding:4 }}>
+                  <div ref={reportRef} style={{ width: "max-content", minWidth: "100%", boxSizing: "border-box", background:"#fff", padding:4 }}>
                     {/* Info band */}
                     <ReportHeader
                       title="Receiving Log (Butchery)"
