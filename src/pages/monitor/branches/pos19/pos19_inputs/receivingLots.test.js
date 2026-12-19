@@ -28,10 +28,20 @@ test("falls back to the name and fills only rows without a lot", () => {
   const inputs = [
     { rawCode: "", rawName: "fresh  parsley" },
     { rawCode: "X9", rawName: "Unknown" },
-    { rawCode: "G1", rawName: "Garlic", recvKey: "kept", origProdDate: "2026-01-01" },
+    { rawCode: "G1", rawName: "Garlic", recvKey: "G1|2026-11-20|2026-12-05", origProdDate: "2026-11-20" },
+    { rawCode: "X9", rawName: "Unknown", origProdDate: "2026-12-01", origExpDate: "2026-12-30" },
   ];
   const out = fillLotDates(inputs, idx, "2026-12-19");
   expect(out[0]).toMatchObject({ origProdDate: "2026-12-09", origExpDate: "2026-12-16" });
   expect(out[1].recvKey).toBeUndefined();
-  expect(out[2].origProdDate).toBe("2026-01-01");
+  expect(out[2].origProdDate).toBe("2026-11-20"); // a valid lot the user picked stays
+  expect(out[3]).toBe(inputs[3]); // hand-typed dates are never touched
+});
+
+test("a lot received after the (moved) log date is replaced", () => {
+  const inputs = [{ rawCode: "G1", rawName: "Garlic", recvKey: "G1|2026-12-24|2027-02-01", origProdDate: "2026-12-24" }];
+  const out = fillLotDates(inputs, idx, "2026-12-19");
+  expect(out[0].origProdDate).toBe("2026-12-08");
+  const none = fillLotDates(inputs, idx, "2026-11-01"); // nothing received yet
+  expect(none[0]).toMatchObject({ recvKey: "", origProdDate: "" });
 });

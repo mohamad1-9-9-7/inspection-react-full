@@ -89,11 +89,19 @@ export function fillLotDates(inputs, index, onDate) {
   if (!index) return inputs;
   let changed = false;
   const out = inputs.map((x) => {
-    if (x.recvKey || !(x.rawCode || x.rawName)) return x;
-    const [best] = lotsFor(index, x.rawCode, x.rawName, onDate);
-    if (!best) return x;
+    if (!(x.rawCode || x.rawName)) return x;
+    const lots = lotsFor(index, x.rawCode, x.rawName, onDate);
+    // a lot stays while it is still valid for the log date (the date may
+    // have moved back before that delivery arrived)
+    if (x.recvKey && lots.some((l) => l.key === x.recvKey)) return x;
+    if (!lots.length) {
+      // hand-typed dates (no lot) are never touched; a stale lot is unlocked
+      if (!x.recvKey) return x;
+      changed = true;
+      return { ...x, recvKey: "", recvRef: "", origProdDate: "", origExpDate: "" };
+    }
     changed = true;
-    return withLot(x, best);
+    return withLot(x, lots[0]);
   });
   return changed ? out : inputs;
 }

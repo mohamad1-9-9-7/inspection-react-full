@@ -907,7 +907,9 @@ export default function TraceabilityLogInput() {
       // التحقق من صحة التواريخ
       for (let i = 0; i < inputs.length; i++) {
         const inp = inputs[i];
-        if (inp.origProdDate && inp.origExpDate && inp.origExpDate <= inp.origProdDate) {
+        // dates locked from the receiving log can't be fixed here — the
+        // receiving sheet is where they're wrong, so they don't block the save
+        if (!inp.recvRef && inp.origProdDate && inp.origExpDate && inp.origExpDate <= inp.origProdDate) {
           setSaving(false);
           alert(`⚠️ الدفعة "${batchId}" - المادة الخام ${i + 1}: تاريخ الصلاحية يجب أن يكون أكبر من تاريخ الإنتاج.`);
           return;
@@ -928,10 +930,23 @@ export default function TraceabilityLogInput() {
       const strip = ({ _out, _uid, ...rest }) => rest;
       if (hasInputs && hasOutputs) {
         // a recipe row belongs to its own final product only
+        const paired = new Set();
         for (const inp of inputs)
           for (const out of outputs)
-            if (!inp._out || inp._out === out._uid)
+            if (!inp._out || inp._out === out._uid) {
               entries.push({ batchId, ...strip(inp), ...strip(out) });
+              paired.add(out);
+            }
+        // a final product with no raw row of its own (another product in the
+        // batch has a recipe, this one doesn't) must still be saved
+        for (const out of outputs)
+          if (!paired.has(out) && filled(out))
+            entries.push({
+              batchId,
+              rawCode: "", rawName: "", origProdDate: "", origExpDate: "",
+              openedDate: "", bestBefore: "", rawWeight: "",
+              ...strip(out),
+            });
       } else if (hasInputs) {
         for (const inp of inputs.map(strip))
           entries.push({

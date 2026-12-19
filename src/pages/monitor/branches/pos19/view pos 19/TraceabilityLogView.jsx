@@ -46,6 +46,35 @@ const rawQtyText = (r) => {
   return pct ? `${w} ${unit} (${pct}%)` : `${w} ${unit}`;
 };
 
+const RAW_KEYS = ["rawCode", "rawName", "origProdDate", "origExpDate", "openedDate", "bestBefore", "rawWeight"];
+const FINAL_KEYS = ["finalCode", "finalName", "finalProdDate", "finalExpDate", "finalWeight"];
+const sideKey = (r, keys) => keys.map((k) => String(r?.[k] ?? "").trim()).join("|");
+
+/* Rows of the same final product next to each other (stable: their saved
+   order is kept), so a recipe's raw materials sit under their own product. */
+const sortByFinal = (rows) => {
+  const first = new Map();
+  rows.forEach((r, i) => { const k = sideKey(r, FINAL_KEYS); if (!first.has(k)) first.set(k, i); });
+  return rows
+    .map((r, i) => ({ r, i, g: first.get(sideKey(r, FINAL_KEYS)) }))
+    .sort((a, b) => a.g - b.g || a.i - b.i)
+    .map((x) => x.r);
+};
+
+/* rowSpan per row: the length of a run of equal cells starting there, 0 inside a run. */
+const runSpans = (rows, keys) => {
+  const out = new Array(rows.length).fill(0);
+  for (let i = 0; i < rows.length;) {
+    let j = i + 1;
+    while (j < rows.length && sideKey(rows[j], keys) === sideKey(rows[i], keys)) j++;
+    out[i] = j - i;
+    i = j;
+  }
+  return out;
+};
+
+const subNote = { marginTop: 3, fontSize: 10.5, fontWeight: 700, color: "#92400e" };
+
 function emptyRow() {
   return {
     batchId: "",
@@ -55,13 +84,6 @@ function emptyRow() {
     finalWeight: "",
   };
 }
-
-// مساواة الحقول عبر مجموعة صفوف
-const equalAcross = (rows, keys) => {
-  if (!rows.length) return false;
-  const f = rows[0];
-  return rows.every(r => keys.every(k => String(r?.[k] ?? "") === String(f?.[k] ?? "")));
-};
 
 export default function TraceabilityLogView() {
   const reportRef = useRef(null);
@@ -156,6 +178,7 @@ export default function TraceabilityLogView() {
       const rows = Array.from({ length: editLen }, (_, i) => {
         const e = match?.payload?.entries?.[i];
         return e ? {
+          ...e,
           batchId: e.batchId ?? "",
           rawCode: e.rawCode ?? "", rawName: e.rawName ?? "", origProdDate: e.origProdDate ?? "", origExpDate: e.origExpDate ?? "",
           openedDate: e.openedDate ?? "", bestBefore: e.bestBefore ?? "",
@@ -187,6 +210,7 @@ export default function TraceabilityLogView() {
       const rows = Array.from({ length: editLen }, (_, i) => {
         const e = record?.payload?.entries?.[i];
         return e ? {
+          ...e,
           batchId: e.batchId ?? "",
           rawCode: e.rawCode ?? "", rawName: e.rawName ?? "", origProdDate: e.origProdDate ?? "", origExpDate: e.origExpDate ?? "",
           openedDate: e.openedDate ?? "", bestBefore: e.bestBefore ?? "",
@@ -296,7 +320,7 @@ export default function TraceabilityLogView() {
       "Original Expiry Date",
       "Opened Date",
       "Best Before Date",
-      "Raw Weight (kg)",
+      "Raw Qty (kg / unit, % of recipe)",
       "Name of Product Prepared (Final Product)",
       "Production Date (Final Product)",
       "Expiry Date (Final Product)",
@@ -307,7 +331,7 @@ export default function TraceabilityLogView() {
     const rows = (p.entries || []).filter(isFilledRow).map(e => ([
       e?.batchId ?? "",
       codedName(e?.rawCode, e?.rawName), e?.origProdDate ?? "", e?.origExpDate ?? "",
-      e?.openedDate ?? "", e?.bestBefore ?? "", e?.rawWeight ?? "",
+      e?.openedDate ?? "", e?.bestBefore ?? "", rawQtyText(e),
       codedName(e?.finalCode, e?.finalName), e?.finalProdDate ?? "", e?.finalExpDate ?? "", e?.finalWeight ?? "",
       p?.checkedBy ?? "", p?.verifiedBy ?? "",
     ]));
@@ -388,7 +412,7 @@ export default function TraceabilityLogView() {
         "Original Expiry Date",
         "Opened Date",
         "Best Before Date",
-        "Raw Weight (kg)",
+        "Raw Qty (kg / unit, % of recipe)",
         "Name of Product Prepared (Final Product)",
         "Production Date (Final Product)",
         "Expiry Date (Final Product)",
@@ -409,7 +433,7 @@ export default function TraceabilityLogView() {
         ws.getRow(rowIdx).values = [
           e?.batchId || "",
           codedName(e?.rawCode, e?.rawName), e?.origProdDate || "", e?.origExpDate || "",
-          e?.openedDate || "", e?.bestBefore || "", e?.rawWeight || "",
+          e?.openedDate || "", e?.bestBefore || "", rawQtyText(e),
           codedName(e?.finalCode, e?.finalName), e?.finalProdDate || "", e?.finalExpDate || "", e?.finalWeight || "",
         ];
         ws.getRow(rowIdx).eachCell((cell) => {
@@ -627,7 +651,7 @@ export default function TraceabilityLogView() {
                       <th style={thCell}>Original Expiry Date</th>
                       <th style={thCell}>Opened Date</th>
                       <th style={thCell}>Best Before Date</th>
-                      <th style={thCell}>Raw Weight (kg)</th>
+                      <th style={thCell}>Raw Qty (kg / unit, %)</th>
                       <th style={thCell}>Name of Product Prepared (Final Product)</th>
                       <th style={thCell}>Production Date (Final Product)</th>
                       <th style={thCell}>Expiry Date (Final Product)</th>
@@ -639,11 +663,11 @@ export default function TraceabilityLogView() {
                     {!editing ? (
                       // === عرض مع دمج خلايا عند تكرار جانب واحد (raw أو final) + دمج batchId ===
                       Array.from(grouped.entries()).map(([batchId, allRows], gi) => {
-                        const rows = allRows.filter(isFilledRow);
+                        const rows = sortByFinal(allRows.filter(isFilledRow));
                         if (!rows.length) return null;
 
-                        const rawsSame   = equalAcross(rows, ["rawCode","rawName","origProdDate","origExpDate","openedDate","bestBefore","rawWeight"]);
-                        const finalsSame = equalAcross(rows, ["finalCode","finalName","finalProdDate","finalExpDate","finalWeight"]);
+                        const rawSpan   = runSpans(rows, RAW_KEYS);
+                        const finalSpan = runSpans(rows, FINAL_KEYS);
                         const span = rows.length;
 
                         return (
@@ -672,44 +696,33 @@ export default function TraceabilityLogView() {
                                 )}
 
                                 {/* RAW side */}
-                                {rawsSame ? (
-                                  idx === 0 ? (
-                                    <>
-                                      <td style={tdCell} rowSpan={span}>{codedName(rows[0].rawCode, rows[0].rawName)}</td>
-                                      <td style={tdCell} rowSpan={span}>{formatDMY(safe(rows[0].origProdDate))}</td>
-                                      <td style={tdCell} rowSpan={span}>{formatDMY(safe(rows[0].origExpDate))}</td>
-                                      <td style={tdCell} rowSpan={span}>{formatDMY(safe(rows[0].openedDate))}</td>
-                                      <td style={tdCell} rowSpan={span}>{formatDMY(safe(rows[0].bestBefore))}</td>
-                                      <td style={tdCell} rowSpan={span}>{rawQtyText(rows[0])}</td>
-                                    </>
-                                  ) : null
-                                ) : (
+                                {rawSpan[idx] > 0 && (
                                   <>
-                                    <td style={tdCell}>{codedName(r.rawCode, r.rawName)}</td>
-                                    <td style={tdCell}>{formatDMY(safe(r.origProdDate))}</td>
-                                    <td style={tdCell}>{formatDMY(safe(r.origExpDate))}</td>
-                                    <td style={tdCell}>{formatDMY(safe(r.openedDate))}</td>
-                                    <td style={tdCell}>{formatDMY(safe(r.bestBefore))}</td>
-                                    <td style={tdCell}>{rawQtyText(r)}</td>
+                                    <td style={tdCell} rowSpan={rawSpan[idx]}>
+                                      {codedName(r.rawCode, r.rawName)}
+                                      {(r.recipeCode || r.recvRef) && (
+                                        <div style={subNote}>
+                                          {r.recipeCode ? `🔒 Recipe ${r.recipeCode}` : ""}
+                                          {r.recipeCode && r.recvRef ? " · " : ""}
+                                          {r.recvRef ? `📦 ${r.recvRef}` : ""}
+                                        </div>
+                                      )}
+                                    </td>
+                                    <td style={tdCell} rowSpan={rawSpan[idx]}>{formatDMY(safe(r.origProdDate))}</td>
+                                    <td style={tdCell} rowSpan={rawSpan[idx]}>{formatDMY(safe(r.origExpDate))}</td>
+                                    <td style={tdCell} rowSpan={rawSpan[idx]}>{formatDMY(safe(r.openedDate))}</td>
+                                    <td style={tdCell} rowSpan={rawSpan[idx]}>{formatDMY(safe(r.bestBefore))}</td>
+                                    <td style={tdCell} rowSpan={rawSpan[idx]}>{rawQtyText(r)}</td>
                                   </>
                                 )}
 
                                 {/* FINAL side */}
-                                {finalsSame ? (
-                                  idx === 0 ? (
-                                    <>
-                                      <td style={tdCell} rowSpan={span}>{codedName(rows[0].finalCode, rows[0].finalName)}</td>
-                                      <td style={tdCell} rowSpan={span}>{formatDMY(safe(rows[0].finalProdDate))}</td>
-                                      <td style={tdCell} rowSpan={span}>{formatDMY(safe(rows[0].finalExpDate))}</td>
-                                      <td style={tdCell} rowSpan={span}>{safe(rows[0].finalWeight) ? `${rows[0].finalWeight} kg` : ""}</td>
-                                    </>
-                                  ) : null
-                                ) : (
+                                {finalSpan[idx] > 0 && (
                                   <>
-                                    <td style={tdCell}>{codedName(r.finalCode, r.finalName)}</td>
-                                    <td style={tdCell}>{formatDMY(safe(r.finalProdDate))}</td>
-                                    <td style={tdCell}>{formatDMY(safe(r.finalExpDate))}</td>
-                                    <td style={tdCell}>{safe(r.finalWeight) ? `${r.finalWeight} kg` : ""}</td>
+                                    <td style={tdCell} rowSpan={finalSpan[idx]}>{codedName(r.finalCode, r.finalName)}</td>
+                                    <td style={tdCell} rowSpan={finalSpan[idx]}>{formatDMY(safe(r.finalProdDate))}</td>
+                                    <td style={tdCell} rowSpan={finalSpan[idx]}>{formatDMY(safe(r.finalExpDate))}</td>
+                                    <td style={tdCell} rowSpan={finalSpan[idx]}>{safe(r.finalWeight) ? `${r.finalWeight} kg` : ""}</td>
                                   </>
                                 )}
                               </tr>
