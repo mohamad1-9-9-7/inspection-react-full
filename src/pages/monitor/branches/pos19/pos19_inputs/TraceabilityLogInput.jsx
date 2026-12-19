@@ -9,6 +9,8 @@ import { ItemCodeInput, ItemNameInput } from "../../_shared/CodedProductField";
 import { usePos19CheckedBy, CheckedByField } from "../_shared/pos19EntryKit";
 import { cachedRecipes, fetchRecipes, RECIPES_EVENT, toNum } from "../../../../recipes/recipesApi";
 import { findRecipe, recipeRawRows } from "./recipeFill";
+import { listReports } from "../../_shared/reportApi";
+import { RECEIVING_TYPE, buildLotIndex, fillLotDates, lotLabel, lotsFor, withLot } from "./receivingLots";
 
 /* ===== ثابت التقرير ===== */
 const TYPE   = "pos19_traceability_log";
@@ -46,6 +48,9 @@ const emptyInput = () => ({
   rawUnit: "",
   recipeOut: "",
   recipeCode: "",
+  // the POS 19 receiving lot the original dates came from (dates locked 🔒)
+  recvKey: "",
+  recvRef: "",
 });
 let __outSeq = 1;
 const newOutUid = () => `o${Date.now().toString(36)}${__outSeq++}`;
@@ -455,6 +460,8 @@ function applyRecipeRows(batch, out, recipes) {
       origExpDate: was.origExpDate || "",
       openedDate: was.openedDate || "",
       bestBefore: was.bestBefore || "",
+      recvKey: was.recvKey || "",
+      recvRef: was.recvRef || "",
       rawCode: r.code,
       rawName: r.name,
       rawWeight: r.weight,
@@ -497,6 +504,36 @@ export default function TraceabilityLogInput() {
     window.addEventListener(RECIPES_EVENT, onChange);
     return () => { alive = false; window.removeEventListener(RECIPES_EVENT, onChange); };
   }, []);
+
+  /* ===== POS 19 receiving → original production / expiry dates ===== */
+  const [lotIndex, setLotIndex] = useState(null);
+  useEffect(() => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date || "")) return undefined;
+    const ac = new AbortController();
+    const from = new Date(`${date}T00:00:00`);
+    from.setDate(from.getDate() - 180);
+    listReports(RECEIVING_TYPE, { from: toYMD(from), to: date, limit: 1000, signal: ac.signal })
+      .then((rows) => setLotIndex(buildLotIndex(rows)))
+      .catch(() => { /* offline: dates stay typed by hand */ });
+    return () => ac.abort();
+  }, [date]);
+  useEffect(() => {
+    if (!lotIndex) return;
+    setBatches((prev) => prev.map((b) => {
+      const inputs = fillLotDates(b.inputs, lotIndex, date);
+      return inputs === b.inputs ? b : { ...b, inputs };
+    }));
+  }, [lotIndex, date]);
+  const pickLot = (bi, ii, key) =>
+    setBatches((prev) => {
+      const next = [...prev];
+      const arr = [...next[bi].inputs];
+      const lot = lotsFor(lotIndex, arr[ii].rawCode, arr[ii].rawName, date).find((l) => l.key === key);
+      if (!lot) return prev;
+      arr[ii] = withLot(arr[ii], lot);
+      next[bi] = { ...next[bi], inputs: arr };
+      return next;
+    });
   /* the cards arrived (or changed) after rows were typed → refresh linked rows */
   useEffect(() => {
     if (!recipes.length) return;
@@ -718,8 +755,12 @@ export default function TraceabilityLogInput() {
     setBatches((prev) => {
       const next = [...prev];
       const arr = [...next[bi].inputs];
-      arr[ii] = { ...arr[ii], rawCode: code, rawName: name };
-      next[bi] = { ...next[bi], inputs: arr };
+      const was = arr[ii];
+      // a new product drops the old lot (and its locked dates), then looks up its own
+      arr[ii] = was.recvKey
+        ? { ...was, rawCode: code, rawName: name, recvKey: "", recvRef: "", origProdDate: "", origExpDate: "" }
+        : { ...was, rawCode: code, rawName: name };
+      next[bi] = { ...next[bi], inputs: fillLotDates(arr, lotIndex, date) };
       return next;
     });
 
@@ -753,7 +794,10 @@ export default function TraceabilityLogInput() {
       const arr = [...next[bi].outputs];
       arr[oi] = { ...arr[oi], uid: arr[oi].uid || newOutUid(), ...patch };
       let batch = { ...next[bi], outputs: arr };
-      if (refill) batch = applyRecipeRows(batch, arr[oi], recipes);
+      if (refill) {
+        batch = applyRecipeRows(batch, arr[oi], recipes);
+        batch = { ...batch, inputs: fillLotDates(batch.inputs, lotIndex, date) };
+      }
       next[bi] = batch;
       return next;
     });
@@ -818,6 +862,7 @@ export default function TraceabilityLogInput() {
         openedDate: (x.openedDate || "").trim(),
         bestBefore: (x.bestBefore || "").trim(),
         rawWeight: (x.rawWeight || "").toString().trim(),
+        ...(x.recvKey ? { recvRef: x.recvRef || "" } : {}),
         ...(x.recipeOut ? {
           rawPct: String(x.rawPct || ""),
           rawUnit: x.rawUnit || "KG",
@@ -1076,10 +1121,50 @@ export default function TraceabilityLogInput() {
                             : <ItemNameInput code={inp.rawCode || ""} name={inp.rawName || ""} onChange={(pair) => updateInputProduct(bi, ii, pair)} style={inputStyle} placeholder="Raw material name" />}
                         </div>
                         <div style={{ display: "grid", gridTemplateColumns: "160px 1fr", gap: 6, alignItems: "center" }}>
-                          <label>Original Production Date / تاريخ الإنتاج الأصلي</label>
-                          <input type="date" value={inp.origProdDate} onChange={(e) => updateInputField(bi, ii, "origProdDate", e.target.value)} style={inputStyle} />
-                          <label>Original Expiry Date / تاريخ الانتهاء الأصلي</label>
-                          <input type="date" value={inp.origExpDate} onChange={(e) => updateInputField(bi, ii, "origExpDate", e.target.value)} style={inputStyle} />
+                          {(() => {
+                            const lots = inp.recvKey ? lotsFor(lotIndex, inp.rawCode, inp.rawName, date) : [];
+                            if (!inp.recvKey) {
+                              const hasProduct = !!(inp.rawCode || inp.rawName);
+                              return (
+                                <>
+                                  <label>Original Production Date / تاريخ الإنتاج الأصلي</label>
+                                  <input type="date" value={inp.origProdDate} onChange={(e) => updateInputField(bi, ii, "origProdDate", e.target.value)} style={inputStyle} />
+                                  <label>Original Expiry Date / تاريخ الانتهاء الأصلي</label>
+                                  <input type="date" value={inp.origExpDate} onChange={(e) => updateInputField(bi, ii, "origExpDate", e.target.value)} style={inputStyle} />
+                                  {hasProduct && lotIndex && (
+                                    <div style={{ gridColumn: "1 / -1", fontSize: 11, fontWeight: 700, color: "#9a3412" }}>
+                                      ⚠️ Not found in POS 19 receiving (last 180 days) — enter the dates by hand / غير موجود بتقارير الاستلام
+                                    </div>
+                                  )}
+                                </>
+                              );
+                            }
+                            return (
+                              <>
+                                <label>Original Production Date / تاريخ الإنتاج الأصلي 🔒</label>
+                                <input type="date" value={inp.origProdDate} readOnly disabled style={lockedStyle} title="From the POS 19 receiving log" />
+                                <label>Original Expiry Date / تاريخ الانتهاء الأصلي 🔒</label>
+                                <input type="date" value={inp.origExpDate} readOnly disabled style={lockedStyle} title="From the POS 19 receiving log" />
+                                <label>Receiving lot / دفعة الاستلام</label>
+                                {lots.length > 1 ? (
+                                  <select value={inp.recvKey} onChange={(e) => pickLot(bi, ii, e.target.value)} style={inputStyle}>
+                                    {lots.map((l) => (
+                                      <option key={l.key} value={l.key}>
+                                        {`${l.prod || "—"} → ${l.exp || "—"} · ${lotLabel(l)}${date && l.exp && l.exp < date ? " · EXPIRED" : ""}`}
+                                      </option>
+                                    ))}
+                                  </select>
+                                ) : (
+                                  <div style={{ fontSize: 11.5, fontWeight: 700, color: "#166534" }}>📦 {inp.recvRef || "POS 19 receiving"}</div>
+                                )}
+                                {date && inp.origExpDate && inp.origExpDate < date && (
+                                  <div style={{ gridColumn: "1 / -1", fontSize: 11.5, fontWeight: 800, color: "#b91c1c" }}>
+                                    ⛔ This lot expired on {inp.origExpDate} / هذه الدفعة منتهية الصلاحية
+                                  </div>
+                                )}
+                              </>
+                            );
+                          })()}
                           <label>Opened Date / تاريخ الفتح</label>
                           <input type="date" value={inp.openedDate} onChange={(e) => updateInputField(bi, ii, "openedDate", e.target.value)} style={inputStyle} />
                           <label>Best Before Date / الأفضل قبل</label>
