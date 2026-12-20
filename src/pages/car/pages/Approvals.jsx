@@ -141,6 +141,7 @@ const normalizeRow = (r) => {
     vehicleNo: (r?.vehicleNo || "").trim(),
     issueDate: (r?.issueDate || "").trim(),
     expiryDate: (r?.expiryDate || "").trim(),
+    permitNo: (r?.permitNo || "").trim(),
     permitType: (r?.permitType || "").trim(),
     foodType: (r?.foodType || "").trim(),
     remarks: (r?.remarks || "").trim(),
@@ -152,7 +153,11 @@ function dedupeRows(list) {
   const seen = new Set();
   const out = [];
   for (const r of list) {
-    const key = `${r.vehicleNo}__${r.tradeLicense}__${r.issueDate}__${r.expiryDate}`;
+    // a vehicle may hold several licenses — only the SAME license twice collapses
+    const key = [
+      String(r.vehicleNo || "").toUpperCase().replace(/[\s\-_./]/g, ""),
+      r.tradeLicense, r.permitNo, r.emirate, r.permitType, r.foodType, r.issueDate, r.expiryDate,
+    ].map((v) => String(v || "").trim().toLowerCase()).join("__");
     if (seen.has(key)) continue;
     seen.add(key);
     out.push(r);
@@ -167,6 +172,7 @@ const baseRow = () => ({
   vehicleNo: "",
   issueDate: "",
   expiryDate: "",
+  permitNo: "",
   permitType: "",
   foodType: "",
   remarks: "",
@@ -271,6 +277,7 @@ export default function Approvals() {
       { k: "vehicleNo", t: "Vehicle No" },
       { k: "issueDate", t: "Issue Date" },
       { k: "expiryDate", t: "Expiry Date" },
+      { k: "permitNo", t: "Permit No" },
       { k: "permitType", t: "Permit Type" },
       { k: "foodType", t: "Food Type" },
       { k: "daysLeft", t: "Days Left" },
@@ -329,6 +336,7 @@ export default function Approvals() {
                   <td style={s.td}><input value={r.vehicleNo} onChange={(e) => setVal(i, "vehicleNo", e.target.value)} style={s.in} /></td>
                   <td style={s.td}><input type="date" value={r.issueDate} onChange={(e) => setVal(i, "issueDate", e.target.value)} style={s.in} /></td>
                   <td style={s.td}><input type="date" value={r.expiryDate} onChange={(e) => setVal(i, "expiryDate", e.target.value)} style={s.in} /></td>
+                  <td style={s.td}><input value={r.permitNo} onChange={(e) => setVal(i, "permitNo", e.target.value)} style={s.in} /></td>
                   <td style={s.td}><input value={r.permitType} onChange={(e) => setVal(i, "permitType", e.target.value)} style={s.in} /></td>
                   <td style={s.td}><input value={r.foodType} onChange={(e) => setVal(i, "foodType", e.target.value)} style={s.in} /></td>
 
