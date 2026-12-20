@@ -1,255 +1,33 @@
+// src/pages/car/pages/ApprovalsView.jsx
+// /car/approvals-view — Vehicle Approvals as CAR CARDS.
+// Every vehicle is one card; every license it holds is its own tile (kind,
+// permit no, dates, days left, validity bar, images, renewal history).
+// Features: fixed license kinds (required ones flagged as MISSING), Renew
+// (old term kept in history), per-car alerts, print one car's file.
+// Storage: approvalsStore.js (one item per license — unchanged for other pages).
 import React, { useEffect, useMemo, useState } from "react";
 import API_BASE from "../../../config/api";
+import { getCurrentUser } from "../../../utils/perms";
+import {
+  loadApprovals, saveApprovals, normalizeKinds, kindOf, kindById, DEFAULT_LICENSE_KINDS,
+} from "./approvalsStore";
 
-/* ========== API ========== */
-
-
-const TYPE = "car_approvals";
-const FIXED_DATE = "2000-01-01";
 const MAX_IMAGES = 5;
+const EMIRATES = ["Dubai", "Abu Dhabi", "Al Ain", "Sharjah", "Ajman", "Umm Al Quwain", "Ras Al Khaimah", "Fujairah"];
 
-const Txt = ({ children }) => <span>{children}</span>;
-
-/* Upload a file → returns URL */
+/* ========== images ========== */
 async function uploadViaServer(file) {
   const fd = new FormData();
   fd.append("file", file);
   const res = await fetch(`${API_BASE}/api/images`, { method: "POST", body: fd });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok || !data.ok || !(data.optimized_url || data.url))
-    throw new Error(data?.error || "Upload failed");
+  if (!res.ok || !data.ok || !(data.optimized_url || data.url)) throw new Error(data?.error || "Upload failed");
   return data.optimized_url || data.url;
 }
-
-/* Delete image from server (best-effort) */
 async function deleteImage(url) {
   if (!url) return;
-  try {
-    await fetch(`${API_BASE}/api/images?url=${encodeURIComponent(url)}`, { method: "DELETE" });
-  } catch {}
+  try { await fetch(`${API_BASE}/api/images?url=${encodeURIComponent(url)}`, { method: "DELETE" }); } catch {}
 }
-
-async function saveApprovalsToServer(items) {
-  const _clientSavedAt = Date.now();
-  // Strip transient _uid before persisting
-  const cleanItems = (items || []).map((r) => {
-    const { _uid, ...rest } = r || {};
-    return rest;
-  });
-  const payload = {
-    reporter: "anonymous",
-    type: TYPE,
-    payload: { reportDate: FIXED_DATE, items: cleanItems, _clientSavedAt },
-  };
-  const attempts = [
-    { url: `${API_BASE}/api/reports`, method: "PUT", body: JSON.stringify(payload) },
-    {
-      url: `${API_BASE}/api/reports/${TYPE}?reportDate=${encodeURIComponent(FIXED_DATE)}`,
-      method: "PUT",
-      body: JSON.stringify({ items: cleanItems, _clientSavedAt }),
-    },
-  ];
-  let lastErr = null;
-  for (const a of attempts) {
-    try {
-      const res = await fetch(a.url, {
-        method: a.method,
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: a.body,
-      });
-      if (res.ok) return await res.json().catch(() => ({ ok: true }));
-      lastErr = new Error(`${a.method} ${a.url} -> ${res.status}`);
-    } catch (e) { lastErr = e; }
-  }
-  throw lastErr || new Error("Save failed");
-}
-
-async function loadApprovalsFromServer() {
-  const attempts = [
-    // The screen only ever wants FIXED_DATE, so ask the server for that day
-    // instead of pulling the type's whole history and filtering it below.
-    `${API_BASE}/api/reports?type=${encodeURIComponent(TYPE)}&reportDate=${encodeURIComponent(FIXED_DATE)}`,
-    `${API_BASE}/api/reports`,
-  ];
-  for (const url of attempts) {
-    try {
-      const res = await fetch(url, { headers: { Accept: "application/json" } });
-      if (!res.ok) continue;
-      const data = await res.json().catch(() => ({}));
-      const rows = data?.rows || data?.data || (Array.isArray(data) ? data : []);
-      if (!Array.isArray(rows) || rows.length === 0) continue;
-      const onlyType = rows.filter((x) => x?.type === TYPE);
-      const onlyFixedDate = onlyType.filter((x) => {
-        const rd = x?.payload?.reportDate || x?.payload?.payload?.reportDate || "";
-        return rd === FIXED_DATE;
-      });
-      const source = onlyFixedDate.length ? onlyFixedDate : onlyType;
-      let all = [];
-      for (const rec of source) {
-        const payload = rec?.payload || rec?.payload?.payload || null;
-        const items = payload?.items || payload?.payload?.items || [];
-        if (Array.isArray(items) && items.length) all.push(...items);
-      }
-      const normalized = all.map(normalizeRow);
-      const seen = new Set();
-      const unique = [];
-      for (const r of normalized) {
-        // a vehicle may hold several licenses (emirates / food types / permits):
-        // only a true duplicate of the SAME license collapses
-        const key = licenseDupKey(r);
-        if (seen.has(key)) continue;
-        seen.add(key);
-        unique.push(r);
-      }
-      return unique;
-    } catch {}
-  }
-  return [];
-}
-
-/* ===== Helpers ===== */
-function parseDateSmart(s) {
-  if (!s) return null;
-  const str = String(s).trim();
-  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
-    const [y, m, d] = str.split("-").map(Number);
-    const dt = new Date(y, m - 1, d);
-    return isNaN(dt.getTime()) ? null : dt;
-  }
-  if (/^\d{2}-\d{2}-\d{4}$/.test(str)) {
-    const [d, m, y] = str.split("-").map(Number);
-    const dt = new Date(y, m - 1, d);
-    return isNaN(dt.getTime()) ? null : dt;
-  }
-  if (/^\d{2}\/\d{2}\/\d{4}$/.test(str)) {
-    const [d, m, y] = str.split("/").map(Number);
-    const dt = new Date(y, m - 1, d);
-    return isNaN(dt.getTime()) ? null : dt;
-  }
-  const dt = new Date(str);
-  return isNaN(dt.getTime()) ? null : dt;
-}
-
-/** Always returns YYYY-MM-DD (required by <input type="date">) or "" if invalid */
-function toIsoDate(s) {
-  if (!s) return "";
-  const dt = parseDateSmart(s);
-  if (!dt) return "";
-  const y = dt.getFullYear();
-  const m = String(dt.getMonth() + 1).padStart(2, "0");
-  const d = String(dt.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
-}
-
-/** Pretty date for read-only display: DD MMM YYYY (locale agnostic) */
-function prettyDate(s) {
-  if (!s) return "";
-  const dt = parseDateSmart(s);
-  if (!dt) return String(s);
-  const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-  return `${String(dt.getDate()).padStart(2, "0")} ${months[dt.getMonth()]} ${dt.getFullYear()}`;
-}
-
-function daysRemaining(expiryStr) {
-  const dt = parseDateSmart(expiryStr);
-  if (!dt) return null;
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  dt.setHours(0, 0, 0, 0);
-  return Math.round((dt.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
-}
-
-/** Stable unique id for a row — kept across edits */
-let _uidCounter = 0;
-function genUid() {
-  _uidCounter = (_uidCounter + 1) % 1_000_000;
-  return `r_${Date.now().toString(36)}_${_uidCounter.toString(36)}`;
-}
-
-/** Convert array to CSV (with BOM for Excel UTF-8) */
-function toCsv(headers, rows) {
-  const esc = (v) => {
-    const s = v == null ? "" : String(v);
-    if (/[",\n\r]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
-    return s;
-  };
-  const lines = [headers.map(esc).join(",")];
-  for (const r of rows) lines.push(r.map(esc).join(","));
-  return "﻿" + lines.join("\r\n");
-}
-
-function downloadBlob(content, filename, mime = "text/csv;charset=utf-8") {
-  const blob = new Blob([content], { type: mime });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  setTimeout(() => URL.revokeObjectURL(url), 4000);
-}
-
-const normalizeRow = (r) => {
-  let imageUrls = [];
-  if (Array.isArray(r?.imageUrls)) {
-    imageUrls = r.imageUrls.filter(Boolean).map((u) => String(u).trim());
-  } else if (r?.imageUrl) {
-    imageUrls = [String(r.imageUrl).trim()].filter(Boolean);
-  }
-  return {
-    _uid: r?._uid || genUid(),
-    company: (r?.company || "").trim(),
-    emirate: (r?.emirate || "").trim(),
-    tradeLicense: (r?.tradeLicense || "").trim(),
-    vehicleNo: (r?.vehicleNo || "").trim(),
-    issueDate: toIsoDate(r?.issueDate || ""),   // always YYYY-MM-DD for date input
-    expiryDate: toIsoDate(r?.expiryDate || ""), // always YYYY-MM-DD for date input
-    permitNo: (r?.permitNo || "").trim(),
-    permitType: (r?.permitType || "").trim(),
-    foodType: (r?.foodType || "").trim(),
-    remarks: (r?.remarks || "").trim(),
-    imageUrls,
-  };
-};
-
-/* One vehicle = one plate (case / spaces / dashes ignored). A row with no
-   plate stays on its own. */
-const plateNorm = (s) => String(s || "").toUpperCase().replace(/[\s\-_./]/g, "");
-const groupKeyOf = (r) => (plateNorm(r?.vehicleNo) ? `v:${plateNorm(r.vehicleNo)}` : `u:${r?._uid}`);
-
-/** Same license twice (not merely the same vehicle). */
-function licenseDupKey(r) {
-  return [
-    plateNorm(r.vehicleNo), r.tradeLicense, r.permitNo, r.emirate,
-    r.permitType, r.foodType, r.issueDate, r.expiryDate,
-  ].map((v) => String(v || "").trim().toLowerCase()).join("__");
-}
-
-/** A license box that holds anything at all (blank boxes are dropped on save). */
-function licenseHasData(l) {
-  if (!l) return false;
-  return !!(l.emirate || l.tradeLicense || l.permitNo || l.issueDate || l.expiryDate ||
-    l.permitType || l.foodType || l.remarks || (l.imageUrls || []).length);
-}
-
-/** Strip transient fields (_uid) before saving to server */
-const stripForSave = (r) => {
-  const { _uid, ...rest } = r || {};
-  return rest;
-};
-
-function rowMatchesQuery(r, q) {
-  if (!q) return true;
-  const needle = q.toLowerCase();
-  const hay = [
-    r.company, r.emirate, r.tradeLicense, r.vehicleNo, r.permitNo,
-    r.issueDate, r.expiryDate, r.permitType, r.foodType, r.remarks,
-  ].filter(Boolean).join(" | ").toLowerCase();
-  return hay.includes(needle);
-}
-
-/* ✅ Download via blob (avoids CORS issues with direct download attr) */
 async function downloadImage(url, filename) {
   try {
     const res = await fetch(url);
@@ -263,1452 +41,1212 @@ async function downloadImage(url, filename) {
     document.body.removeChild(a);
     setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
   } catch {
-    // fallback: open in new tab
     window.open(url, "_blank", "noopener,noreferrer");
   }
 }
 
+/* ========== dates ========== */
+function parseDateSmart(s) {
+  if (!s) return null;
+  const str = String(s).trim();
+  let m = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m) { const dt = new Date(+m[1], +m[2] - 1, +m[3]); return isNaN(dt) ? null : dt; }
+  m = str.match(/^(\d{2})[-/](\d{2})[-/](\d{4})$/);
+  if (m) { const dt = new Date(+m[3], +m[2] - 1, +m[1]); return isNaN(dt) ? null : dt; }
+  const dt = new Date(str);
+  return isNaN(dt.getTime()) ? null : dt;
+}
+function isoOf(dt) {
+  if (!dt) return "";
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+}
+const toIsoDate = (s) => isoOf(parseDateSmart(s));
+function prettyDate(s) {
+  const dt = parseDateSmart(s);
+  if (!dt) return s ? String(s) : "";
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  return `${String(dt.getDate()).padStart(2, "0")} ${months[dt.getMonth()]} ${dt.getFullYear()}`;
+}
+function daysRemaining(expiryStr) {
+  const dt = parseDateSmart(expiryStr);
+  if (!dt) return null;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  dt.setHours(0, 0, 0, 0);
+  return Math.round((dt - today) / 86400000);
+}
+function addDays(iso, n) {
+  const dt = parseDateSmart(iso);
+  if (!dt) return "";
+  dt.setDate(dt.getDate() + n);
+  return isoOf(dt);
+}
+function addYearMinusDay(iso) {
+  const dt = parseDateSmart(iso);
+  if (!dt) return "";
+  dt.setFullYear(dt.getFullYear() + 1);
+  dt.setDate(dt.getDate() - 1);
+  return isoOf(dt);
+}
+/** % of the validity period already used (0..100), or null */
+function usedPct(issue, expiry) {
+  const a = parseDateSmart(issue), b = parseDateSmart(expiry);
+  if (!a || !b || b <= a) return null;
+  const now = new Date();
+  return Math.max(0, Math.min(100, Math.round(((now - a) / (b - a)) * 100)));
+}
+
+/* ========== rows ========== */
+let _uidCounter = 0;
+const genUid = () => `r_${Date.now().toString(36)}_${(++_uidCounter).toString(36)}`;
+
+function normalizeRow(r) {
+  let imageUrls = [];
+  if (Array.isArray(r?.imageUrls)) imageUrls = r.imageUrls.filter(Boolean).map((u) => String(u).trim());
+  else if (r?.imageUrl) imageUrls = [String(r.imageUrl).trim()].filter(Boolean);
+  const { imageUrl, ...rest } = r || {};
+  const t = (k) => String(r?.[k] || "").trim();
+  return {
+    ...rest, // keep any field another page writes
+    _uid: r?._uid || genUid(),
+    company: t("company"),
+    emirate: t("emirate"),
+    tradeLicense: t("tradeLicense"),
+    vehicleNo: t("vehicleNo"),
+    issueDate: toIsoDate(r?.issueDate),
+    expiryDate: toIsoDate(r?.expiryDate),
+    licenseKind: t("licenseKind"),
+    permitNo: t("permitNo"),
+    permitType: t("permitType"),
+    foodType: t("foodType"),
+    remarks: t("remarks"),
+    imageUrls,
+    history: Array.isArray(r?.history) ? r.history : [],
+  };
+}
+
+const plateNorm = (s) => String(s || "").toUpperCase().replace(/[\s\-_./]/g, "");
+const groupKeyOf = (r) => (plateNorm(r?.vehicleNo) ? `v:${plateNorm(r.vehicleNo)}` : `u:${r?._uid}`);
+const licenseDupKey = (r) => [
+  plateNorm(r.vehicleNo), r.licenseKind, r.tradeLicense, r.permitNo, r.emirate,
+  r.permitType, r.foodType, r.issueDate, r.expiryDate,
+].map((v) => String(v || "").trim().toLowerCase()).join("__");
+
+function tone(d) {
+  if (d == null) return { c: "#64748b", bg: "#f8fafc", bd: "#cbd5e1", label: "No expiry date" };
+  if (d < 0) return { c: "#b91c1c", bg: "#fef2f2", bd: "#fca5a5", label: `Expired ${-d} day${d === -1 ? "" : "s"} ago` };
+  if (d <= 30) return { c: "#b45309", bg: "#fffbeb", bd: "#fcd34d", label: `${d} day${d === 1 ? "" : "s"} left` };
+  return { c: "#15803d", bg: "#f0fdf4", bd: "#86efac", label: `${d} days left` };
+}
+const STATUS = {
+  action: { label: "Needs action", c: "#b91c1c", bg: "#fee2e2" },
+  soon:   { label: "Expiring soon", c: "#b45309", bg: "#fef3c7" },
+  check:  { label: "Check dates",   c: "#475569", bg: "#e2e8f0" },
+  ok:     { label: "Compliant",     c: "#15803d", bg: "#dcfce7" },
+};
+const STATUS_RANK = { action: 0, soon: 1, check: 2, ok: 3 };
+
+function toCsv(headers, rows) {
+  const esc = (v) => {
+    const s = v == null ? "" : String(v);
+    return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  };
+  return "﻿" + [headers, ...rows].map((r) => r.map(esc).join(",")).join("\r\n");
+}
+function downloadBlob(content, filename) {
+  const url = URL.createObjectURL(new Blob([content], { type: "text/csv;charset=utf-8" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+const escHtml = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const userName = () => {
+  const u = getCurrentUser();
+  return u?.name || u?.displayName || u?.fullName || u?.username || "";
+};
+
+/* ===================================================================== */
 export default function ApprovalsView() {
-  /* rows = flat list, ONE ITEM PER LICENSE (the stored shape: other pages —
-     Fleet KPI, vehicle day cards — read items[] this way). The screen groups
-     them by vehicle so a truck shows all of its licenses, each one separate. */
   const [rows, setRows] = useState([]);
-  /* editing = the vehicle open in the modal:
-     { origUids, vehicleNo, company, licenses[], isNew, uploaded[], toDelete[], focusUid } */
-  const [editing, setEditing] = useState(null);
+  const [kinds, setKinds] = useState(() => normalizeKinds(DEFAULT_LICENSE_KINDS));
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState("");
-  const [q, setQ] = useState("");
-  const [imgModal, setImgModal] = useState({ open: false, url: "", title: "" });
-  const [expiryFilter, setExpiryFilter] = useState("all"); // "all" | "expired" | "7d" | "30d" | "90d"
-  const [bellOpen, setBellOpen] = useState(false);
-  /* Pro tools */
-  const [emirateFilter, setEmirateFilter] = useState("all");
-  const [permitFilter, setPermitFilter] = useState("all");
-  const [sortKey, setSortKey] = useState("expiryDate");
-  const [sortDir, setSortDir] = useState("asc"); // asc | desc
 
-  const flash = (text, ms = 2500) => { setMsg(text); setTimeout(() => setMsg(""), ms); };
-  const openImage = (url, title = "") => { if (url) setImgModal({ open: true, url, title }); };
-  const closeImage = () => setImgModal({ open: false, url: "", title: "" });
+  const [q, setQ] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all"); // all | action | soon | missing | ok
+  const [kindFilter, setKindFilter] = useState("all");
+  const [companyFilter, setCompanyFilter] = useState("all");
+  const [sortBy, setSortBy] = useState("urgent"); // urgent | plate | company | count
+  const [highlight, setHighlight] = useState("");
+
+  const [licModal, setLicModal] = useState(null);     // add / edit one license (or a new car)
+  const [renewModal, setRenewModal] = useState(null); // renew one license
+  const [carModal, setCarModal] = useState(null);     // rename plate / company
+  const [kindsModal, setKindsModal] = useState(null); // manage license kinds
+  const [histOpen, setHistOpen] = useState({});       // uid → bool
+  const [imgModal, setImgModal] = useState(null);     // { url, title }
+
+  const flash = (t, ms = 2600) => { setMsg(t); setTimeout(() => setMsg(""), ms); };
 
   const refresh = async () => {
+    setLoading(true);
     try {
-      setLoading(true);
-      const items = await loadApprovalsFromServer();
-      setRows((Array.isArray(items) ? items : []).map(normalizeRow));
-      setEditing(null);
+      const { items, kinds: k } = await loadApprovals();
+      const seen = new Set();
+      const clean = [];
+      items.map(normalizeRow).forEach((r) => {
+        const key = licenseDupKey(r);
+        if (seen.has(key)) return;
+        seen.add(key);
+        clean.push(r);
+      });
+      setRows(clean);
+      setKinds(k);
+      setLoadFailed(false);
     } catch (e) {
       console.error(e);
-      setRows([]);
-      setEditing(null);
-      flash("❌ Failed to load from server.");
+      setLoadFailed(true);
+      flash("❌ Could not load from the server — editing is locked until it loads.", 4000);
     } finally {
       setLoading(false);
     }
   };
-
   useEffect(() => { refresh(); }, []);
+
+  const anyModal = !!(licModal || renewModal || carModal || kindsModal || imgModal);
   useEffect(() => {
-    const onKey = (e) => {
-      if (e.key === "Escape") {
-        closeImage();
-        setBellOpen(false);
-        if (editing && !saving) cancelEdit();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editing, saving]);
-  // Lock body scroll while edit modal is open
-  const isEditing = !!editing;
-  useEffect(() => {
-    if (isEditing) {
-      const prev = document.body.style.overflow;
-      document.body.style.overflow = "hidden";
-      return () => { document.body.style.overflow = prev; };
-    }
-  }, [isEditing]);
-  // "+ License" opens the modal on the new, empty license
-  const focusUid = editing?.focusUid;
-  useEffect(() => {
-    if (!focusUid) return;
-    const t = setTimeout(() => {
-      const el = document.getElementById(`lic-${focusUid}`);
-      if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
-    }, 60);
-    return () => clearTimeout(t);
-  }, [focusUid]);
-  useEffect(() => {
-    if (!bellOpen) return;
-    const onClick = () => setBellOpen(false);
-    document.addEventListener("click", onClick);
-    return () => document.removeEventListener("click", onClick);
-  }, [bellOpen]);
+    if (!anyModal) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = prev; };
+  }, [anyModal]);
 
-  const cols = useMemo(() => [
-    { k: "vehicleNo",    t: "Vehicle No",     ico: "🚚", sortable: true },
-    { k: "company",      t: "Company",        ico: "🏢", sortable: true },
-    { k: "emirate",      t: "Emirate",        ico: "📍", sortable: true },
-    { k: "tradeLicense", t: "Trade License",  ico: "🧾", sortable: true },
-    { k: "permitNo",     t: "Permit No",      ico: "🪪", sortable: true },
-    { k: "permitType",   t: "Permit Type",    ico: "✅", sortable: true },
-    { k: "foodType",     t: "Food Type",      ico: "🥩", sortable: true },
-    { k: "issueDate",    t: "Issue Date",     ico: "📅", sortable: true },
-    { k: "expiryDate",   t: "Expiry Date",    ico: "⏳", sortable: true },
-    { k: "daysLeft",     t: "Days Left",      ico: "⏱️", sortable: true },
-    { k: "image",        t: "Images",         ico: "🖼️", sortable: false },
-    { k: "remarks",      t: "Remarks",        ico: "📝", sortable: false },
-    { k: "actions",      t: "Action",         ico: "⚙️", sortable: false },
-  ], []);
-
-  /* ===== Edit modal (one vehicle, all of its licenses) ===== */
-  const openVehicle = (key, addLicense = false) => {
-    const mine = rows.filter((r) => groupKeyOf(r) === key);
-    if (!mine.length) return;
-    const licenses = mine.map((r) => ({ ...r, imageUrls: [...(r.imageUrls || [])] }));
-    let newUid = null;
-    if (addLicense) {
-      const blank = normalizeRow({});
-      newUid = blank._uid;
-      licenses.push(blank);
-    }
-    setEditing({
-      origUids: mine.map((r) => r._uid),
-      vehicleNo: mine[0].vehicleNo,
-      company: (mine.find((r) => r.company) || mine[0]).company,
-      licenses,
-      isNew: false,
-      uploaded: [],
-      toDelete: [],
-      focusUid: newUid,
-    });
-  };
-
-  const openNewVehicle = () => {
-    setEditing({
-      origUids: [], vehicleNo: "", company: "",
-      licenses: [normalizeRow({})], isNew: true,
-      uploaded: [], toDelete: [], focusUid: null,
-    });
-  };
-
-  const cancelEdit = () => {
-    // images uploaded in this session were never saved — drop them
-    (editing?.uploaded || []).forEach((u) => deleteImage(u));
-    setEditing(null);
-  };
-
-  const setEd = (k, v) => setEditing((e) => (e ? { ...e, [k]: v } : e));
-  const setLic = (uid, k, v) =>
-    setEditing((e) => (e ? { ...e, licenses: e.licenses.map((l) => (l._uid === uid ? { ...l, [k]: v } : l)) } : e));
-
-  const addLicenseDraft = () => {
-    const blank = normalizeRow({});
-    setEditing((e) => (e ? { ...e, licenses: [...e.licenses, blank], focusUid: blank._uid } : e));
-  };
-
-  const removeLicenseDraft = (uid) => {
-    const lic = editing?.licenses.find((l) => l._uid === uid);
-    if (licenseHasData(lic) && !window.confirm("Remove this license from the vehicle?")) return;
-    setEditing((e) => (e ? {
-      ...e,
-      licenses: e.licenses.filter((l) => l._uid !== uid),
-      toDelete: [...e.toDelete, ...((lic?.imageUrls) || [])],
-    } : e));
-  };
-
-  const addImageDraft = async (uid, file) => {
-    if (!file) return;
-    const lic = editing?.licenses.find((l) => l._uid === uid);
-    if ((lic?.imageUrls || []).length >= MAX_IMAGES) return flash(`❌ Max ${MAX_IMAGES} images per license.`);
+  /* save the whole register (licenses + kinds) */
+  const persist = async (nextRows, nextKinds, okText) => {
+    if (loadFailed) { flash("❌ Data not loaded — press Refresh first."); return false; }
     try {
       setSaving(true);
-      setMsg("⏳ Uploading image…");
-      const url = await uploadViaServer(file);
-      setEditing((e) => (e ? {
-        ...e,
-        uploaded: [...e.uploaded, url],
-        licenses: e.licenses.map((l) => (l._uid === uid ? { ...l, imageUrls: [...(l.imageUrls || []), url] } : l)),
-      } : e));
-      flash("✅ Image added — press Save to keep it.", 2000);
-    } catch (err) {
-      console.error(err);
-      flash("❌ Upload failed.", 2000);
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const removeImageDraft = (uid, imgIdx) => {
-    const url = editing?.licenses.find((l) => l._uid === uid)?.imageUrls?.[imgIdx];
-    if (!url || !window.confirm("Remove this image?")) return;
-    setEditing((e) => (e ? {
-      ...e,
-      toDelete: [...e.toDelete, url],
-      licenses: e.licenses.map((l) => (l._uid === uid ? { ...l, imageUrls: l.imageUrls.filter((_, ii) => ii !== imgIdx) } : l)),
-    } : e));
-  };
-
-  const replaceImageDraft = async (uid, imgIdx, file) => {
-    if (!file) return;
-    const oldUrl = editing?.licenses.find((l) => l._uid === uid)?.imageUrls?.[imgIdx];
-    if (!oldUrl) return;
-    try {
-      setSaving(true);
-      setMsg("⏳ Replacing image…");
-      const newUrl = await uploadViaServer(file);
-      setEditing((e) => (e ? {
-        ...e,
-        uploaded: [...e.uploaded, newUrl],
-        toDelete: [...e.toDelete, oldUrl],
-        licenses: e.licenses.map((l) => (l._uid === uid
-          ? { ...l, imageUrls: l.imageUrls.map((u, ii) => (ii === imgIdx ? newUrl : u)) }
-          : l)),
-      } : e));
-      flash("✅ Image replaced — press Save to keep it.", 2000);
-    } catch (err) {
-      console.error(err);
-      flash("❌ Replace failed.", 2000);
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const saveEdit = async () => {
-    if (!editing) return;
-    const vehicleNo = String(editing.vehicleNo || "").trim();
-    const company = String(editing.company || "").trim();
-    if (!vehicleNo && !company) return flash("❌ Enter the vehicle number (or company).");
-    const kept = editing.licenses.filter(licenseHasData);
-    if (!kept.length) return flash("❌ Add at least one license.");
-    const dropped = editing.licenses.filter((l) => !licenseHasData(l)).flatMap((l) => l.imageUrls || []);
-    const updated = kept.map((l) => normalizeRow({ ...l, vehicleNo, company }));
-    const orig = new Set(editing.origUids);
-    const firstIdx = rows.findIndex((r) => orig.has(r._uid));
-    const rest = rows.filter((r) => !orig.has(r._uid));
-    const next = firstIdx < 0
-      ? [...updated, ...rest]
-      : [...rest.slice(0, firstIdx), ...updated, ...rest.slice(firstIdx)];
-    try {
-      setSaving(true);
-      setMsg("⏳ Saving changes…");
-      await saveApprovalsToServer(next);
-      [...editing.toDelete, ...dropped].forEach((u) => deleteImage(u));
-      setRows(next);
-      setEditing(null);
-      flash(`✅ Saved — ${updated.length} license(s) on ${vehicleNo || company}.`);
-    } catch (e) {
-      console.error(e);
-      flash("❌ Failed to save.");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const persistWithout = async (uids, confirmText, doneText) => {
-    if (!window.confirm(confirmText)) return;
-    const drop = new Set(uids);
-    try {
-      setSaving(true);
-      setMsg("⏳ Deleting…");
-      const next = rows.filter((r) => !drop.has(r._uid));
-      await saveApprovalsToServer(next);
-      rows.filter((r) => drop.has(r._uid)).forEach((r) => (r.imageUrls || []).forEach((u) => deleteImage(u)));
-      setRows(next);
-      flash(doneText);
-    } catch (e) {
-      console.error(e);
-      flash("❌ Failed to delete.");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const deleteLicense = (r) =>
-    persistWithout([r._uid], `Delete this license${r.vehicleNo ? ` of ${r.vehicleNo}` : ""}?`, "✅ License deleted.");
-  const deleteVehicle = (g) =>
-    persistWithout(
-      g.all.map((r) => r._uid),
-      `Delete vehicle ${g.vehicleNo || ""} and ALL of its ${g.all.length} license(s)?`,
-      "✅ Vehicle deleted."
-    );
-
-  /* ✅ Expiry stats — counts per category (per license) */
-  const expiryStats = useMemo(() => {
-    const expired = [], days7 = [], days30 = [], days90 = [];
-    for (const r of rows) {
-      const d = daysRemaining(r.expiryDate);
-      if (d == null) continue;
-      if (d < 0) expired.push({ r, d });
-      else if (d <= 7) days7.push({ r, d });
-      else if (d <= 30) days30.push({ r, d });
-      else if (d <= 90) days90.push({ r, d });
-    }
-    return { expired, days7, days30, days90, urgent: expired.length + days7.length };
-  }, [rows]);
-
-  /* ✅ Update document title with urgent count */
-  useEffect(() => {
-    const original = "Vehicle Approvals";
-    const u = expiryStats.urgent;
-    document.title = u > 0 ? `(${u} ⚠) ${original}` : original;
-    return () => { document.title = original; };
-  }, [expiryStats.urgent]);
-
-  /* Unique emirate / permit lists for filters */
-  const emirateOptions = useMemo(() => {
-    const set = new Set();
-    rows.forEach((r) => { if (r.emirate) set.add(r.emirate); });
-    return Array.from(set).sort();
-  }, [rows]);
-  const permitOptions = useMemo(() => {
-    const set = new Set();
-    rows.forEach((r) => { if (r.permitType) set.add(r.permitType); });
-    return Array.from(set).sort();
-  }, [rows]);
-
-  /* every license of each vehicle (unfiltered) — for counts + delete-vehicle */
-  const allByKey = useMemo(() => {
-    const m = new Map();
-    rows.forEach((r) => {
-      const k = groupKeyOf(r);
-      if (!m.has(k)) m.set(k, []);
-      m.get(k).push(r);
-    });
-    return m;
-  }, [rows]);
-
-  /* filter licenses, then group them by vehicle */
-  const groups = useMemo(() => {
-    const passesExpiry = (r) => {
-      if (expiryFilter === "all") return true;
-      const d = daysRemaining(r.expiryDate);
-      if (d == null) return false;
-      if (expiryFilter === "expired") return d < 0;
-      if (expiryFilter === "7d") return d >= 0 && d <= 7;
-      if (expiryFilter === "30d") return d >= 0 && d <= 30;
-      if (expiryFilter === "90d") return d >= 0 && d <= 90;
+      setMsg("⏳ Saving…");
+      await saveApprovals(nextRows, nextKinds || kinds);
+      setRows(nextRows);
+      if (nextKinds) setKinds(normalizeKinds(nextKinds));
+      flash(okText || "✅ Saved.");
       return true;
-    };
-    const qq = String(q || "").trim();
-    const shown = rows.filter((r) =>
-      passesExpiry(r) &&
-      (emirateFilter === "all" || r.emirate === emirateFilter) &&
-      (permitFilter === "all" || r.permitType === permitFilter) &&
-      (qq ? rowMatchesQuery(r, qq) : true)
-    );
+    } catch (e) {
+      console.error(e);
+      flash("❌ Failed to save to the server.");
+      return false;
+    } finally {
+      setSaving(false);
+    }
+  };
 
+  /* ========== cars ========== */
+  const kindOrder = useMemo(() => new Map(kinds.map((k, i) => [k.id, i])), [kinds]);
+
+  const cars = useMemo(() => {
     const byKey = new Map();
-    shown.forEach((r) => {
+    rows.forEach((r) => {
       const k = groupKeyOf(r);
       if (!byKey.has(k)) byKey.set(k, []);
       byKey.get(k).push(r);
     });
-
-    const timeOf = (s) => parseDateSmart(s)?.getTime() ?? null;
-    const out = Array.from(byKey.entries()).map(([key, items]) => {
-      // inside a vehicle: the license that expires first on top
-      const sorted = [...items].sort((a, b) => {
-        const ta = timeOf(a.expiryDate), tb = timeOf(b.expiryDate);
-        return (ta ?? Infinity) - (tb ?? Infinity);
+    return Array.from(byKey.entries()).map(([key, list]) => {
+      const licenses = [...list].sort((a, b) => {
+        const ka = kindOrder.get(kindOf(a, kinds)) ?? 99, kb = kindOrder.get(kindOf(b, kinds)) ?? 99;
+        if (ka !== kb) return ka - kb;
+        return (daysRemaining(a.expiryDate) ?? 1e9) - (daysRemaining(b.expiryDate) ?? 1e9);
       });
-      const all = allByKey.get(key) || items;
+      const present = new Set(licenses.map((l) => kindOf(l, kinds)));
+      const missing = kinds.filter((k) => k.required && !present.has(k.id));
+      let worst = null, expired = 0, soon = 0, nodate = 0;
+      licenses.forEach((l) => {
+        const d = daysRemaining(l.expiryDate);
+        if (d == null) { nodate++; return; }
+        if (worst == null || d < worst) worst = d;
+        if (d < 0) expired++;
+        else if (d <= 30) soon++;
+      });
+      const status = expired || missing.length ? "action" : soon ? "soon" : nodate ? "check" : "ok";
       return {
         key,
-        items: sorted,
-        all,
-        vehicleNo: sorted[0].vehicleNo,
-        company: (all.find((r) => r.company) || sorted[0]).company,
+        vehicleNo: licenses[0].vehicleNo,
+        company: (licenses.find((l) => l.company) || licenses[0]).company,
+        licenses, missing, worst, expired, soon, nodate, status, present,
       };
     });
+  }, [rows, kinds, kindOrder]);
 
-    if (sortKey) {
-      const dir = sortDir === "asc" ? 1 : -1;
-      const pick = (vals) => (dir === 1 ? Math.min(...vals) : Math.max(...vals));
-      const dateVal = (g, k) => {
-        const vals = g.items.map((r) => timeOf(r[k])).filter((v) => v != null);
-        return vals.length ? pick(vals) : null;
-      };
-      out.sort((a, b) => {
-        if (["expiryDate", "daysLeft", "issueDate"].includes(sortKey)) {
-          const k = sortKey === "issueDate" ? "issueDate" : "expiryDate";
-          const av = dateVal(a, k), bv = dateVal(b, k);
-          if (av == null && bv == null) return 0;
-          if (av == null) return 1;   // no date → always last
-          if (bv == null) return -1;
-          return (av - bv) * dir;
-        }
-        const av = String((sortKey === "company" ? a.company : a.items[0][sortKey]) ?? "").toLowerCase();
-        const bv = String((sortKey === "company" ? b.company : b.items[0][sortKey]) ?? "").toLowerCase();
-        return av.localeCompare(bv) * dir;
-      });
-    }
+  const companies = useMemo(
+    () => Array.from(new Set(cars.map((c) => c.company).filter(Boolean))).sort(),
+    [cars]
+  );
+
+  const shown = useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    let out = cars.filter((c) => {
+      if (statusFilter === "action" && c.status !== "action") return false;
+      if (statusFilter === "soon" && !c.soon) return false;
+      if (statusFilter === "missing" && !c.missing.length) return false;
+      if (statusFilter === "ok" && c.status !== "ok") return false;
+      if (kindFilter !== "all" && !c.present.has(kindFilter)) return false;
+      if (companyFilter !== "all" && c.company !== companyFilter) return false;
+      if (needle) {
+        const hay = [c.vehicleNo, c.company, ...c.licenses.flatMap((l) => [
+          l.permitNo, l.tradeLicense, l.emirate, l.foodType, l.permitType, l.remarks,
+          kindById(kinds, kindOf(l, kinds)).short, prettyDate(l.expiryDate),
+        ])].filter(Boolean).join(" | ").toLowerCase();
+        if (!hay.includes(needle)) return false;
+      }
+      return true;
+    });
+    out = [...out].sort((a, b) => {
+      if (sortBy === "plate") return a.vehicleNo.localeCompare(b.vehicleNo, undefined, { numeric: true });
+      if (sortBy === "company") return (a.company || "~").localeCompare(b.company || "~") || a.vehicleNo.localeCompare(b.vehicleNo);
+      if (sortBy === "count") return b.licenses.length - a.licenses.length;
+      const r = STATUS_RANK[a.status] - STATUS_RANK[b.status];
+      if (r) return r;
+      return (a.worst ?? 1e9) - (b.worst ?? 1e9);
+    });
     return out;
-  }, [rows, allByKey, q, expiryFilter, emirateFilter, permitFilter, sortKey, sortDir]);
+  }, [cars, q, statusFilter, kindFilter, companyFilter, sortBy, kinds]);
 
-  const shownLicenses = useMemo(() => groups.reduce((n, g) => n + g.items.length, 0), [groups]);
-  const anyFilter = emirateFilter !== "all" || permitFilter !== "all" || expiryFilter !== "all" || !!q;
+  const kpi = useMemo(() => {
+    const k = { cars: cars.length, licenses: rows.length, action: 0, soon: 0, missingCars: 0, missingSlots: 0, ok: 0, expired: 0 };
+    cars.forEach((c) => {
+      if (c.status === "action") k.action++;
+      if (c.soon) k.soon++;
+      if (c.missing.length) { k.missingCars++; k.missingSlots += c.missing.length; }
+      if (c.status === "ok") k.ok++;
+      k.expired += c.expired;
+    });
+    k.compliance = cars.length ? Math.round((k.ok / cars.length) * 100) : 0;
+    return k;
+  }, [cars, rows.length]);
 
-  const toggleSort = (key) => {
-    if (sortKey === key) {
-      setSortDir((d) => (d === "asc" ? "desc" : "asc"));
+  useEffect(() => {
+    const base = "Vehicle Approvals";
+    document.title = kpi.action ? `(${kpi.action} ⚠) ${base}` : base;
+    return () => { document.title = base; };
+  }, [kpi.action]);
+
+  /* one line per car that needs action */
+  const alerts = useMemo(() => cars
+    .filter((c) => c.status === "action")
+    .sort((a, b) => (a.worst ?? 1e9) - (b.worst ?? 1e9))
+    .map((c) => {
+      const parts = [];
+      c.licenses.forEach((l) => {
+        const d = daysRemaining(l.expiryDate);
+        if (d != null && d < 0) parts.push(`${kindById(kinds, kindOf(l, kinds)).short} expired ${-d}d ago`);
+      });
+      c.missing.forEach((m) => parts.push(`missing ${m.short}`));
+      return { car: c, text: parts.join(" · ") };
+    }), [cars, kinds]);
+
+  const goToCar = (key) => {
+    setStatusFilter("all"); setKindFilter("all"); setCompanyFilter("all"); setQ("");
+    setHighlight(key);
+    setTimeout(() => {
+      const el = document.getElementById(`car-${key}`);
+      if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 80);
+    setTimeout(() => setHighlight(""), 2600);
+  };
+
+  /* ========== license modal (add / edit / new car) ========== */
+  const firstFreeKind = (car) => {
+    const miss = car?.missing?.[0];
+    if (miss) return miss.id;
+    const free = kinds.find((k) => k.id !== "other" && !car?.present?.has(k.id));
+    return free ? free.id : "other";
+  };
+  const blankLicense = (kindId) => normalizeRow({ licenseKind: kindId, emirate: kindById(kinds, kindId).emirate });
+
+  const openNewCar = () => {
+    const kindId = (kinds.find((k) => k.required) || kinds[0]).id;
+    setLicModal({
+      mode: "new-car", vehicleNo: "", company: companies[0] || "",
+      draft: blankLicense(kindId), uploaded: [], toDelete: [],
+    });
+  };
+  const openAddLicense = (car, kindId) => setLicModal({
+    mode: "new", carKey: car.key, vehicleNo: car.vehicleNo, company: car.company,
+    draft: blankLicense(kindId || firstFreeKind(car)), uploaded: [], toDelete: [],
+  });
+  const openEditLicense = (car, lic) => setLicModal({
+    mode: "edit", carKey: car.key, vehicleNo: car.vehicleNo, company: car.company,
+    draft: { ...lic, licenseKind: kindOf(lic, kinds), imageUrls: [...lic.imageUrls] }, uploaded: [], toDelete: [],
+  });
+
+  const setDraft = (k, v) => setLicModal((m) => (m ? { ...m, draft: { ...m.draft, [k]: v } } : m));
+  const setDraftKind = (id) => setLicModal((m) => {
+    if (!m) return m;
+    const prevEm = kindById(kinds, m.draft.licenseKind).emirate;
+    const nextEm = kindById(kinds, id).emirate;
+    const emirate = !m.draft.emirate || m.draft.emirate === prevEm ? nextEm || m.draft.emirate : m.draft.emirate;
+    return { ...m, draft: { ...m.draft, licenseKind: id, emirate } };
+  });
+
+  const closeLicModal = () => {
+    (licModal?.uploaded || []).forEach(deleteImage);
+    setLicModal(null);
+  };
+
+  const saveLicense = async () => {
+    const m = licModal;
+    if (!m) return;
+    const vehicleNo = String(m.vehicleNo || "").trim();
+    const company = String(m.company || "").trim();
+    const d = m.draft;
+    if (!vehicleNo) return flash("❌ Enter the vehicle number.");
+    if (!d.licenseKind) return flash("❌ Choose the license kind.");
+    if (!d.expiryDate) return flash("❌ Enter the expiry date of the license.");
+    const item = normalizeRow({ ...d, vehicleNo, company });
+    let next;
+    if (m.mode === "edit") {
+      next = rows.map((r) => (r._uid === item._uid ? item : r));
     } else {
-      setSortKey(key);
-      setSortDir("asc");
+      const key = groupKeyOf(item);
+      const sameKind = rows.find((r) => groupKeyOf(r) === key && kindOf(r, kinds) === item.licenseKind);
+      if (sameKind && !window.confirm(
+        `${vehicleNo} already has a "${kindById(kinds, item.licenseKind).short}" license.\n` +
+        `To replace an expiring one use "Renew" on it (keeps the history).\n\nAdd it as a separate license anyway?`
+      )) return;
+      const lastIdx = rows.reduce((acc, r, i) => (groupKeyOf(r) === key ? i : acc), -1);
+      next = lastIdx < 0 ? [item, ...rows] : [...rows.slice(0, lastIdx + 1), item, ...rows.slice(lastIdx + 1)];
+      // a new license brings the car's company along for every license
+      if (company) next = next.map((r) => (groupKeyOf(r) === key && !r.company ? { ...r, company } : r));
+    }
+    const ok = await persist(next, null, m.mode === "edit" ? "✅ License updated." : `✅ License added to ${vehicleNo}.`);
+    if (ok) {
+      m.toDelete.forEach(deleteImage);
+      setLicModal(null);
+      if (m.mode !== "edit") setHighlight(groupKeyOf(item));
+      setTimeout(() => setHighlight(""), 2600);
     }
   };
 
-  /* ===== Export CSV — one line per license ===== */
-  const exportCsv = () => {
-    const headers = [
-      "Vehicle No", "Company", "Emirate", "Trade License", "Permit No",
-      "Permit Type", "Food Type", "Issue Date", "Expiry Date",
-      "Days Left", "Remarks", "Images",
-    ];
-    const data = groups.flatMap((g) => g.items).map((r) => [
-      r.vehicleNo, r.company, r.emirate, r.tradeLicense, r.permitNo,
-      r.permitType, r.foodType, prettyDate(r.issueDate), prettyDate(r.expiryDate),
-      String(daysRemaining(r.expiryDate) ?? ""),
-      r.remarks,
-      (r.imageUrls || []).join(" | "),
-    ]);
-    const csv = toCsv(headers, data);
-    const today = new Date().toISOString().slice(0, 10);
-    downloadBlob(csv, `vehicle-approvals_${today}.csv`);
-    flash(`✅ Exported ${data.length} license(s) to CSV.`);
+  /* images inside the license or renew modal (setter decides which) */
+  const uploadInto = async (file, setter, count) => {
+    if (!file) return;
+    if (count >= MAX_IMAGES) return flash(`❌ Max ${MAX_IMAGES} images per license.`);
+    try {
+      setSaving(true);
+      setMsg("⏳ Uploading image…");
+      const url = await uploadViaServer(file);
+      setter((m) => (m ? { ...m, uploaded: [...m.uploaded, url], draft: { ...m.draft, imageUrls: [...(m.draft.imageUrls || []), url] } } : m));
+      flash("✅ Image added — press Save to keep it.", 1800);
+    } catch (e) {
+      console.error(e);
+      flash("❌ Upload failed.");
+    } finally {
+      setSaving(false);
+    }
+  };
+  const removeFrom = (idx, setter) => setter((m) => {
+    if (!m) return m;
+    const url = m.draft.imageUrls[idx];
+    return { ...m, toDelete: [...(m.toDelete || []), url], draft: { ...m.draft, imageUrls: m.draft.imageUrls.filter((_, i) => i !== idx) } };
+  });
+
+  /* ========== renew ========== */
+  const openRenew = (car, lic) => {
+    const old = parseDateSmart(lic.expiryDate);
+    const today = isoOf(new Date());
+    const issue = old && daysRemaining(lic.expiryDate) >= -30 ? addDays(lic.expiryDate, 1) : today;
+    setRenewModal({
+      car, lic,
+      draft: { issueDate: issue, expiryDate: addYearMinusDay(issue), permitNo: lic.permitNo, imageUrls: [], remarks: "" },
+      uploaded: [], toDelete: [],
+    });
+  };
+  const setRenew = (k, v) => setRenewModal((m) => {
+    if (!m) return m;
+    const draft = { ...m.draft, [k]: v };
+    // moving the issue date moves the default one-year expiry with it
+    if (k === "issueDate" && m.draft.expiryDate === addYearMinusDay(m.draft.issueDate)) draft.expiryDate = addYearMinusDay(v);
+    return { ...m, draft };
+  });
+  const closeRenew = () => {
+    (renewModal?.uploaded || []).forEach(deleteImage);
+    setRenewModal(null);
+  };
+  const saveRenew = async () => {
+    const m = renewModal;
+    if (!m) return;
+    const { lic, draft } = m;
+    if (!draft.expiryDate) return flash("❌ Enter the new expiry date.");
+    const oldExp = parseDateSmart(lic.expiryDate), newExp = parseDateSmart(draft.expiryDate);
+    if (oldExp && newExp && newExp <= oldExp &&
+      !window.confirm("The new expiry date is not later than the current one. Save anyway?")) return;
+    const term = {
+      issueDate: lic.issueDate, expiryDate: lic.expiryDate, permitNo: lic.permitNo,
+      imageUrls: lic.imageUrls, remarks: lic.remarks,
+      renewedAt: new Date().toISOString(), renewedBy: userName(),
+    };
+    const updated = {
+      ...lic,
+      licenseKind: kindOf(lic, kinds),
+      issueDate: toIsoDate(draft.issueDate),
+      expiryDate: toIsoDate(draft.expiryDate),
+      permitNo: String(draft.permitNo || "").trim(),
+      imageUrls: draft.imageUrls,
+      remarks: String(draft.remarks || "").trim(),
+      history: [term, ...(lic.history || [])],
+    };
+    const ok = await persist(
+      rows.map((r) => (r._uid === lic._uid ? updated : r)), null,
+      `✅ Renewed — valid until ${prettyDate(updated.expiryDate)}. Old term kept in history.`
+    );
+    if (ok) {
+      m.toDelete.forEach(deleteImage);
+      setRenewModal(null);
+    }
   };
 
-  const handlePrint = () => { window.print(); };
+  /* ========== car rename / delete ========== */
+  const saveCar = async () => {
+    const m = carModal;
+    const vehicleNo = String(m.vehicleNo || "").trim();
+    const company = String(m.company || "").trim();
+    if (!vehicleNo) return flash("❌ Enter the vehicle number.");
+    const newKey = `v:${plateNorm(vehicleNo)}`;
+    if (newKey !== m.key && cars.some((c) => c.key === newKey) &&
+      !window.confirm(`${vehicleNo} already exists. Merge the two vehicles' licenses into one card?`)) return;
+    const next = rows.map((r) => (groupKeyOf(r) === m.key ? { ...r, vehicleNo, company } : r));
+    if (await persist(next, null, "✅ Vehicle updated.")) setCarModal(null);
+  };
 
-  /* ===== KPI calculations ===== */
-  const kpis = useMemo(() => {
-    let active = 0, expired = 0, expiringSoon = 0, missingDate = 0;
-    rows.forEach((r) => {
-      const d = daysRemaining(r.expiryDate);
-      if (d == null) { missingDate++; return; }
-      if (d < 0) expired++;
-      else if (d <= 30) expiringSoon++;
-      else active++;
-    });
-    const emirates = new Set(rows.map((r) => r.emirate).filter(Boolean)).size;
-    const companies = new Set(rows.map((r) => r.company).filter(Boolean)).size;
-    const withImg = rows.filter((r) => (r.imageUrls || []).length > 0).length;
-    const complianceRate = rows.length > 0 ? Math.round((active / rows.length) * 100) : 0;
-    const imgCoverage = rows.length > 0 ? Math.round((withImg / rows.length) * 100) : 0;
-    const multi = Array.from(allByKey.values()).filter((l) => l.length > 1).length;
-    return {
-      vehicles: allByKey.size,
-      licenses: rows.length,
-      multi,
-      active, expired, expiringSoon, missingDate,
-      emirates, companies, withImg,
-      complianceRate, imgCoverage,
-    };
-  }, [rows, allByKey]);
+  const allImagesOf = (l) => [...(l.imageUrls || []), ...(l.history || []).flatMap((h) => h.imageUrls || [])];
 
-  const s = styles;
+  const deleteLicense = async (car, lic) => {
+    const name = kindById(kinds, kindOf(lic, kinds)).short;
+    if (!window.confirm(`Delete the "${name}" license of ${car.vehicleNo || "this vehicle"} (and its history)?`)) return;
+    if (await persist(rows.filter((r) => r._uid !== lic._uid), null, "✅ License deleted.")) allImagesOf(lic).forEach(deleteImage);
+  };
+  const deleteCar = async (car) => {
+    if (!window.confirm(`Delete vehicle ${car.vehicleNo || ""} and ALL ${car.licenses.length} of its licenses?`)) return;
+    if (await persist(rows.filter((r) => groupKeyOf(r) !== car.key), null, "✅ Vehicle deleted.")) {
+      car.licenses.flatMap(allImagesOf).forEach(deleteImage);
+    }
+  };
 
+  /* ========== license kinds ========== */
+  const openKinds = () => setKindsModal({ list: kinds.map((k) => ({ ...k })) });
+  const setKindRow = (i, k, v) => setKindsModal((m) => ({ ...m, list: m.list.map((x, j) => (j === i ? { ...x, [k]: v } : x)) }));
+  const usedCount = (id) => rows.filter((r) => kindOf(r, kinds) === id).length;
+  const saveKinds = async () => {
+    const list = kindsModal.list.map((k) => ({ ...k, short: String(k.short || "").trim(), name: String(k.name || k.short || "").trim() }));
+    if (list.some((k) => !k.short)) return flash("❌ Every kind needs a name.");
+    // licenses keep the id they were saved with, so write it on old rows now
+    const next = rows.map((r) => ({ ...r, licenseKind: r.licenseKind || kindOf(r, kinds) }));
+    if (await persist(next, list, "✅ License kinds saved.")) setKindsModal(null);
+  };
+
+  /* ========== print one car ========== */
+  const printCar = (car) => {
+    const w = window.open("", "_blank");
+    if (!w) return flash("❌ Allow pop-ups to print.");
+    const lic = car.licenses.map((l) => {
+      const d = daysRemaining(l.expiryDate);
+      const t = tone(d);
+      const k = kindById(kinds, kindOf(l, kinds));
+      const imgs = (l.imageUrls || []).map((u) => `<img src="${escHtml(u)}"/>`).join("");
+      const hist = (l.history || []).map((h) => `<tr><td>${escHtml(prettyDate(h.issueDate))}</td><td>${escHtml(prettyDate(h.expiryDate))}</td><td>${escHtml(h.permitNo || "")}</td><td>${escHtml(prettyDate(h.renewedAt))}${h.renewedBy ? " · " + escHtml(h.renewedBy) : ""}</td></tr>`).join("");
+      return `<section class="lic" style="border-left-color:${t.c}">
+        <h3>${escHtml(k.name)}</h3>
+        <table class="kv"><tr>
+          <td><b>Permit No</b>${escHtml(l.permitNo || "—")}</td><td><b>Emirate</b>${escHtml(l.emirate || "—")}</td>
+          <td><b>Trade License</b>${escHtml(l.tradeLicense || "—")}</td><td><b>Food Type</b>${escHtml(l.foodType || "—")}</td>
+        </tr><tr>
+          <td><b>Permit Type</b>${escHtml(l.permitType || "—")}</td><td><b>Issue</b>${escHtml(prettyDate(l.issueDate) || "—")}</td>
+          <td><b>Expiry</b>${escHtml(prettyDate(l.expiryDate) || "—")}</td><td><b>Status</b><span style="color:${t.c}">${escHtml(t.label)}</span></td>
+        </tr></table>
+        ${l.remarks ? `<p><b>Remarks:</b> ${escHtml(l.remarks)}</p>` : ""}
+        ${imgs ? `<div class="imgs">${imgs}</div>` : ""}
+        ${hist ? `<h4>Previous terms</h4><table class="hist"><tr><th>Issue</th><th>Expiry</th><th>Permit No</th><th>Renewed</th></tr>${hist}</table>` : ""}
+      </section>`;
+    }).join("");
+    const missing = car.missing.length
+      ? `<p class="miss">Missing required licenses: ${car.missing.map((m) => escHtml(m.name)).join(", ")}</p>` : "";
+    w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Vehicle ${escHtml(car.vehicleNo)} — Licenses</title>
+      <style>
+        body{font-family:Segoe UI,Arial,sans-serif;color:#0f172a;margin:24px}
+        header{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #1e3a8a;padding-bottom:8px;margin-bottom:14px}
+        h1{margin:0;font-size:24px;font-family:Consolas,monospace} h2{margin:0;font-size:14px;color:#475569;font-weight:600}
+        .lic{border:1px solid #cbd5e1;border-left:6px solid;border-radius:8px;padding:10px 14px;margin-bottom:14px;page-break-inside:avoid}
+        h3{margin:0 0 8px;font-size:16px} h4{margin:10px 0 4px;font-size:13px}
+        table{border-collapse:collapse;width:100%} .kv td{padding:4px 6px;vertical-align:top;font-size:13px;width:25%} .kv b{display:block;font-size:10px;color:#64748b;text-transform:uppercase}
+        .hist th,.hist td{border:1px solid #cbd5e1;padding:4px 6px;font-size:12px;text-align:left}
+        .imgs{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px} .imgs img{width:220px;max-height:300px;object-fit:contain;border:1px solid #e2e8f0;border-radius:6px}
+        .miss{color:#b91c1c;font-weight:700} footer{margin-top:18px;font-size:11px;color:#64748b}
+      </style></head><body>
+      <header><div><h1>${escHtml(car.vehicleNo)}</h1><h2>${escHtml(car.company || "")}</h2></div>
+      <div style="text-align:right;font-size:12px">${car.licenses.length} license(s)<br/>Status: <b>${escHtml(STATUS[car.status].label)}</b></div></header>
+      ${missing}${lic}
+      <footer>Printed ${escHtml(prettyDate(isoOf(new Date())))}${userName() ? " by " + escHtml(userName()) : ""}</footer>
+      </body></html>`);
+    w.document.close();
+    const imgs = Array.from(w.document.images);
+    let left = imgs.length;
+    const go = () => { try { w.focus(); w.print(); } catch {} };
+    if (!left) { setTimeout(go, 200); return; }
+    const done = () => { left--; if (left <= 0) go(); };
+    imgs.forEach((im) => { if (im.complete) done(); else { im.onload = done; im.onerror = done; } });
+    setTimeout(() => { if (left > 0) { left = 0; go(); } }, 6000);
+  };
+
+  /* ========== CSV ========== */
+  const exportCsv = () => {
+    const headers = ["Vehicle No", "Company", "License Kind", "Permit No", "Emirate", "Trade License", "Permit Type",
+      "Food Type", "Issue Date", "Expiry Date", "Days Left", "Status", "Previous Terms", "Remarks", "Images"];
+    const data = shown.flatMap((c) => c.licenses.map((l) => {
+      const d = daysRemaining(l.expiryDate);
+      return [c.vehicleNo, c.company, kindById(kinds, kindOf(l, kinds)).name, l.permitNo, l.emirate, l.tradeLicense,
+        l.permitType, l.foodType, prettyDate(l.issueDate), prettyDate(l.expiryDate), d ?? "", tone(d).label,
+        (l.history || []).length, l.remarks, (l.imageUrls || []).join(" | ")];
+    }));
+    shown.forEach((c) => c.missing.forEach((m) => data.push([c.vehicleNo, c.company, m.name, "", m.emirate, "", "", "", "", "", "", "MISSING", "", "", ""])));
+    downloadBlob(toCsv(headers, data), `vehicle-approvals_${isoOf(new Date())}.csv`);
+    flash(`✅ Exported ${data.length} line(s).`);
+  };
+
+  const anyFilter = statusFilter !== "all" || kindFilter !== "all" || companyFilter !== "all" || !!q;
+  const locked = saving || loadFailed;
+
+  /* ===================================================================== */
   return (
-    <div style={s.page}>
-      <style>{`
-        @keyframes av-pulse {
-          0%, 100% { box-shadow: 0 0 0 0 rgba(220,38,38,.55); }
-          50% { box-shadow: 0 0 0 6px rgba(220,38,38,0); }
-        }
-        @media print {
-          .av-no-print { display: none !important; }
-          body { background: #fff !important; }
-        }
-      `}</style>
+    <div className="va va">
+      <style>{VA_CSS}</style>
 
-      {/* ✅ Edit Modal — one vehicle, each license in its own box */}
-      {editing && (
-        <div
-          style={s.editBackdrop}
-          onClick={(e) => { if (e.target === e.currentTarget && !saving) cancelEdit(); }}
-          role="presentation"
-        >
-          <div style={s.editModal} onClick={(e) => e.stopPropagation()}>
-            {/* Header */}
-            <div style={s.editHead}>
-              <div>
-                <div style={s.editTitle}>{editing.isNew ? "➕ New Vehicle" : "✏️ Vehicle Licenses"}</div>
-                <div style={s.editSubtitle}>
-                  {editing.vehicleNo || editing.company || "Untitled vehicle"}
-                  {" • "}
-                  {editing.licenses.length} license(s)
-                </div>
-              </div>
-              <button type="button" onClick={cancelEdit} disabled={saving} style={s.editCloseX} title="Close (Esc)">✕</button>
-            </div>
-
-            {/* Body — scrollable */}
-            <div style={s.editBody}>
-              <div style={s.editGroup}>
-                <div style={s.editGroupTitle}>🚚 Vehicle</div>
-                <div style={s.editGrid}>
-                  <Field label="Vehicle No *">
-                    <input
-                      value={editing.vehicleNo || ""}
-                      onChange={(e) => setEd("vehicleNo", e.target.value)}
-                      style={{ ...s.editInput, fontFamily: "ui-monospace, Menlo, monospace" }}
-                      placeholder="e.g. 14298-E"
-                      autoFocus={editing.isNew}
-                    />
-                  </Field>
-                  <Field label="Company">
-                    <input
-                      value={editing.company || ""}
-                      onChange={(e) => setEd("company", e.target.value)}
-                      style={s.editInput}
-                      placeholder="Company name"
-                    />
-                  </Field>
-                </div>
-              </div>
-
-              <div style={s.editGroupTitle}>
-                🪪 Licenses
-                <span style={{ marginInlineStart: 8, fontSize: 12, fontWeight: 800, color: "#64748b" }}>
-                  ({editing.licenses.length}) — each license is saved separately, with its own dates and images
-                </span>
-              </div>
-
-              <datalist id="emirate-list-modal">
-                {["Abu Dhabi", "Dubai", "Sharjah", "Ajman", "Umm Al Quwain", "Ras Al Khaimah", "Fujairah", "Al Ain"].map((em) =>
-                  <option key={em} value={em} />)}
-              </datalist>
-
-              {editing.licenses.map((lic, li) => {
-                const left = daysRemaining(lic.expiryDate);
-                const imgUrls = lic.imageUrls || [];
-                const tone = left == null ? "#64748b" : left < 0 ? "#991b1b" : left <= 30 ? "#9a3412" : "#166534";
-                return (
-                  <div key={lic._uid} id={`lic-${lic._uid}`} style={s.licCard}>
-                    <div style={s.licHead}>
-                      <span style={s.licNo}>License {li + 1}</span>
-                      {(lic.emirate || lic.permitType) && (
-                        <span style={{ fontWeight: 900, color: "#334155" }}>
-                          {[lic.emirate, lic.permitType].filter(Boolean).join(" · ")}
-                        </span>
-                      )}
-                      {left != null && (
-                        <span style={{ fontWeight: 1000, color: tone }}>
-                          {left < 0 ? `Expired ${Math.abs(left)} day(s) ago` : `${left} day(s) remaining`}
-                        </span>
-                      )}
-                      <span style={{ flex: 1 }} />
-                      <button
-                        type="button"
-                        onClick={() => removeLicenseDraft(lic._uid)}
-                        disabled={saving}
-                        style={s.imgDelBtn}
-                        title="Remove this license"
-                      >🗑 Remove</button>
-                    </div>
-
-                    <div style={s.editGrid}>
-                      <Field label="Emirate">
-                        <input
-                          list="emirate-list-modal"
-                          value={lic.emirate || ""}
-                          onChange={(e) => setLic(lic._uid, "emirate", e.target.value)}
-                          style={s.editInput}
-                          placeholder="e.g. Dubai"
-                        />
-                      </Field>
-                      <Field label="Trade License">
-                        <input
-                          value={lic.tradeLicense || ""}
-                          onChange={(e) => setLic(lic._uid, "tradeLicense", e.target.value)}
-                          style={{ ...s.editInput, fontFamily: "ui-monospace, Menlo, monospace" }}
-                          placeholder="Trade license No."
-                        />
-                      </Field>
-                      <Field label="Permit / License No">
-                        <input
-                          value={lic.permitNo || ""}
-                          onChange={(e) => setLic(lic._uid, "permitNo", e.target.value)}
-                          style={{ ...s.editInput, fontFamily: "ui-monospace, Menlo, monospace" }}
-                          placeholder="Number on the permit"
-                        />
-                      </Field>
-                      <Field label="Permit Type">
-                        <input
-                          value={lic.permitType || ""}
-                          onChange={(e) => setLic(lic._uid, "permitType", e.target.value)}
-                          style={s.editInput}
-                          placeholder="e.g. Refrigerated transport"
-                        />
-                      </Field>
-                      <Field label="Food Type">
-                        <input
-                          value={lic.foodType || ""}
-                          onChange={(e) => setLic(lic._uid, "foodType", e.target.value)}
-                          style={s.editInput}
-                          placeholder="e.g. Chilled meat"
-                        />
-                      </Field>
-                      <Field label="Issue Date">
-                        <DateCell value={lic.issueDate} onChange={(v) => setLic(lic._uid, "issueDate", v)} style={s.editInput} />
-                      </Field>
-                      <Field label="Expiry Date">
-                        <DateCell value={lic.expiryDate} onChange={(v) => setLic(lic._uid, "expiryDate", v)} style={s.editInput} />
-                      </Field>
-                    </div>
-
-                    {/* Images of THIS license */}
-                    <div style={{ marginTop: 12 }}>
-                      <div style={{ fontSize: 11, fontWeight: 950, letterSpacing: ".05em", textTransform: "uppercase", color: "#475569", marginBottom: 6 }}>
-                        Images ({imgUrls.length}/{MAX_IMAGES})
-                      </div>
-                      <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                        {imgUrls.map((url, ii) => (
-                          <div key={ii} style={{ width: 120, borderRadius: 10, overflow: "hidden", border: "1px solid rgba(226,232,240,.95)", background: "#fff" }}>
-                            <button
-                              type="button"
-                              onClick={() => openImage(url, `${editing.vehicleNo || ""} — License ${li + 1} — Image ${ii + 1}`)}
-                              style={{ background: "none", border: "none", padding: 0, cursor: "pointer", display: "block", width: "100%" }}
-                              title="View"
-                            >
-                              <img src={url} alt={`#${ii + 1}`} style={{ width: "100%", height: 80, objectFit: "cover", display: "block" }} />
-                            </button>
-                            <div style={{ display: "flex", gap: 4, padding: 4, background: "#f8fafc" }}>
-                              <label style={{ ...s.imgReplaceBtn, flex: 1 }} title="Replace">
-                                🔄
-                                <input
-                                  type="file"
-                                  accept="image/*"
-                                  style={{ display: "none" }}
-                                  onChange={(e) => {
-                                    const f = e.target.files?.[0];
-                                    e.target.value = "";
-                                    if (f) replaceImageDraft(lic._uid, ii, f);
-                                  }}
-                                  disabled={saving}
-                                />
-                              </label>
-                              <button
-                                type="button"
-                                onClick={() => removeImageDraft(lic._uid, ii)}
-                                style={{ ...s.imgDelBtn, flex: 1 }}
-                                title="Remove"
-                                disabled={saving}
-                              >✕</button>
-                            </div>
-                          </div>
-                        ))}
-                        {imgUrls.length < MAX_IMAGES && (
-                          <label style={{ ...s.imgAddBtn, width: 120, minHeight: 80 }}>
-                            ➕ Image
-                            <input
-                              type="file"
-                              accept="image/*"
-                              style={{ display: "none" }}
-                              onChange={(e) => {
-                                const f = e.target.files?.[0];
-                                e.target.value = "";
-                                if (f) addImageDraft(lic._uid, f);
-                              }}
-                              disabled={saving}
-                            />
-                          </label>
-                        )}
-                      </div>
-                    </div>
-
-                    <div style={{ marginTop: 12 }}>
-                      <textarea
-                        value={lic.remarks || ""}
-                        onChange={(e) => setLic(lic._uid, "remarks", e.target.value)}
-                        style={{ ...s.editInput, minHeight: 50, resize: "vertical", fontFamily: "inherit" }}
-                        placeholder="Remarks for this license (optional)"
-                      />
-                    </div>
-                  </div>
-                );
-              })}
-
-              <button type="button" onClick={addLicenseDraft} disabled={saving} style={s.addLicBtn}>
-                ➕ Add another license to this vehicle
-              </button>
-            </div>
-
-            {/* Footer */}
-            <div style={s.editFoot}>
-              <button type="button" onClick={cancelEdit} disabled={saving} style={s.btnGhost}>✖ Cancel</button>
-              <button type="button" onClick={saveEdit} disabled={saving} style={{ ...s.btnPrimary, minWidth: 140 }}>
-                {saving ? "⏳ Saving…" : "💾 Save Changes"}
-              </button>
+      {/* ── header ── */}
+      <div className="va-top">
+        <div className="va-brand">
+          <span className="va-logo">🚚</span>
+          <div>
+            <div className="va-title">Vehicle Approvals</div>
+            <div className="va-sub">
+              {loading ? "Loading…" : `${kpi.cars} vehicles · ${kpi.licenses} licenses · each license tracked on its own`}
             </div>
           </div>
         </div>
-      )}
-
-      {/* ✅ Modal */}
-      {imgModal.open && (
-        <div style={s.modalBackdrop} onClick={closeImage} role="presentation">
-          <div style={s.modalCard} onClick={(e) => e.stopPropagation()} role="presentation">
-            <div style={s.modalHead}>
-              <div style={{ fontWeight: 950, color: "#0f172a" }}>
-                🖼️ Preview {imgModal.title ? `— ${imgModal.title}` : ""}
-              </div>
-              <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                <a href={imgModal.url} target="_blank" rel="noopener noreferrer" style={s.btnModalAction} title="Open full size in new tab">
-                  🔍 Full Size
-                </a>
-                <button
-                  type="button"
-                  style={s.btnModalAction}
-                  title="Download image"
-                  onClick={() => {
-                    const ext = imgModal.url.split("?")[0].split(".").pop() || "jpg";
-                    const name = (imgModal.title || "image").replace(/[^a-zA-Z0-9_-]/g, "_");
-                    downloadImage(imgModal.url, `${name}.${ext}`);
-                  }}
-                >
-                  ⬇️ Download
-                </button>
-                <button type="button" onClick={closeImage} style={s.btnDangerMini}>✖ Close</button>
-              </div>
-            </div>
-            <div style={s.modalBody}>
-              <img src={imgModal.url} alt="Approval" style={s.modalImg} onError={() => setMsg("❌ Failed to load image.")} />
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Header */}
-      <div style={s.topBar} className="av-no-print">
-        <div style={s.brand}>
-          <div style={s.textLogo} title="Al Mawashi">
-            <span style={s.textLogoIcon}>🐄</span>
-            <div style={{ display: "flex", flexDirection: "column", lineHeight: 1.05 }}>
-              <span style={s.textLogoTop}>AL MAWASHI</span>
-              <span style={s.textLogoBottom}>Quality System</span>
-            </div>
-          </div>
-          <div style={s.brandDivider} />
-          <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-            <div style={s.title}>Vehicle Approvals</div>
-            <div style={s.subTitle}>
-              {loading ? "Loading…" : `${groups.length} vehicle(s) · ${shownLicenses} license(s)`}{" "}
-              {q?.trim() ? <span style={{ color: "#64748b" }}>• filtered</span> : null}
-            </div>
-          </div>
-        </div>
-        <div style={{ flex: 1 }} />
-        <div style={s.searchWrap}>
-          <span style={s.searchIcon}>⌕</span>
-          <input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Search vehicle / license / company / emirate / dates…"
-            style={s.searchIn}
-            disabled={saving}
-          />
-          {q ? (
-            <button type="button" onClick={() => setQ("")} style={s.pill} disabled={saving}>Clear</button>
-          ) : (
-            <span style={s.searchHint}>CTRL + F</span>
-          )}
-        </div>
-        <button type="button" onClick={() => window.history.back()} style={s.btn} disabled={saving}>⬅ Back</button>
-        <button type="button" onClick={refresh} style={s.btn} disabled={saving}>↻ Refresh</button>
-        <button type="button" onClick={openNewVehicle} style={s.btnAdd} disabled={saving} title="Add a vehicle with its licenses">+ Add Vehicle</button>
-        <button type="button" onClick={exportCsv} style={s.btn} disabled={saving || shownLicenses === 0} title="Export filtered to CSV">📊 Export CSV</button>
-        <button type="button" onClick={handlePrint} style={s.btn} disabled={saving} title="Print">🖨️ Print</button>
-
-        {/* ✅ Bell with badge */}
-        <div style={{ position: "relative" }} onClick={(e) => e.stopPropagation()}>
-          <button
-            type="button"
-            onClick={() => setBellOpen((b) => !b)}
-            style={{
-              ...s.btn,
-              padding: "10px 12px",
-              ...(expiryStats.urgent > 0 ? { background: "linear-gradient(180deg,#fee2e2,#fecaca)", borderColor: "#dc2626" } : {}),
-            }}
-            title={expiryStats.urgent > 0 ? `${expiryStats.urgent} urgent` : "No urgent expiries"}
-          >
-            🔔 {expiryStats.urgent > 0 && (
-              <span style={{
-                background: "#dc2626", color: "#fff", borderRadius: 999,
-                padding: "1px 7px", fontSize: 11, fontWeight: 1000, marginLeft: 4,
-                animation: "av-pulse 1.5s infinite",
-              }}>{expiryStats.urgent}</span>
-            )}
-          </button>
-          {bellOpen && (
-            <div style={s.bellPanel} onClick={(e) => e.stopPropagation()}>
-              <div style={{ fontWeight: 1000, fontSize: 13, color: "#0f172a", marginBottom: 10 }}>
-                Upcoming expiries
-              </div>
-              {[
-                { key: "expired", label: "Expired", arr: expiryStats.expired, color: "#dc2626", bg: "#fee2e2" },
-                { key: "days7", label: "Within 7 days", arr: expiryStats.days7, color: "#9a3412", bg: "#ffedd5" },
-                { key: "days30", label: "Within 30 days", arr: expiryStats.days30, color: "#92400e", bg: "#fef3c7" },
-                { key: "days90", label: "Within 90 days", arr: expiryStats.days90, color: "#1e40af", bg: "#dbeafe" },
-              ].map((g) => (
-                <div key={g.key} style={{ marginBottom: 10 }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
-                    <span style={{ fontWeight: 900, color: g.color, fontSize: 12 }}>{g.label}</span>
-                    <span style={{ background: g.bg, color: g.color, padding: "2px 8px", borderRadius: 999, fontSize: 11, fontWeight: 900 }}>
-                      {g.arr.length}
-                    </span>
-                  </div>
-                  {g.arr.length > 0 ? (
-                    <div style={{ display: "flex", flexDirection: "column", gap: 4, maxHeight: 130, overflow: "auto" }}>
-                      {g.arr.slice(0, 8).map((it, i) => (
-                        <div key={i} style={{
-                          display: "flex", justifyContent: "space-between", alignItems: "center",
-                          padding: "6px 8px", background: "#f8fafc", borderRadius: 6, fontSize: 11,
-                        }}>
-                          <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 180 }}>
-                            <strong>{it.r.vehicleNo || "—"}</strong>
-                            {(() => {
-                              const tag = [it.r.emirate, it.r.permitType].filter(Boolean).join(" · ") || it.r.tradeLicense;
-                              return tag ? ` · ${tag}` : "";
-                            })()}
-                          </span>
-                          <span style={{ color: g.color, fontWeight: 900 }}>
-                            {it.d < 0 ? `${Math.abs(it.d)}d ago` : `${it.d}d`}
-                          </span>
-                        </div>
-                      ))}
-                      {g.arr.length > 8 && (
-                        <div style={{ fontSize: 10, color: "#64748b", textAlign: "center", padding: 4 }}>
-                          + {g.arr.length - 8} more
-                        </div>
-                      )}
-                    </div>
-                  ) : (
-                    <div style={{ fontSize: 11, color: "#94a3b8", padding: "4px 8px" }}>None</div>
-                  )}
-                </div>
-              ))}
-              <button type="button" onClick={() => { setBellOpen(false); }} style={{ ...s.pill, width: "100%", marginTop: 4 }}>Close</button>
-            </div>
-          )}
-        </div>
+        <span className="va-flex" />
+        <button type="button" className="va-btn" onClick={() => window.history.back()}>⬅ Back</button>
+        <button type="button" className="va-btn" onClick={refresh} disabled={saving}>↻ Refresh</button>
+        <button type="button" className="va-btn" onClick={openKinds} disabled={locked}>⚙ License kinds</button>
+        <button type="button" className="va-btn" onClick={exportCsv} disabled={!shown.length}>📊 Export CSV</button>
+        <button type="button" className="va-btn primary" onClick={openNewCar} disabled={locked}>＋ Add vehicle</button>
       </div>
 
-      {/* ✅ KPI Dashboard */}
-      <div style={s.kpiGrid} className="av-no-print">
-        <KpiCard icon="🚚" label="Vehicles" value={kpis.vehicles} color="#0f172a" bg="linear-gradient(135deg,#fff,#f1f5f9)"
-          hint={kpis.multi > 0 ? `${kpis.multi} with 2+ licenses` : undefined} />
-        <KpiCard icon="🪪" label="Licenses" value={kpis.licenses} color="#334155" bg="linear-gradient(135deg,#f8fafc,#eef2ff)" />
-        <KpiCard icon="✅" label="Active (>30d)" value={kpis.active} color="#166534" bg="linear-gradient(135deg,#dcfce7,#f0fdf4)"
-          hint={`${kpis.complianceRate}% compliance`} />
-        <KpiCard icon="⏰" label="Expiring ≤30d" value={kpis.expiringSoon} color="#92400e" bg="linear-gradient(135deg,#fef3c7,#fffbeb)"
-          hint="Renew soon" onClick={() => setExpiryFilter(expiryFilter === "30d" ? "all" : "30d")} active={expiryFilter === "30d"} />
-        <KpiCard icon="🚨" label="Expired" value={kpis.expired} color="#991b1b" bg="linear-gradient(135deg,#fee2e2,#fef2f2)"
-          hint={kpis.expired > 0 ? "Action required" : "All good"}
-          onClick={() => setExpiryFilter(expiryFilter === "expired" ? "all" : "expired")} active={expiryFilter === "expired"} />
-        <KpiCard icon="📍" label="Emirates" value={kpis.emirates} color="#1e40af" bg="linear-gradient(135deg,#dbeafe,#eff6ff)" />
-        <KpiCard icon="🏢" label="Companies" value={kpis.companies} color="#5b21b6" bg="linear-gradient(135deg,#e9d5ff,#faf5ff)" />
-        <KpiCard icon="🖼️" label="With Images" value={kpis.withImg} color="#0e7490" bg="linear-gradient(135deg,#cffafe,#ecfeff)"
-          hint={`${kpis.imgCoverage}% of licenses`} />
-        {kpis.missingDate > 0 && (
-          <KpiCard icon="❓" label="Missing Date" value={kpis.missingDate} color="#64748b" bg="linear-gradient(135deg,#f1f5f9,#f8fafc)" hint="Needs review" />
+      {loadFailed && (
+        <div className="va-alerts danger">
+          ❌ The register could not be loaded from the server. Editing is locked so nothing is overwritten —
+          <button type="button" className="va-btn sm" onClick={refresh}>Try again</button>
+        </div>
+      )}
+
+      {/* ── KPIs ── */}
+      <div className="va-kpis">
+        <Kpi v={kpi.cars} l="Vehicles" h={`${kpi.licenses} licenses`} on={statusFilter === "all"} onClick={() => setStatusFilter("all")} />
+        <Kpi v={kpi.action} l="Need action" h={`${kpi.expired} expired license(s)`} c="#b91c1c" on={statusFilter === "action"}
+          onClick={() => setStatusFilter(statusFilter === "action" ? "all" : "action")} />
+        <Kpi v={kpi.soon} l="Expiring ≤ 30 days" h="Plan the renewal" c="#b45309" on={statusFilter === "soon"}
+          onClick={() => setStatusFilter(statusFilter === "soon" ? "all" : "soon")} />
+        <Kpi v={kpi.missingCars} l="Missing a license" h={`${kpi.missingSlots} required license(s) missing`} c="#7c3aed" on={statusFilter === "missing"}
+          onClick={() => setStatusFilter(statusFilter === "missing" ? "all" : "missing")} />
+        <Kpi v={`${kpi.compliance}%`} l="Fully compliant" h={`${kpi.ok} of ${kpi.cars} vehicles`} c="#15803d" on={statusFilter === "ok"}
+          onClick={() => setStatusFilter(statusFilter === "ok" ? "all" : "ok")} />
+      </div>
+
+      {/* ── alerts ── */}
+      {alerts.length > 0 && (
+        <div className="va-alerts">
+          <b>🚨 {alerts.length} vehicle{alerts.length === 1 ? "" : "s"} need action:</b>
+          {alerts.slice(0, 10).map((a) => (
+            <button key={a.car.key} type="button" className="va-alert-chip" onClick={() => goToCar(a.car.key)} title="Show this vehicle">
+              <span className="va-mono">{a.car.vehicleNo || "—"}</span> {a.text}
+            </button>
+          ))}
+          {alerts.length > 10 && (
+            <button type="button" className="va-btn sm" onClick={() => setStatusFilter("action")}>+{alerts.length - 10} more</button>
+          )}
+        </div>
+      )}
+
+      {/* ── toolbar ── */}
+      <div className="va-bar">
+        <div className="va-search">
+          <span>⌕</span>
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search plate, company, permit no, emirate…" />
+          {q && <button type="button" className="va-x" onClick={() => setQ("")}>✕</button>}
+        </div>
+        <select className="va-select" value={kindFilter} onChange={(e) => setKindFilter(e.target.value)}>
+          <option value="all">All license kinds</option>
+          {kinds.map((k) => <option key={k.id} value={k.id}>Has: {k.short}</option>)}
+        </select>
+        {companies.length > 1 && (
+          <select className="va-select" value={companyFilter} onChange={(e) => setCompanyFilter(e.target.value)}>
+            <option value="all">All companies</option>
+            {companies.map((c) => <option key={c} value={c}>{c}</option>)}
+          </select>
         )}
-      </div>
-
-      {/* ✅ Filters toolbar */}
-      <div style={s.filtersBar} className="av-no-print">
-        <span style={s.filterLabel}>🔎 Filters:</span>
-        <select value={emirateFilter} onChange={(e) => setEmirateFilter(e.target.value)} style={s.select}>
-          <option value="all">All emirates</option>
-          {emirateOptions.map((em) => <option key={em} value={em}>{em}</option>)}
+        <select className="va-select" value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
+          <option value="urgent">Sort: most urgent first</option>
+          <option value="plate">Sort: plate number</option>
+          <option value="company">Sort: company</option>
+          <option value="count">Sort: most licenses</option>
         </select>
-        <select value={permitFilter} onChange={(e) => setPermitFilter(e.target.value)} style={s.select}>
-          <option value="all">All permit types</option>
-          {permitOptions.map((p) => <option key={p} value={p}>{p}</option>)}
-        </select>
-        <span style={s.filterLabel}>⇅ Sort:</span>
-        <select value={sortKey} onChange={(e) => setSortKey(e.target.value)} style={s.select}>
-          <option value="expiryDate">Expiry date</option>
-          <option value="daysLeft">Days left</option>
-          <option value="issueDate">Issue date</option>
-          <option value="company">Company</option>
-          <option value="emirate">Emirate</option>
-          <option value="vehicleNo">Vehicle No</option>
-        </select>
-        <button type="button" onClick={() => setSortDir((d) => (d === "asc" ? "desc" : "asc"))} style={s.pill}>
-          {sortDir === "asc" ? "↑ Asc" : "↓ Desc"}
-        </button>
         {anyFilter && (
-          <button
-            type="button"
-            onClick={() => { setEmirateFilter("all"); setPermitFilter("all"); setExpiryFilter("all"); setQ(""); }}
-            style={s.pillDanger}
-          >✕ Clear all filters</button>
+          <button type="button" className="va-btn sm danger" onClick={() => { setQ(""); setStatusFilter("all"); setKindFilter("all"); setCompanyFilter("all"); }}>
+            ✕ Clear filters
+          </button>
         )}
-        <span style={{ flex: 1 }} />
-        <span style={s.filterCount}>
-          Showing <strong>{shownLicenses}</strong> / {rows.length} licenses · <strong>{groups.length}</strong> / {allByKey.size} vehicles
-        </span>
+        <span className="va-flex" />
+        <span className="va-count">Showing <b>{shown.length}</b> of {cars.length} vehicles</span>
       </div>
 
-      {/* ✅ Expiry alert banner */}
-      {(expiryStats.expired.length + expiryStats.days7.length + expiryStats.days30.length) > 0 && (
-        <div style={s.banner}>
-          <div style={{ display: "flex", alignItems: "center", gap: 8, flex: 1, flexWrap: "wrap" }}>
-            <span style={{ fontWeight: 1000, color: "#0f172a", fontSize: 13 }}>⚠ Expiry alerts:</span>
-            {expiryStats.expired.length > 0 && (
-              <button type="button" onClick={() => setExpiryFilter(expiryFilter === "expired" ? "all" : "expired")}
-                style={s.bChip("#dc2626", "#fee2e2", expiryFilter === "expired")}>
-                🚨 {expiryStats.expired.length} EXPIRED
-              </button>
-            )}
-            {expiryStats.days7.length > 0 && (
-              <button type="button" onClick={() => setExpiryFilter(expiryFilter === "7d" ? "all" : "7d")}
-                style={s.bChip("#9a3412", "#ffedd5", expiryFilter === "7d")}>
-                ⏰ {expiryStats.days7.length} within 7 days
-              </button>
-            )}
-            {expiryStats.days30.length > 0 && (
-              <button type="button" onClick={() => setExpiryFilter(expiryFilter === "30d" ? "all" : "30d")}
-                style={s.bChip("#92400e", "#fef3c7", expiryFilter === "30d")}>
-                📅 {expiryStats.days30.length} within 30 days
-              </button>
-            )}
-            {expiryStats.days90.length > 0 && (
-              <button type="button" onClick={() => setExpiryFilter(expiryFilter === "90d" ? "all" : "90d")}
-                style={s.bChip("#1e40af", "#dbeafe", expiryFilter === "90d")}>
-                📆 {expiryStats.days90.length} within 90 days
-              </button>
-            )}
-            {expiryFilter !== "all" && (
-              <button type="button" onClick={() => setExpiryFilter("all")} style={{ ...s.pill, marginLeft: 4 }}>✕ Clear filter</button>
-            )}
-          </div>
-        </div>
-      )}
-
+      {/* ── car cards ── */}
       {loading ? (
-        <div style={s.loading}>⏳ Loading…</div>
+        <div className="va-empty">⏳ Loading…</div>
+      ) : !shown.length ? (
+        <div className="va-empty">{cars.length ? "No vehicle matches the filters." : "No vehicles yet — press “＋ Add vehicle”."}</div>
       ) : (
-        <div style={s.card}>
-          <div style={s.tableWrap}>
-            <table style={s.table}>
-              <thead>
-                <tr>
-                  <th style={s.thSticky}>#</th>
-                  {cols.map((c) => {
-                    const isSorted = c.sortable && sortKey === c.k;
+        <div className="va-grid">
+          {shown.map((car) => {
+            const st = STATUS[car.status];
+            return (
+              <div key={car.key} id={`car-${car.key}`} className={`va-car${highlight === car.key ? " hl" : ""}`} style={{ borderTopColor: st.c }}>
+                <div className="va-car-h">
+                  <div style={{ minWidth: 0 }}>
+                    <div className="va-plate">{car.vehicleNo || "No plate"}</div>
+                    <div className="va-company">{car.company || "—"}</div>
+                  </div>
+                  <span className="va-flex" />
+                  <span className="va-status" style={{ color: st.c, background: st.bg }}>{st.label}</span>
+                </div>
+
+                {/* required-kind coverage */}
+                <div className="va-cov">
+                  <span className="va-cov-n">🪪 {car.licenses.length} license{car.licenses.length === 1 ? "" : "s"}</span>
+                  {kinds.filter((k) => k.required).map((k) => car.present.has(k.id) ? (
+                    <span key={k.id} className="va-cov-ok">✓ {k.short}</span>
+                  ) : (
+                    <button key={k.id} type="button" className="va-cov-miss" disabled={locked}
+                      onClick={() => openAddLicense(car, k.id)} title="Add this license">
+                      ✗ Missing {k.short} — add
+                    </button>
+                  ))}
+                </div>
+
+                {/* one tile per license */}
+                <div className="va-lics">
+                  {car.licenses.map((l) => {
+                    const d = daysRemaining(l.expiryDate);
+                    const t = tone(d);
+                    const k = kindById(kinds, kindOf(l, kinds));
+                    const pct = usedPct(l.issueDate, l.expiryDate);
+                    const hist = l.history || [];
                     return (
-                      <th
-                        key={c.k}
-                        style={{ ...s.th, cursor: c.sortable ? "pointer" : "default", ...(c.k === "vehicleNo" ? { width: 170 } : {}) }}
-                        onClick={() => c.sortable && toggleSort(c.k)}
-                        title={c.sortable ? "Click to sort" : undefined}
-                      >
-                        <span style={s.thInner}>
-                          <span style={s.thIco}>{c.ico}</span>
-                          <span>{c.t}</span>
-                          {c.sortable && (
-                            <span style={{ opacity: isSorted ? 1 : 0.35, fontSize: 11 }}>
-                              {isSorted ? (sortDir === "asc" ? "▲" : "▼") : "▲▼"}
-                            </span>
+                      <div key={l._uid} className="va-lic" style={{ borderLeftColor: t.c, background: t.bg }}>
+                        <div className="va-lic-h">
+                          <span className="va-lic-k">{k.short}</span>
+                          {k.required && <span className="va-req">required</span>}
+                          <span className="va-flex" />
+                          <span className="va-days" style={{ color: t.c }}>
+                            {d == null ? "—" : d < 0 ? `-${-d}d` : `${d}d`}
+                          </span>
+                        </div>
+                        <div className="va-lic-meta">
+                          {l.permitNo && <span>No. <b className="va-mono">{l.permitNo}</b></span>}
+                          {l.emirate && <span>📍 {l.emirate}</span>}
+                          {l.foodType && <span>🥩 {l.foodType}</span>}
+                          {l.permitType && <span>✅ {l.permitType}</span>}
+                          {l.tradeLicense && <span>🧾 {l.tradeLicense}</span>}
+                        </div>
+                        <div className="va-dates">
+                          <span>{prettyDate(l.issueDate) || "—"}</span>
+                          <span className="va-arrow">→</span>
+                          <b style={{ color: t.c }}>{prettyDate(l.expiryDate) || "no expiry date"}</b>
+                          <span className="va-tone" style={{ color: t.c }}>{t.label}</span>
+                        </div>
+                        {pct != null && (
+                          <div className="va-prog" title={`${pct}% of the validity period used`}>
+                            <div style={{ width: `${pct}%`, background: t.c }} />
+                          </div>
+                        )}
+                        {l.remarks && <div className="va-rem">📝 {l.remarks}</div>}
+                        {(l.imageUrls || []).length > 0 && (
+                          <div className="va-thumbs">
+                            {l.imageUrls.map((u, i) => (
+                              <button key={i} type="button" onClick={() => setImgModal({ url: u, title: `${car.vehicleNo} — ${k.short} — ${i + 1}` })}>
+                                <img src={u} alt={`${k.short} ${i + 1}`} />
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                        <div className="va-lic-a">
+                          <button type="button" className="va-btn sm green" onClick={() => openRenew(car, l)} disabled={locked} title="New term — the current one moves to history">⟳ Renew</button>
+                          <button type="button" className="va-btn sm" onClick={() => openEditLicense(car, l)} disabled={locked}>✏ Edit</button>
+                          {hist.length > 0 && (
+                            <button type="button" className="va-btn sm" onClick={() => setHistOpen((h) => ({ ...h, [l._uid]: !h[l._uid] }))}>
+                              🕘 {hist.length} previous
+                            </button>
                           )}
-                        </span>
-                      </th>
-                    );
-                  })}
-                </tr>
-              </thead>
-              <tbody>
-                {groups.length ? (
-                  groups.map((g, gi) => {
-                    const n = g.items.length;
-                    const hidden = g.all.length - n;
-                    return g.items.map((r, li) => {
-                      const left = daysRemaining(r?.expiryDate);
-                      const imgUrls = r?.imageUrls || [];
-                      const first = li === 0;
-                      const td = first ? { ...s.td, ...s.groupTop } : s.td;
-                      return (
-                        <tr key={r._uid}>
-                          {first && (
-                            <td rowSpan={n} style={{ ...s.tdSticky, ...s.groupTop }}>{gi + 1}</td>
-                          )}
-                          {first && (
-                            <td rowSpan={n} style={{ ...s.td, ...s.groupTop, ...s.vehCell }}>
-                              <div style={s.mono}>{g.vehicleNo || "-"}</div>
-                              <div style={s.licCount(g.all.length)}>
-                                🪪 {g.all.length} license{g.all.length === 1 ? "" : "s"}
-                                {hidden > 0 ? ` (${hidden} hidden by filter)` : ""}
-                              </div>
-                              <div style={{ display: "flex", gap: 6, justifyContent: "center", flexWrap: "wrap", marginTop: 6 }} className="av-no-print">
-                                <button type="button" onClick={() => openVehicle(g.key, true)} style={s.miniAdd} disabled={saving} title="Add another license to this vehicle">
-                                  + License
-                                </button>
-                                <button type="button" onClick={() => deleteVehicle(g)} style={s.miniDel} disabled={saving} title="Delete the vehicle and all its licenses">
-                                  🗑
-                                </button>
-                              </div>
-                            </td>
-                          )}
-                          {first && (
-                            <td rowSpan={n} style={{ ...s.td, ...s.groupTop, whiteSpace: "normal" }}>
-                              <span style={s.cellText}>{g.company || "-"}</span>
-                            </td>
-                          )}
-                          <td style={td}><span style={s.cellText}>{r?.emirate || "-"}</span></td>
-                          <td style={td}><span style={s.mono}>{r?.tradeLicense || "-"}</span></td>
-                          <td style={td}><span style={s.mono}>{r?.permitNo || "-"}</span></td>
-                          <td style={td}><span style={s.cellText}>{r?.permitType || "-"}</span></td>
-                          <td style={td}><span style={s.cellText}>{r?.foodType || "-"}</span></td>
-                          <td style={td}><span style={s.cellText}>{prettyDate(r?.issueDate) || "-"}</span></td>
-                          <td style={td}><span style={s.cellText}>{prettyDate(r?.expiryDate) || "-"}</span></td>
-                          <td style={td}>
-                            <span style={s.badge(left)} title={left == null ? "No expiry date" : left < 0 ? `Expired ${Math.abs(left)} day(s) ago` : `${left} day(s) remaining`}>
-                              {left == null ? "—" : left < 0 ? `${Math.abs(left)}d ago` : `${left}d`}
-                            </span>
-                          </td>
-                          <td style={{ ...td, minWidth: 140 }}>
-                            {imgUrls.length > 0 ? (
-                              <div style={{ display: "flex", flexDirection: "column", gap: 5, alignItems: "center" }}>
-                                {imgUrls.map((url, ii) => (
-                                  <button
-                                    key={ii}
-                                    type="button"
-                                    onClick={() => openImage(url, `${r.vehicleNo || r.tradeLicense || ""} — ${r.emirate || r.permitType || "License"} — Image ${ii + 1}`)}
-                                    style={s.iconBtn}
-                                    disabled={saving}
-                                    title={`View image ${ii + 1}`}
-                                  >
-                                    <span style={s.iconBtnIco}>🖼️</span>
-                                    <span style={s.iconBtnTxt}>Image {ii + 1}</span>
-                                  </button>
+                          <span className="va-flex" />
+                          <button type="button" className="va-btn sm danger" onClick={() => deleteLicense(car, l)} disabled={locked} title="Delete this license">🗑</button>
+                        </div>
+                        {histOpen[l._uid] && hist.length > 0 && (
+                          <div className="va-hist">
+                            {hist.map((h, i) => (
+                              <div key={i} className="va-hist-r">
+                                <span>{prettyDate(h.issueDate) || "—"} → <b>{prettyDate(h.expiryDate) || "—"}</b></span>
+                                {h.permitNo && <span className="va-mono">{h.permitNo}</span>}
+                                <span className="va-muted">renewed {prettyDate(h.renewedAt)}{h.renewedBy ? ` · ${h.renewedBy}` : ""}</span>
+                                {(h.imageUrls || []).map((u, j) => (
+                                  <button key={j} type="button" className="va-link" onClick={() => setImgModal({ url: u, title: `${car.vehicleNo} — ${k.short} — previous ${j + 1}` })}>🖼 {j + 1}</button>
                                 ))}
                               </div>
-                            ) : (
-                              <span style={s.muted}>No image</span>
-                            )}
-                          </td>
-                          <td style={td}><span style={s.cellText}>{r?.remarks || "-"}</span></td>
-                          <td style={td}>
-                            <div style={s.actions}>
-                              <button type="button" onClick={() => openVehicle(g.key)} style={s.btnGhost} disabled={saving}>✏ Edit</button>
-                              <button type="button" onClick={() => deleteLicense(r)} style={s.btnDanger} disabled={saving} title="Delete this license only">🗑</button>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    });
-                  })
-                ) : (
-                  <tr>
-                    <td colSpan={cols.length + 1} style={s.empty}>No matching data.</td>
-                  </tr>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="va-car-a">
+                  <button type="button" className="va-btn sm primary" onClick={() => openAddLicense(car)} disabled={locked}>＋ License</button>
+                  <button type="button" className="va-btn sm" onClick={() => printCar(car)}>🖨 Print file</button>
+                  <button type="button" className="va-btn sm" onClick={() => setCarModal({ key: car.key, vehicleNo: car.vehicleNo, company: car.company })} disabled={locked}>✏ Vehicle</button>
+                  <span className="va-flex" />
+                  <button type="button" className="va-btn sm danger" onClick={() => deleteCar(car)} disabled={locked}>🗑 Vehicle</button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* ══════════ license modal ══════════ */}
+      {licModal && (
+        <Modal
+          title={licModal.mode === "new-car" ? "＋ New vehicle" : licModal.mode === "new" ? `＋ New license — ${licModal.vehicleNo}` : `✏ Edit license — ${licModal.vehicleNo}`}
+          onClose={closeLicModal} saving={saving} onSave={saveLicense}
+          saveText={licModal.mode === "edit" ? "💾 Save license" : "💾 Add license"}
+        >
+          {licModal.mode === "new-car" && (
+            <div className="va-sec">
+              <div className="va-sec-t">🚚 Vehicle</div>
+              <div className="va-grid2">
+                <F label="Vehicle No *">
+                  <input className="va-in va-mono" value={licModal.vehicleNo} autoFocus placeholder="e.g. 14298-E"
+                    onChange={(e) => setLicModal((m) => ({ ...m, vehicleNo: e.target.value }))} />
+                </F>
+                <F label="Company">
+                  <input className="va-in" list="va-companies" value={licModal.company} placeholder="Company name"
+                    onChange={(e) => setLicModal((m) => ({ ...m, company: e.target.value }))} />
+                  <datalist id="va-companies">{companies.map((c) => <option key={c} value={c} />)}</datalist>
+                </F>
+              </div>
+              {cars.some((c) => c.key === `v:${plateNorm(licModal.vehicleNo)}`) && (
+                <div className="va-note">This plate already exists — the license will be added to that vehicle.</div>
+              )}
+            </div>
+          )}
+          <div className="va-sec">
+            <div className="va-sec-t">🪪 License</div>
+            <div className="va-kinds">
+              {kinds.map((k) => {
+                const car = cars.find((c) => c.key === licModal.carKey);
+                const has = car && car.present.has(k.id) && !(licModal.mode === "edit" && kindOf(licModal.draft, kinds) === k.id);
+                return (
+                  <button key={k.id} type="button"
+                    className={`va-kind${licModal.draft.licenseKind === k.id ? " on" : ""}`}
+                    onClick={() => setDraftKind(k.id)} title={k.name}>
+                    {k.short}{k.required ? " *" : ""}{has ? " ✓" : ""}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="va-muted" style={{ margin: "4px 0 10px" }}>
+              {kindById(kinds, licModal.draft.licenseKind).name}{" "}
+              <span>(* required on every vehicle · ✓ this vehicle already has one)</span>
+            </div>
+            <div className="va-grid2">
+              <F label="Permit / License No">
+                <input className="va-in va-mono" value={licModal.draft.permitNo} onChange={(e) => setDraft("permitNo", e.target.value)} placeholder="Number on the permit" />
+              </F>
+              <F label="Emirate">
+                <input className="va-in" list="va-emirates" value={licModal.draft.emirate} onChange={(e) => setDraft("emirate", e.target.value)} />
+                <datalist id="va-emirates">{EMIRATES.map((x) => <option key={x} value={x} />)}</datalist>
+              </F>
+              <F label="Issue date">
+                <DateCell value={licModal.draft.issueDate} onChange={(v) => setDraft("issueDate", v)} />
+              </F>
+              <F label="Expiry date *">
+                <DateCell value={licModal.draft.expiryDate} onChange={(v) => setDraft("expiryDate", v)} />
+              </F>
+              <F label="Food type">
+                <input className="va-in" value={licModal.draft.foodType} onChange={(e) => setDraft("foodType", e.target.value)} placeholder="e.g. Chilled & frozen meat" />
+              </F>
+              <F label="Permit type">
+                <input className="va-in" value={licModal.draft.permitType} onChange={(e) => setDraft("permitType", e.target.value)} placeholder="e.g. Refrigerated transport" />
+              </F>
+              <F label="Trade license">
+                <input className="va-in va-mono" value={licModal.draft.tradeLicense} onChange={(e) => setDraft("tradeLicense", e.target.value)} />
+              </F>
+            </div>
+            {licModal.draft.issueDate && !licModal.draft.expiryDate && (
+              <button type="button" className="va-btn sm" style={{ marginTop: 8 }}
+                onClick={() => setDraft("expiryDate", addYearMinusDay(licModal.draft.issueDate))}>
+                Set expiry to 1 year after issue
+              </button>
+            )}
+          </div>
+          <ImagesEditor
+            urls={licModal.draft.imageUrls || []} saving={saving}
+            onAdd={(f) => uploadInto(f, setLicModal, (licModal.draft.imageUrls || []).length)}
+            onRemove={(i) => removeFrom(i, setLicModal)}
+            onView={(u, i) => setImgModal({ url: u, title: `License image ${i + 1}` })}
+          />
+          <div className="va-sec">
+            <div className="va-sec-t">📝 Remarks</div>
+            <textarea className="va-in" rows={2} value={licModal.draft.remarks} onChange={(e) => setDraft("remarks", e.target.value)} placeholder="Optional" />
+          </div>
+          {licModal.mode === "edit" && (licModal.draft.history || []).length > 0 && (
+            <div className="va-note">🕘 {licModal.draft.history.length} previous term(s) are kept with this license. To start a new term use “⟳ Renew” instead of editing the dates.</div>
+          )}
+        </Modal>
+      )}
+
+      {/* ══════════ renew modal ══════════ */}
+      {renewModal && (() => {
+        const { car, lic, draft } = renewModal;
+        const k = kindById(kinds, kindOf(lic, kinds));
+        return (
+          <Modal title={`⟳ Renew — ${k.short} · ${car.vehicleNo}`} onClose={closeRenew} saving={saving} onSave={saveRenew} saveText="💾 Save renewal">
+            <div className="va-cur">
+              <div className="va-muted">Current term (moves to history)</div>
+              <div><b>{prettyDate(lic.issueDate) || "—"}</b> → <b>{prettyDate(lic.expiryDate) || "—"}</b>
+                {lic.permitNo && <> · No. <span className="va-mono">{lic.permitNo}</span></>}
+                {" · "}<span style={{ color: tone(daysRemaining(lic.expiryDate)).c }}>{tone(daysRemaining(lic.expiryDate)).label}</span>
+              </div>
+            </div>
+            <div className="va-sec">
+              <div className="va-sec-t">New term</div>
+              <div className="va-grid2">
+                <F label="New issue date"><DateCell value={draft.issueDate} onChange={(v) => setRenew("issueDate", v)} /></F>
+                <F label="New expiry date *"><DateCell value={draft.expiryDate} onChange={(v) => setRenew("expiryDate", v)} /></F>
+                <F label="Permit / License No">
+                  <input className="va-in va-mono" value={draft.permitNo} onChange={(e) => setRenew("permitNo", e.target.value)} />
+                </F>
+              </div>
+              <div className="va-quick">
+                Quick expiry:
+                {[6, 12, 24].map((mths) => (
+                  <button key={mths} type="button" className="va-btn sm" onClick={() => {
+                    const dt = parseDateSmart(draft.issueDate) || new Date();
+                    dt.setMonth(dt.getMonth() + mths);
+                    dt.setDate(dt.getDate() - 1);
+                    setRenew("expiryDate", isoOf(dt));
+                  }}>{mths} months</button>
+                ))}
+              </div>
+            </div>
+            <ImagesEditor
+              title="🖼 New permit image(s)"
+              urls={draft.imageUrls} saving={saving}
+              onAdd={(f) => uploadInto(f, setRenewModal, draft.imageUrls.length)}
+              onRemove={(i) => removeFrom(i, setRenewModal)}
+              onView={(u, i) => setImgModal({ url: u, title: `New permit ${i + 1}` })}
+            />
+            <div className="va-sec">
+              <div className="va-sec-t">📝 Remarks</div>
+              <textarea className="va-in" rows={2} value={draft.remarks} onChange={(e) => setRenew("remarks", e.target.value)} placeholder="Optional" />
+            </div>
+          </Modal>
+        );
+      })()}
+
+      {/* ══════════ vehicle modal ══════════ */}
+      {carModal && (
+        <Modal title="✏ Vehicle" onClose={() => setCarModal(null)} saving={saving} onSave={saveCar} saveText="💾 Save vehicle" narrow>
+          <div className="va-grid2">
+            <F label="Vehicle No *">
+              <input className="va-in va-mono" value={carModal.vehicleNo} autoFocus onChange={(e) => setCarModal((m) => ({ ...m, vehicleNo: e.target.value }))} />
+            </F>
+            <F label="Company">
+              <input className="va-in" list="va-companies2" value={carModal.company} onChange={(e) => setCarModal((m) => ({ ...m, company: e.target.value }))} />
+              <datalist id="va-companies2">{companies.map((c) => <option key={c} value={c} />)}</datalist>
+            </F>
+          </div>
+          <div className="va-note">Applies to every license of this vehicle.</div>
+        </Modal>
+      )}
+
+      {/* ══════════ kinds modal ══════════ */}
+      {kindsModal && (
+        <Modal title="⚙ License kinds" onClose={() => setKindsModal(null)} saving={saving} onSave={saveKinds} saveText="💾 Save kinds">
+          <div className="va-note">
+            The licenses your vehicles can hold. Tick <b>Required</b> for the ones every vehicle must have — a vehicle without one is flagged “Missing”.
+          </div>
+          <div className="va-kind-rows">
+            <div className="va-kind-row head">
+              <span>Short name</span><span>Full name</span><span>Emirate</span><span>Required</span><span />
+            </div>
+            {kindsModal.list.map((k, i) => (
+              <div key={k.id} className="va-kind-row">
+                <input className="va-in" value={k.short} onChange={(e) => setKindRow(i, "short", e.target.value)} />
+                <input className="va-in" value={k.name} onChange={(e) => setKindRow(i, "name", e.target.value)} />
+                <input className="va-in" list="va-emirates-k" value={k.emirate} onChange={(e) => setKindRow(i, "emirate", e.target.value)} />
+                <label className="va-chk"><input type="checkbox" checked={!!k.required} onChange={(e) => setKindRow(i, "required", e.target.checked)} /> Required</label>
+                {k.id === "other" ? <span className="va-muted">fixed</span> : (
+                  <button type="button" className="va-btn sm danger" onClick={() => {
+                    const n = usedCount(k.id);
+                    if (n && !window.confirm(`${n} license(s) use "${k.short}". They will show as "Other". Remove the kind?`)) return;
+                    setKindsModal((m) => ({ ...m, list: m.list.filter((_, j) => j !== i) }));
+                  }}>🗑</button>
                 )}
-              </tbody>
-            </table>
+              </div>
+            ))}
+            <datalist id="va-emirates-k">{EMIRATES.map((x) => <option key={x} value={x} />)}</datalist>
+          </div>
+          <button type="button" className="va-btn sm primary" style={{ marginTop: 10 }}
+            onClick={() => setKindsModal((m) => ({ ...m, list: [...m.list.filter((k) => k.id !== "other"), { id: `k_${genUid()}`, short: "", name: "", emirate: "", required: false }, ...m.list.filter((k) => k.id === "other")] }))}>
+            ＋ Add kind
+          </button>
+        </Modal>
+      )}
+
+      {/* ══════════ image preview ══════════ */}
+      {imgModal && (
+        <div className="va-modal-bg" style={{ zIndex: 10050 }} onClick={() => setImgModal(null)} role="presentation">
+          <div className="va-img-card" onClick={(e) => e.stopPropagation()} role="presentation">
+            <div className="va-modal-h">
+              <div className="va-modal-t">🖼 {imgModal.title}</div>
+              <span className="va-flex" />
+              <a className="va-btn sm" href={imgModal.url} target="_blank" rel="noopener noreferrer">🔍 Full size</a>
+              <button type="button" className="va-btn sm" onClick={() => {
+                const ext = imgModal.url.split("?")[0].split(".").pop() || "jpg";
+                downloadImage(imgModal.url, `${(imgModal.title || "image").replace(/[^a-zA-Z0-9_-]/g, "_")}.${ext}`);
+              }}>⬇ Download</button>
+              <button type="button" className="va-btn sm danger" onClick={() => setImgModal(null)}>✕</button>
+            </div>
+            <div className="va-img-body"><img src={imgModal.url} alt="" /></div>
           </div>
         </div>
       )}
 
-      {msg && <div style={s.msg}>{msg}</div>}
+      {msg && <div className="va-toast">{msg}</div>}
     </div>
   );
 }
 
-/* ===== Field — label + body wrapper for the edit modal ===== */
-function Field({ label, children }) {
+/* ========== small parts ========== */
+function Kpi({ v, l, h, c = "#1e3a8a", on, onClick }) {
   return (
-    <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-      <span style={{ fontSize: 11, fontWeight: 950, letterSpacing: ".05em", textTransform: "uppercase", color: "#475569" }}>{label}</span>
+    <button type="button" className={`va-kpi${on ? " on" : ""}`} onClick={onClick} style={on ? { borderColor: c, boxShadow: `0 0 0 3px ${c}22` } : undefined}>
+      <span className="va-kpi-l">{l}</span>
+      <span className="va-kpi-v" style={{ color: c }}>{v}</span>
+      {h && <span className="va-kpi-h">{h}</span>}
+    </button>
+  );
+}
+
+function F({ label, children }) {
+  return (
+    <label className="va-f">
+      <span>{label}</span>
       {children}
     </label>
   );
 }
 
-/* =====================================================================
- * DateCell — robust date editor for the table.
- * - Stores ISO (YYYY-MM-DD) in state, but echoes input value as-is so
- *   the browser's native date input never "fights" the user's typing.
- * - Has a 📝 toggle button to switch between native picker and a plain
- *   text input that accepts YYYY-MM-DD, DD-MM-YYYY, or DD/MM/YYYY.
- * - On blur (text mode), the value is normalized via toIsoDate.
- * ===================================================================== */
-function DateCell({ value, onChange, style }) {
-  const [textMode, setTextMode] = useState(false);
-  const [textVal, setTextVal] = useState(value || "");
-
-  // Keep textVal in sync if the parent's value changes (e.g. cancel edit)
-  useEffect(() => { setTextVal(value || ""); }, [value]);
-
-  const wrap = { position: "relative", display: "flex", gap: 4, alignItems: "stretch" };
-  const inStyle = { ...style, flex: 1 };
-  const toggleBtn = {
-    border: "1px solid rgba(148,163,184,.55)",
-    background: textMode ? "#e0e7ff" : "linear-gradient(180deg,#fff,#f8fafc)",
-    borderRadius: 10,
-    padding: "0 8px",
-    fontSize: 12,
-    cursor: "pointer",
-    fontWeight: 900,
-    color: textMode ? "#3730a3" : "#0f172a",
-    minWidth: 30,
-  };
-
-  if (textMode) {
-    return (
-      <div style={wrap}>
-        <input
-          type="text"
-          value={textVal}
-          onChange={(e) => setTextVal(e.target.value)}
-          onBlur={() => {
-            const iso = toIsoDate(textVal);
-            if (iso) {
-              setTextVal(iso);
-              onChange(iso);
-            } else if (!textVal.trim()) {
-              onChange("");
-            }
-            // else: keep typed string, don't update parent (avoid wiping it)
-          }}
-          placeholder="YYYY-MM-DD or DD/MM/YYYY"
-          style={inStyle}
-          dir="ltr"
-        />
-        <button
-          type="button"
-          onClick={() => setTextMode(false)}
-          style={toggleBtn}
-          title="Use date picker"
-        >📅</button>
-      </div>
-    );
-  }
-
+function Modal({ title, children, onClose, onSave, saving, saveText, narrow }) {
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === "Escape" && !saving) onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose, saving]);
   return (
-    <div style={wrap}>
-      <input
-        type="date"
-        value={value || ""}
-        onChange={(e) => onChange(e.target.value)}
-        style={inStyle}
-        dir="ltr"
-      />
-      <button
-        type="button"
-        onClick={() => setTextMode(true)}
-        style={toggleBtn}
-        title="Type date manually"
-      >📝</button>
+    <div className="va-modal-bg" onClick={(e) => { if (e.target === e.currentTarget && !saving) onClose(); }} role="presentation">
+      <div className="va-modal" style={narrow ? { width: "min(560px, 96vw)" } : undefined}>
+        <div className="va-modal-h">
+          <div className="va-modal-t">{title}</div>
+          <span className="va-flex" />
+          <button type="button" className="va-btn sm" onClick={onClose} disabled={saving} title="Close (Esc)">✕</button>
+        </div>
+        <div className="va-modal-b">{children}</div>
+        <div className="va-modal-f">
+          <button type="button" className="va-btn" onClick={onClose} disabled={saving}>Cancel</button>
+          <button type="button" className="va-btn primary" onClick={onSave} disabled={saving}>{saving ? "⏳ Saving…" : saveText}</button>
+        </div>
+      </div>
     </div>
   );
 }
 
-/* ===== KPI Card component ===== */
-function KpiCard({ icon, label, value, color, bg, hint, onClick, active }) {
+function ImagesEditor({ urls, onAdd, onRemove, onView, saving, title = "🖼 Images" }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={!onClick}
-      style={{
-        background: active
-          ? `linear-gradient(135deg, ${color}, ${color}dd)`
-          : bg,
-        color: active ? "#fff" : color,
-        border: active ? `2px solid ${color}` : "1px solid rgba(226,232,240,.95)",
-        borderRadius: 16,
-        padding: "14px 16px",
-        textAlign: "start",
-        cursor: onClick ? "pointer" : "default",
-        boxShadow: active ? `0 12px 24px ${color}55` : "0 8px 18px rgba(2,6,23,.08)",
-        transition: "transform .15s ease, box-shadow .15s ease",
-        display: "flex",
-        flexDirection: "column",
-        gap: 4,
-        minWidth: 140,
-      }}
-    >
-      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-        <span style={{ fontSize: 22 }}>{icon}</span>
-        <span style={{ fontSize: 11, fontWeight: 900, letterSpacing: ".05em", textTransform: "uppercase", opacity: active ? 0.95 : 0.7 }}>{label}</span>
+    <div className="va-sec">
+      <div className="va-sec-t">{title} <span className="va-muted">({urls.length}/{MAX_IMAGES})</span></div>
+      <div className="va-imgs">
+        {urls.map((u, i) => (
+          <div key={u + i} className="va-img">
+            <button type="button" onClick={() => onView(u, i)}><img src={u} alt={`#${i + 1}`} /></button>
+            <button type="button" className="va-img-x" onClick={() => onRemove(i)} disabled={saving} title="Remove">✕</button>
+          </div>
+        ))}
+        {urls.length < MAX_IMAGES && (
+          <label className="va-img-add">
+            ＋ Image
+            <input type="file" accept="image/*" style={{ display: "none" }} disabled={saving}
+              onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) onAdd(f); }} />
+          </label>
+        )}
       </div>
-      <div style={{ fontSize: 26, fontWeight: 1000, lineHeight: 1.1 }}>{value}</div>
-      {hint && <div style={{ fontSize: 11, fontWeight: 800, opacity: active ? 0.95 : 0.7 }}>{hint}</div>}
-    </button>
+    </div>
   );
 }
 
-/* ========== styles ========== */
-const styles = {
-  page: {
-    direction: "ltr", padding: 16, minHeight: "100vh",
-    background: "radial-gradient(1200px 700px at 12% 0%, rgba(59,130,246,.18), transparent 60%), radial-gradient(900px 520px at 88% 10%, rgba(168,85,247,.18), transparent 55%), radial-gradient(900px 600px at 50% 110%, rgba(16,185,129,.12), transparent 55%), linear-gradient(180deg,#0b1220 0%, #0b1220 140px, #f6f7fb 140px)",
-  },
-  topBar: { position: "relative", zIndex: 1000, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 12, padding: 12, borderRadius: 18, background: "rgba(255,255,255,.92)", border: "1px solid rgba(226,232,240,.95)", boxShadow: "0 18px 50px rgba(2,6,23,.14)", backdropFilter: "blur(10px)" },
-  brand: { display: "flex", alignItems: "center", gap: 10, minWidth: 320 },
-  brandDivider: { width: 1, height: 34, background: "rgba(148,163,184,.45)" },
-  textLogo: { display: "flex", alignItems: "center", gap: 10, padding: "8px 10px", borderRadius: 14, background: "linear-gradient(180deg,#ffffff,#f8fafc)", border: "1px solid rgba(226,232,240,.95)", boxShadow: "0 10px 24px rgba(15,23,42,.08)" },
-  textLogoIcon: { width: 34, height: 34, borderRadius: 12, display: "grid", placeItems: "center", background: "linear-gradient(180deg, rgba(59,130,246,.14), rgba(168,85,247,.12))", border: "1px solid rgba(226,232,240,.95)", fontSize: 16 },
-  textLogoTop: { fontWeight: 1000, letterSpacing: ".8px", color: "#0f172a", fontSize: 12 },
-  textLogoBottom: { fontWeight: 800, letterSpacing: ".2px", color: "#64748b", fontSize: 11 },
-  title: { fontWeight: 1000, color: "#0f172a", letterSpacing: ".2px", fontSize: 16 },
-  subTitle: { fontWeight: 800, color: "#94a3b8", fontSize: 12 },
-  searchWrap: { display: "flex", alignItems: "center", gap: 10, background: "rgba(255,255,255,.92)", border: "1px solid rgba(226,232,240,.95)", borderRadius: 16, padding: "10px 12px", minWidth: 360, boxShadow: "0 14px 30px rgba(2,6,23,.10)" },
-  searchIcon: { fontSize: 16, opacity: 0.65, fontWeight: 900 },
-  searchIn: { border: "none", outline: "none", width: "100%", fontWeight: 900, color: "#0f172a", background: "transparent" },
-  searchHint: { padding: "6px 10px", borderRadius: 999, background: "rgba(148,163,184,.18)", color: "#64748b", fontWeight: 800, fontSize: 12, border: "1px solid rgba(148,163,184,.25)" },
-  pill: { border: "1px solid rgba(148,163,184,.4)", background: "linear-gradient(180deg,#fff,#f8fafc)", borderRadius: 999, padding: "7px 10px", fontWeight: 950, cursor: "pointer" },
-  btn: { border: "1px solid rgba(148,163,184,.55)", background: "linear-gradient(180deg,#fff,#f7f9ff)", borderRadius: 16, padding: "10px 12px", fontWeight: 950, cursor: "pointer", boxShadow: "0 12px 24px rgba(2,6,23,.08)" },
-  btnAdd: { border: "1px solid rgba(22,163,74,.40)", background: "linear-gradient(180deg, rgba(34,197,94,1), rgba(22,163,74,1))", color: "#fff", borderRadius: 16, padding: "10px 14px", fontWeight: 1000, cursor: "pointer", boxShadow: "0 12px 24px rgba(22,163,74,.30)" },
-  kpiGrid: {
-    display: "grid",
-    gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
-    gap: 10,
-    marginBottom: 12,
-  },
-  filtersBar: {
-    display: "flex",
-    alignItems: "center",
-    gap: 10,
-    flexWrap: "wrap",
-    padding: "10px 14px",
-    borderRadius: 16,
-    background: "rgba(255,255,255,.92)",
-    border: "1px solid rgba(226,232,240,.95)",
-    boxShadow: "0 10px 24px rgba(2,6,23,.08)",
-    marginBottom: 10,
-    backdropFilter: "blur(10px)",
-  },
-  filterLabel: {
-    fontWeight: 1000,
-    color: "#0f172a",
-    fontSize: 12,
-    letterSpacing: ".03em",
-  },
-  filterCount: {
-    fontSize: 12,
-    color: "#475569",
-    fontWeight: 800,
-  },
-  select: {
-    border: "1px solid rgba(148,163,184,.55)",
-    background: "linear-gradient(180deg,#fff,#f8fafc)",
-    borderRadius: 999,
-    padding: "7px 12px",
-    fontWeight: 900,
-    fontSize: 12,
-    color: "#0f172a",
-    cursor: "pointer",
-    outline: "none",
-  },
-  pillDanger: {
-    border: "1px solid rgba(220,38,38,.4)",
-    background: "linear-gradient(180deg,#fee2e2,#fef2f2)",
-    color: "#991b1b",
-    borderRadius: 999,
-    padding: "7px 12px",
-    fontWeight: 1000,
-    fontSize: 12,
-    cursor: "pointer",
-  },
-  loading: { padding: 10, color: "#e2e8f0", fontWeight: 900 },
-  card: { background: "rgba(255,255,255,.92)", borderRadius: 18, padding: 12, border: "1px solid rgba(226,232,240,.95)", boxShadow: "0 20px 60px rgba(2,6,23,.14)", backdropFilter: "blur(10px)" },
-  tableWrap: { overflow: "auto", borderRadius: 16, border: "1px solid rgba(226,232,240,.95)", boxShadow: "inset 0 1px 0 rgba(255,255,255,.6)" },
-  table: { width: "100%", borderCollapse: "separate", borderSpacing: 0, minWidth: 1650, tableLayout: "fixed", background: "linear-gradient(180deg,#ffffff, #fbfbff)" },
-  thSticky: { position: "sticky", left: 0, zIndex: 3, padding: "12px 10px", textAlign: "center", fontWeight: 1000, borderBottom: "1px solid rgba(226,232,240,.95)", background: "linear-gradient(180deg,#0b1220,#0b1220)", color: "#fff", width: 56, whiteSpace: "nowrap" },
-  th: { position: "sticky", top: 0, zIndex: 2, padding: "12px 10px", textAlign: "center", fontWeight: 1000, borderBottom: "1px solid rgba(226,232,240,.95)", background: "linear-gradient(180deg, rgba(15,23,42,.96), rgba(15,23,42,.92)), radial-gradient(700px 220px at 20% 0%, rgba(59,130,246,.22), transparent 60%)", color: "#fff", whiteSpace: "nowrap" },
-  thInner: { display: "inline-flex", alignItems: "center", gap: 8, justifyContent: "center" },
-  thIco: { opacity: 0.95 },
-  tdSticky: { position: "sticky", left: 0, zIndex: 1, padding: "10px 8px", textAlign: "center", borderBottom: "1px solid rgba(226,232,240,.85)", background: "linear-gradient(180deg,#ffffff,#f8fafc)", fontWeight: 1000, color: "#0f172a" },
-  td: { padding: "10px 8px", textAlign: "center", borderBottom: "1px solid rgba(226,232,240,.85)", background: "rgba(255,255,255,.75)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", verticalAlign: "middle" },
-  cellText: { fontWeight: 850, color: "#0f172a" },
-  mono: { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace', fontWeight: 950, color: "#0f172a" },
-  muted: { color: "#64748b", fontWeight: 800, fontSize: 12 },
-  in: { width: "100%", boxSizing: "border-box", padding: "10px 12px", borderRadius: 14, border: "1px solid rgba(226,232,240,.95)", background: "linear-gradient(180deg,#ffffff,#f8fafc)", outline: "none", fontWeight: 900, boxShadow: "0 10px 18px rgba(2,6,23,.06)" },
-  actions: { display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap" },
-  btnPrimary: { border: "1px solid rgba(22,163,74,.22)", background: "linear-gradient(180deg, rgba(34,197,94,1), rgba(22,163,74,1))", color: "#fff", borderRadius: 14, padding: "8px 10px", cursor: "pointer", fontWeight: 1000, boxShadow: "0 12px 22px rgba(22,163,74,.20)" },
-  btnGhost: { border: "1px solid rgba(148,163,184,.55)", background: "linear-gradient(180deg,#fff,#f8fafc)", borderRadius: 14, padding: "8px 10px", cursor: "pointer", fontWeight: 950 },
-  btnDanger: { border: "1px solid rgba(220,38,38,.20)", background: "linear-gradient(180deg, rgba(239,68,68,1), rgba(220,38,38,1))", color: "#fff", borderRadius: 14, padding: "8px 10px", cursor: "pointer", fontWeight: 1000, boxShadow: "0 12px 22px rgba(220,38,38,.20)" },
-  iconBtn: { border: "1px solid rgba(148,163,184,.55)", background: "linear-gradient(180deg,#fff,#f8fafc)", borderRadius: 999, padding: "7px 12px", cursor: "pointer", fontWeight: 950, display: "inline-flex", alignItems: "center", gap: 8, boxShadow: "0 10px 18px rgba(2,6,23,.06)" },
-  iconBtnIco: { fontSize: 14 },
-  iconBtnTxt: { fontSize: 13 },
-  msg: { marginTop: 10, fontWeight: 1000, padding: 12, borderRadius: 16, background: "rgba(255,255,255,.92)", border: "1px solid rgba(226,232,240,.95)", boxShadow: "0 16px 30px rgba(2,6,23,.10)" },
-  badge: (n) => {
-    const base = { padding: "7px 12px", borderRadius: 999, fontWeight: 1000, display: "inline-flex", alignItems: "center", justifyContent: "center", minWidth: 64, border: "1px solid rgba(226,232,240,.9)", boxShadow: "0 10px 18px rgba(2,6,23,.06)" };
-    if (n == null) return { ...base, background: "#f1f5f9", color: "#0f172a" };
-    if (n < 0)     return { ...base, background: "#fee2e2", color: "#991b1b" };
-    if (n <= 30)   return { ...base, background: "#ffedd5", color: "#9a3412" };
-    return           { ...base, background: "#dcfce7", color: "#166534" };
-  },
-  modalBackdrop: { position: "fixed", inset: 0, background: "rgba(2,6,23,.65)", zIndex: 9999, display: "flex", alignItems: "center", justifyContent: "center", padding: 14 },
-  modalCard: { width: "min(980px, 96vw)", maxHeight: "90vh", background: "#fff", borderRadius: 18, boxShadow: "0 24px 90px rgba(0,0,0,.45)", overflow: "hidden", display: "flex", flexDirection: "column", border: "1px solid rgba(226,232,240,.95)" },
-  modalHead: { padding: 12, borderBottom: "1px solid rgba(226,232,240,.95)", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, background: "linear-gradient(180deg,#ffffff,#f8fafc)" },
-  modalBody: { padding: 12, overflow: "auto", background: "radial-gradient(800px 500px at 40% 20%, rgba(59,130,246,.18), transparent 60%), #0b1220", display: "flex", alignItems: "center", justifyContent: "center" },
-  modalImg: { maxWidth: "100%", maxHeight: "78vh", borderRadius: 14, background: "#fff", border: "1px solid rgba(226,232,240,.35)" },
+/* Date input that also accepts typed DD/MM/YYYY (📝 toggles). */
+function DateCell({ value, onChange }) {
+  const [textMode, setTextMode] = useState(false);
+  const [textVal, setTextVal] = useState(value || "");
+  useEffect(() => { setTextVal(value || ""); }, [value]);
+  return (
+    <div className="va-date">
+      {textMode ? (
+        <input
+          className="va-in" type="text" dir="ltr" value={textVal} placeholder="DD/MM/YYYY"
+          onChange={(e) => setTextVal(e.target.value)}
+          onBlur={() => {
+            const iso = toIsoDate(textVal);
+            if (iso) { setTextVal(iso); onChange(iso); } else if (!textVal.trim()) onChange("");
+          }}
+        />
+      ) : (
+        <input className="va-in" type="date" dir="ltr" value={value || ""} onChange={(e) => onChange(e.target.value)} />
+      )}
+      <button type="button" className="va-btn sm" onClick={() => setTextMode((t) => !t)} title={textMode ? "Use date picker" : "Type the date"}>
+        {textMode ? "📅" : "📝"}
+      </button>
+    </div>
+  );
+}
 
-  /* ✅ NEW: modal action buttons (Full Size / Download) */
-  btnModalAction: {
-    textDecoration: "none",
-    border: "1px solid rgba(148,163,184,.55)",
-    background: "linear-gradient(180deg,#fff,#f8fafc)",
-    borderRadius: 14,
-    padding: "8px 12px",
-    cursor: "pointer",
-    fontWeight: 950,
-    color: "#0f172a",
-    display: "inline-flex",
-    alignItems: "center",
-    gap: 6,
-    fontSize: 13,
-    boxShadow: "0 10px 18px rgba(2,6,23,.06)",
-  },
-
-  btnDangerMini: { border: "1px solid rgba(220,38,38,.25)", background: "linear-gradient(180deg, rgba(239,68,68,1), rgba(220,38,38,1))", color: "#fff", borderRadius: 14, padding: "8px 10px", cursor: "pointer", fontWeight: 1000 },
-  empty: { padding: 14, color: "#64748b", textAlign: "center", fontWeight: 900 },
-
-  /* ✅ Banner + chips */
-  banner: {
-    display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap",
-    marginBottom: 10, padding: "10px 14px", borderRadius: 16,
-    background: "linear-gradient(180deg,#fffbeb,#fef3c7)",
-    border: "1px solid #fde68a",
-    boxShadow: "0 8px 20px rgba(146, 64, 14, .12)",
-  },
-  bChip: (color, bg, active) => ({
-    border: `1px solid ${active ? color : "rgba(148,163,184,.4)"}`,
-    background: active ? color : bg,
-    color: active ? "#fff" : color,
-    borderRadius: 999,
-    padding: "6px 12px",
-    fontWeight: 1000,
-    cursor: "pointer",
-    fontSize: 12,
-    boxShadow: active ? `0 6px 14px ${color}40` : "none",
-    display: "inline-flex", alignItems: "center", gap: 4,
-  }),
-
-  /* ✅ Bell panel */
-  bellPanel: {
-    position: "absolute", top: "calc(100% + 6px)", right: 0, zIndex: 9000,
-    width: 320, maxHeight: 480, overflow: "auto",
-    background: "#fff", border: "1px solid rgba(226,232,240,.95)", borderRadius: 14,
-    boxShadow: "0 18px 48px rgba(2,6,23,.22)", padding: 14,
-  },
-
-  /* ✅ Image edit controls */
-  imgRow: {
-    display: "flex", alignItems: "center", gap: 4, justifyContent: "space-between",
-    background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 10, padding: "4px 6px",
-  },
-  imgViewMini: {
-    flex: 1, border: "1px solid rgba(148,163,184,.55)", background: "#fff",
-    borderRadius: 8, padding: "4px 8px", cursor: "pointer", fontWeight: 900, fontSize: 11,
-    display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 4,
-  },
-  imgReplaceBtn: {
-    border: "1px solid rgba(59,130,246,.4)", background: "#eff6ff", color: "#1d4ed8",
-    borderRadius: 8, padding: "4px 8px", cursor: "pointer", fontWeight: 900, fontSize: 12,
-    display: "inline-flex", alignItems: "center", justifyContent: "center",
-  },
-  imgDelBtn: {
-    border: "1px solid rgba(220,38,38,.3)", background: "#fee2e2", color: "#991b1b",
-    borderRadius: 8, padding: "4px 8px", cursor: "pointer", fontWeight: 1000, fontSize: 12,
-  },
-  imgAddBtn: {
-    border: "1px dashed #94a3b8", background: "linear-gradient(180deg,#f0f9ff,#e0f2fe)", color: "#0369a1",
-    borderRadius: 10, padding: "8px 10px", cursor: "pointer", fontWeight: 900, fontSize: 12,
-    textAlign: "center", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6,
-  },
-
-  /* ✅ Edit modal */
-  editBackdrop: {
-    position: "fixed", inset: 0, zIndex: 10000,
-    background: "rgba(2,6,23,.55)",
-    display: "flex", alignItems: "center", justifyContent: "center",
-    padding: 16,
-    backdropFilter: "blur(4px)",
-  },
-  editModal: {
-    width: "min(820px, 96vw)", maxHeight: "92vh",
-    background: "#fff", borderRadius: 20,
-    display: "flex", flexDirection: "column",
-    overflow: "hidden",
-    boxShadow: "0 30px 80px rgba(0,0,0,.45)",
-    border: "1px solid rgba(226,232,240,.95)",
-  },
-  editHead: {
-    display: "flex", alignItems: "center", justifyContent: "space-between",
-    gap: 10, padding: "16px 22px",
-    background: "linear-gradient(180deg, #0b1220, #1e293b)",
-    color: "#fff",
-    borderBottom: "1px solid rgba(226,232,240,.12)",
-  },
-  editTitle: { fontSize: 17, fontWeight: 1000, letterSpacing: ".02em" },
-  editSubtitle: { fontSize: 12, fontWeight: 800, opacity: 0.78, marginTop: 4 },
-  editCloseX: {
-    border: "1px solid rgba(255,255,255,.22)",
-    background: "rgba(255,255,255,.08)", color: "#fff",
-    borderRadius: 999, width: 36, height: 36,
-    cursor: "pointer", fontWeight: 1000, fontSize: 16,
-  },
-  editBody: {
-    padding: "18px 22px", overflowY: "auto", flex: 1,
-    background: "linear-gradient(180deg, #f8fafc, #ffffff)",
-  },
-  editGroup: { marginBottom: 18 },
-  licCard: {
-    border: "1.5px solid #c7d2fe", borderRadius: 14, padding: 14, marginBottom: 12,
-    background: "#fff", boxShadow: "0 6px 16px rgba(2,6,23,.06)", scrollMarginTop: 10,
-  },
-  licHead: { display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 10 },
-  licNo: { background: "#1e40af", color: "#fff", borderRadius: 999, padding: "3px 12px", fontWeight: 1000, fontSize: 12 },
-  addLicBtn: {
-    width: "100%", border: "1.5px dashed #6366f1", background: "linear-gradient(180deg,#eef2ff,#e0e7ff)",
-    color: "#3730a3", borderRadius: 12, padding: "12px 14px", fontWeight: 1000, cursor: "pointer",
-  },
-  /* table: one vehicle = a block of license rows */
-  groupTop: { borderTop: "2px solid #94a3b8" },
-  vehCell: { whiteSpace: "normal", background: "linear-gradient(180deg,#f8fafc,#eef2ff)" },
-  licCount: (n) => ({
-    display: "inline-block", marginTop: 4, padding: "2px 8px", borderRadius: 999, fontSize: 11, fontWeight: 900,
-    background: n > 1 ? "#e0e7ff" : "#f1f5f9", color: n > 1 ? "#3730a3" : "#64748b",
-  }),
-  miniAdd: {
-    border: "1px solid rgba(22,163,74,.4)", background: "#dcfce7", color: "#166534",
-    borderRadius: 999, padding: "4px 10px", fontWeight: 1000, fontSize: 12, cursor: "pointer",
-  },
-  miniDel: {
-    border: "1px solid rgba(220,38,38,.3)", background: "#fee2e2", color: "#991b1b",
-    borderRadius: 999, padding: "4px 8px", fontWeight: 1000, fontSize: 12, cursor: "pointer",
-  },
-  editGroupTitle: {
-    fontSize: 13, fontWeight: 1000, color: "#0f172a",
-    marginBottom: 10, paddingBottom: 6,
-    borderBottom: "2px dashed rgba(148,163,184,.35)",
-  },
-  editGrid: {
-    display: "grid",
-    gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-    gap: 12,
-  },
-  editInput: {
-    width: "100%", boxSizing: "border-box",
-    padding: "10px 14px", borderRadius: 12,
-    border: "1.5px solid #e2e8f0",
-    background: "#fff", outline: "none",
-    fontWeight: 800, fontSize: 14,
-    color: "#0f172a",
-    transition: "border-color .15s, box-shadow .15s",
-  },
-  editFoot: {
-    display: "flex", justifyContent: "flex-end", gap: 10,
-    padding: "14px 22px",
-    background: "#f8fafc",
-    borderTop: "1px solid rgba(226,232,240,.95)",
-  },
-};
+/* ========== styles (doubled class beats globals.css #root * sizes) ========== */
+const fs = (n) => `calc(${n}px * var(--app-fs, 1)) !important`;
+const VA_CSS = `
+#root .va.va{direction:ltr;min-height:100vh;padding:16px;background:linear-gradient(180deg,#eaf3ff 0,#f5f9ff 260px,#fbfdff 100%);color:#1e293b}
+#root .va.va *{box-sizing:border-box}
+#root .va.va .va-flex{flex:1}
+#root .va.va .va-mono{font-family:ui-monospace,Consolas,Menlo,monospace}
+#root .va.va .va-muted{color:#64748b;font-size:${fs(12)}}
+#root .va.va .va-top,#root .va.va .va-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;background:#fff;border:1px solid #dbeafe;border-radius:16px;padding:12px 14px;box-shadow:0 6px 18px rgba(30,64,175,.06);margin-bottom:12px}
+#root .va.va .va-brand{display:flex;align-items:center;gap:12px}
+#root .va.va .va-logo{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:#dbeafe;font-size:${fs(22)}}
+#root .va.va .va-title{font-size:${fs(20)};font-weight:900;color:#0f2a5c}
+#root .va.va .va-sub{font-size:${fs(12.5)};color:#64748b}
+#root .va.va .va-btn{display:inline-flex;align-items:center;gap:5px;border:1px solid #cbd5e1;background:#fff;color:#1e293b;border-radius:10px;padding:8px 12px;font-weight:800;font-size:${fs(13)};cursor:pointer;text-decoration:none;white-space:nowrap}
+#root .va.va .va-btn:hover:not(:disabled){background:#f1f5f9}
+#root .va.va .va-btn:disabled{opacity:.5;cursor:not-allowed}
+#root .va.va .va-btn.sm{padding:5px 9px;font-size:${fs(12)};border-radius:8px}
+#root .va.va .va-btn.primary{background:#2563eb;border-color:#2563eb;color:#fff}
+#root .va.va .va-btn.primary:hover:not(:disabled){background:#1d4ed8}
+#root .va.va .va-btn.green{background:#ecfdf5;border-color:#86efac;color:#15803d}
+#root .va.va .va-btn.danger{background:#fff5f5;border-color:#fecaca;color:#b91c1c}
+#root .va.va .va-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:12px}
+#root .va.va .va-kpi{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;background:#fff;border:1.5px solid #e2e8f0;border-radius:14px;padding:12px 14px;cursor:pointer;transition:transform .12s}
+#root .va.va .va-kpi:hover{transform:translateY(-1px)}
+#root .va.va .va-kpi-l{font-size:${fs(11.5)};font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#64748b}
+#root .va.va .va-kpi-v{font-size:${fs(28)};font-weight:900;line-height:1.1}
+#root .va.va .va-kpi-h{font-size:${fs(11.5)};color:#64748b}
+#root .va.va .va-alerts{display:flex;flex-wrap:wrap;align-items:center;gap:6px;background:#fff7ed;border:1px solid #fed7aa;border-radius:14px;padding:10px 12px;margin-bottom:12px;color:#7c2d12;font-size:${fs(13)}}
+#root .va.va .va-alerts.danger{background:#fef2f2;border-color:#fecaca;color:#991b1b}
+#root .va.va .va-alert-chip{border:1px solid #fca5a5;background:#fff;color:#991b1b;border-radius:999px;padding:4px 10px;font-size:${fs(12)};font-weight:700;cursor:pointer}
+#root .va.va .va-alert-chip:hover{background:#fee2e2}
+#root .va.va .va-search{display:flex;align-items:center;gap:8px;border:1.5px solid #dbe3ee;border-radius:10px;padding:6px 10px;min-width:280px;flex:1;max-width:460px;background:#f8fbff}
+#root .va.va .va-search input{border:none;outline:none;background:transparent;width:100%;font-size:${fs(13.5)}}
+#root .va.va .va-x{border:none;background:none;cursor:pointer;color:#64748b}
+#root .va.va .va-select{border:1.5px solid #dbe3ee;border-radius:10px;padding:7px 10px;background:#fff;font-size:${fs(13)};font-weight:700;color:#1e293b}
+#root .va.va .va-count{font-size:${fs(12.5)};color:#475569}
+#root .va.va .va-empty{background:#fff;border:1px dashed #cbd5e1;border-radius:16px;padding:40px;text-align:center;color:#64748b;font-weight:700}
+#root .va.va .va-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(400px,1fr));gap:14px;align-items:start}
+@media (max-width:520px){#root .va.va .va-grid{grid-template-columns:1fr}}
+#root .va.va .va-car{background:#fff;border:1px solid #e2e8f0;border-top:5px solid;border-radius:16px;padding:14px;box-shadow:0 8px 22px rgba(15,23,42,.06);transition:box-shadow .3s}
+#root .va.va .va-car.hl{box-shadow:0 0 0 4px #93c5fd,0 8px 22px rgba(15,23,42,.1)}
+#root .va.va .va-car-h{display:flex;align-items:flex-start;gap:10px}
+#root .va.va .va-plate{font-family:ui-monospace,Consolas,Menlo,monospace;font-size:${fs(22)};font-weight:900;color:#0f172a;letter-spacing:.03em}
+#root .va.va .va-company{font-size:${fs(12.5)};color:#475569;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#root .va.va .va-status{border-radius:999px;padding:4px 10px;font-size:${fs(12)};font-weight:900;white-space:nowrap}
+#root .va.va .va-cov{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+#root .va.va .va-cov-n{font-size:${fs(12)};font-weight:800;color:#334155;background:#f1f5f9;border-radius:999px;padding:3px 9px}
+#root .va.va .va-cov-ok{font-size:${fs(12)};font-weight:800;color:#15803d;background:#dcfce7;border-radius:999px;padding:3px 9px}
+#root .va.va .va-cov-miss{font-size:${fs(12)};font-weight:800;color:#b91c1c;background:#fff;border:1.5px dashed #f87171;border-radius:999px;padding:2px 9px;cursor:pointer}
+#root .va.va .va-cov-miss:hover:not(:disabled){background:#fef2f2}
+#root .va.va .va-lics{display:grid;gap:8px}
+#root .va.va .va-lic{border:1px solid #e2e8f0;border-left:5px solid;border-radius:12px;padding:10px 12px}
+#root .va.va .va-lic-h{display:flex;align-items:center;gap:8px}
+#root .va.va .va-lic-k{font-size:${fs(15)};font-weight:900;color:#0f172a}
+#root .va.va .va-req{font-size:${fs(10.5)};font-weight:800;text-transform:uppercase;color:#1e40af;background:#dbeafe;border-radius:999px;padding:1px 7px}
+#root .va.va .va-days{font-size:${fs(22)};font-weight:900;line-height:1}
+#root .va.va .va-lic-meta{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:4px;font-size:${fs(12.5)};color:#475569}
+#root .va.va .va-dates{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px;margin-top:6px;font-size:${fs(13)}}
+#root .va.va .va-arrow{color:#94a3b8}
+#root .va.va .va-tone{font-size:${fs(12)};font-weight:800;margin-left:auto}
+#root .va.va .va-prog{height:6px;background:#e2e8f0;border-radius:999px;margin-top:6px;overflow:hidden}
+#root .va.va .va-prog>div{height:100%;border-radius:999px}
+#root .va.va .va-rem{margin-top:6px;font-size:${fs(12.5)};color:#334155}
+#root .va.va .va-thumbs{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+#root .va.va .va-thumbs button{padding:0;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden;cursor:pointer;background:#fff}
+#root .va.va .va-thumbs img{width:48px;height:48px;object-fit:cover;display:block}
+#root .va.va .va-lic-a,#root .va.va .va-car-a{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
+#root .va.va .va-car-a{border-top:1px solid #eef2f7;padding-top:10px;margin-top:12px}
+#root .va.va .va-hist{margin-top:8px;border-top:1px dashed #cbd5e1;padding-top:6px;display:grid;gap:4px}
+#root .va.va .va-hist-r{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:${fs(12)};color:#334155;background:#ffffffaa;border-radius:8px;padding:4px 8px}
+#root .va.va .va-link{border:none;background:none;color:#2563eb;cursor:pointer;font-weight:700;font-size:${fs(12)};padding:0}
+#root .va.va .va-toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:10100;background:#0f2a5c;color:#fff;border-radius:12px;padding:10px 18px;font-weight:800;font-size:${fs(13.5)};box-shadow:0 12px 30px rgba(15,23,42,.25)}
+#root .va.va .va-modal-bg{position:fixed;inset:0;z-index:10000;background:rgba(15,23,42,.35);display:flex;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(3px)}
+#root .va.va .va-modal{width:min(780px,96vw);max-height:92vh;background:#fff;border-radius:18px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 30px 70px rgba(15,23,42,.3)}
+#root .va.va .va-modal-h{display:flex;align-items:center;gap:8px;padding:14px 18px;background:#eff6ff;border-bottom:1px solid #dbeafe}
+#root .va.va .va-modal-t{font-size:${fs(17)};font-weight:900;color:#0f2a5c}
+#root .va.va .va-modal-b{padding:16px 18px;overflow-y:auto;flex:1}
+#root .va.va .va-modal-f{display:flex;justify-content:flex-end;gap:8px;padding:12px 18px;border-top:1px solid #e2e8f0;background:#f8fafc}
+#root .va.va .va-sec{margin-bottom:16px}
+#root .va.va .va-sec-t{font-size:${fs(13.5)};font-weight:900;color:#0f172a;margin-bottom:8px}
+#root .va.va .va-grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+#root .va.va .va-f{display:flex;flex-direction:column;gap:5px}
+#root .va.va .va-f>span{font-size:${fs(11.5)};font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:#475569}
+#root .va.va .va-in{width:100%;border:1.5px solid #dbe3ee;border-radius:10px;padding:9px 12px;background:#fff;color:#0f172a;font-size:${fs(14)};outline:none;font-family:inherit}
+#root .va.va .va-in:focus{border-color:#60a5fa;box-shadow:0 0 0 3px #bfdbfe}
+#root .va.va .va-in.va-mono{font-family:ui-monospace,Consolas,Menlo,monospace}
+#root .va.va .va-date{display:flex;gap:6px}
+#root .va.va .va-kinds{display:flex;flex-wrap:wrap;gap:6px}
+#root .va.va .va-kind{border:1.5px solid #cbd5e1;background:#fff;color:#334155;border-radius:999px;padding:6px 12px;font-weight:800;font-size:${fs(12.5)};cursor:pointer}
+#root .va.va .va-kind.on{background:#2563eb;border-color:#2563eb;color:#fff}
+#root .va.va .va-note{background:#f0f9ff;border:1px solid #bae6fd;color:#075985;border-radius:10px;padding:8px 12px;font-size:${fs(12.5)};margin:8px 0}
+#root .va.va .va-cur{background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:10px 12px;margin-bottom:14px;font-size:${fs(13.5)}}
+#root .va.va .va-quick{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px;font-size:${fs(12.5)};color:#475569}
+#root .va.va .va-imgs{display:flex;flex-wrap:wrap;gap:8px}
+#root .va.va .va-img{position:relative;width:96px;height:96px;border:1px solid #cbd5e1;border-radius:10px;overflow:hidden;background:#fff}
+#root .va.va .va-img>button:first-child{padding:0;border:none;background:none;cursor:pointer;width:100%;height:100%}
+#root .va.va .va-img img{width:100%;height:100%;object-fit:cover;display:block}
+#root .va.va .va-img-x{position:absolute;top:4px;right:4px;width:22px;height:22px;border-radius:999px;border:none;background:#dc2626;color:#fff;cursor:pointer;font-size:${fs(11)};line-height:1}
+#root .va.va .va-img-add{width:96px;height:96px;border:1.5px dashed #93c5fd;border-radius:10px;background:#eff6ff;color:#1d4ed8;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:${fs(12.5)};cursor:pointer}
+#root .va.va .va-kind-rows{display:grid;gap:6px}
+#root .va.va .va-kind-row{display:grid;grid-template-columns:1.1fr 1.8fr 1fr auto 44px;gap:6px;align-items:center}
+#root .va.va .va-kind-row.head span{font-size:${fs(11)};font-weight:800;text-transform:uppercase;color:#64748b}
+#root .va.va .va-chk{display:flex;align-items:center;gap:4px;font-size:${fs(12.5)};font-weight:700;white-space:nowrap}
+#root .va.va .va-img-card{width:min(980px,96vw);max-height:92vh;background:#fff;border-radius:16px;overflow:hidden;display:flex;flex-direction:column}
+#root .va.va .va-img-body{background:#0f172a;display:flex;align-items:center;justify-content:center;padding:12px;overflow:auto}
+#root .va.va .va-img-body img{max-width:100%;max-height:78vh;border-radius:10px;background:#fff}
+@media print{#root .va.va .va-top,#root .va.va .va-bar,#root .va.va .va-kpis,#root .va.va .va-alerts,#root .va.va .va-lic-a,#root .va.va .va-car-a{display:none !important}}
+`;

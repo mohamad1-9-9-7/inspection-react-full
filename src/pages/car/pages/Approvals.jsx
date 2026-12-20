@@ -1,5 +1,6 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import { loadApprovals, saveApprovals, normalizeKinds, kindById, DEFAULT_LICENSE_KINDS } from "./approvalsStore";
 
 /* ========== API ========== */
 const API_BASE =
@@ -8,8 +9,6 @@ const API_BASE =
   process.env.REACT_APP_API_URL ||
   "https://inspection-server-4nvj.onrender.com";
 
-const TYPE = "car_approvals";
-const FIXED_DATE = "2000-01-01";
 const MAX_IMAGES = 5;
 
 const DEFAULT_COMPANY = "TRANS EMIRATES LIVESTOCK TRADING LLC";
@@ -34,69 +33,6 @@ async function deleteImage(url) {
   const res = await fetch(`${API_BASE}/api/images?url=${encodeURIComponent(url)}`, { method: "DELETE" });
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data?.ok) throw new Error(data?.error || "Delete image failed");
-}
-
-async function saveApprovalsToServer(items) {
-  const _clientSavedAt = Date.now();
-  const payload = {
-    reporter: "anonymous",
-    type: TYPE,
-    payload: { reportDate: FIXED_DATE, items, _clientSavedAt },
-  };
-  const attempts = [
-    { url: `${API_BASE}/api/reports`, method: "PUT", body: JSON.stringify(payload) },
-    {
-      url: `${API_BASE}/api/reports/${TYPE}?reportDate=${encodeURIComponent(FIXED_DATE)}`,
-      method: "PUT",
-      body: JSON.stringify({ items, _clientSavedAt }),
-    },
-  ];
-  let lastErr = null;
-  for (const a of attempts) {
-    try {
-      const res = await fetch(a.url, {
-        method: a.method,
-        headers: { "Content-Type": "application/json" },
-        body: a.body,
-      });
-      if (res.ok) return await res.json().catch(() => ({ ok: true }));
-      lastErr = new Error(`${a.method} ${a.url} -> ${res.status}`);
-    } catch (e) { lastErr = e; }
-  }
-  throw lastErr || new Error("Save failed");
-}
-
-async function loadAllApprovalsForMerge() {
-  const attempts = [
-    // The screen only ever wants FIXED_DATE, so ask the server for that day
-    // instead of pulling the type's whole history and filtering it below.
-    `${API_BASE}/api/reports?type=${encodeURIComponent(TYPE)}&reportDate=${encodeURIComponent(FIXED_DATE)}`,
-    `${API_BASE}/api/reports`,
-  ];
-  for (const url of attempts) {
-    try {
-      const res = await fetch(url);
-      if (!res.ok) continue;
-      const data = await res.json().catch(() => ({}));
-      const rows = data?.rows || data?.data || (Array.isArray(data) ? data : []);
-      if (!Array.isArray(rows) || rows.length === 0) return [];
-      const onlyType = rows.filter((x) => x?.type === TYPE);
-      const onlyFixed = onlyType.filter((x) => {
-        const rd = x?.payload?.reportDate || x?.payload?.payload?.reportDate || "";
-        return rd === FIXED_DATE;
-      });
-      const source = onlyFixed.length ? onlyFixed : onlyType;
-      if (!source.length) return [];
-      let all = [];
-      for (const rec of source) {
-        const payload = rec?.payload || rec?.payload?.payload || null;
-        const items = payload?.items || payload?.payload?.items || [];
-        if (Array.isArray(items) && items.length) all.push(...items);
-      }
-      return Array.isArray(all) ? all : [];
-    } catch {}
-  }
-  return [];
 }
 
 /* ===== Helpers ===== */
@@ -134,7 +70,9 @@ const normalizeRow = (r) => {
   } else if (r?.imageUrl) {
     imageUrls = [String(r.imageUrl).trim()].filter(Boolean);
   }
+  const { imageUrl, ...rest } = r || {};
   return {
+    ...rest, // keep fields the view page writes (licenseKind, history…)
     company: (r?.company || "").trim(),
     emirate: (r?.emirate || "").trim(),
     tradeLicense: (r?.tradeLicense || "").trim(),
@@ -145,6 +83,7 @@ const normalizeRow = (r) => {
     permitType: (r?.permitType || "").trim(),
     foodType: (r?.foodType || "").trim(),
     remarks: (r?.remarks || "").trim(),
+    licenseKind: (r?.licenseKind || "").trim(),
     imageUrls,
   };
 };
@@ -156,7 +95,7 @@ function dedupeRows(list) {
     // a vehicle may hold several licenses — only the SAME license twice collapses
     const key = [
       String(r.vehicleNo || "").toUpperCase().replace(/[\s\-_./]/g, ""),
-      r.tradeLicense, r.permitNo, r.emirate, r.permitType, r.foodType, r.issueDate, r.expiryDate,
+      r.licenseKind, r.tradeLicense, r.permitNo, r.emirate, r.permitType, r.foodType, r.issueDate, r.expiryDate,
     ].map((v) => String(v || "").trim().toLowerCase()).join("__");
     if (seen.has(key)) continue;
     seen.add(key);
@@ -167,7 +106,8 @@ function dedupeRows(list) {
 
 const baseRow = () => ({
   company: DEFAULT_COMPANY,
-  emirate: "",
+  licenseKind: "dm",
+  emirate: "Dubai",
   tradeLicense: "",
   vehicleNo: "",
   issueDate: "",
@@ -183,6 +123,19 @@ export default function Approvals() {
   const [rows, setRows] = useState([baseRow()]);
   const [msg, setMsg] = useState("");
   const [saving, setSaving] = useState(false);
+  const [kinds, setKinds] = useState(() => normalizeKinds(DEFAULT_LICENSE_KINDS));
+
+  // the company's license kinds (managed on the view page)
+  useEffect(() => {
+    loadApprovals().then((d) => setKinds(d.kinds)).catch(() => {});
+  }, []);
+
+  const setKind = (i, id) => setRows((p) => p.map((r, idx) => {
+    if (idx !== i) return r;
+    const prevEm = kindById(kinds, r.licenseKind).emirate;
+    const nextEm = kindById(kinds, id).emirate;
+    return { ...r, licenseKind: id, emirate: !r.emirate || r.emirate === prevEm ? nextEm || r.emirate : r.emirate };
+  }));
 
   const addRow = () => setRows((p) => [...p, baseRow()]);
 
@@ -254,11 +207,12 @@ export default function Approvals() {
     try {
       setSaving(true);
       setMsg("⏳ Saving to server…");
-      const existing = (await loadAllApprovalsForMerge()).map(normalizeRow);
+      const loaded = await loadApprovals(); // throws when offline → nothing is overwritten
+      const existing = loaded.items.map(normalizeRow);
       const merged = dedupeRows([...existing, ...newClean]).filter(
         (r) => r.vehicleNo || r.tradeLicense || r.company
       );
-      await saveApprovalsToServer(merged);
+      await saveApprovals(merged, loaded.kinds);
       setMsg(`✅ Saved. Total approvals: ${merged.length}`);
     } catch (e) {
       console.error(e);
@@ -272,6 +226,7 @@ export default function Approvals() {
   const cols = useMemo(
     () => [
       { k: "company", t: "Company" },
+      { k: "licenseKind", t: "License Kind" },
       { k: "emirate", t: "Emirate" },
       { k: "tradeLicense", t: "Trade License" },
       { k: "vehicleNo", t: "Vehicle No" },
@@ -322,6 +277,12 @@ export default function Approvals() {
 
                   <td style={s.td}>
                     <input value={r.company} onChange={(e) => setVal(i, "company", e.target.value)} style={s.in} placeholder={DEFAULT_COMPANY} />
+                  </td>
+
+                  <td style={s.td}>
+                    <select value={r.licenseKind || "other"} onChange={(e) => setKind(i, e.target.value)} style={s.sel}>
+                      {kinds.map((k) => <option key={k.id} value={k.id}>{k.short}</option>)}
+                    </select>
                   </td>
 
                   <td style={s.td}>
