@@ -138,6 +138,9 @@ export default function VegSanitationInput({
   showEntryDateTime = false,
   initialRowCount = 1,
   allowRowDelete = true,
+  // Sanitizer toggle (Peratek / chlorine tablets) + strip pickers. Always on
+  // for POS 19; other branches opt in (Production).
+  withChlorine = false,
 } = {}) {
   const TYPE = reportType;
   const BRANCH = branch;
@@ -146,6 +149,7 @@ export default function VegSanitationInput({
   // Shared with other branches; the quicker entry (open the day's report here,
   // catalog product picker) is POS 19 only.
   const isPos19 = reporter === "pos19";
+  const strips = isPos19 || withChlorine;
   const [reportDate, setReportDate] = useState(todayDubai);
 
   const [rows, setRows] = useState(() => Array.from({ length: initialRowCount }, () => emptyRow()));
@@ -209,11 +213,11 @@ export default function VegSanitationInput({
     <col key="prod"  style={{ width: 220 }} />,
     <col key="qty"   style={{ width: 130 }} />,
     <col key="ct"    style={{ width: 110 }} />,
-    <col key="conc"  style={{ width: isPos19 ? 280 : 130 }} />,
+    <col key="conc"  style={{ width: strips ? 280 : 130 }} />,
     <col key="rem"   style={{ width: 180 }} />,
     ...(rowVerified ? [<col key="ver" style={{ width: 150 }} />] : []),
     ...(allowRowDelete ? [<col key="del" style={{ width: 70 }} />] : []),
-  ]), [showTime, isPos19, rowVerified, allowRowDelete]);
+  ]), [showTime, isPos19, strips, rowVerified, allowRowDelete]);
 
   function updateRow(idx, key, val) {
     setRows((prev) => {
@@ -239,7 +243,7 @@ export default function VegSanitationInput({
       alert("لا يوجد بيانات للحفظ.");
       return;
     }
-    if (isPos19) {
+    if (strips) {
       const noConc = entries.findIndex((r) => String(concOf(r) ?? "").trim() === "");
       if (noConc >= 0) { alert(`Row ${noConc + 1}: pick the strip reading (ppm).`); return; }
       const off = entries.findIndex((r) => concStatus(sanitizerOf(r), concOf(r))?.key !== "ok" && !String(r.remarks || "").trim());
@@ -250,6 +254,8 @@ export default function VegSanitationInput({
       }
       const noRinse = entries.findIndex((r) => sanitizerOf(r) === "chlorine" && r.postRinse !== "yes");
       if (noRinse >= 0) { alert(`Row ${noRinse + 1}: chlorine needs a potable-water rinse after sanitising — tick "Rinsed after".`); return; }
+    }
+    if (isPos19) {
       if (sig.errors.length) { alert("⚠️ " + sig.errors.join("\n")); return; }
     }
     const payload = {
@@ -260,12 +266,12 @@ export default function VegSanitationInput({
       reportDate,
       month: monthText,
       entries,
-      ...(isPos19 ? {
+      ...(strips ? {
         method: entries.some((r) => sanitizerOf(r) === "chlorine")
           ? "PAA test strips (Peratek) / chlorine test strips (chlorine tablets), ppm"
           : "PAA test strips (ppm)",
-        ...sig.fields(), verifiedBy,
       } : {}),
+      ...(isPos19 ? { ...sig.fields(), verifiedBy } : {}),
       savedAt: Date.now(),
     };
     if (isPos19) {
@@ -340,7 +346,7 @@ export default function VegSanitationInput({
           <span dir="rtl"> يجب أن تكون القراءة بين <b>60–80 ppm</b>.</span>
           Contact times: <b>hard-skin 90 sec</b>, <b>soft-skin 60 sec</b>, <b>leafy 3 min</b>.
           Any deviation requires re-sanitizing and a Corrective Action.
-          {isPos19 && (
+          {strips && (
             <div style={{ marginTop: 6, paddingTop: 6, borderTop: "1px dashed #fcd34d" }}>
               💊 <strong>When Peratek is out — Chlorine tablets ({CHLORINE.product}):</strong> {CHLORINE.dose} of potable water,
               free chlorine <b>{CHLORINE.min}–{CHLORINE.max} ppm</b> (chlorine strip), soak <b>{CHLORINE.contact}</b>.
@@ -362,7 +368,7 @@ export default function VegSanitationInput({
               <th style={thCell}>{isPos19 ? "Product" : "RM / Product Details"}</th>
               <th style={thCell}>Quantity Sanitized</th>
               <th style={thCell}>Contact Time</th>
-              <th style={thCell}>{isPos19 ? "Sanitizer & Conc. — strip (ppm)" : "Conc. of Peratek (ppm)"}</th>
+              <th style={thCell}>{strips ? "Sanitizer & Conc. — strip (ppm)" : "Conc. of Peratek (ppm)"}</th>
               <th style={thCell}>Remarks / CA</th>
               {rowVerified && <th style={thCell}>Verified By / Signature</th>}
               {allowRowDelete && <th style={thCell}>Action</th>}
@@ -394,17 +400,17 @@ export default function VegSanitationInput({
                 <td style={tdCell}>
                   <select value={r.contactTime} onChange={(e) => updateRow(idx, "contactTime", e.target.value)} style={inputStyle}>
                     <option value=""></option>
-                    {CONTACT_TIMES[isPos19 ? sanitizerOf(r) : "peratek"].map((o) => <option key={o} value={o}>{o}</option>)}
-                    {r.contactTime && !CONTACT_TIMES[isPos19 ? sanitizerOf(r) : "peratek"].includes(r.contactTime)
+                    {CONTACT_TIMES[strips ? sanitizerOf(r) : "peratek"].map((o) => <option key={o} value={o}>{o}</option>)}
+                    {r.contactTime && !CONTACT_TIMES[strips ? sanitizerOf(r) : "peratek"].includes(r.contactTime)
                       ? <option value={r.contactTime}>{r.contactTime}</option> : null}
                   </select>
                 </td>
-                <td style={{ ...tdCell, background: isPos19 && concStatus(sanitizerOf(r), concOf(r)) ? concStatus(sanitizerOf(r), concOf(r)).bg : "" }}>
-                  {isPos19 ? ((() => {
+                <td style={{ ...tdCell, background: strips && concStatus(sanitizerOf(r), concOf(r)) ? concStatus(sanitizerOf(r), concOf(r)).bg : "" }}>
+                  {strips ? ((() => {
                     const kind = sanitizerOf(r);
                     const field = SANITIZERS[kind].field;
                     const st = concStatus(kind, concOf(r));
-                    const setReading = (v) => setRows((prev) => prev.map((row, i) => i === idx ? { ...row, [field]: v, ...(v && !row.time ? { time: nowTime12() } : null) } : row));
+                    const setReading = (v) => setRows((prev) => prev.map((row, i) => i === idx ? { ...row, [field]: v, ...(isPos19 && v && !row.time ? { time: nowTime12() } : null) } : row));
                     // Switching sanitizer clears the other one's reading and contact time.
                     const setKind = (k) => k !== kind && setRows((prev) => prev.map((row, i) => i === idx
                       ? { ...row, sanitizer: k === "chlorine" ? "chlorine" : "", peratekConc: "", chlorineConc: "", postRinse: "", contactTime: k === "chlorine" ? CONTACT_TIMES.chlorine[0] : "" }

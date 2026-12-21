@@ -19,6 +19,7 @@ export default function PRDVegSanitationInput() {
       showEntryDateTime={false}
       initialRowCount={1}
       allowRowDelete
+      withChlorine
     />
   );
 }
