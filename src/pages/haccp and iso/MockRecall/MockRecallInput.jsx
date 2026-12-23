@@ -170,6 +170,7 @@ export default function MockRecallInput() {
       branchReceiving: null,    // 🆕 { id, type, date, branch, rowsCount, invoiceNo }
       // 🆕 تقارير الإنتاج (عرض فقط)
       prodDefrost: null, // { id, date, rowsCount, ... }
+      prodFreeze: null,  // { id, date, rowsCount, checkedBy }
       prodCutting: null, // { id, date, rowsCount, batchCode }
       prodDried: null,   // { id, date, batchId, productName }
     },
@@ -444,6 +445,21 @@ export default function MockRecallInput() {
     };
     setForm((s) => ({ ...s, linked: { ...s.linked, prodDefrost: info } }));
     setViewPopup({ open: true, kind: "prodDefrost", summary: info });
+  }
+
+  /* Production: Freezing Record picker (view only) */
+  function pickProdFreeze(item) {
+    const p = item?.payload || {};
+    const info = {
+      id: item?.id || item?._id || null,
+      date: p?.header?.reportDate || p.reportDate || "",
+      rowsCount: (Array.isArray(p.entries) ? p.entries : []).filter((r) =>
+        Object.values(r || {}).some((v) => String(v ?? "").trim() !== "")
+      ).length,
+      checkedBy: p?.signatures?.checkedBy || p.checkedBy || "",
+    };
+    setForm((s) => ({ ...s, linked: { ...s.linked, prodFreeze: info } }));
+    setViewPopup({ open: true, kind: "prodFreeze", summary: info });
   }
 
   /* 🆕 Production: On-Line Cutting picker (view only) */
@@ -950,6 +966,33 @@ export default function MockRecallInput() {
                   <button
                     type="button"
                     onClick={() => setViewPopup({ open: true, kind: "prodDefrost", summary: d })}
+                    style={S.btnViewFile}
+                  >
+                    {t("viewFile")}
+                  </button>
+                </>
+              )}
+            />
+
+            {/* Production: Freezing Record — chilled products (view only) */}
+            <LinkCard
+              icon="🧊"
+              title={t("prodFreezeTitle")}
+              subtitle={t("prodFreezeHint")}
+              pickHere={t("pickHere")}
+              linkedLabel={t("linked")}
+              unlinkLabel={t("unlink")}
+              picked={form.linked.prodFreeze}
+              onPick={() => setLookupKind("prodFreeze")}
+              onUnlink={() => unlink("prodFreeze")}
+              renderPicked={(d) => (
+                <>
+                  <div><b>{t("drillDate")}:</b> {String(d.date || "").slice(0, 10)}</div>
+                  <div><b>{t("items").replace(/[📦]/g, "").trim()}:</b> {d.rowsCount}</div>
+                  {d.checkedBy && <div><b>{t("checkedBy") || "Checked"}:</b> {d.checkedBy}</div>}
+                  <button
+                    type="button"
+                    onClick={() => setViewPopup({ open: true, kind: "prodFreeze", summary: d })}
                     style={S.btnViewFile}
                   >
                     {t("viewFile")}
@@ -1696,6 +1739,37 @@ export default function MockRecallInput() {
           emptyText={lang === "ar"
             ? "لا توجد سجلات ديفروستينج محفوظة في الإنتاج."
             : "No production defrosting records saved."}
+        />
+
+        {/* Production: Freezing Record lookup (view only) */}
+        <ReportLookupModal
+          open={lookupKind === "prodFreeze"}
+          onClose={closeLookup}
+          onPick={pickProdFreeze}
+          type="prod_freezing_record"
+          title={t("popupProdFreeze")}
+          searchPlaceholder={lang === "ar" ? "تاريخ / كود / منتج / لوت" : "Date / Code / Product / Lot"}
+          treeMode={true}
+          getDate={(p) => p?.header?.reportDate || p?.reportDate || ""}
+          searchFields={(p) => [
+            p?.header?.reportDate, p?.reportDate, p?.signatures?.checkedBy,
+            ...(Array.isArray(p?.entries) ? p.entries.flatMap((r) => [r?.itemCode, r?.productName, r?.batchNo, r?.rawLotNo]) : []),
+          ]}
+          displayItem={(p) => {
+            const entries = (Array.isArray(p?.entries) ? p.entries : []).filter((r) =>
+              Object.values(r || {}).some((v) => String(v ?? "").trim() !== "")
+            );
+            return {
+              primary: `🧊 ${String(p?.header?.reportDate || p?.reportDate || "—").slice(0, 10)}`,
+              secondary: `${entries.length} ${lang === "ar" ? "سطر تجميد" : "freezing lines"}`,
+              chips: [
+                p?.signatures?.checkedBy ? `✍ ${p.signatures.checkedBy}` : null,
+              ].filter(Boolean),
+            };
+          }}
+          emptyText={lang === "ar"
+            ? "لا توجد سجلات تجميد محفوظة في الإنتاج."
+            : "No production freezing records saved."}
         />
 
         {/* 🆕 Production: On-Line Cutting Lookup (view only) */}

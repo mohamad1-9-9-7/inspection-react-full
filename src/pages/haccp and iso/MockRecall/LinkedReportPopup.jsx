@@ -17,6 +17,7 @@ const TYPE_MAP = {
   branchReceiving: null, // 🆕 ديناميكي حسب summary.type
   // 🆕 تقارير الإنتاج (عرض فقط)
   prodDefrost: "prod_defrosting_record",
+  prodFreeze: "prod_freezing_record",
   prodCutting: "prod_online_cutting",
   prodDried: "prod_dried_meat",
 };
@@ -35,6 +36,7 @@ const ACCENT_MAP = {
   branchReceiving: "#d97706",
   // 🆕 تقارير الإنتاج
   prodDefrost: "#3b82f6",
+  prodFreeze: "#0284c7",
   prodCutting: "#e11d48",
   prodDried: "#b45309",
 };
@@ -62,6 +64,7 @@ export default function LinkedReportPopup({ open, onClose, kind, summary }) {
     branchReceiving: t("popupBranchReceiving"),
     // 🆕 تقارير الإنتاج
     prodDefrost: t("popupProdDefrost"),
+    prodFreeze: t("popupProdFreeze"),
     prodCutting: t("popupProdCutting"),
     prodDried: t("popupProdDried"),
   };
@@ -174,6 +177,7 @@ function ReportRenderer({ kind, report, highlight, accent, t, lang }) {
   if (kind === "branchTrace") return <BranchTraceView payload={p} accent={accent} t={t} lang={lang} />;
   if (kind === "branchReceiving") return <BranchReceivingView payload={p} accent={accent} t={t} lang={lang} />;
   if (kind === "prodDefrost") return <ProdDefrostView payload={p} accent={accent} t={t} lang={lang} />;
+  if (kind === "prodFreeze") return <ProdFreezeView payload={p} accent={accent} t={t} lang={lang} />;
   if (kind === "prodCutting") return <ProdCuttingView payload={p} accent={accent} t={t} lang={lang} />;
   if (kind === "prodDried") return <ProdDriedView payload={p} accent={accent} t={t} lang={lang} />;
   return <pre style={S.pre}>{JSON.stringify(p, null, 2)}</pre>;
@@ -352,6 +356,63 @@ function ProdDefrostView({ payload, accent, t, lang }) {
       <KV label={L.verifiedBy} value={sig.verifiedBy} />
 
       <SectionHeader text={`❄️ ${entries.length} ${L.entries}`} accent={accent} />
+      {entries.length === 0 ? (
+        <div style={S.empty}>—</div>
+      ) : (
+        <div style={{ overflowX: "auto" }}>
+          <table style={S.table}>
+            <thead>
+              <tr>
+                <th style={S.th}>#</th>
+                {COLS.map(([k, label]) => <th key={k} style={S.th}>{label}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {entries.map((r, i) => (
+                <tr key={i}>
+                  <td style={S.tdC}>{i + 1}</td>
+                  {COLS.map(([k]) => (
+                    <td key={k} style={S.td}>{String(r?.[k] ?? "")}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ====== Production: Freezing Record (chilled → frozen) Renderer ====== */
+function ProdFreezeView({ payload, accent, t, lang }) {
+  const h = payload?.header || {};
+  const entries = (Array.isArray(payload?.entries) ? payload.entries : []).filter(isFilledRow);
+  const sig = payload?.signatures || {};
+  const ar = lang === "ar";
+  const L = ar
+    ? { date:"التاريخ", area:"المنطقة", docNo:"رقم الوثيقة", checkedBy:"دقّقه", verifiedBy:"اعتمده", entries:"سطر تجميد" }
+    : { date:"Date", area:"Area", docNo:"Document No", checkedBy:"Checked By", verifiedBy:"Verified By", entries:"freezing lines" };
+  const COLS = ar
+    ? [["itemCode","الكود"],["productName","المنتج"],["batchNo","الدفعة / اللوت"],["quantity","الكمية (كغ)"],
+       ["productionDate","الإنتاج"],["chilledExpiry","انتهاء المبرّد"],["freezeDate","بدء التجميد"],["freezeTime","الوقت"],
+       ["startTemp","حرارة المنتج"],["method","الطريقة"],["freezerTemp","حرارة الفريزر"],["endDate","نهاية التجميد"],
+       ["endTime","الوقت"],["endTemp","حرارة اللب"],["frozenExpiry","انتهاء المجمّد"],["relabelled","أُعيد الملصق"],["remarks","ملاحظات"]]
+    : [["itemCode","Code"],["productName","Product"],["batchNo","Batch / Lot"],["quantity","Qty (kg)"],
+       ["productionDate","Prod. Date"],["chilledExpiry","Chilled Exp."],["freezeDate","Start Date"],["freezeTime","Time"],
+       ["startTemp","Product °C"],["method","Method"],["freezerTemp","Freezer °C"],["endDate","End Date"],
+       ["endTime","Time"],["endTemp","Core °C"],["frozenExpiry","Frozen Exp."],["relabelled","Relabelled"],["remarks","Remarks"]];
+
+  return (
+    <div>
+      <SectionHeader text={t("dayInfo")} accent={accent} />
+      <KV label={L.date} value={String(h.reportDate || payload?.reportDate || "").slice(0, 10)} highlight />
+      <KV label={L.area} value={h.area} />
+      <KV label={L.docNo} value={h.documentNo} />
+      <KV label={L.checkedBy} value={sig.checkedBy || payload?.checkedBy} />
+      <KV label={L.verifiedBy} value={sig.verifiedBy || payload?.verifiedBy} />
+
+      <SectionHeader text={`🧊 ${entries.length} ${L.entries}`} accent={accent} />
       {entries.length === 0 ? (
         <div style={S.empty}>—</div>
       ) : (

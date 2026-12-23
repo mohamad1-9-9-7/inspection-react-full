@@ -44,6 +44,12 @@ export const TRACE_SOURCES = [
   { type: "prd_traceability_log", branch: "PRODUCTION" },
 ];
 
+/* Production freezing of chilled products (prod_freezing_record). A line is a
+   one-in-one-out transformation: the chilled lot goes in, the SAME product
+   comes out frozen with a new expiry — so it is traced as a batch whose raw
+   and final product are the same code. */
+export const FREEZE_SOURCES = [{ type: "prod_freezing_record", branch: "PRODUCTION" }];
+
 export const DISPATCH_TYPE = "finished_products_report";
 
 /* The daily meat-condition register — تقرير حالة اللحم اليومية.
@@ -501,6 +507,44 @@ function fromTraceability(rows, match, branch) {
   return out;
 }
 
+function fromFreezing(rows, match, branch) {
+  const out = [];
+  rows.forEach((row) => {
+    const p = row?.payload || row || {};
+    const date = rowDate(row);
+    const entries = Array.isArray(p.entries) ? p.entries : [];
+    entries.forEach((e, i) => {
+      const prod = readProduct(e?.itemCode, e?.productName);
+      const via = match(prod.code, prod.name);
+      if (!via) return;
+      const kg = toNum(e?.quantity);
+      out.push({
+        kind: "batch",
+        role: "both",
+        id: `${row?.id || date}-fz-${i}`,
+        date: normDate(e?.freezeDate) || date,
+        via,
+        branch: s(p.branch) || branch,
+        section: "Freezing",
+        batchId: s(e?.rawLotNo) || s(e?.batchNo),
+        rawCode: prod.code,
+        rawName: prod.name,
+        rawWeight: kg,
+        origProdDate: normDate(e?.productionDate),
+        origExpDate: normDate(e?.chilledExpiry),
+        openedDate: normDate(e?.freezeDate),
+        bestBefore: "",
+        finalCode: prod.code,
+        finalName: prod.name,
+        finalWeight: kg,
+        finalProdDate: normDate(e?.productionDate),
+        finalExpDate: normDate(e?.frozenExpiry),
+      });
+    });
+  });
+  return out;
+}
+
 function fromDispatch(rows, match) {
   const out = [];
   rows.forEach((row) => {
@@ -676,6 +720,7 @@ async function runFamilies(jobs, { code, name, from, to, signal, onProgress }) {
     if (job.key === "shipment") shipments.push(...fromShipments(rows, match));
     else if (job.key === "receiving") receiving.push(...fromReceiving(rows, match, job.branch));
     else if (job.key === "batch") batches.push(...fromTraceability(rows, match, job.branch));
+    else if (job.key === "freeze") batches.push(...fromFreezing(rows, match, job.branch));
     else if (job.key === "dispatch") dispatch.push(...fromDispatch(rows, match));
     else if (job.key === "condition") conditions.push(...fromCondition(rows, match));
     else if (job.key === "return") returns.push(...fromReturns(rows, match, job.source));
@@ -698,6 +743,7 @@ const ARRIVAL_JOBS = [
 
 const DOWNSTREAM_JOBS = [
   ...TRACE_SOURCES.map((x) => ({ key: "batch", ...x })),
+  ...FREEZE_SOURCES.map((x) => ({ key: "freeze", ...x })),
   { key: "dispatch", type: DISPATCH_TYPE, branch: "" },
   { key: "condition", type: CONDITION_TYPE, branch: "" },
   ...RETURN_SOURCES.map((x) => ({ key: "return", type: x.type, source: x })),
@@ -800,6 +846,7 @@ const FAMILY_OF = {
   shipment: "shipments",
   receiving: "receiving",
   batch: "batches",
+  freeze: "batches",
   dispatch: "dispatch",
   condition: "conditions",
   return: "returns",

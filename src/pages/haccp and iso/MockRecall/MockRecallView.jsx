@@ -555,6 +555,22 @@ export default function MockRecallView() {
                             />
                           )}
 
+                          {/* Production: Freezing Record */}
+                          {p.linked.prodFreeze && (
+                            <LinkedSourceCard
+                              icon="🧊"
+                              title={t("prodFreezeTitle")}
+                              accent="#0284c7"
+                              openLabel={t("openSource")}
+                              onOpen={() => openSource("prodFreeze", p.linked.prodFreeze)}
+                              fields={[
+                                { label: t("drillDate"), value: String(p.linked.prodFreeze.date || "").slice(0, 10), highlight: true },
+                                { label: lang === "ar" ? "عدد السجلات" : "Entries", value: p.linked.prodFreeze.rowsCount },
+                                { label: lang === "ar" ? "دقّقه" : "Checked By", value: p.linked.prodFreeze.checkedBy },
+                              ]}
+                            />
+                          )}
+
                           {/* 🆕 Production: On-Line Cutting Record */}
                           {p.linked.prodCutting && (
                             <LinkedSourceCard
