@@ -17,6 +17,7 @@ import { DAILY_LOG_SCHEMAS } from "./reports/dailyLogSchemas";
 import { guideFor } from "./reports/sweetsReportGuides";
 import { CARD_LOG_SCHEMAS } from "./reports/cardLogSchemas";
 import { arOf } from "./reports/bilingual";
+import { HSE_HUB_CARD } from "./hse/hseHubCard";
 import { DM_CHECKED_URL } from "../../config/externalLinks";
 
 const REPORT_PAGES = [
@@ -142,7 +143,8 @@ const CARD_LOG_META = {
   sweets_product_returns: { id: "returns", icon: "↩️", grad: "linear-gradient(135deg,#f97316,#ea580c)", label: "Product Returns", desc: "Customer returns and what happened to them", addLabel: "New Return", addDesc: "Record returned products", viewLabel: "View Returns", viewDesc: "Browse saved returns" },
   sweets_stock_count: { id: "stock", icon: "📊", grad: "linear-gradient(135deg,#b45309,#92400e)", label: "Stock Count", desc: "Opening, in, out and counted stock", addLabel: "New Count", addDesc: "Count today's stock", viewLabel: "View Counts", viewDesc: "Browse saved stock counts" },
 };
-const CARD_LOG_CARDS = CARD_LOG_SCHEMAS.map((s) => {
+// The HSE log card now lives in the HSE hub (hse/hseHubCard.js); its schema stays for the hub's log tiles.
+const CARD_LOG_CARDS = CARD_LOG_SCHEMAS.filter((s) => s.type !== "sweets_hse_log").map((s) => {
   const m = CARD_LOG_META[s.type];
   return {
     id: m.id,
@@ -292,6 +294,7 @@ const sweets = {
     },
     // EXALTIS-only cards: HSE, maintenance work orders, product returns,
     // stock count — each a pair card (Add / View) on the shared log engine.
+    HSE_HUB_CARD,
     ...CARD_LOG_CARDS,
     {
       // Company settings — admins only (GenericIndustryApp hides adminOnly
