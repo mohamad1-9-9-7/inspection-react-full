@@ -67,6 +67,7 @@ beforeEach(() => {
   document.body.appendChild(host);
   root = createRoot(host);
   localStorage.clear();
+  sessionStorage.clear();
 });
 afterEach(() => {
   act(() => root.unmount());
@@ -74,7 +75,7 @@ afterEach(() => {
 });
 const flush = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
 
-test("My billing: card packages, fee note, invoices, bank, rejected receipt", async () => {
+test("My billing: no in-app card payment; invoices, bank, rejected receipt", async () => {
   localStorage.setItem("currentUser", JSON.stringify({ isAdmin: true, companyId: 7, username: "acme-admin" }));
   mockFetch({ "/api/my-billing": MY_BILLING, "/api/billing/status": STATUS_NEW });
   await act(async () => { root.render(<MemoryRouter><MyBilling /></MemoryRouter>); });
@@ -82,14 +83,9 @@ test("My billing: card packages, fee note, invoices, bank, rejected receipt", as
   await flush();
   const text = host.textContent;
   expect(text).toContain("Acme Foods");
-  expect(text).toContain("Card subscription");
-  expect(text).toContain("Single branch — 12-month commitment");
-  expect(text).toContain("350.00 AED");
-  expect(text).toContain("2.5%");
-  expect(text).toContain("Test mode");
-  // Subscribe stays disabled until the terms are ticked.
-  const sub = [...host.querySelectorAll("button")].find((b) => b.textContent === "Subscribe");
-  expect(sub.disabled).toBe(true);
+  // Customers never pay by card inside the app (INSPECT PRO sends the link).
+  expect(text).not.toContain("Card subscription");
+  expect([...host.querySelectorAll("button")].some((b) => b.textContent === "Subscribe")).toBe(false);
   expect(text).toContain("INV-2026-0004");
   expect(text).toContain("I paid — upload receipt");
   expect(text).toContain("AE07 0331 2345 6789 0123 456");
@@ -104,17 +100,15 @@ test("My billing: a staff account is told to ask the admin, and nothing is fetch
   expect(global.fetch).not.toHaveBeenCalled();
 });
 
-test("My billing: a failed card payment shows Mamo's reason and no Subscribe button", async () => {
+test("Failed card payment bar: admin is told to update the card from Mamo's e-mail", async () => {
   localStorage.setItem("currentUser", JSON.stringify({ isAdmin: true, companyId: 7 }));
-  mockFetch({ "/api/my-billing": MY_BILLING, "/api/billing/status": STATUS_PAST_DUE });
-  await act(async () => { root.render(<MemoryRouter><MyBilling /></MemoryRouter>); });
+  localStorage.setItem("subscription_cache", JSON.stringify({ companyId: 7, end_date: plus(200), status: "active", fetchedAt: Date.now() }));
+  localStorage.setItem("authToken", "t");
+  mockFetch({ "/api/billing/status": STATUS_PAST_DUE });
+  await act(async () => { root.render(<MemoryRouter initialEntries={["/company-app"]}><BillingDueBanner /></MemoryRouter>); });
   await flush();
-  await flush();
-  const text = host.textContent;
-  expect(text).toContain("Your last card payment failed");
-  expect(text).toContain("Insufficient funds");
-  expect(text).toContain("4 of 12 payments");
-  expect([...host.querySelectorAll("button")].some((b) => b.textContent === "Subscribe")).toBe(false);
+  expect(host.textContent).toContain("Monthly card payment failed");
+  expect(host.textContent).toContain("Insufficient funds");
 });
 
 test("Read-only bar: every account of the company sees it; staff are told to ask the admin", async () => {
@@ -123,7 +117,8 @@ test("Read-only bar: every account of the company sees it; staff are told to ask
   mockFetch({});
   await act(async () => { root.render(<MemoryRouter initialEntries={["/company-app"]}><BillingDueBanner /></MemoryRouter>); });
   expect(host.textContent).toContain("Read-only");
-  expect(host.textContent).toContain("Ask your admin");
+  expect(host.textContent).toContain("Contact INSPECT PRO for the payment link");
+  expect(host.textContent).toContain("Or ask your admin");
 });
 
 test("Renewal bar: shows for the admin 6 days before the end, hides on /my-billing", async () => {
@@ -173,4 +168,8 @@ test("Card subscriptions (owner): setup checks, fee choice and companies", async
   expect(text).toContain("Active · 2/12");
   expect(text).toContain("Needs a custom package");
   expect(text).toContain("🔒 Read-only");
+  expect(text).toContain("Not subscribed by card");
+  // Payment link panel: pick a package, create, then copy / WhatsApp.
+  const btn = [...host.querySelectorAll("button")].filter((b) => b.textContent.includes("Payment link"));
+  expect(btn.length).toBe(2); // not for the exempt company
 });

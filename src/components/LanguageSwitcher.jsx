@@ -10,7 +10,7 @@ import { useLocation } from "react-router-dom";
 import { getAppLang, setAppLang, onAppLang, isUnifiedLang } from "../utils/appLang";
 
 // Pages outside an account (login, sales, public links) keep their own switch.
-const PUBLIC_PAGES = ["/", "/demo", "/readiness", "/subscription-expired", "/terms"];
+const PUBLIC_PAGES = ["/", "/demo", "/readiness", "/subscription-expired", "/terms", "/payment-result"];
 const PUBLIC_PREFIXES = [
   "/ref/", "/inspector/", "/t/", "/training/quiz/", "/training/verify", "/sweets-training/",
   "/supplier-approval/", "/supplier-evaluation/", "/inspection/evidence/", "/menu-nutrition",

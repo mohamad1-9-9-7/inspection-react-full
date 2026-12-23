@@ -9,7 +9,7 @@ import { useLocation } from "react-router-dom";
 import { currentTrial } from "./trialSession";
 import { SETTINGS_LANG_KEY } from "../settings/_shared/settingsI18n";
 
-const PUBLIC = ["/", "/demo", "/readiness", "/subscription-expired", "/terms"];
+const PUBLIC = ["/", "/demo", "/readiness", "/subscription-expired", "/terms", "/payment-result"];
 
 /* The language the visitor signed up in on /demo, else the Settings language. */
 function langNow(trial) {

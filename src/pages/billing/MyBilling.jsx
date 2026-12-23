@@ -3,7 +3,8 @@
 // /my-billing — a company admin's own subscription and invoices, inside the
 // app. Replaces e-mailing invoices: the customer opens the app every day, so
 // the invoice is here, and the payment comes back the same way —
-//   • subscribe / renew by card (Mamo, monthly) — CardSubscription.jsx;
+//   (card subscriptions are paid from a link INSPECT PRO sends — never here;
+//    the paid invoices they produce show in the list below);
 //   • see the subscription (monthly price, days left);
 //   • open / print / download every invoice (card payments issue paid ones);
 //   • pay by bank transfer, then upload the receipt picture: it is read on
@@ -20,7 +21,6 @@ import { buildInvoiceHtml, downloadInvoicePdf, printInvoice } from "../settings/
 import { fmtDate, fmtMoney, statusOf } from "../settings/invoices/invoiceCore";
 import ScaledDoc from "../settings/_shared/ScaledDoc";
 import { deleteImage, uploadImage } from "../../utils/imageUpload";
-import CardSubscription from "./CardSubscription";
 import {
   apiMyBilling, apiSendProof, apiWithdrawProof, canOpenBilling, daysUntil, DUE_SOON_DAYS,
   matchReceipt, parseReceipt, todayISO,
@@ -113,9 +113,6 @@ export default function MyBilling() {
 
       {company && (
         <>
-          {/* Card subscription (Mamo) — hidden for a billing-exempt company */}
-          {!company.billing_exempt && <CardSubscription L={L} lang={lang} sx={sx} C={C} bank={data.bank} onPaid={load} />}
-
           {/* Subscription */}
           <section style={sx.grid}>
             <div style={sx.card}>

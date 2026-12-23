@@ -42,6 +42,7 @@ const InspectionEvidencePublic = lazy(() => import("./pages/InspectionEvidencePu
 const DemoRequest = lazy(() => import("./pages/DemoRequest"));
 const ReadinessCheck = lazy(() => import("./pages/readiness/ReadinessCheck"));
 const Terms = lazy(() => import("./pages/legal/Terms"));
+const PaymentResult = lazy(() => import("./pages/legal/PaymentResult"));
 
 // 🔪 قسم الجزار — تسجيل أوزان القطع (كشك، الدخول بالرقم الوظيفي) + العرض
 const ButcherHub = lazy(() => import("./pages/butcher/ButcherHub"));
@@ -958,6 +959,8 @@ export default function App() {
         <Route path="/readiness" element={<ReadinessCheck />} />
         {/* Subscription terms — public; the card checkout links here */}
         <Route path="/terms" element={<Terms />} />
+        {/* Public: where Mamo returns a customer who paid from a sent link */}
+        <Route path="/payment-result" element={<PaymentResult />} />
         {/* Public: an outside inspector's QR — last 7 days of one report, read-only (server: routes/inspectorLinks.cjs) */}
         <Route path="/inspector/:token" element={<InspectorWeek />} />
         {/* 💳 A company admin's subscription, invoices and payment receipts */}

@@ -24,7 +24,7 @@ const TEXT = {
         "Prices exclude VAT where it applies. A new account may start with a free trial; no card is needed for the trial.",
       ]],
       ["3. Monthly card billing", [
-        "The first month is charged when the Customer subscribes, then the same card is charged automatically every month until the commitment is complete.",
+        "INSPECT PRO sends the Customer a secure payment link. The first month is charged when the Customer pays it, then the same card is charged automatically every month until the commitment is complete.",
         "Card payments are processed by Mamo (Mamo Pay), a licensed payment provider. INSPECT PRO never sees or stores card numbers.",
         "A paid invoice is issued in the Service for every successful payment.",
         "Card processing fee: depending on the package agreed, a card processing fee of up to 5 % may be added to each payment. When it applies, it is shown before payment and on every invoice.",
@@ -35,7 +35,7 @@ const TEXT = {
         "Early termination is possible only by written agreement with INSPECT PRO.",
       ]],
       ["5. Renewal", [
-        "We notify the Customer in the app 30 days before the commitment ends. The Customer may renew for a new commitment from 26 days before the end; the new commitment starts the day after the old one ends.",
+        "We notify the Customer in the app 30 days before the commitment ends and send a renewal payment link from 26 days before the end; the new commitment starts the day after the old one ends.",
         "If the Customer does not renew, the subscription ends with the commitment and no further payment is taken.",
       ]],
       ["6. Failed payments and read-only access", [
@@ -64,7 +64,7 @@ const TEXT = {
         "الأسعار لا تشمل ضريبة القيمة المضافة حيث تنطبق. قد يبدأ الحساب الجديد بتجربة مجانية لا تحتاج إلى بطاقة.",
       ]],
       ["٣. الدفع الشهري بالبطاقة", [
-        "يُخصم الشهر الأول عند الاشتراك، ثم تُخصم الدفعة من البطاقة نفسها تلقائيًا كل شهر حتى اكتمال مدة الالتزام.",
+        "ترسل INSPECT PRO إلى العميل رابط دفع آمن. يُخصم الشهر الأول عند الدفع من الرابط، ثم تُخصم الدفعة من البطاقة نفسها تلقائيًا كل شهر حتى اكتمال مدة الالتزام.",
         "تتم معالجة الدفع بالبطاقة عبر Mamo (Mamo Pay)، وهي جهة دفع مرخّصة. لا ترى INSPECT PRO أرقام البطاقات ولا تحفظها.",
         "تصدر فاتورة مدفوعة داخل الخدمة عن كل دفعة ناجحة.",
         "رسوم معالجة البطاقة: حسب الباقة المتفق عليها، قد تُضاف رسوم معالجة بطاقة حتى 5% على كل دفعة، وتظهر قبل الدفع وعلى كل فاتورة عند تطبيقها.",
@@ -75,7 +75,7 @@ const TEXT = {
         "الإنهاء المبكر ممكن فقط باتفاق مكتوب مع INSPECT PRO.",
       ]],
       ["٥. التجديد", [
-        "نُشعر العميل داخل التطبيق قبل انتهاء مدة الالتزام بـ30 يومًا. يمكن للعميل التجديد لالتزام جديد ابتداءً من 26 يومًا قبل النهاية، ويبدأ الالتزام الجديد في اليوم التالي لانتهاء السابق.",
+        "نُشعر العميل داخل التطبيق قبل انتهاء مدة الالتزام بـ30 يومًا، ونرسل رابط دفع للتجديد ابتداءً من 26 يومًا قبل النهاية، ويبدأ الالتزام الجديد في اليوم التالي لانتهاء السابق.",
         "إذا لم يجدّد العميل، ينتهي الاشتراك بانتهاء مدة الالتزام ولا تُخصم أي دفعة أخرى.",
       ]],
       ["٦. فشل الدفع ووضع القراءة فقط", [

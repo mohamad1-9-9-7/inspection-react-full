@@ -20,20 +20,6 @@ const ERRORS = {
   too_many_pending: { en: "This invoice already has receipts waiting for review.", ar: "في إيصالات لهالفاتورة لسا قيد المراجعة." },
   not_found_or_reviewed: { en: "This receipt was already reviewed.", ar: "هالإيصال انراجع خلص." },
   auth_required: { en: "Please sign in again.", ar: "سجّل دخول من جديد." },
-  // Card subscriptions (routes/mamoBilling.cjs)
-  mamo_not_configured: { en: "Card payment is not switched on yet. Pay by bank transfer, or contact us.", ar: "الدفع بالبطاقة لسا مش مفعّل. ادفع بتحويل بنكي أو تواصل معنا." },
-  mamo_error: { en: "The payment service did not answer. Try again in a minute.", ar: "خدمة الدفع ما ردّت. جرّب كمان دقيقة." },
-  mamo_unreachable: { en: "The payment service could not be reached. Try again in a minute.", ar: "ما قدرنا نوصل لخدمة الدفع. جرّب كمان دقيقة." },
-  billing_exempt: { en: "Your company is not billed here.", ar: "شركتكم ما بتندفع من هون." },
-  custom_package_required: { en: "More than one branch needs a custom package — contact us.", ar: "أكتر من فرع بدها باقة مخصصة — تواصل معنا." },
-  term_invalid: { en: "Choose a package.", ar: "اختر باقة." },
-  past_due: { en: "A payment failed. Update your card from Mamo's e-mail, or contact us.", ar: "في دفعة فشلت. حدّث بطاقتك من إيميل Mamo أو تواصل معنا." },
-  renewal_already_scheduled: { en: "Your renewal is already scheduled.", ar: "التجديد محجوز خلص." },
-  renewal_not_open_yet: { en: "Renewal is not open yet.", ar: "التجديد لسا ما انفتح." },
-  already_subscribed: { en: "You already have a running subscription.", ar: "عندك اشتراك شغّال." },
-  commitment_active: { en: "Your commitment is running — it cannot be cancelled from the app.", ar: "مدة الالتزام شغّالة — ما بينلغى من التطبيق." },
-  nothing_to_cancel: { en: "Nothing to cancel.", ar: "ما في شي لينلغى." },
-  company_disabled: { en: "This company is disabled.", ar: "هالشركة موقوفة." },
 };
 
 async function call(method, path, body, lang) {
@@ -54,20 +40,8 @@ async function call(method, path, body, lang) {
 export const apiMyBilling = (lang) => call("GET", "/api/my-billing", null, lang);
 export const apiSendProof = (body, lang) => call("POST", "/api/my-billing/proofs", body, lang).then((j) => j.proof);
 export const apiWithdrawProof = (id, lang) => call("DELETE", `/api/my-billing/proofs/${Number(id)}`, null, lang);
-/* Card subscriptions (Mamo) */
+/* Card subscription state (read only — the payment link is sent by INSPECT PRO). */
 export const apiBillingStatus = (lang) => call("GET", "/api/billing/status", null, lang);
-export const apiCheckout = (term, lang) => call("POST", "/api/billing/checkout", { term, lang }, lang).then((j) => j.url);
-export const apiDropCheckout = (lang) => call("POST", "/api/billing/cancel", {}, lang);
-
-/* Only ever send the browser to Mamo's own pages. */
-export function isMamoUrl(url) {
-  try {
-    const u = new URL(url);
-    return u.protocol === "https:" && (u.hostname === "mamopay.com" || u.hostname.endsWith(".mamopay.com"));
-  } catch {
-    return false;
-  }
-}
 
 /* ─────────── who sees billing ─────────── */
 

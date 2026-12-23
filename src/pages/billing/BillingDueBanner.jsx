@@ -2,11 +2,12 @@
 // The one billing bar at the bottom of every screen (mounted once in App.jsx).
 // In order of importance:
 //   1. READ-ONLY — the company is unpaid past its grace days (server:
-//      utils/billingGate.cjs). Every account of the company sees it; an admin
-//      gets the button to pay. Cannot be hidden.
-//   2. CARD PAYMENT FAILED — the Mamo subscription is past due (admins).
+//      utils/billingGate.cjs). Every account of the company sees it; told to
+//      contact INSPECT PRO (nothing is paid inside the app). Cannot be hidden.
+//   2. CARD PAYMENT FAILED — the Mamo subscription is past due (admins): update
+//      the card from Mamo's e-mail.
 //   3. COMMITMENT ENDING — the last 30 days of a card commitment with no
-//      renewal booked (admins).
+//      renewal booked (admins): INSPECT PRO sends the renewal link.
 //   4. INVOICE DUE — a bank-transfer company in the last DUE_SOON_DAYS of its
 //      period (admins). Never for a company paying by card: its period is
 //      always a month ahead and renews itself.
@@ -22,7 +23,7 @@ import { isReadOnly, READ_ONLY_EVENT, SUB_CACHE_KEY } from "../../utils/subscrip
 import { getSettingsLang } from "../settings/_shared/settingsI18n";
 import { apiBillingStatus, currentAccount, daysUntil, DUE_SOON_DAYS, isBillingAdmin, todayISO } from "./myBillingCore";
 
-const HIDDEN_ON = ["/", "/demo", "/readiness", "/subscription-expired", "/my-billing", "/terms"];
+const HIDDEN_ON = ["/", "/demo", "/readiness", "/subscription-expired", "/my-billing", "/terms", "/payment-result"];
 const STATUS_TTL = 15 * 60 * 1000;
 
 function readJson(key, store = localStorage) {
@@ -109,17 +110,19 @@ export default function BillingDueBanner() {
   let urgent = true;
   if (state.kind === "readonly") {
     text = ar
-      ? "حسابكم بوضع القراءة فقط — الاشتراك غير مدفوع. فيكم تشوفوا السجلات، بس ما فيكم تضيفوا أو تعدّلوا."
-      : "Read-only — the subscription is unpaid. You can view your records, but not add or edit.";
-    button = state.admin ? (ar ? "ادفع الاشتراك" : "Pay the subscription") : null;
-    if (!state.admin) text += ar ? " راجع مدير حسابكم." : " Ask your admin.";
+      ? "حسابكم بوضع القراءة فقط — الاشتراك غير مدفوع. فيكم تشوفوا السجلات، بس ما فيكم تضيفوا أو تعدّلوا. تواصلوا مع INSPECT PRO لرابط الدفع."
+      : "Read-only — the subscription is unpaid. You can view your records, but not add or edit. Contact INSPECT PRO for the payment link.";
+    button = state.admin ? (ar ? "الفوترة" : "Billing") : null;
+    if (!state.admin) text += ar ? " أو راجع مدير حسابكم." : " Or ask your admin.";
   } else if (state.kind === "past_due") {
-    text = ar ? `فشل الدفع بالبطاقة${state.reason ? ` (${state.reason})` : ""} — حدّث البطاقة` : `Card payment failed${state.reason ? ` (${state.reason})` : ""} — update your card`;
-    button = ar ? "الفوترة" : "Open billing";
+    text = ar
+      ? `فشل الدفع الشهري بالبطاقة${state.reason ? ` (${state.reason})` : ""} — حدّث البطاقة من إيميل Mamo أو تواصل مع INSPECT PRO`
+      : `Monthly card payment failed${state.reason ? ` (${state.reason})` : ""} — update the card from Mamo's e-mail or contact INSPECT PRO`;
   } else if (state.kind === "renew") {
     urgent = state.days <= 7;
-    text = ar ? `مدة الالتزام بتخلص بعد ${state.days} يوم — جدّد اشتراكك` : `Your commitment ends in ${state.days} day${state.days === 1 ? "" : "s"} — renew it`;
-    button = ar ? "جدّد" : "Renew";
+    text = ar
+      ? `مدة الالتزام بتخلص بعد ${state.days} يوم — INSPECT PRO رح يبعتلكم رابط التجديد`
+      : `Your commitment ends in ${state.days} day${state.days === 1 ? "" : "s"} — INSPECT PRO will send you the renewal link`;
   } else {
     const d = state.days;
     urgent = d <= 3;

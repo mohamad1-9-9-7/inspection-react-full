@@ -15,7 +15,7 @@ import { getCurrentUser } from "../utils/perms";
 import { getAppLang, onAppLang, isUnifiedLang } from "../utils/appLang";
 import { fetchOpenAlertsShared, ackAlert, ALERTS_EVENT, SEVERITY } from "../utils/alertsApi";
 
-const PUBLIC_PAGES = ["/", "/demo", "/readiness", "/subscription-expired", "/terms"];
+const PUBLIC_PAGES = ["/", "/demo", "/readiness", "/subscription-expired", "/terms", "/payment-result"];
 const PUBLIC_PREFIXES = [
   "/ref/", "/inspector/", "/t/", "/training/quiz/", "/training/verify", "/sweets-training/",
   "/supplier-approval/", "/supplier-evaluation/", "/inspection/evidence/", "/menu-nutrition",

@@ -7,7 +7,9 @@
 //   • Who pays the card fee: INSPECT PRO or the customer (+ %, max 5).
 //   • Every company: its offer, card subscription state, paid until, read-only;
 //     billing exempt (Al Mawashi), the custom package (multi-branch: monthly +
-//     months), "Check with Mamo" (reconcile) and cancel (owner only).
+//     months), 🔗 a payment link to SEND to the customer (WhatsApp / e-mail /
+//     copy — customers never pay inside the app), "Check with Mamo"
+//     (reconcile) and cancel (owner only).
 // Server: routes/mamoBilling.cjs (/api/billing/mamo/*).
 // -----------------------------------------------------------------------------
 
@@ -28,6 +30,15 @@ const ERR = {
   mamo_unreachable: { en: "Mamo could not be reached.", ar: "ما قدرنا نوصل لـMamo." },
   not_open: { en: "That subscription is not running.", ar: "هالاشتراك مش شغّال." },
   super_admin_required: { en: "Only the platform owner can do this.", ar: "مالك المنصّة وحده بيقدر." },
+  billing_exempt: { en: "This company is billing exempt.", ar: "هالشركة معفاة من الدفع." },
+  company_disabled: { en: "This company is disabled.", ar: "هالشركة معطّلة." },
+  custom_package_required: { en: "More than one branch: set a custom package first (Billing settings).", ar: "أكتر من فرع: حدّد باقة مخصصة أول (إعدادات الفوترة)." },
+  term_invalid: { en: "Pick a package.", ar: "اختار باقة." },
+  past_due: { en: "The last monthly payment failed — Mamo asked the customer to update the card; no new link until it is settled.", ar: "آخر دفعة شهرية فشلت — Mamo طلب من العميل يحدّث البطاقة؛ ما في رابط جديد لحتى تنحل." },
+  renewal_already_scheduled: { en: "The renewal is already paid and booked.", ar: "التجديد مدفوع ومحجوز من قبل." },
+  renewal_not_open_yet: { en: "The commitment is still running — a renewal link opens 26 days before it ends.", ar: "الالتزام لسا شغّال — رابط التجديد بينفتح قبل نهايته بـ26 يوم." },
+  already_subscribed: { en: "This company already has a running subscription.", ar: "هالشركة عندها اشتراك شغّال." },
+  company_required: { en: "Unknown company.", ar: "شركة غير معروفة." },
 };
 const SUB = {
   active: ["#166534", "#f0fdf4"], past_due: ["#991b1b", "#fef2f2"], completed: ["#475569", "#f1f5f9"],
@@ -64,6 +75,7 @@ export default function MamoBillingTab() {
   const [secret, setSecret] = useState("");
   const [cancelAsk, setCancelAsk] = useState(null);
   const [query, setQuery] = useState("");
+  const [linkFor, setLinkFor] = useState(null); // { id, term, lang, url }
 
   const ok = (text) => { setMsg({ kind: "ok", text }); setTimeout(() => setMsg(null), 3500); };
   const bad = (e) => setMsg({ kind: "err", text: e.message || String(e) });
@@ -122,6 +134,12 @@ export default function MamoBillingTab() {
     const w = await call("GET", "/api/billing/mamo/webhooks", null, lang);
     setHooks(w.webhooks || []);
   }, L("Webhook removed.", "انشال الـwebhook."));
+
+  const makeLink = () => run("link", async () => {
+    const r = await call("POST", `/api/billing/mamo/companies/${linkFor.id}/link`, { term: linkFor.term, lang: linkFor.lang }, lang);
+    setLinkFor((x) => ({ ...x, url: r.url, reused: !!r.reused }));
+    await load();
+  });
 
   const reconcile = (subId) => run(`rec-${subId}`, async () => {
     const r = await call("POST", `/api/billing/mamo/subscriptions/${subId}/reconcile`, {}, lang);
@@ -268,7 +286,9 @@ export default function MamoBillingTab() {
                     <span style={{ color: "#64748b" }}>#{c.id} · {c.branches || 1} {L("branch(es)", "فرع")}</span>
                     <Chip fg="#5b21b6" bg="#ede9fe" text={offerLabel(c.offer)} />
                     {cur && <Chip fg={fg} bg={bg} text={`${statusLabel(cur.status)} · ${cur.payments_count}/${cur.months}`} />}
-                    {c.pending && <Chip fg="#92400e" bg="#fffbeb" text={L("Checkout open", "دفع مفتوح")} />}
+                    {(c.pending || c.renewal?.status === "pending") && <Chip fg="#92400e" bg="#fffbeb" text={L("Link sent — not paid yet", "رابط مبعوت — لسا ما دفع")} />}
+                    {!c.billing_exempt && !cur && !c.pending && <Chip fg="#475569" bg="#f1f5f9" text={L("Not subscribed by card", "مش مشترك بالبطاقة")} />}
+                    {c.renew?.open && !(c.renewal && c.renewal.status !== "pending") && <Chip fg="#0369a1" bg="#e0f2fe" text={L(`🔁 Renewal due — send the link (${c.renew.daysLeft} days left)`, `🔁 وقت التجديد — ابعت الرابط (باقي ${c.renew.daysLeft} يوم)`)} />}
                     {c.read_only && <Chip fg="#991b1b" bg="#fef2f2" text={L("🔒 Read-only", "🔒 قراءة فقط")} />}
                     {c.is_trial && <Chip fg="#92400e" bg="#fef3c7" text={L("Trial", "تجريبية")} />}
                   </div>
@@ -281,6 +301,10 @@ export default function MamoBillingTab() {
                     {c.pastDueDays > 0 && <span style={{ color: "#991b1b" }}>⚠️ {L(`${c.pastDueDays} days past due`, `متأخر ${c.pastDueDays} يوم`)}</span>}
                   </div>
                   {cur?.last_error && cur.status === "past_due" && <div style={{ color: "#991b1b", marginTop: 4 }}>{cur.last_error}</div>}
+
+                  {linkFor?.id === c.id && (
+                    <LinkPanel c={c} st={linkFor} setSt={setLinkFor} busy={busy} onMake={makeLink} L={L} onCopied={() => ok(L("Link copied.", "انسخ الرابط."))} />
+                  )}
 
                   {editing ? (
                     <div style={{ display: "grid", gap: 8, marginTop: 10 }}>
@@ -304,6 +328,12 @@ export default function MamoBillingTab() {
                     </div>
                   ) : (
                     <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
+                      {!c.billing_exempt && linkFor?.id !== c.id && (
+                        <Button tone="primary" disabled={!!busy || !data.configured}
+                          onClick={() => setLinkFor({ id: c.id, term: c.offer === "custom" ? "custom" : "12", lang: "ar", url: (c.pending || (c.renewal?.status === "pending" ? c.renewal : null))?.payment_url || "" })}>
+                          🔗 {L("Payment link", "رابط دفع")}
+                        </Button>
+                      )}
                       <Button onClick={() => setEdit({ id: c.id, exempt: !!c.billing_exempt, monthly: c.custom_monthly ?? "", months: c.custom_months ?? "" })} disabled={!!busy}>
                         {L("Billing settings", "إعدادات الفوترة")}
                       </Button>
@@ -323,6 +353,67 @@ export default function MamoBillingTab() {
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+/* Make (or re-show) the payment link for one company, then send it. */
+function LinkPanel({ c, st, setSt, busy, onMake, L, onCopied }) {
+  const ar = st.lang === "ar";
+  const terms = c.offer === "custom"
+    ? [{ id: "custom", label: L(`Custom: ${fmtMoney(c.custom_monthly)} × ${c.custom_months} months`, `مخصصة: ${fmtMoney(c.custom_monthly)} × ${c.custom_months} شهر`) }]
+    : [{ id: "12", label: L("12 months × 300 AED", "12 شهر × 300 درهم") }, { id: "6", label: L("6 months × 350 AED", "6 شهور × 350 درهم") }];
+  const message = ar
+    ? `مرحباً${c.contact_name ? ` ${c.contact_name}` : ""}،\nهذا رابط الدفع لاشتراك INSPECT PRO (${c.name}). الدفعة شهرية بالبطاقة وتُخصم تلقائياً كل شهر:\n${st.url}`
+    : `Hello${c.contact_name ? ` ${c.contact_name}` : ""},\nHere is the payment link for your INSPECT PRO subscription (${c.name}). It is charged monthly by card, automatically:\n${st.url}`;
+  const phone = String(c.contact_phone || "").replace(/\D/g, "").replace(/^00/, "").replace(/^0(5\d{8})$/, "971$1");
+  const copy = () => navigator.clipboard?.writeText(st.url).then(onCopied).catch(() => {});
+  return (
+    <div style={{ ...ui.subtleCard, background: "#f0fdfa", borderColor: "#99f6e4", marginTop: 10, marginBottom: 0, display: "grid", gap: 10 }}>
+      <b>🔗 {L("Payment link to send", "رابط دفع للإرسال")}</b>
+      {c.offer === "contact" ? (
+        <div style={{ color: "#92400e" }}>{L("More than one branch: set a custom package first (Billing settings).", "أكتر من فرع: حدّد باقة مخصصة أول (إعدادات الفوترة).")}</div>
+      ) : (
+        <>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            {terms.map((t) => (
+              <Button key={t.id} tone={st.term === t.id ? "primary" : "secondary"} onClick={() => setSt((x) => ({ ...x, term: t.id, url: "" }))}>{t.label}</Button>
+            ))}
+            <select value={st.lang} onChange={(e) => setSt((x) => ({ ...x, lang: e.target.value }))} style={{ ...ui.input, width: 150 }}>
+              <option value="ar">{L("Page in Arabic", "الصفحة بالعربي")}</option>
+              <option value="en">{L("Page in English", "الصفحة بالإنجليزي")}</option>
+            </select>
+          </div>
+          {!st.url && (
+            <div style={{ display: "flex", gap: 8 }}>
+              <Button tone="primary" onClick={onMake} disabled={!!busy}>{busy === "link" ? "…" : L("Create the link", "اعمل الرابط")}</Button>
+              <Button onClick={() => setSt(null)}>{L("Close", "سكّر")}</Button>
+            </div>
+          )}
+        </>
+      )}
+      {st.url && (
+        <>
+          <code style={{ direction: "ltr", background: "#fff", padding: "6px 10px", borderRadius: 6, wordBreak: "break-all" }}>{st.url}</code>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <Button tone="primary" onClick={copy}>📋 {L("Copy", "نسخ")}</Button>
+            <a href={`https://wa.me/${phone}?text=${encodeURIComponent(message)}`} target="_blank" rel="noreferrer" style={{ textDecoration: "none" }}>
+              <Button>💬 WhatsApp{phone ? "" : L(" (pick the number)", " (اختار الرقم)")}</Button>
+            </a>
+            {c.contact_email && (
+              <a href={`mailto:${c.contact_email}?subject=${encodeURIComponent("INSPECT PRO — payment link")}&body=${encodeURIComponent(message)}`} style={{ textDecoration: "none" }}>
+                <Button>✉️ {L("E-mail", "إيميل")}</Button>
+              </a>
+            )}
+            <Button onClick={() => setSt(null)}>{L("Close", "سكّر")}</Button>
+          </div>
+          <div style={{ color: "#64748b" }}>
+            {L("When the customer pays, the invoice and the paid-until date update by themselves. An unpaid link expires after 3 days.",
+              "لما العميل يدفع، الفاتورة وتاريخ \"مدفوع لغاية\" بيتحدّثوا لحالهم. الرابط اللي ما بينْدفع بينتهي بعد 3 أيام.")}
+          </div>
+        </>
+      )}
+      {c.offer === "contact" && <div><Button onClick={() => setSt(null)}>{L("Close", "سكّر")}</Button></div>}
     </div>
   );
 }
