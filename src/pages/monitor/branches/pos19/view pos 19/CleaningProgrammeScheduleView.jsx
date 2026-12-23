@@ -1,7 +1,7 @@
 // src/pages/monitor/branches/pos19/pos19_views/CleaningProgrammeScheduleView.jsx
 import React, { useEffect, useMemo, useState } from "react";
 import kitchenLogo from "../../../../../assets/almawashi-logo.jpg";
-import ReportHeader from "../_shared/ReportHeader";
+import ReportHeader from "../_shared/AlMawashiHeader";
 import API_BASE from "../../../../../config/api";
 import { canDelete } from "../../../../../utils/perms";
 

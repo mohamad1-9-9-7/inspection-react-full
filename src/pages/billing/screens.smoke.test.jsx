@@ -1,3 +1,4 @@
+/* eslint-disable testing-library/no-unnecessary-act -- plain React act(), no Testing Library here */
 /* Render smoke tests: the new billing screens mount with realistic server
    data and show what matters, without a server or a browser. */
 import React from "react";

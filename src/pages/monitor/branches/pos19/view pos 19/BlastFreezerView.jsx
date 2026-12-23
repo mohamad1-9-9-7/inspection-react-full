@@ -4,7 +4,7 @@
 // day summary, one roomy table grouped Start / End, CCP pills, sideways scroll
 // on small screens instead of squeezed columns.
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import ReportHeader from "../_shared/ReportHeader";
+import ReportHeader from "../_shared/AlMawashiHeader";
 import API_BASE from "../../../../../config/api";
 import { listReportDates, getReportByDate, invalidateReportDates } from "../_shared/reportsApi";
 import SignatureName from "../../../../shared/SignatureName";
