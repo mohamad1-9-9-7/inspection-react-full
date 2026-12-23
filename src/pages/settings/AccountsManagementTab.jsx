@@ -2511,7 +2511,6 @@ export default function AccountsManagementTab({ onClose }) {
     { label:t("amStatActive"),   val:users.filter(u => u.is_active).length,    tone:"#0f766e" },
     { label:t("amStatDisabled"), val:users.filter(u => !u.is_active).length,   tone:"#b91c1c" },
     { label:t("amStatAdmins"),   val:users.filter(u => u.is_admin).length,     tone:"#7c3aed" },
-    { label:t("amNavDormant"),   val:dormantCount,                             tone:"#b45309" },
   ];
 
   return (
@@ -2689,10 +2688,6 @@ export default function AccountsManagementTab({ onClose }) {
                 </button>
                 <button className="acm-actbtn" onClick={exportCSV} style={p.btnRefresh} title={t("amExportCsvTip")}>
                   CSV
-                </button>
-                <button className="acm-actbtn" style={p.btnPrimary}
-                  onClick={() => { setEditUser(null); setView("form"); }}>
-                  ➕ {t("amNavAdd")}
                 </button>
                 {onClose && (
                   <button className="acm-actbtn" onClick={onClose} style={p.btnRefresh}>
