@@ -16,6 +16,7 @@ import { escapeHtml } from "../../../../utils/escapeHtml";
 import { vehicleTempSummary, vehicleTempValue, applyVehicleTemp } from "../_shared/vehicleTemp";
 import VehicleTempBox from "../_shared/VehicleTempBox";
 import RemarkPhotos from "../_shared/RemarkPhotos";
+import EntryDetailsPanel from "../../../../components/EntryDetailsPanel";
 
 /* Defaults = POS 15. Production reuses this viewer with its own type/branch. */
 const DEFAULT_TYPE   = "pos15_receiving_log_butchery";
@@ -653,6 +654,9 @@ export default function POS15ReceivingLogView({
                 No matching entries. <button type="button" onClick={resetAdvancedSearch} style={{ border: 0, background: "transparent", color: "#0ea5e9", fontWeight: 850, cursor: "pointer" }}>Clear all filters</button>
               </div>
             )}
+
+            {/* 🕒 admin-only: when, by whom, and every later edit — outside sheetRef so the PDF never carries it */}
+            {!isHistoricalSearch && <EntryDetailsPanel record={record} linesCount={filledEntries.length} />}
 
             <div ref={sheetRef}>
               <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 10 }}>
