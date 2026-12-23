@@ -11,10 +11,28 @@
 import React, { Suspense, lazy, useState } from "react";
 import { Bi } from "../reports/bilingual";
 import { getActiveCompanyName } from "../../../utils/companyContext";
+import { ProductCatalogInput, ProductCatalogView } from "../reports/ProductCatalog";
+import SweetsStaffManager from "../reports/SweetsStaffManager";
 
 const ExcelBackupTab = lazy(() => import("../../../pages/settings/ExcelBackupTab"));
 
 const MODULES = [
+  {
+    id: "products",
+    icon: "🧾",
+    title: "Products Catalogue",
+    titleAr: "كتالوج المنتجات",
+    subtitle: "Add, edit and browse the products the other reports suggest — codes, storage and allergens",
+    subtitleAr: "إضافة المنتجات وتعديلها وتصفحها — الأكواد والتخزين والحساسية",
+  },
+  {
+    id: "staff",
+    icon: "👥",
+    title: "Employee Reference",
+    titleAr: "مرجع الموظفين",
+    subtitle: "The company staff list — numbers, names and jobs used by the hygiene sheet and the pickers",
+    subtitleAr: "قائمة موظفي الشركة — الأرقام والأسماء والمسميات المستخدمة في الكشوف",
+  },
   {
     id: "excel-export",
     icon: "📊",
@@ -55,7 +73,37 @@ const S = {
 
 export default function SweetsSettingsHub() {
   const [openId, setOpenId] = useState(null);
+  const [catalogTab, setCatalogTab] = useState("manage");
   const brand = getActiveCompanyName() || "Confectionery";
+
+  if (openId === "products") {
+    return (
+      <main style={S.shell}>
+        <button type="button" style={S.back} onClick={() => setOpenId(null)}>
+          ← <Bi en="Back to Settings" ar="رجوع للإعدادات" />
+        </button>
+        <div style={{ display: "flex", gap: 8, marginBottom: 12, flexWrap: "wrap" }}>
+          {[["manage", "Manage", "إدارة"], ["view", "View", "عرض"]].map(([k, en, ar]) => (
+            <button key={k} type="button" onClick={() => setCatalogTab(k)} style={{ minHeight: 38, padding: "0 16px", borderRadius: 10, border: "1px solid rgba(15,118,110,.28)", background: catalogTab === k ? "#0f766e" : "#ecfeff", color: catalogTab === k ? "#fff" : "#0f766e", fontWeight: 900, cursor: "pointer" }}>
+              <Bi en={en} ar={ar} />
+            </button>
+          ))}
+        </div>
+        {catalogTab === "manage" ? <ProductCatalogInput /> : <ProductCatalogView />}
+      </main>
+    );
+  }
+
+  if (openId === "staff") {
+    return (
+      <main style={S.shell}>
+        <button type="button" style={S.back} onClick={() => setOpenId(null)}>
+          ← <Bi en="Back to Settings" ar="رجوع للإعدادات" />
+        </button>
+        <SweetsStaffManager open onClose={() => setOpenId(null)} />
+      </main>
+    );
+  }
 
   if (openId === "excel-export") {
     return (
