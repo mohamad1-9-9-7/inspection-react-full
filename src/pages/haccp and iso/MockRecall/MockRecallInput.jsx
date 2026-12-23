@@ -6,6 +6,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { HaccpPage, Btn } from "../_shared/pageKit";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import SignaturePad from "../../../components/SignaturePad";
+import { persistSignature } from "../../../utils/signatureUpload";
 import API_BASE from "../../../config/api";
 import ReportLookupModal from "../../monitor/branches/_shared/ReportLookupModal";
 import { useLang, LangToggle, branchTempTypeFor, pickRowsArray, getDrillFullTitle, BRANCH_ONLY_TEMP_TYPES, BRANCH_TRACEABILITY_TYPES, BRANCH_RECEIVING_TYPES, branchLabelForType } from "./i18n";
@@ -548,8 +549,18 @@ export default function MockRecallInput() {
     openModal(t("saving"), "info");
 
     try {
+      // Drawn signatures go to Cloudinary, not into the report (no base64 in payloads).
+      const signoff = { ...form.signoff };
+      for (const k of ["conductedBySignature", "verifiedBySignature"]) {
+        const next = await persistSignature(signoff[k], "mock_recall_signature");
+        if (next !== signoff[k]) {
+          signoff[k] = next;
+          setNested("signoff", k, next);
+        }
+      }
       const payload = {
         ...form,
+        signoff,
         autoKpi: {
           durationMinutes: kpis.durMin,
           tracedPct: kpis.pct,

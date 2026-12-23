@@ -77,6 +77,7 @@ export default function SignaturePad({
     const current = valueRef.current;
     if (current) {
       const img = new Image();
+      if (!/^data:/i.test(current)) img.crossOrigin = "anonymous";
       img.onload = () => ctx.drawImage(img, 0, 0, drawingWidth, height);
       img.src = current;
       setHasContent(true);
@@ -97,6 +98,9 @@ export default function SignaturePad({
     ctx.fillRect(0, 0, drawingWidth, height);
     if (value) {
       const img = new Image();
+      // A hosted signature (URL) must load CORS-clean, or the next stroke's
+      // toDataURL() throws on the tainted canvas.
+      if (!/^data:/i.test(value)) img.crossOrigin = "anonymous";
       img.onload = () => ctx.drawImage(img, 0, 0, drawingWidth, height);
       img.src = value;
       setHasContent(true);

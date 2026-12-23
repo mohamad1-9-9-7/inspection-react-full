@@ -9,6 +9,7 @@ import jsPDF from "jspdf";
 import mawashiLogo from "../../../assets/almawashi-logo.jpg";
 import API_BASE from "../../../config/api";
 import SignaturePad from "../../../components/SignaturePad";
+import { persistSignature } from "../../../utils/signatureUpload";
 import {
   FSMS_META,
   FSMS_CHAPTERS,
@@ -958,7 +959,7 @@ function EditModal({ section, onClose, onSave, onReset, t }) {
     };
   }
 
-  function handleSave() {
+  async function handleSave() {
     const changeValidation = validateChangeControl();
     if (!changeValidation.ok) {
       alert(changeValidation.message);
@@ -970,10 +971,20 @@ function EditModal({ section, onClose, onSave, onReset, t }) {
       return;
     }
     const pending = makePendingSignature();
+    // Drawn signatures are uploaded before the record is saved (no base64 in the record).
+    let stored;
+    try {
+      stored = await Promise.all((pending ? [...signatures, pending] : signatures).map(async (s) => (
+        s && s.image ? { ...s, image: await persistSignature(s.image, "fsms_signature") } : s
+      )));
+    } catch (e) {
+      alert("Could not upload the signature: " + (e?.message || e));
+      return;
+    }
     onSave({
       title,
       body,
-      signatures: pending ? [...signatures, pending] : signatures,
+      signatures: stored,
       changeControl: {
         reason: changeReason.trim(),
         revisionBefore: revisionBefore.trim(),

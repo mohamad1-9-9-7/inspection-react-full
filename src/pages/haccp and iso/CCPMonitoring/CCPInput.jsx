@@ -5,6 +5,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import API_BASE from "../../../config/api";
 import SignaturePad from "../../../components/SignaturePad";
+import { persistSignature } from "../../../utils/signatureUpload";
 import AttachmentsSection from "../MockRecall/AttachmentsSection";
 import { useLang, LangToggle, ccpName, ccpHazard, ccpLimitDesc, ccpMethod, ccpFrequency, evaluateReading } from "./i18n";
 import { useCCPCatalog } from "./useCCPCatalog";
@@ -139,8 +140,18 @@ export default function CCPInput() {
     openModal(t("saving"), "info");
 
     try {
+      // Drawn signatures go to Cloudinary, not into the report (no base64 in payloads).
+      const signoff = { ...form.signoff };
+      for (const k of ["monitoredBySignature", "verifiedBySignature"]) {
+        const next = await persistSignature(signoff[k], "ccp_signature");
+        if (next !== signoff[k]) {
+          signoff[k] = next;
+          setNested("signoff", k, next);
+        }
+      }
       const payload = {
         ...form,
+        signoff,
         // snapshot من تعريف CCP وقت الحفظ — مفيد لو عُدِّل لاحقاً
         ccpSnapshot: selectedCCP ? {
           id: selectedCCP.id,
