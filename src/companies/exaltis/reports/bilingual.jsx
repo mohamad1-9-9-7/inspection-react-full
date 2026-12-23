@@ -294,6 +294,11 @@ export const AR = {
   "Search products…": "ابحث عن منتج…", "Save catalogue": "حفظ الكتالوج",
   "No products yet.": "لا توجد منتجات بعد.", "inactive": "غير نشط",
   "Semi-finished": "نصف مصنّع",
+  "Products you make or buy. Other reports suggest these names.": "منتجات تصنعها أو تشتريها. التقارير الأخرى تقترح هذه الأسماء.",
+  "Browse the products, codes, storage and allergens.": "تصفح المنتجات والأكواد والتخزين والحساسية.",
+  "Tap to change: free → contains → may contain.": "اضغط للتغيير: خالٍ ← يحتوي ← قد يحتوي.",
+  "Unsaved changes": "تغييرات غير محفوظة", "All changes saved": "كل التغييرات محفوظة",
+  "Allergen-free": "خالٍ من المسببات",
   "New Work Order": "أمر عمل جديد", "> 120 flagged": "أكثر من 120 يُعلَّم", "as printed on pack": "كما هو مطبوع على العبوة",
   "View Work Orders": "عرض أوامر العمل",
 };
