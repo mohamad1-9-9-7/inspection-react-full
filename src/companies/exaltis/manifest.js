@@ -293,10 +293,10 @@ const sweets = {
       icon: "🏛️",
       grad: "linear-gradient(135deg,#b91c1c,#7f1d1d)",
     },
+    // EXALTIS-only cards: HSE, maintenance work orders, product returns,
+    // stock count — each a pair card (Add / View) on the shared log engine.
+    ...CARD_LOG_CARDS,
     {
-      // EXALTIS-only cards: HSE, maintenance work orders, product returns,
-      // stock count — each a pair card (Add / View) on the shared log engine.
-      ...CARD_LOG_CARDS,
       // Company settings — admins only (GenericIndustryApp hides adminOnly
       // cards from everyone else). First tool: Excel export of every sweets
       // report, the same exporter Al Mawashi's Settings uses, scoped to the
