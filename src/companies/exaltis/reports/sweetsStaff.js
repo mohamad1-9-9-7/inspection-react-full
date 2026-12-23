@@ -1,6 +1,6 @@
 // src/companies/exaltis/reports/sweetsStaff.js
 //
-// The confectionery company's own staff list: employee number · name · job.
+// The confectionery company's own staff list: employee number · name · position · nationality.
 // Feeds the Personal Hygiene sheet (one row per active person) and the name /
 // number pickers on Sick Employee.
 //
@@ -50,6 +50,7 @@ function normalizeStaff(raw) {
     empNo,
     name,
     job: String(raw.job ?? "").trim(),
+    nationality: String(raw.nationality ?? "").trim(),
     active: raw.active !== false,
   };
 }

@@ -15,7 +15,7 @@ import {
   removeSweetsStaff,
 } from "./sweetsStaff";
 
-const blank = { empNo: "", name: "", job: "", active: true };
+const blank = { empNo: "", name: "", job: "", nationality: "", active: true };
 
 export default function SweetsStaffManager({ open, onClose, inline = false }) {
   const [list, setList] = useState([]);
@@ -76,7 +76,7 @@ export default function SweetsStaffManager({ open, onClose, inline = false }) {
 
   const needle = q.trim().toLowerCase();
   const shown = needle
-    ? list.filter((s) => `${s.empNo} ${s.name} ${s.job}`.toLowerCase().includes(needle))
+    ? list.filter((s) => `${s.empNo} ${s.name} ${s.job} ${s.nationality}`.toLowerCase().includes(needle))
     : list;
 
   // inline: a page section (Settings) — no pop-up, the page has its own Back button.
@@ -97,8 +97,10 @@ export default function SweetsStaffManager({ open, onClose, inline = false }) {
             onChange={(e) => setDraft({ ...draft, empNo: e.target.value })} />
           <input style={{ ...S.in, flex: 2 }} placeholder="Full name · الاسم الكامل" value={draft.name}
             onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
-          <input style={{ ...S.in, flex: 1.4 }} placeholder="Job title · المسمى الوظيفي" value={draft.job}
-            onChange={(e) => setDraft({ ...draft, job: e.target.value })}
+          <input style={{ ...S.in, flex: 1.2 }} placeholder="Position · المنصب" value={draft.job}
+            onChange={(e) => setDraft({ ...draft, job: e.target.value })} />
+          <input style={{ ...S.in, flex: 1.2 }} placeholder="Nationality · الجنسية" value={draft.nationality}
+            onChange={(e) => setDraft({ ...draft, nationality: e.target.value })}
             />
           <button type="button" style={S.primary} onClick={apply}>
             {editingNo ? <Bi en="Update" /> : <>＋ <Bi en="Add" /></>}
@@ -119,14 +121,15 @@ export default function SweetsStaffManager({ open, onClose, inline = false }) {
               <tr>
                 <th style={S.th}><Bi en="Emp. No." stack /></th>
                 <th style={S.th}><Bi en="Name" stack /></th>
-                <th style={S.th}><Bi en="Job" stack /></th>
+                <th style={S.th}><Bi en="Position" ar="المنصب" stack /></th>
+                <th style={S.th}><Bi en="Nationality" ar="الجنسية" stack /></th>
                 <th style={S.th}><Bi en="Active" ar="نشط" stack /></th>
                 <th style={S.th} />
               </tr>
             </thead>
             <tbody>
               {shown.length === 0 && (
-                <tr><td style={{ ...S.td, textAlign: "center", color: "#64748b" }} colSpan={5}>
+                <tr><td style={{ ...S.td, textAlign: "center", color: "#64748b" }} colSpan={6}>
                   {list.length ? <Bi en="No match." ar="لا توجد نتيجة." /> : <Bi en="No staff yet — add the first person above." ar="لا يوجد موظفون — أضف أول شخص أعلاه." />}
                 </td></tr>
               )}
@@ -135,6 +138,7 @@ export default function SweetsStaffManager({ open, onClose, inline = false }) {
                   <td style={S.td}>{s.empNo}</td>
                   <td style={{ ...S.td, fontWeight: 800 }}>{s.name}</td>
                   <td style={S.td}>{s.job}</td>
+                  <td style={S.td}>{s.nationality}</td>
                   <td style={S.td}>
                     <input type="checkbox" checked={s.active}
                       onChange={() => { setList((l) => upsertSweetsStaff(l, { ...s, active: !s.active }, s.empNo)); setDirty(true); }} />

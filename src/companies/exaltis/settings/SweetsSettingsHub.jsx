@@ -30,8 +30,8 @@ const MODULES = [
     icon: "👥",
     title: "Employee Reference",
     titleAr: "مرجع الموظفين",
-    subtitle: "The company staff list — numbers, names and jobs used by the hygiene sheet and the pickers",
-    subtitleAr: "قائمة موظفي الشركة — الأرقام والأسماء والمسميات المستخدمة في الكشوف",
+    subtitle: "The company staff list — numbers, names, positions and nationalities, used by the hygiene sheet and the pickers",
+    subtitleAr: "قائمة موظفي الشركة — الأرقام والأسماء والمناصب والجنسيات، المستخدمة في الكشوف",
   },
   {
     id: "excel-export",
