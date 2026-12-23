@@ -3,13 +3,7 @@
 
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import {
-  pageStyle, containerStyle, headerBar, buttonGhost, buttonPrimary,
-  cardStyle, inputStyle, labelStyle, HSE_COLORS, todayISO,
-  apiList, apiSave, apiUpdate, apiDelete, SITE_LOCATIONS,
-  tableStyle, thStyle, tdStyle, useHSELang, HSELangToggle,
-  canDeleteHSE, HSE_DELETE_DENIED,
-} from "./hseShared";
+import { pageStyle, containerStyle, headerBar, buttonGhost, buttonPrimary, HSE_COLORS, todayISO, apiList, apiSave, apiUpdate, apiDelete, SITE_LOCATIONS, tableStyle, thStyle, tdStyle, useHSELang, HSELangToggle, canDeleteHSE, HSE_DELETE_DENIED } from "./hseShared";
 import { HSEReportForm, HSEPanel, HSEField, useHSEValidation } from "./hseFormKit";
 
 const TYPE = "fire_equipment_inspections";

@@ -1,10 +1,7 @@
 // src/pages/settings/excel-exporters/qcs_coolers.js
 // Mirrors src/pages/monitor/branches/qcs/CoolersView.jsx exactly.
 
-import {
-  COLORS, BORDER_BLACK, fillSolid, center, left,
-  addDocHeader, addFooter, formatDMY, extractDate,
-  pageSetupLandscape, rowsOf } from "./_lib";
+import { COLORS, BORDER_BLACK, fillSolid, center, left, addDocHeader, formatDMY, extractDate, pageSetupLandscape, rowsOf } from "./_lib";
 import {
   defForStorageKey,
   defsFromPayload,

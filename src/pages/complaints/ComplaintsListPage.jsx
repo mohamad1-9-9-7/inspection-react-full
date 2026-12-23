@@ -14,13 +14,7 @@ import EmailSendModal from "../shared/EmailSendModal";
 import ComplaintsRadar from "./ComplaintsRadar";
 import { deleteImage } from "../../utils/imageUpload";
 import { COMPLAINTS_CSS } from "./complaintsCSS";
-import {
-  STATUSES, TARGETS,
-  apiDeleteComplaint, apiListComplaints, apiUpdateComplaint,
-  catById, dmy, sevById, splitEmails, statusById, targetById,
-  targetKeyOf, targetLabelOf, rememberRecipients,
-  REPORT_TYPE, useComplaintCategories,
-} from "./complaintsCore";
+import { STATUSES, apiDeleteComplaint, apiListComplaints, apiUpdateComplaint, catById, dmy, sevById, splitEmails, statusById, targetById, targetKeyOf, targetLabelOf, rememberRecipients, REPORT_TYPE, useComplaintCategories } from "./complaintsCore";
 import {
   buildEmailHtml, buildComplaintText, complaintEmailSubject, generateComplaintPdf,
 } from "./complaintsEmail";

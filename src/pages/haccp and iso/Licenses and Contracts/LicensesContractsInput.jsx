@@ -11,10 +11,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { HaccpPage, Btn } from "../_shared/pageKit";
 import API_BASE from "../../../config/api";
 import { useLangState, hideSectionLangToggle } from "../../../utils/appLang";
-import {
-  TYPE, safeArr, getId, isImageUrl, isPdfUrl, displayUrl, todayYmd, addPeriod, fmtDate,
-  STATUS, statusOf, mkEvent, newUid, BRANCHES, LICENSE_NAMES, CONTRACT_TYPES, CORE_LICENSES, hasAny, ensureUids, diffPayloads,
-} from "./licensesKit";
+import { TYPE, safeArr, getId, isImageUrl, isPdfUrl, displayUrl, todayYmd, addPeriod, STATUS, statusOf, mkEvent, newUid, BRANCHES, LICENSE_NAMES, CONTRACT_TYPES, CORE_LICENSES, hasAny, ensureUids, diffPayloads } from "./licensesKit";
 import { uploadPicked, writeRecord } from "./licensesNet";
 import BranchManager from "./BranchManager";
 import { useLicenseBranches } from "./licensesBranches";

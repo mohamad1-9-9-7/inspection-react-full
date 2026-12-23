@@ -6,7 +6,7 @@ import html2canvas from "html2canvas";
 import jsPDF from "jspdf";
 import { companyLine } from "../brand";
 import { getModuleName } from "../TrainingSessionsList.helpers";
-import { t } from "./adminI18n";
+import "./adminI18n";
 import { REF_TYPE_ICONS } from "./adminModel";
 import { escapeHtml } from "../../../../utils/escapeHtml";
 

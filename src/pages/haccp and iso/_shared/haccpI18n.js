@@ -2,7 +2,7 @@
 // Shared bilingual dictionary for the new HACCP modules
 // (Dashboard, MRM, Internal Audit, Calibration)
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useLangState, hideSectionLangToggle } from "../../../utils/appLang";
 
 const STORAGE_KEY = "haccp_modules_lang_v1";

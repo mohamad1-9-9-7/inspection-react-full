@@ -5,7 +5,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { HaccpPage } from "../_shared/pageKit";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import API_BASE from "../../../config/api";
-import HaccpLinkBadge from "../FSMSManual/HaccpLinkBadge";
+import "../FSMSManual/HaccpLinkBadge";
 import { useHaccpLang, HaccpLangToggle } from "../_shared/haccpI18n";
 import { branchLabel, canonBranch, loadLogUnits, logOfBranch } from "./calibrationLink";
 

@@ -2,7 +2,7 @@
 // On-Line Cutting Record (Marinated/Non-Marinated Product — Retail Branches)
 // Supports up to 4 product blocks per report + 5-sample log per product + 9 quality parameters
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import PRDReportHeader from "./_shared/PRDReportHeader";
 import { useLang } from "./_shared/i18n";
 import API_BASE from "../../../../config/api";

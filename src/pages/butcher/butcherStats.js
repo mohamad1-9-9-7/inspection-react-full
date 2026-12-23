@@ -22,7 +22,7 @@
 // اللي ما إله بيانات عند جزار (ما كتب وقت، أو وصفته بلا نسب معيارية) بينشال
 // من حسابه هو وحده ووزنه بينوزّع على الباقي — لا بيفيده ولا بيضرّه.
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import API_BASE from "../../config/api";
 
 /* ══════════════ الثوابت ══════════════ */

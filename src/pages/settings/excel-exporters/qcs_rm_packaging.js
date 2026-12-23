@@ -1,10 +1,7 @@
 // src/pages/settings/excel-exporters/qcs_rm_packaging.js
 // Mirrors RMInspectionReportPackagingView.jsx (RM Packaging Inspection)
 
-import {
-  COLORS, BORDER_BLACK, fillSolid, center, left,
-  addDocHeader, addFooter, formatDMY, extractDate,
-  pageSetupLandscape, rowsOf } from "./_lib";
+import { COLORS, BORDER_BLACK, fillSolid, center, addDocHeader, addFooter, formatDMY, extractDate, pageSetupLandscape, rowsOf } from "./_lib";
 
 const FIXED_COLUMNS = [
   { label: "S. No",                 width: 7,  isSerial: true },

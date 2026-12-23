@@ -3,11 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from "./nav";
 import { SWEETS_MODULES_SHORT_EN } from "./content";
-import {
-  REPORTS_URL, TYPE, fetchJson,
-  safeDate, safeBranch, safeModule, normalizeToArray,
-  useGlobalLang, getModuleNameShort, getModuleName,
-} from './TrainingSessionsList.helpers';
+import { REPORTS_URL, TYPE, fetchJson, safeDate, safeBranch, safeModule, normalizeToArray, useGlobalLang, getModuleNameShort } from './TrainingSessionsList.helpers';
 import { MODULE_DETAILS_BI } from './TrainingReferenceModal';
 
 /* ─── All required modules (order determines column order) ─── */

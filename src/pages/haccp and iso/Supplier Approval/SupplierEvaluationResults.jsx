@@ -13,7 +13,7 @@ import SupplierHistory from "./SupplierHistory";
 import { printApprovedSupplierList, aslStatus } from "./supplierAsl";
 import { supplierRisk, nextEvaluationDate, daysUntil, RISK_STYLE, RISK_LABEL, RISK_LEVELS } from "./supplierRisk";
 import { fetchReceivingSuppliers, fetchReceivingConfig, saveReceivingConfig, matchReceiving } from "./supplierReceiving";
-import { buildPublicUrl } from "../../../config/publicOrigin";
+import "../../../config/publicOrigin";
 import { halalApplies, halalStatus, findHalalFilesInSubmission, HALAL_STATUS_STYLE, getHalal, halalValidUntil } from "./halalDeclaration";
 import { collectKeysForType } from "./SupplierEvaluationPublic";
 import { buildSupplierGap, performanceIndex, supplierKey, summarizeGaps } from "./supplierGaps";

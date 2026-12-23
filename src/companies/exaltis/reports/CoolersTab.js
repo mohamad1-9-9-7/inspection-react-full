@@ -2,7 +2,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { getLatestReport } from "../../../pages/monitor/branches/_shared/reportApi";
 import CoolerSetupPanel from "./CoolerSetupPanel";
-import { accentOf, emojiOf, fetchCoolerConfig, inRange, loadDefsCache, makeDefaultCoolerDefs, defaultLoadingDef, normalizeLoadingDef, productLimitFor, rangeLabel, rangeOf, saveCoolerConfig, storageOptions } from "./coolerDefs";
+import { accentOf, emojiOf, fetchCoolerConfig, inRange, loadDefsCache, makeDefaultCoolerDefs, defaultLoadingDef, normalizeLoadingDef, productLimitFor, rangeLabel, saveCoolerConfig, storageOptions } from "./coolerDefs";
 import { canEdit, getCurrentUser } from "../../../utils/perms";
 import { Bi, bi } from "./bilingual";
 import API_BASE from "../../../config/api";

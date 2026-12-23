@@ -14,7 +14,7 @@
 //                 when both sentences have the same number of parts.
 // Result: { start, end, kind } with kind exact | phrase | sentence | approx.
 
-import { COMMAS, ENDERS, sentences, split, words } from "./khmText";
+import { COMMAS, sentences, split, words } from "./khmText";
 
 const ANCHOR_RE = /CCP-\d+|OPRP-\d+|\d+(?:[.,:]\d+)*|[A-Za-z][A-Za-z0-9\-/]*[A-Za-z0-9]|[A-Za-z]/g;
 

@@ -114,9 +114,9 @@ export default function SelectCompany() {
   const searchRef = useRef(null);
   const setView = (v) => { setViewState(v); try { localStorage.setItem("pc_view", v); } catch { /* per-viewer convenience only */ } };
 
-  const currentUser = (() => {
+  const currentUser = useMemo(() => {
     try { return JSON.parse(localStorage.getItem("currentUser") || "{}"); } catch { return {}; }
-  })();
+  }, []);
 
   async function load() {
     setLoading(true);
@@ -206,6 +206,28 @@ export default function SelectCompany() {
     visible.forEach((c) => { const m = industryMeta(c.industry); (by[m.key] = by[m.key] || { meta: m, items: [] }).items.push(c); });
     return Object.values(by).sort((a, b) => a.meta.order - b.meta.order);
   }, [visible]);
+
+  // Export the companies currently in view (search + filters + category) as CSV.
+  function exportCsv() {
+    const head = ["Name", "Category", "Status", "Plan", "Contact", "Subscription ends"];
+    const esc = (v) => {
+      const s = v == null ? "" : String(v);
+      return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const lines = visible.map((c) => [
+      c.name, industryMeta(c.industry).label, statusKey(c), c.plan_name, c.contact_name,
+      c.end_date ? String(c.end_date).slice(0, 10) : "",
+    ].map(esc).join(","));
+    const csv = "\uFEFF" + [head.join(","), ...lines].join("\r\n");
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `companies-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
 
   function enter(company) {
     setActiveCompany(company);
@@ -307,11 +329,14 @@ export default function SelectCompany() {
             <p className="pc-sub">{ar ? tabMeta.hintAr : tabMeta.hint}</p>
           </div>
           <div className="pc-top-actions">
-            {tab === "companies" && (
+            {tab === "companies" && (<>
+              <button type="button" className="pc-btn" onClick={exportCsv} disabled={loading || visible.length === 0}>
+                ⬇ {L("Export CSV", "تصدير CSV")}
+              </button>
               <button type="button" className="pc-btn" onClick={load} disabled={loading}>
                 <span className={loading ? "pc-spin-inline" : ""} aria-hidden="true">↻</span> {L("Refresh", "تحديث")}
               </button>
-            )}
+            </>)}
             {/* The one language switch for the whole Platform Center. */}
             <LangToggle lang={lang} toggle={toggleLang}
               style={{ background: "#0f172a", border: "1px solid #0f172a", minHeight: 42, padding: "0 16px" }} />
@@ -567,7 +592,6 @@ const PC_CSS = `
 .pc .pc-nav-btn.on .pc-nav-ico{background:linear-gradient(135deg,#14b8a6,#0891b2)}
 .pc .pc-nav-txt{display:grid; gap:1px; min-width:0; flex:1}
 .pc .pc-nav-label{font-weight:800; line-height:1.2}
-.pc .pc-nav-ar{opacity:.65; font-weight:700}
 .pc .pc-nav-n{min-width:26px; text-align:center; padding:2px 8px; border-radius:999px; background:rgba(45,212,191,.25); font-weight:900}
 .pc .pc-side-fill{flex:1}
 .pc .pc-clock{display:grid; gap:4px; padding:14px; border-radius:14px; background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.12)}
@@ -667,8 +691,7 @@ const PC_CSS = `
    full-width stage, logo centred, status pinned in the corner */
 .pc .pc-card.has-logo{padding-top:0}
 .pc .pc-card-logo{display:grid; place-items:center; height:112px; margin:0 -22px 4px; padding:18px 28px;
-  background:#f8fafc; border-bottom:1px solid #eef2f6; box-sizing:border-box}
-.pc .pc-card-logo{overflow:hidden}
+  background:#f8fafc; border-bottom:1px solid #eef2f6; box-sizing:border-box; overflow:hidden}
 /* explicit px: a % max-height resolves against the grid row (auto) and lets a
    tall logo spill over the company name */
 .pc .pc-card-logo img{max-width:72%; max-height:76px; width:auto; height:auto; object-fit:contain; display:block; transition:transform .18s}
@@ -714,7 +737,6 @@ const PC_CSS = `
 .pc .pc-cat.on .pc-cat-ico{background:rgba(255,255,255,.2)}
 .pc .pc-cat-txt{display:grid; gap:1px; min-width:0; flex:1}
 .pc .pc-cat-label{font-weight:900; color:inherit; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
-.pc .pc-cat-ar{font-weight:700; opacity:.7}
 .pc .pc-cat-n{min-width:26px; text-align:center; padding:2px 8px; border-radius:999px; font-weight:900; background:color-mix(in srgb,var(--tint) 12%,#fff); color:var(--tint)}
 .pc .pc-cat.on .pc-cat-n{background:rgba(255,255,255,.25); color:#fff}
 
@@ -723,21 +745,19 @@ const PC_CSS = `
 .pc .pc-sec-head{display:flex; align-items:center; gap:10px; padding:4px 2px 8px; border-bottom:2px solid color-mix(in srgb,var(--tint) 25%,transparent)}
 .pc .pc-sec-ico{width:34px; height:34px; border-radius:10px; display:grid; place-items:center; background:var(--grad); color:#fff}
 .pc .pc-sec-label{font-weight:900; color:#0f172a}
-.pc .pc-sec-ar{font-weight:800; color:var(--tint)}
 .pc .pc-sec-n{margin-inline-start:auto; color:#64748b; font-weight:800}
 
 /* type scale — must out-rank globals.css #root * {font-size:14px !important} */
 #root .pc.pc .pc-cat-ico{font-size:18px !important}
 #root .pc.pc .pc-cat-label{font-size:13.5px !important}
-#root .pc.pc .pc-cat-ar, #root .pc.pc .pc-cat-n{font-size:12px !important}
+#root .pc.pc .pc-cat-n{font-size:12px !important}
 #root .pc.pc .pc-sec-ico{font-size:17px !important}
 #root .pc.pc .pc-sec-label{font-size:17px !important}
-#root .pc.pc .pc-sec-ar, #root .pc.pc .pc-sec-n{font-size:13px !important}
+#root .pc.pc .pc-sec-n{font-size:13px !important}
 #root .pc.pc .pc-eyebrow{font-size:11px !important; font-weight:900; letter-spacing:.12em; color:#5eead4}
 #root .pc.pc .pc-brand-name{font-size:18px !important; font-weight:900; line-height:1.1}
 #root .pc.pc .pc-nav-ico{font-size:17px !important}
 #root .pc.pc .pc-nav-label{font-size:14px !important}
-#root .pc.pc .pc-nav-ar{font-size:12px !important}
 #root .pc.pc .pc-nav-n{font-size:12px !important}
 #root .pc.pc .pc-clock-time{font-size:30px !important}
 #root .pc.pc .pc-clock-date, #root .pc.pc .pc-live{font-size:12.5px !important}
@@ -792,7 +812,7 @@ const PC_CSS = `
   .pc .pc-logo{width:40px; height:40px}
   .pc .pc-nav{order:3; width:100%; display:flex; overflow-x:auto; gap:6px; padding-bottom:2px}
   .pc .pc-nav-btn{width:auto; flex-shrink:0; padding:8px 10px}
-  .pc .pc-nav-ar, .pc .pc-side-fill, .pc .pc-clock, .pc .pc-credit{display:none}
+  .pc .pc-side-fill, .pc .pc-clock, .pc .pc-credit{display:none}
   .pc .pc-logout{min-height:38px; padding:0 12px}
   .pc .pc-main{overflow:visible}
   .pc .pc-toolbar{grid-template-columns:1fr; position:static}

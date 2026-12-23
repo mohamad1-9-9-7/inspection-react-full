@@ -1,10 +1,7 @@
 // src/pages/settings/excel-exporters/qcs_clean.js
 // Mirrors src/pages/monitor/branches/qcs/DailyCleanlinessView.jsx
 
-import {
-  COLORS, BORDER_BLACK, fillSolid, center, left,
-  addDocHeader, addFooter, formatDMY, extractDate,
-  pageSetupPortrait, rowsOf } from "./_lib";
+import { COLORS, BORDER_BLACK, fillSolid, center, addDocHeader, addFooter, formatDMY, extractDate, pageSetupPortrait, rowsOf } from "./_lib";
 
 const HEAD = [
   { label: "SI-No",                       width: 8 },

@@ -8,7 +8,7 @@ import SignatureName from "../../shared/SignatureName";
 import LinkedReportPopup from "./LinkedReportPopup";
 import { useLang, LangToggle, getDrillShortLabel } from "./i18n";
 import AttachmentsSection from "./AttachmentsSection";
-import HaccpLinkBadge from "../FSMSManual/HaccpLinkBadge";
+import "../FSMSManual/HaccpLinkBadge";
 import MockRecallTrendReportModal from "./MockRecallTrendReport";
 import AutoTraceSummary from "./AutoTraceSummary";
 import { HaccpPage, Btn } from "../_shared/pageKit";

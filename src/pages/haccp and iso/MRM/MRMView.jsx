@@ -1,7 +1,7 @@
 // src/pages/haccp and iso/MRM/MRMView.jsx
 // MRM List & View
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import API_BASE from "../../../config/api";
 import HaccpLinkBadge from "../FSMSManual/HaccpLinkBadge";

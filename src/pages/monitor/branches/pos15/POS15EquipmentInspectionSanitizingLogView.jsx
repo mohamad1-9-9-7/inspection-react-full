@@ -3,15 +3,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import API_BASE from "../../../../config/api";
 import { canEdit, canDelete, canWrite } from "../../../../utils/perms";
 import SignatureName from "../../../shared/SignatureName";
-import {
-  formatDMY,
-  IsoShell,
-  ISO_UI,
-  DateTreeSidebar,
-  SidebarLayout,
-  EmptyState,
-  recordTreeItems,
-} from "../_shared/branchViewKit";
+import { IsoShell, ISO_UI, DateTreeSidebar, SidebarLayout, EmptyState, recordTreeItems } from "../_shared/branchViewKit";
 import { listReportDates, getReportRowByDate, getReportById, reportDateOf } from "../_shared/reportApi";
 import { escapeHtml } from "../../../../utils/escapeHtml";
 

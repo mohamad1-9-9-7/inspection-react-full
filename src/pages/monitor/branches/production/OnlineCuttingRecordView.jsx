@@ -1,7 +1,7 @@
 // src/pages/monitor/branches/production/OnlineCuttingRecordView.jsx
 // View for On-Line Cutting Record — read-only display with date tree sidebar + export
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import PRDReportHeader from "./_shared/PRDReportHeader";
 import PrintButton, { PrintOfficialHeader } from "./_shared/PrintButton";
 import { useLang } from "./_shared/i18n";

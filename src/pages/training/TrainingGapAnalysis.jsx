@@ -2,11 +2,7 @@
 // Shows per-employee training gap: which modules are done vs missing.
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import {
-  REPORTS_URL, TYPE, fetchJson,
-  safeDate, safeBranch, safeModule, normalizeToArray,
-  useGlobalLang, getModuleNameShort, getModuleName,
-} from './TrainingSessionsList.helpers';
+import { REPORTS_URL, TYPE, fetchJson, safeDate, safeBranch, safeModule, normalizeToArray, useGlobalLang, getModuleNameShort } from './TrainingSessionsList.helpers';
 import { loadTrainingCatalog, catalogModules } from './trainingCatalog';
 
 /* Required modules = the trainings in Training Admin (its order = column

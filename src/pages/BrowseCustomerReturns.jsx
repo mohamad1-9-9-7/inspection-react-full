@@ -1,14 +1,6 @@
 // src/pages/BrowseCustomerReturns.jsx
 import React, { useEffect, useMemo, useState, useRef, useCallback } from "react";
-import {
-  FiSearch, FiX, FiDownload, FiPrinter, FiRefreshCw, FiLock, FiMail,
-  FiChevronDown, FiChevronRight, FiEye, FiSliders, FiBarChart2,
-  FiCalendar, FiGrid, FiList, FiBookmark, FiTrendingUp, FiTrendingDown,
-  FiCheck, FiInfo, FiActivity, FiPieChart, FiSave, FiTrash2,
-  FiArrowRight, FiCopy, FiLayers, FiAlertTriangle, FiFileText,
-  FiFilter, FiColumns, FiZap, FiHelpCircle, FiPackage, FiClock,
-  FiTarget, FiChevronLeft, FiChevronsUp, FiChevronsDown,
-} from "react-icons/fi";
+import { FiSearch, FiX, FiDownload, FiPrinter, FiRefreshCw, FiLock, FiMail, FiChevronDown, FiChevronRight, FiEye, FiBarChart2, FiCalendar, FiGrid, FiList, FiBookmark, FiTrendingUp, FiTrendingDown, FiCheck, FiInfo, FiActivity, FiSave, FiTrash2, FiArrowRight, FiCopy, FiLayers, FiAlertTriangle, FiFileText, FiColumns, FiZap, FiHelpCircle, FiPackage, FiClock, FiTarget, FiChevronLeft, FiChevronsUp, FiChevronsDown } from "react-icons/fi";
 import EmailSendModal from "./shared/EmailSendModal";
 import { escapeHtml } from "./shared/emailReportUtils";
 import { MAWASHI_LOGO_B64 } from "../assets/mawashi-logo-b64";

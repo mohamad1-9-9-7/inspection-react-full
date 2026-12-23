@@ -6,11 +6,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import API_BASE from "../../../config/api";
 import SignaturePad from "../../../components/SignaturePad";
 import AttachmentsSection from "../MockRecall/AttachmentsSection";
-import {
-  useLang, LangToggle,
-  ccpName, ccpHazard, ccpLimitDesc, ccpMethod, ccpFrequency, ccpAction,
-  evaluateReading,
-} from "./i18n";
+import { useLang, LangToggle, ccpName, ccpHazard, ccpLimitDesc, ccpMethod, ccpFrequency, evaluateReading } from "./i18n";
 import { useCCPCatalog } from "./useCCPCatalog";
 import HaccpLinkBadge from "../FSMSManual/HaccpLinkBadge";
 

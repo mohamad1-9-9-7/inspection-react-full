@@ -16,15 +16,7 @@
 // Everything else (itemCode, productName, quantity, qtyType, expiry, remarks,
 // images) already carries the same field names in both registers.
 import React, { useEffect, useMemo, useState, useRef, useCallback } from "react";
-import {
-  FiSearch, FiX, FiDownload, FiPrinter, FiRefreshCw, FiLock, FiMail,
-  FiChevronDown, FiChevronRight, FiEye, FiSliders, FiBarChart2,
-  FiCalendar, FiGrid, FiList, FiBookmark, FiTrendingUp, FiTrendingDown,
-  FiCheck, FiInfo, FiActivity, FiPieChart, FiSave, FiTrash2,
-  FiArrowRight, FiCopy, FiLayers, FiAlertTriangle, FiFileText,
-  FiFilter, FiColumns, FiZap, FiHelpCircle, FiPackage, FiClock,
-  FiTarget, FiFilePlus, FiArrowLeft, FiImage,
-} from "react-icons/fi";
+import { FiSearch, FiX, FiDownload, FiPrinter, FiRefreshCw, FiLock, FiMail, FiChevronDown, FiChevronRight, FiEye, FiBarChart2, FiCalendar, FiGrid, FiList, FiBookmark, FiTrendingUp, FiTrendingDown, FiCheck, FiInfo, FiActivity, FiSave, FiTrash2, FiArrowRight, FiCopy, FiLayers, FiAlertTriangle, FiFileText, FiColumns, FiZap, FiHelpCircle, FiPackage, FiClock, FiTarget, FiFilePlus, FiArrowLeft, FiImage } from "react-icons/fi";
 import { Link } from "react-router-dom";
 import EmailSendModal from "../shared/EmailSendModal";
 import { escapeHtml } from "../shared/emailReportUtils";

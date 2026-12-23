@@ -1,7 +1,7 @@
 // src/pages/haccp and iso/FSMSManual/i18n.js
 // FSMS Manual — Bilingual dictionary (AR / EN)
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useLangState, hideSectionLangToggle } from "../../../utils/appLang";
 
 const STORAGE_KEY = "fsms_lang_v1";

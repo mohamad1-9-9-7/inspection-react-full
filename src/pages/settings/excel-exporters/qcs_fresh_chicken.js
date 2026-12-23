@@ -1,10 +1,7 @@
 // src/pages/settings/excel-exporters/qcs_fresh_chicken.js
 // Mirrors src/pages/monitor/branches/qcs/FreshChickenReportsView.jsx
 
-import {
-  COLORS, BORDER_BLACK, fillSolid, center, left,
-  addDocHeader, addFooter, formatDMY, extractDate,
-  pageSetupLandscape, display, rowsOf } from "./_lib";
+import { COLORS, BORDER_BLACK, fillSolid, center, left, addDocHeader, addFooter, formatDMY, pageSetupLandscape, display, rowsOf } from "./_lib";
 
 const VARIANT_LABEL = {
   mixed_parts: "Mixed Parts",

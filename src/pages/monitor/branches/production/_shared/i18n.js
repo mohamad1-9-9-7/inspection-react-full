@@ -5,7 +5,7 @@
 //   const { lang, toggle, dir } = useLang();
 //   t("save", lang)  →  "Save" or "حفظ"
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useCallback } from "react";
 import { useLangState } from "../../../../../utils/appLang";
 
 const STORAGE_KEY = "prd_lang";

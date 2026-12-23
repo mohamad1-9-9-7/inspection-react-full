@@ -3,7 +3,7 @@
 // Uses the same language storage key as the other HACCP modules so the
 // EN/AR toggle stays in sync across the whole ISO hub.
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useLangState } from "../../../utils/appLang";
 
 const STORAGE_KEY = "haccp_modules_lang_v1";

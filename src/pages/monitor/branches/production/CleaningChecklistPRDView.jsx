@@ -1,17 +1,7 @@
 // src/pages/monitor/branches/production/CleaningChecklistPRDView.jsx
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import API_BASE from "../../../../config/api";
-import {
-  safe,
-  getId,
-  btn,
-  formatDMY,
-  isFilledRow,
-  GlassShell,
-  DateTreeSidebar,
-  SidebarLayout,
-  EmptyState,
-} from "../_shared/branchViewKit";
+import { btn, formatDMY, GlassShell, DateTreeSidebar, SidebarLayout, EmptyState } from "../_shared/branchViewKit";
 import { canDelete } from "../../../../utils/perms";
 import { escapeHtml } from "../../../../utils/escapeHtml";
 

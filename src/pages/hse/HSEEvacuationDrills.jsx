@@ -1,6 +1,6 @@
 // src/pages/hse/HSEEvacuationDrills.jsx — F-16 · Mock Drill / Fire Drill Report
 // Custom form layout matching the controlled paper template (FS-QM/REC/TR/MD/01)
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import mawashiLogo from "../../assets/almawashi-logo.jpg";
 import {

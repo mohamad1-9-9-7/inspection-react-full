@@ -12,7 +12,7 @@ import TastingQrPanel from "./TastingQrPanel";
 import { canDelete } from "../../../../utils/perms";
 import { listReportDates, listReports, getReportById, getReportRowByDate, reportDateOf } from "../_shared/reportApi";
 import { DateTreeSidebar } from "../_shared/branchViewKit";
-import EmailSendModal from "../../../shared/EmailSendModal";
+import "../../../shared/EmailSendModal";
 import { escapeHtml } from "../../../shared/emailReportUtils";
 import {
   tastingSite, TASTING_DOC_NO as DOC_NO, TASTING_TITLE,

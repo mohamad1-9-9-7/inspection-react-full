@@ -32,7 +32,7 @@ import {
 } from "./butcherDayPlan";
 import { useSettingsLang, LangToggle } from "../settings/_shared/settingsI18n";
 import { canOpenButcherPage, NoAccess } from "./ButcherAccess";
-import { can, getCurrentUser } from "../../utils/perms";
+import { can } from "../../utils/perms";
 // 👥 القوى العاملة — نطاق المشرف: ملاحمه هو وبس (كل الجواب بـuseRowViewer).
 import { siteLabel } from "../workforce/workforceConfig";
 

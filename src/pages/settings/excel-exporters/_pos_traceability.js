@@ -1,7 +1,4 @@
-import {
-  COLORS, BORDER_BLACK, fillSolid, center, left,
-  addDocHeader, addFooter, formatDMY, extractDate,
-  pageSetupLandscape, rowsOf } from "./_lib";
+import { COLORS, BORDER_BLACK, fillSolid, center, addDocHeader, addFooter, formatDMY, extractDate, pageSetupLandscape, rowsOf } from "./_lib";
 
 /* "22000 · NAME" — the item code glued to its product name, exactly as the
    branch view renders it. Either half may be missing. */

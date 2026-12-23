@@ -1,10 +1,7 @@
 // src/pages/settings/excel-exporters/qcs_ph.js
 // Mirrors src/pages/monitor/branches/qcs/PersonalHygieneView.jsx
 
-import {
-  COLORS, BORDER_BLACK, fillSolid, center, left,
-  addDocHeader, addFooter, formatDMY, extractDate,
-  pageSetupLandscape, rowsOf } from "./_lib";
+import { COLORS, BORDER_BLACK, fillSolid, center, addDocHeader, addFooter, formatDMY, extractDate, pageSetupLandscape, rowsOf } from "./_lib";
 
 const HEAD_COLS = [
   { key: "sno",                  label: "S. No",                                     width: 7 },

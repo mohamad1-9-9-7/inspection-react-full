@@ -1,7 +1,7 @@
 // src/pages/haccp and iso/MockRecall/i18n.js
 // قاموس ثنائي اللغة (عربي/إنكليزي) لـ Mock Recall
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useLangState, hideSectionLangToggle } from "../../../utils/appLang";
 
 const STORAGE_KEY = "mr_lang_v1";

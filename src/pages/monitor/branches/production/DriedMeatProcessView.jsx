@@ -1,7 +1,7 @@
 // src/pages/monitor/branches/production/DriedMeatProcessView.jsx
 // View for Dried Meat Process Record — read-only display with date tree + export
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import PRDReportHeader from "./_shared/PRDReportHeader";
 import PrintButton, { PrintOfficialHeader } from "./_shared/PrintButton";
 import { useLang } from "./_shared/i18n";

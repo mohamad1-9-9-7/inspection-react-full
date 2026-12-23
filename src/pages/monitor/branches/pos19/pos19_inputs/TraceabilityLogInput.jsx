@@ -2,9 +2,9 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { queuedMessage, saveReport } from "../../../../../utils/reportOutbox";
 import { REPORTS_URL } from "../../shipment_recc/qcsRawApi";
-import API_BASE from "../../../../../config/api";
+import "../../../../../config/api";
 import useReportDateStatus from "../_shared/useReportDateStatus";
-import { BilingualGuidance } from "../_shared/ReportHeader";
+import "../_shared/ReportHeader";
 import { ItemCodeInput, ItemNameInput } from "../../_shared/CodedProductField";
 import { usePos19CheckedBy, CheckedByField } from "../_shared/pos19EntryKit";
 import { cachedRecipes, fetchRecipes, RECIPES_EVENT, toNum } from "../../../../recipes/recipesApi";

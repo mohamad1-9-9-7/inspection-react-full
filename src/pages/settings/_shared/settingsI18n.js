@@ -8,7 +8,7 @@
 //   <LangToggle lang={lang} toggle={toggle} />
 //   <h1>{t("accountManagement")}</h1>   // or t({en:"Save", ar:"حفظ"})
 
-import { useState, useEffect, useCallback } from "react";
+import { useEffect, useCallback } from "react";
 import { useLangState, hideSectionLangToggle } from "../../../utils/appLang";
 
 export const SETTINGS_LANG_KEY = "settings_lang";

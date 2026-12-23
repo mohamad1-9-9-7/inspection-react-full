@@ -26,16 +26,7 @@ import {
   getInspectionBranchLabel,
 } from "../inspection/inspectionBranches";
 import { useLangState, hideSectionLangToggle } from "../../utils/appLang";
-import {
-  getImageUrl,
-  collectImageUrls,
-  inferRowIndex,
-  collectLegacyEvidenceItems,
-  getBranchEvidenceUpdates,
-  getBranchEvidenceForRow,
-  getRowClosedEvidenceImages,
-  getBranchEvidenceNoteForRow,
-} from "./internalAuditEvidence";
+import { getImageUrl, getBranchEvidenceUpdates, getBranchEvidenceForRow, getRowClosedEvidenceImages, getBranchEvidenceNoteForRow } from "./internalAuditEvidence";
 
 const REPORTS_URL = `${API_BASE}/api/reports`;
 const TYPE_KEY = "internal_multi_audit";

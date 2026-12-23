@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import API_BASE from "../../../config/api";
 import { useHaccpLang, HaccpLangToggle } from "../_shared/haccpI18n";
-import { HaccpPage, Btn } from "../_shared/pageKit";
+import { HaccpPage } from "../_shared/pageKit";
 
 const TYPE = "fsms_communication_log";
 

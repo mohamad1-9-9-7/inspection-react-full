@@ -2,11 +2,7 @@
 // Shared builder for POS 19 reports — matches the styling used across the
 // pos19/view pos 19/ exportXLSX functions (navy borders, sky headers).
 
-import {
-  COLORS, fillSolid, center, left,
-  addDocHeader, addFooter, formatDMY, extractDate,
-  pageSetupLandscape, rowsOf,
-} from "./_lib";
+import { COLORS, fillSolid, center, addDocHeader, addFooter, formatDMY, extractDate, pageSetupLandscape, rowsOf } from "./_lib";
 
 const BORDER_NAVY = {
   top:    { style: "thin", color: { argb: "1F3B70" } },

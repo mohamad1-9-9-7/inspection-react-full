@@ -12,16 +12,13 @@
 // An issued invoice is never edited — the server refuses it.
 // -----------------------------------------------------------------------------
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import API_BASE from "../../../config/api";
 import { Button, StatusMessage, ui } from "../_shared/SettingsUIKit";
 import { useSettingsLang } from "../_shared/settingsI18n";
 import { loadSeller, normalizeSeller, sellerGaps } from "../_shared/sellerProfile";
 import { logSettingsAudit } from "../../../utils/settingsAudit";
-import {
-  STATUS, apiInvoiceAction, apiIssueInvoice, apiListInvoices, currencyOf, day, fmtDate, fmtMoney,
-  moneyMap, nextPeriod, priceOf, statusOf, todayISO,
-} from "./invoiceCore";
+import { STATUS, apiInvoiceAction, apiIssueInvoice, apiListInvoices, currencyOf, day, fmtDate, fmtMoney, nextPeriod, priceOf, statusOf, todayISO } from "./invoiceCore";
 import { buildInvoiceHtml, downloadInvoicePdf, printInvoice } from "./invoiceDocument";
 import SellerProfileTab from "../SellerProfileTab";
 import ScaledDoc from "../_shared/ScaledDoc";

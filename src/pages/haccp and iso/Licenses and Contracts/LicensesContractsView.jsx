@@ -12,13 +12,7 @@ import { useNavigate } from "react-router-dom";
 import { HaccpPage, Btn } from "../_shared/pageKit";
 import API_BASE from "../../../config/api";
 import { useLangState, hideSectionLangToggle } from "../../../utils/appLang";
-import {
-  TYPE, safeArr, getId, normalizeFiles, isImageUrl, isPdfUrl, displayUrl,
-  todayYmd, daysUntil, addPeriod, diffDays, fmtDate, fmtDateTime,
-  STATUS, statusOf, flattenRecords, ensureUids, diffPayloads, applyRenewal,
-  collectHistory, contractUid, newUid,
-  BRANCHES, buildSuggestions, applyItemEdit, removeItem,
-} from "./licensesKit";
+import { TYPE, safeArr, getId, normalizeFiles, isImageUrl, isPdfUrl, displayUrl, todayYmd, daysUntil, addPeriod, diffDays, fmtDate, fmtDateTime, STATUS, statusOf, flattenRecords, ensureUids, diffPayloads, applyRenewal, collectHistory, contractUid, newUid, buildSuggestions, applyItemEdit, removeItem } from "./licensesKit";
 import { uploadPicked, writeRecord } from "./licensesNet";
 import DocumentsViewer from "./DocumentsViewer";
 import RegisterCards from "./RegisterCards";

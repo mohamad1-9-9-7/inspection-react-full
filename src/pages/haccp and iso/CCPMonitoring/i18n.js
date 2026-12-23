@@ -1,7 +1,7 @@
 // src/pages/haccp and iso/CCPMonitoring/i18n.js
 // قاموس ثنائي اللغة لـ CCP Monitoring + قائمة CCPs الافتراضية
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useLangState, hideSectionLangToggle } from "../../../utils/appLang";
 
 const STORAGE_KEY = "ccp_lang_v1";

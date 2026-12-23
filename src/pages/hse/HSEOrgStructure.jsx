@@ -3,11 +3,7 @@
 
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import {
-  pageStyle, containerStyle, headerBar, buttonGhost, buttonPrimary,
-  cardStyle, HSE_COLORS, tableStyle, thStyle, tdStyle,
-  useHSELang, HSELangToggle,
-} from "./hseShared";
+import { pageStyle, containerStyle, headerBar, buttonGhost, cardStyle, HSE_COLORS, tableStyle, thStyle, tdStyle, useHSELang, HSELangToggle } from "./hseShared";
 
 const T = {
   title:    { ar: "🏢 الهيكل التنظيمي والأدوار", en: "🏢 Organizational Structure & Roles" },
