@@ -56,8 +56,8 @@ export function rowIssues(r = {}) {
   const core = num(r.endTemp);
   const air = num(r.freezerTemp);
 
-  if (r.freezeDate && r.chilledExpiry && r.freezeDate > r.chilledExpiry) {
-    block.push({ en: "Chilled shelf life already ended — an expired product cannot be frozen", ar: "انتهت صلاحية المبرّد — لا يجوز تجميد منتج منتهي" });
+  if (r.freezeDate && r.chilledExpiry && r.freezeDate >= r.chilledExpiry) {
+    block.push({ en: "Frozen on or after the chilled expiry date — not allowed", ar: "التجميد في يوم انتهاء المبرّد أو بعده — غير مسموح" });
   }
   if (r.frozenExpiry && r.freezeDate && r.frozenExpiry <= r.freezeDate) {
     block.push({ en: "Frozen expiry must be after the freezing date", ar: "تاريخ انتهاء المجمّد يجب أن يكون بعد تاريخ التجميد" });

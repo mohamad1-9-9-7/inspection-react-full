@@ -258,7 +258,7 @@ export default function PRDFreezingRecordInput() {
               const chip = STATUS_LABEL[st];
               const { block, ca } = rowIssues(r);
               const issues = [...block, ...ca];
-              const expBad = r.freezeDate && r.chilledExpiry && r.freezeDate > r.chilledExpiry;
+              const expBad = r.freezeDate && r.chilledExpiry && r.freezeDate >= r.chilledExpiry;
               return (
                 <tr key={i}>
                   <td className="ph-num">{i + 1}</td>

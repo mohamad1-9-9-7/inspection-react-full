@@ -518,10 +518,9 @@ function fromFreezing(rows, match, branch) {
       const via = match(prod.code, prod.name);
       if (!via) return;
       const kg = toNum(e?.quantity);
-      out.push({
+      const frozenExp = normDate(e?.frozenExpiry);
+      const base = {
         kind: "batch",
-        role: "both",
-        id: `${row?.id || date}-fz-${i}`,
         date: normDate(e?.freezeDate) || date,
         via,
         branch: s(p.branch) || branch,
@@ -538,8 +537,13 @@ function fromFreezing(rows, match, branch) {
         finalName: prod.name,
         finalWeight: kg,
         finalProdDate: normDate(e?.productionDate),
-        finalExpDate: normDate(e?.frozenExpiry),
-      });
+        finalExpDate: frozenExp,
+      };
+      // Two hits: the chilled lot goes IN (keyed on its own dates), the frozen
+      // lot comes OUT with the new expiry — that is the lot later dispatches
+      // and returns carry, so it must exist as a lot of its own.
+      out.push({ ...base, role: frozenExp ? "input" : "both", id: `${row?.id || date}-fz-${i}` });
+      if (frozenExp) out.push({ ...base, role: "output", id: `${row?.id || date}-fz-${i}-out` });
     });
   });
   return out;
