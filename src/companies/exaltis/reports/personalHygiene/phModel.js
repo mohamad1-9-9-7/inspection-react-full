@@ -14,7 +14,8 @@ export const IS_SAME_ORIGIN = (() => {
 /* ---- Fallbacks ---- */
 export const LOGO_FALLBACK = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
 
-export const MIN_ROWS_FALLBACK = 21;
+// A new sheet opens with two blank rows; "+ Add Row" adds more.
+export const MIN_ROWS_FALLBACK = 2;
 
 /* new Date().toISOString() is UTC — a UAE user (UTC+4) opening this tab
    between local midnight and ~4am would silently default to "yesterday". */
