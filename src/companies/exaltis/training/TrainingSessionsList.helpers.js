@@ -1,4 +1,5 @@
 import React from "react";
+import { usePageLang, setPageLang } from "../../../utils/pageLang";
 
 /* ===================== API base → src/config/api.js ===================== */
 import { SWEETS_MODULES_AR, SWEETS_MODULES_AR_SHORT, SWEETS_QUIZ_BANK } from "./content";
@@ -28,29 +29,11 @@ export function setStoredLang(lang) {
   } catch {}
 }
 
+/* Training pages follow the page's own language (utils/pageLang.js): one
+   language per page, switched on that page. */
 export function useGlobalLang() {
-  const [lang, setLangState] = React.useState(getStoredLang);
-
-  React.useEffect(() => {
-    function onStorage(e) {
-      if (e.key === LANG_STORAGE_KEY && e.newValue) {
-        setLangState(e.newValue === "ar" ? "ar" : "en");
-      }
-    }
-    window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
-  }, []);
-
-  const setLang = React.useCallback((next) => {
-    const norm = next === "ar" || next === "AR" ? "ar" : "en";
-    setStoredLang(norm);
-    setLangState(norm);
-    // notify other tabs/components
-    try {
-      window.dispatchEvent(new StorageEvent("storage", { key: LANG_STORAGE_KEY, newValue: norm }));
-    } catch {}
-  }, []);
-
+  const lang = usePageLang();
+  const setLang = React.useCallback((next) => setPageLang(next), []);
   return [lang, setLang];
 }
 

@@ -9,12 +9,25 @@
 // The open/closed state is a per-viewer convenience in localStorage.
 
 import React, { useState } from "react";
+import { usePageLang, usePageLangSingle, getPageLang, isSingleLanguage } from "../../utils/pageLang";
+
+/* One label in both languages, or only the page's own language for companies
+   with singleLanguage (EXALTIS). */
+function L(en, ar) {
+  if (!isSingleLanguage()) return `${en} · ${ar}`;
+  return getPageLang() === "ar" ? ar : en;
+}
 
 const KEY = "gia_guide_open_v1";
 const readOpen = () => { try { return JSON.parse(localStorage.getItem(KEY) || "{}"); } catch { return {}; } };
 
 function Bi({ v, strong = false }) {
+  usePageLang();
   if (!v) return null;
+  if (isSingleLanguage()) {
+    const ar = getPageLang() === "ar";
+    return <span dir={ar ? "rtl" : "ltr"} lang={ar ? "ar" : "en"} style={{ display: "block", fontWeight: strong ? 800 : 600, textAlign: ar ? "right" : "left" }}>{ar ? (v.ar || v.en) : v.en}</span>;
+  }
   return (
     <span style={{ display: "block" }}>
       <span style={{ display: "block", fontWeight: strong ? 800 : 600 }}>{v.en}</span>
@@ -29,6 +42,8 @@ export default function ReportGuide({ guide, id, compact = false }) {
     const saved = readOpen()[stateKey];
     return saved === undefined ? !compact : !!saved;
   });
+  usePageLang();
+  usePageLangSingle();
   if (!guide) return null;
 
   const toggle = () => {
@@ -42,8 +57,8 @@ export default function ReportGuide({ guide, id, compact = false }) {
       <button type="button" onClick={toggle} style={S.head} aria-expanded={open}>
         <span style={S.headIcon}>📘</span>
         <span style={{ flex: 1, textAlign: "left" }}>
-          <span style={{ display: "block", fontWeight: 900 }}>{compact ? "Limits & notes" : "How to fill this report"}</span>
-          <span dir="rtl" style={{ display: "block", fontWeight: 800, opacity: 0.85, textAlign: "left" }}>{compact ? "الحدود والملاحظات" : "طريقة تعبئة التقرير"}</span>
+          <span style={{ display: "block", fontWeight: 900 }}>{compact ? L("Limits & notes", "الحدود والملاحظات") : L("How to fill this report", "طريقة تعبئة التقرير")}</span>
+          {!isSingleLanguage() && <span dir="rtl" style={{ display: "block", fontWeight: 800, opacity: 0.85, textAlign: "left" }}>{compact ? "الحدود والملاحظات" : "طريقة تعبئة التقرير"}</span>}
         </span>
         <span style={S.chev}>{open ? "▲" : "▼"}</span>
       </button>
@@ -52,14 +67,14 @@ export default function ReportGuide({ guide, id, compact = false }) {
         <div style={S.body}>
           {!compact && (
             <div style={S.grid2}>
-              <div style={S.tile}><div style={S.tileLabel}>🎯 Purpose · الهدف</div><Bi v={guide.purpose} /></div>
-              <div style={S.tile}><div style={S.tileLabel}>🕒 When & who · متى ومن</div><Bi v={guide.when} /></div>
+              <div style={S.tile}><div style={S.tileLabel}>🎯 {L("Purpose", "الهدف")}</div><Bi v={guide.purpose} /></div>
+              <div style={S.tile}><div style={S.tileLabel}>🕒 {L("When & who", "متى ومن")}</div><Bi v={guide.when} /></div>
             </div>
           )}
 
           {!compact && guide.steps?.length > 0 && (
             <div style={{ marginTop: 12 }}>
-              <div style={S.secLabel}>🧭 Steps · خطوات الإنشاء</div>
+              <div style={S.secLabel}>🧭 {L("Steps", "خطوات الإنشاء")}</div>
               <ol style={S.steps}>
                 {guide.steps.map((s, i) => (
                   <li key={i} style={S.step}>
@@ -73,15 +88,15 @@ export default function ReportGuide({ guide, id, compact = false }) {
 
           {guide.limits?.length > 0 && (
             <div style={{ marginTop: 12 }}>
-              <div style={S.secLabel}>📏 Limits · الحدود</div>
+              <div style={S.secLabel}>📏 {L("Limits", "الحدود")}</div>
               <div style={{ overflowX: "auto" }}>
                 <table style={S.table}>
                   <thead>
                     <tr>
-                      <th style={S.th}>Parameter · البند</th>
-                      <th style={{ ...S.th, background: "#dcfce7", color: "#166534" }}>✓ Allowed · المسموح</th>
-                      <th style={{ ...S.th, background: "#fee2e2", color: "#991b1b" }}>✕ Critical · الحرج</th>
-                      <th style={S.th}>Action · الإجراء</th>
+                      <th style={S.th}>{L("Parameter", "البند")}</th>
+                      <th style={{ ...S.th, background: "#dcfce7", color: "#166534" }}>✓ {L("Allowed", "المسموح")}</th>
+                      <th style={{ ...S.th, background: "#fee2e2", color: "#991b1b" }}>✕ {L("Critical", "الحرج")}</th>
+                      <th style={S.th}>{L("Action", "الإجراء")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -101,7 +116,7 @@ export default function ReportGuide({ guide, id, compact = false }) {
 
           {guide.notes?.length > 0 && (
             <div style={{ marginTop: 12 }}>
-              <div style={S.secLabel}>💡 Notes · ملاحظات</div>
+              <div style={S.secLabel}>💡 {L("Notes", "ملاحظات")}</div>
               {guide.notes.map((n, i) => (
                 <div key={i} style={S.note}><Bi v={n} /></div>
               ))}

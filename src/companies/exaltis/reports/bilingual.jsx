@@ -19,6 +19,7 @@
 // the Arabic line escapes it with a doubled class (see project memory).
 
 import React from "react";
+import { usePageLang, getPageLang } from "../../../utils/pageLang";
 
 export const AR = {
   /* ── common form words ── */
@@ -279,6 +280,8 @@ export const AR = {
   "Record returned products": "تسجيل المنتجات المرتجعة", "Safety walk and incidents": "جولة السلامة والحوادث",
   "Breakdowns, repairs and restart clearance": "الأعطال والإصلاحات واعتماد التشغيل",
   "Customer returns and what happened to them": "مرتجعات العملاء وما تم بها",
+  "New Work Order": "أمر عمل جديد", "> 120 flagged": "أكثر من 120 يُعلَّم", "as printed on pack": "كما هو مطبوع على العبوة",
+  "View Work Orders": "عرض أوامر العمل",
 };
 
 /** Arabic twin of an English label, or "" when the dictionary has none. */
@@ -303,10 +306,12 @@ export function arOf(en) {
   return "";
 }
 
-/** "English · عربي" as ONE string — for <option>, placeholder, title. */
+/** The label in the page's language only — for <option>, placeholder, title.
+ *  English page → English. Arabic page → Arabic (English when there is none). */
 export function bi(en, ar) {
   const a = ar ?? arOf(en);
-  return a && a !== en ? `${en} · ${a}` : String(en ?? "");
+  if (getPageLang() === "ar") return a || String(en ?? "");
+  return String(en ?? "");
 }
 
 const CSS = `
@@ -342,16 +347,13 @@ function ensureCss() {
  * @param {boolean} [center] centre a stacked label
  * @param {boolean} [nowrap] keep both on one line (fixed-width cells)
  */
-export function Bi({ en, ar, stack = false, center = false, nowrap = false, style }) {
+export function Bi({ en, ar, style }) {
   ensureCss();
+  const lang = usePageLang();
   const a = ar ?? arOf(en);
-  if (!a || a === en) return <>{en}</>;
-  return (
-    <span className={`bi${stack ? " bi-stack" : ""}${center ? " bi-center" : ""}${nowrap ? " bi-nowrap" : ""}`} style={style}>
-      <span className="bi-en">{en}</span>
-      <span className="bi-ar" lang="ar" dir="rtl">{a}</span>
-    </span>
-  );
+  // One language per page: the page's own switch decides which one shows.
+  if (lang === "ar") return <span lang="ar" dir="rtl" style={style}>{a || en}</span>;
+  return <span style={style}>{en}</span>;
 }
 
 /** Adds dictionary entries from a page-local table (keeps each page's own words next to it). */

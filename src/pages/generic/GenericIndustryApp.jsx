@@ -8,7 +8,8 @@
 //
 // URL-driven: (none)=home cards · ?card=X=that card (sidebar) · ?card=X&type=Y=report.
 import React, { Suspense, useEffect, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams, useLocation } from "react-router-dom";
+import { usePageLang, usePageLangSingle, loadPageLang, setPageLang, setSingleLanguage, getPageLang, isSingleLanguage } from "../../utils/pageLang";
 import API_BASE from "../../config/api";
 import { clearAppSession } from "../../utils/authFetch";
 import { confirmLogoutWithOutbox } from "../../utils/offlineOutbox";
@@ -33,6 +34,12 @@ function greeting() {
   if (h < 17) return "Good afternoon";
   return "Good evening";
 }
+function greetingAr() {
+  const h = new Date().getHours();
+  if (h < 12) return "صباح الخير";
+  if (h < 17) return "مساء الخير";
+  return "مساء الخير";
+}
 function Loading() {
   return (
     <div style={S.loading}>
@@ -44,13 +51,49 @@ function Loading() {
 
 
 /** English with its Arabic twin (smaller, muted) — or English alone. */
+/* Companies with one language per page (manifest singleLanguage, e.g. EXALTIS):
+   the label shows only the page's language. Every other company keeps both. */
 function Two({ en, ar, className = "" }) {
+  const lang = usePageLang();
+  const single = usePageLangSingle();
+  if (single) return <>{lang === "ar" && ar ? ar : en}</>;
   if (!ar || ar === en) return <>{en}</>;
   return (
     <span className={`gia-two ${className}`}>
       <span>{en}</span>
       <span className="gia-ar" lang="ar" dir="rtl">{ar}</span>
     </span>
+  );
+}
+
+/* A literal label in both languages ("English · عربي"), or only the page's own
+   language for companies with singleLanguage. Reads the store, so it follows a switch. */
+function bl(en, ar) {
+  if (!isSingleLanguage()) return ar ? `${en} · ${ar}` : en;
+  return getPageLang() === "ar" && ar ? ar : en;
+}
+
+/* The switch for the page on screen (companies with singleLanguage). It shows
+   the language a tap switches TO, and changes only this page. */
+function PageLangButton() {
+  const lang = usePageLang();
+  const next = lang === "ar" ? "en" : "ar";
+  const label = next === "ar" ? "التبديل إلى العربية" : "Switch to English";
+  return (
+    <button
+      type="button"
+      lang={next}
+      onClick={() => setPageLang(next)}
+      title={label}
+      aria-label={label}
+      style={{
+        position: "fixed", bottom: 18, left: 18, zIndex: 9990, minWidth: 52, height: 42, padding: "0 14px",
+        borderRadius: 999, border: "1px solid rgba(15,23,42,.15)", background: "#fff", color: "#0f766e",
+        fontWeight: 900, boxShadow: "0 4px 14px rgba(15,23,42,.22)", cursor: "pointer",
+      }}
+    >
+      {next === "ar" ? "عربي" : "EN"}
+    </button>
   );
 }
 
@@ -93,14 +136,14 @@ function SideNav({ card, twin, activeType, onPick, onSwitch, onHome }) {
         <div className="gia-sh">
           <span className="gia-sh-ic" style={{ background: card.grad || "linear-gradient(135deg,#0f766e,#0891b2)" }}>{card.icon}</span>
           <div className="gia-sh-tx">
-            <div className="gia-sh-t">{card.label}</div>
-            {card.labelAr && <div className="gia-sh-a gia-ar" lang="ar" dir="rtl">{card.labelAr}</div>}
+            <div className="gia-sh-t">{isSingleLanguage() ? bl(card.label, card.labelAr) : card.label}</div>
+            {!isSingleLanguage() && card.labelAr && <div className="gia-sh-a gia-ar" lang="ar" dir="rtl">{card.labelAr}</div>}
           </div>
           <button
             type="button"
             className="gia-sh-btn"
             onClick={toggleRail}
-            title={rail ? "Expand · توسيع" : "Collapse · طيّ"}
+            title={rail ? bl("Expand", "توسيع") : bl("Collapse", "طيّ")}
             aria-label={rail ? "Expand sidebar" : "Collapse sidebar"}
           >
             {rail ? "»" : "«"}
@@ -109,10 +152,10 @@ function SideNav({ card, twin, activeType, onPick, onSwitch, onHome }) {
 
         {twin && (
           <div className="gia-seg" role="tablist">
-            <button type="button" role="tab" aria-selected={!isView} className={!isView ? "on" : ""} title="Entry · إدخال" onClick={() => isView && onSwitch(twin)}>
+            <button type="button" role="tab" aria-selected={!isView} className={!isView ? "on" : ""} title={bl("Entry", "إدخال")} onClick={() => isView && onSwitch(twin)}>
               ✏️ <span className="gia-lbl"><Two en="Entry" ar="إدخال" /></span>
             </button>
-            <button type="button" role="tab" aria-selected={isView} className={isView ? "on" : ""} title="View · عرض" onClick={() => !isView && onSwitch(twin)}>
+            <button type="button" role="tab" aria-selected={isView} className={isView ? "on" : ""} title={bl("View", "عرض")} onClick={() => !isView && onSwitch(twin)}>
               🗂️ <span className="gia-lbl"><Two en="View" ar="عرض" /></span>
             </button>
           </div>
@@ -127,7 +170,7 @@ function SideNav({ card, twin, activeType, onPick, onSwitch, onHome }) {
         <nav className="gia-nav">
           <label className="gia-find">
             <span aria-hidden="true">🔎</span>
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search reports… · ابحث في التقارير…" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={bl("Search reports…", "ابحث في التقارير…")} />
             {q && <button type="button" onClick={() => setQ("")} style={{ border: "none", background: "none", cursor: "pointer", color: "#94a3b8", fontWeight: 900 }} aria-label="Clear">✕</button>}
           </label>
 
@@ -151,8 +194,8 @@ function SideNav({ card, twin, activeType, onPick, onSwitch, onHome }) {
                   >
                     <span className="gia-it-ic">{r.icon || "📄"}</span>
                     <span className="gia-lbl gia-it-tx">
-                      <span className="gia-it-en">{r.label}</span>
-                      {r.labelAr && <span className="gia-it-ar gia-ar" lang="ar" dir="rtl">{r.labelAr}</span>}
+                      <span className="gia-it-en">{isSingleLanguage() ? bl(r.label, r.labelAr) : r.label}</span>
+                      {!isSingleLanguage() && r.labelAr && <span className="gia-it-ar gia-ar" lang="ar" dir="rtl">{r.labelAr}</span>}
                     </span>
                   </button>
                 );
@@ -162,7 +205,7 @@ function SideNav({ card, twin, activeType, onPick, onSwitch, onHome }) {
           {!shown.length && <div className="gia-none"><Two en="No report matches." ar="لا يوجد تقرير مطابق." /></div>}
         </nav>
 
-        <button type="button" className="gia-home" onClick={onHome} title="Home · الرئيسية">
+        <button type="button" className="gia-home" onClick={onHome} title={bl("Home", "الرئيسية")}>
           🏠 <span className="gia-lbl"><Two en="Home" ar="الرئيسية" /></span>
         </button>
       </div>
@@ -189,6 +232,16 @@ export default function GenericIndustryApp() {
      all; adminOnly cards (company Settings) are for admins only. A hidden
      card is unreachable by URL too — `card` below is looked up in this list. */
   const cards = (template?.cards || []).filter((c) => canSeeCard(currentUser, industry, c));
+  /* One language per page (manifest singleLanguage): each page opens in its own
+     saved language, and the switch button changes only the page on screen. */
+  const singleLang = !!template?.singleLanguage;
+  // Re-render the whole shell when the page's language switches or the mode turns on.
+  usePageLang();
+  usePageLangSingle();
+  const location = useLocation();
+  const pageKey = `${location.pathname}${location.search}`;
+  useEffect(() => { setSingleLanguage(singleLang); }, [singleLang]);
+  useEffect(() => { if (singleLang) loadPageLang(pageKey); }, [pageKey, singleLang]);
 
   const cardId = params.get("card") || null;
   const activeType = params.get("type") || null;
@@ -302,6 +355,7 @@ export default function GenericIndustryApp() {
 
   return (
     <main className="gia" style={S.page} dir="ltr">
+      {singleLang && <PageLangButton />}
       <style>{`
         #root .gia.gia h1{font-size:21px !important}
         #root .gia.gia .gia-ct{font-size:17px !important}
@@ -429,13 +483,15 @@ export default function GenericIndustryApp() {
                 <div style={S.bigAvatar}>{monogram}</div>
                 <div style={{ minWidth: 0 }}>
                   <p style={S.bigEyebrow}>{template.icon} <Two en={`${template.label} · ${template.branch}`} ar={template.labelAr && `${template.labelAr} · ${template.branchAr || ""}`} /></p>
-                  <h1 className="gia-hero-title" style={S.bigTitle}>{greeting()}, {companyName}</h1>
+                  <h1 className="gia-hero-title" style={S.bigTitle}>{isSingleLanguage() ? bl(greeting(), greetingAr()) : greeting()}, {companyName}</h1>
                   <p style={S.bigSubtitle}>
-                    Central access to your quality, hygiene, inspection, training and certification modules.
+                    {isSingleLanguage()
+                      ? bl("Central access to your quality, hygiene, inspection, training and certification modules.", "وصول مركزي إلى وحدات الجودة والنظافة والتفتيش والتدريب والشهادات.")
+                      : "Central access to your quality, hygiene, inspection, training and certification modules."}
                   </p>
                   <div style={S.bigBadge}>
                     <span className="gia-pulse" style={S.bigPulse} />
-                    <span>Dashboard Home · module selector</span>
+                    <span>{bl("Dashboard Home · module selector", "الرئيسية · اختيار الوحدة")}</span>
                   </div>
                 </div>
               </div>
@@ -480,7 +536,7 @@ export default function GenericIndustryApp() {
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Find a module… · ابحث عن وحدة…"
+                placeholder={bl("Find a module…", "ابحث عن وحدة…")}
                 style={S.searchInput}
               />
             </label>
@@ -527,11 +583,11 @@ export default function GenericIndustryApp() {
                     <div style={S.cardTop}>
                       <div style={{ ...S.cardIcon, background: c.grad || "#0f766e" }}>{c.icon}</div>
                       <span style={S.cardCount}>
-                        {c.reports ? `${c.reports.length} reports · تقرير` : (c.kind === "pair" ? "Add · View · إضافة · عرض" : c.href ? "External link · رابط خارجي" : "Module · وحدة")}
+                        {c.reports ? bl(`${c.reports.length} reports`, `${c.reports.length} تقرير`) : (c.kind === "pair" ? bl("Add · View", "إضافة · عرض") : c.href ? bl("External link", "رابط خارجي") : bl("Module", "وحدة"))}
                       </span>
                     </div>
-                    <div className="gia-ct" style={S.cardTitle}>{c.label}{c.labelAr && <div className="gia-ar gia-card-ar" lang="ar" dir="rtl" style={{ color: ACCENT, marginTop: 3 }}>{c.labelAr}</div>}</div>
-                    <div style={S.cardDesc}>{c.desc || `Open your ${c.label} workspace.`}{c.descAr && <div className="gia-ar" lang="ar" dir="rtl" style={{ marginTop: 2 }}>{c.descAr}</div>}</div>
+                    <div className="gia-ct" style={S.cardTitle}>{isSingleLanguage() ? bl(c.label, c.labelAr) : c.label}{!isSingleLanguage() && c.labelAr && <div className="gia-ar gia-card-ar" lang="ar" dir="rtl" style={{ color: ACCENT, marginTop: 3 }}>{c.labelAr}</div>}</div>
+                    <div style={S.cardDesc}>{isSingleLanguage() ? bl(c.desc || `Open your ${c.label} workspace.`, c.descAr) : (c.desc || `Open your ${c.label} workspace.`)}{!isSingleLanguage() && c.descAr && <div className="gia-ar" lang="ar" dir="rtl" style={{ marginTop: 2 }}>{c.descAr}</div>}</div>
                     <div style={S.cardFoot}>
                       <span>{c.kind === "viewer" ? <Two en="Browse" ar="تصفح" /> : <Two en="Open" ar="فتح" />}</span>
                       <span aria-hidden="true">→</span>
@@ -596,8 +652,8 @@ export default function GenericIndustryApp() {
                 <div style={S.cardTop}>
                   <div style={{ ...S.cardIcon, background: x.grad }}>{x.icon}</div>
                 </div>
-                <div className="gia-ct" style={S.cardTitle}>{x.label}<div className="gia-ar gia-card-ar" lang="ar" dir="rtl" style={{ color: ACCENT, marginTop: 3 }}>{x.labelAr}</div></div>
-                <div style={S.cardDesc}>{x.desc}<div className="gia-ar" lang="ar" dir="rtl" style={{ marginTop: 2 }}>{x.descAr}</div></div>
+                <div className="gia-ct" style={S.cardTitle}>{isSingleLanguage() ? bl(x.label, x.labelAr) : x.label}{!isSingleLanguage() && <div className="gia-ar gia-card-ar" lang="ar" dir="rtl" style={{ color: ACCENT, marginTop: 3 }}>{x.labelAr}</div>}</div>
+                <div style={S.cardDesc}>{isSingleLanguage() ? bl(x.desc, x.descAr) : x.desc}{!isSingleLanguage() && <div className="gia-ar" lang="ar" dir="rtl" style={{ marginTop: 2 }}>{x.descAr}</div>}</div>
                 <div style={S.cardFoot}>
                   <span>{x.foot}</span>
                   <span aria-hidden="true">→</span>
@@ -672,8 +728,8 @@ export default function GenericIndustryApp() {
                 <div style={S.cardTop}>
                   <div style={{ ...S.cardIcon, background: card.grad || "#0f766e" }}>{x.icon}</div>
                 </div>
-                <div className="gia-ct" style={S.cardTitle}>{x.label}{x.labelAr && <div className="gia-ar gia-card-ar" lang="ar" dir="rtl" style={{ color: ACCENT, marginTop: 3 }}>{x.labelAr}</div>}</div>
-                {x.desc && <div style={S.cardDesc}>{x.desc}{x.descAr && <div className="gia-ar" lang="ar" dir="rtl" style={{ marginTop: 2 }}>{x.descAr}</div>}</div>}
+                <div className="gia-ct" style={S.cardTitle}>{isSingleLanguage() ? bl(x.label, x.labelAr) : x.label}{!isSingleLanguage() && x.labelAr && <div className="gia-ar gia-card-ar" lang="ar" dir="rtl" style={{ color: ACCENT, marginTop: 3 }}>{x.labelAr}</div>}</div>
+                {x.desc && <div style={S.cardDesc}>{isSingleLanguage() ? bl(x.desc, x.descAr) : x.desc}{!isSingleLanguage() && x.descAr && <div className="gia-ar" lang="ar" dir="rtl" style={{ marginTop: 2 }}>{x.descAr}</div>}</div>}
                 <div style={S.cardFoot}>
                   <span>{x.m === "view" ? <Two en="Browse" ar="تصفح" /> : <Two en="Open" ar="فتح" />}</span>
                   <span aria-hidden="true">→</span>

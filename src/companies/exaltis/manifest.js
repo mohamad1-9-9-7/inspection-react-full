@@ -164,6 +164,9 @@ const CARD_LOG_CARDS = CARD_LOG_SCHEMAS.map((s) => {
 
 const sweets = {
   id: "sweets",
+  // One language per page: each page shows English or Arabic alone, with its
+  // own switch (utils/pageLang.js). The shell reads this flag.
+  singleLanguage: true,
   label: "Confectionery",
   labelAr: arOf("Confectionery"),
   branchAr: arOf("Main Branch"),
