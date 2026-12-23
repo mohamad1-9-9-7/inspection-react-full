@@ -87,15 +87,6 @@ export const SWEETS_REPORT_MODULES = [
     ],
   },
   {
-    id: "SWEETS_RM_INSPECTION",
-    label: "Raw Material Inspections",
-    emoji: "🧪",
-    types: [
-      ["sweets_rm_ingredients_inspection", "RM Ingredients Inspection"],
-      ["sweets_rm_packaging_inspection", "RM Packaging Inspection"],
-    ],
-  },
-  {
     id: "SWEETS_CONFIG",
     label: "Configuration",
     emoji: "⚙️",

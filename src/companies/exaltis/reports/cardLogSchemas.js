@@ -1,7 +1,6 @@
 // src/companies/exaltis/reports/cardLogSchemas.js
 // EXALTIS-only log sheets for the cards that have no report of their own yet:
-// HSE, Maintenance work orders, Product returns, Stock count and the incoming
-// raw-material inspections (ingredients, packaging). Written fresh
+// HSE, Maintenance work orders, Product returns and Stock count. Written fresh
 // for the confectionery company — no meat data, lists or branches are reused.
 //
 // They use the same engine as the daily sheets (SweetsDailyLog.jsx), so each
@@ -11,8 +10,6 @@
 //
 // Column/check conventions match dailyLogSchemas.js: check(row, header) →
 // null | { level: "ok" | "warn" | "fail", text }.
-
-import { addArabic } from "./bilingual";
 
 const num = (v) => {
   if (v === "" || v === null || v === undefined) return null;
@@ -247,115 +244,6 @@ const stockCount = {
   ],
 };
 
-/* ───────── 5. Raw material — incoming ingredients and packaging ───────── */
-const localToday = () => {
-  const d = new Date();
-  const pad = (n) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-};
-
-// Checks shared by the two incoming raw-material sheets.
-const RM_CHECK_COLUMNS = [
-  { key: "pest", label: "Pest Activity", ar: "نشاط حشرات", type: "select", options: YES_NO, width: 110 },
-  { key: "broken", label: "Broken / Damaged", ar: "مكسور / تالف", type: "select", options: YES_NO, width: 120 },
-  { key: "physical", label: "Physical Contamination", ar: "تلوث فيزيائي", type: "select", options: YES_NO, width: 135 },
-  { key: "action", label: "Corrective Action", ar: "الإجراء التصحيحي", width: 200 },
-  { key: "remarks", label: "Remarks", ar: "ملاحظات", width: 180 },
-];
-const rmIssues = (r) => {
-  const issues = [];
-  if (r.pest === "Yes") issues.push(fail("Pest activity — reject or quarantine"));
-  if (r.physical === "Yes") issues.push(fail("Physical contamination — reject"));
-  if (r.broken === "Yes") issues.push(warn("Broken / damaged — count and record"));
-  return issues;
-};
-
-const rmIngredients = {
-  type: "sweets_rm_ingredients_inspection",
-  icon: "🧪",
-  label: "RM Ingredients Inspection",
-  desc: "Incoming ingredients: dates, invoice, pests, damage, contamination",
-  title: "Raw Material Inspection — Ingredients",
-  header: COMMON_HEADER,
-  tables: [
-    {
-      key: "items",
-      title: "Ingredients received",
-      defaultRows: 8,
-      columns: [
-        { key: "item", label: "Item Name", ar: "اسم الصنف", width: 190, catalog: true },
-        { key: "supplier", label: "Supplier", ar: "المورد", width: 170 },
-        { key: "prodDate", label: "Prod. Date", ar: "تاريخ الإنتاج", type: "date", width: 130 },
-        { key: "expDate", label: "Exp. Date", ar: "تاريخ الانتهاء", type: "date", width: 130 },
-        { key: "invoiceNo", label: "Invoice No", ar: "رقم الفاتورة", width: 120 },
-        ...RM_CHECK_COLUMNS,
-      ],
-      check(r) {
-        const issues = rmIssues(r);
-        if (r.expDate && r.expDate < localToday()) issues.push(fail("Expired"));
-        if (!r.item) issues.push(warn("Item missing"));
-        if (!r.supplier) issues.push(warn("Supplier missing"));
-        if (!r.invoiceNo) issues.push(warn("Invoice missing — cannot trace"));
-        return firstIssue(issues);
-      },
-    },
-  ],
-};
-
-const rmPackaging = {
-  type: "sweets_rm_packaging_inspection",
-  icon: "📦",
-  label: "RM Packaging Inspection",
-  desc: "Incoming packaging: specification, invoice, pests, damage, contamination",
-  title: "Raw Material Inspection — Packaging",
-  header: COMMON_HEADER,
-  tables: [
-    {
-      key: "items",
-      title: "Packaging received",
-      defaultRows: 8,
-      columns: [
-        { key: "item", label: "Item Name", ar: "اسم الصنف", width: 190, catalog: true },
-        { key: "supplier", label: "Supplier", ar: "المورد", width: 170 },
-        { key: "spec", label: "Specification", ar: "المواصفات", width: 170 },
-        { key: "invoiceNo", label: "Invoice No", ar: "رقم الفاتورة", width: 120 },
-        ...RM_CHECK_COLUMNS,
-      ],
-      check(r) {
-        const issues = rmIssues(r);
-        if (!r.item) issues.push(warn("Item missing"));
-        if (!r.spec) issues.push(warn("Specification not recorded"));
-        if (!r.supplier) issues.push(warn("Supplier missing"));
-        if (!r.invoiceNo) issues.push(warn("Invoice missing — cannot trace"));
-        return firstIssue(issues);
-      },
-    },
-  ],
-};
-
-// Arabic for the two raw-material cards. The shell and the sheets look these up
-// by their English text; addArabic keeps any entry that already exists.
-addArabic({
-  "RM Ingredients Inspection": "فحص المكونات الخام",
-  "Incoming ingredients: dates, invoice, pests, damage, contamination": "المكونات الواردة: التواريخ والفاتورة والحشرات والتلف والتلوث",
-  "New Ingredient Inspection": "فحص مكونات جديد",
-  "Inspect ingredients as they arrive": "افحص المكونات عند وصولها",
-  "View Ingredient Inspections": "عرض فحوصات المكونات",
-  "Browse saved ingredient inspections": "تصفح فحوصات المكونات المحفوظة",
-  "Raw Material Inspection — Ingredients": "فحص المواد الخام — المكونات",
-  "Ingredients received": "المكونات المستلمة",
-  "RM Packaging Inspection": "فحص مواد التعبئة",
-  "Incoming packaging: specification, invoice, pests, damage, contamination": "مواد التعبئة الواردة: المواصفات والفاتورة والحشرات والتلف والتلوث",
-  "New Packaging Inspection": "فحص تعبئة جديد",
-  "Inspect packaging as it arrives": "افحص مواد التعبئة عند وصولها",
-  "View Packaging Inspections": "عرض فحوصات التعبئة",
-  "Browse saved packaging inspections": "تصفح فحوصات التعبئة المحفوظة",
-  "Raw Material Inspection — Packaging": "فحص المواد الخام — التعبئة",
-  "Packaging received": "مواد التعبئة المستلمة",
-  "Checked By": "فحص بواسطة",
-  "Verified By (QA)": "تحقق بواسطة (الجودة)",
-});
-
-export const CARD_LOG_SCHEMAS = [hse, maintenance, returns, stockCount, rmIngredients, rmPackaging];
+export const CARD_LOG_SCHEMAS = [hse, maintenance, returns, stockCount];
 
 export const cardSchemaByType = (type) => CARD_LOG_SCHEMAS.find((s) => s.type === type) || null;
