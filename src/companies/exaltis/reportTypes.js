@@ -75,6 +75,17 @@ export const SWEETS_REPORT_MODULES = [
     ],
   },
   {
+    id: "SWEETS_OPERATIONS",
+    label: "HSE, Maintenance, Returns & Stock",
+    emoji: "🦺",
+    types: [
+      ["sweets_hse_log", "HSE Log"],
+      ["sweets_maintenance_log", "Maintenance Work Orders"],
+      ["sweets_product_returns", "Product Returns"],
+      ["sweets_stock_count", "Stock Count"],
+    ],
+  },
+  {
     id: "SWEETS_CONFIG",
     label: "Configuration",
     emoji: "⚙️",

@@ -12,6 +12,7 @@
 
 import React from "react";
 import { schemaByType } from "./dailyLogSchemas";
+import { cardSchemaByType } from "./cardLogSchemas";
 import { LogForm } from "./dailyLog/LogForm";
 import { LogBrowser } from "./dailyLog/LogBrowser";
 
@@ -20,7 +21,7 @@ const cache = new Map();
 function make(kind, type) {
   const key = `${kind}:${type}`;
   if (!cache.has(key)) {
-    const schema = schemaByType(type);
+    const schema = schemaByType(type) || cardSchemaByType(type);
     const Comp = kind === "input"
       ? function SweetsLogInput() { return <LogForm schema={schema} />; }
       : function SweetsLogView() { return <LogBrowser schema={schema} />; };

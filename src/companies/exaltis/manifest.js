@@ -15,6 +15,7 @@
 import { lazy } from "react";
 import { DAILY_LOG_SCHEMAS } from "./reports/dailyLogSchemas";
 import { guideFor } from "./reports/sweetsReportGuides";
+import { CARD_LOG_SCHEMAS } from "./reports/cardLogSchemas";
 import { arOf } from "./reports/bilingual";
 import { DM_CHECKED_URL } from "../../config/externalLinks";
 
@@ -132,6 +133,33 @@ const withAr = (c) => ({
   ...(c.inputLabel ? { inputLabelAr: arOf(c.inputLabel), inputDescAr: arOf(c.inputDesc) } : {}),
   ...(c.viewLabel ? { viewLabelAr: arOf(c.viewLabel), viewDescAr: arOf(c.viewDesc) } : {}),
   ...(c.reports ? { groups: REPORT_GROUPS } : {}),
+});
+
+// One pair card per log: card id, Arabic-ready copy, icon, colour, schema type.
+const CARD_LOG_META = {
+  sweets_hse_log: { id: "hse", icon: "🦺", grad: "linear-gradient(135deg,#eab308,#ca8a04)", label: "HSE", desc: "Safety walk-through and incidents", addLabel: "New HSE Log", addDesc: "Safety walk and incidents", viewLabel: "View HSE Logs", viewDesc: "Browse saved HSE logs" },
+  sweets_maintenance_log: { id: "maintenance", icon: "🔧", grad: "linear-gradient(135deg,#ef4444,#dc2626)", label: "Maintenance", desc: "Breakdowns, repairs and restart clearance", addLabel: "New Work Order", addDesc: "Log a breakdown or repair", viewLabel: "View Work Orders", viewDesc: "Browse saved work orders" },
+  sweets_product_returns: { id: "returns", icon: "↩️", grad: "linear-gradient(135deg,#f97316,#ea580c)", label: "Product Returns", desc: "Customer returns and what happened to them", addLabel: "New Return", addDesc: "Record returned products", viewLabel: "View Returns", viewDesc: "Browse saved returns" },
+  sweets_stock_count: { id: "stock", icon: "📊", grad: "linear-gradient(135deg,#b45309,#92400e)", label: "Stock Count", desc: "Opening, in, out and counted stock", addLabel: "New Count", addDesc: "Count today's stock", viewLabel: "View Counts", viewDesc: "Browse saved stock counts" },
+};
+const CARD_LOG_CARDS = CARD_LOG_SCHEMAS.map((s) => {
+  const m = CARD_LOG_META[s.type];
+  return {
+    id: m.id,
+    kind: "pair",
+    label: m.label,
+    desc: m.desc,
+    icon: m.icon,
+    grad: m.grad,
+    inputLabel: m.addLabel,
+    inputDesc: m.addDesc,
+    inputIcon: "➕",
+    viewLabel: m.viewLabel,
+    viewDesc: m.viewDesc,
+    viewIcon: "🗂️",
+    Input: lazy(() => import("./reports/SweetsDailyLog").then((mod) => ({ default: mod.inputFor(s.type) }))),
+    View: lazy(() => import("./reports/SweetsDailyLog").then((mod) => ({ default: mod.viewFor(s.type) }))),
+  };
 });
 
 const sweets = {
@@ -266,6 +294,9 @@ const sweets = {
       grad: "linear-gradient(135deg,#b91c1c,#7f1d1d)",
     },
     {
+      // EXALTIS-only cards: HSE, maintenance work orders, product returns,
+      // stock count — each a pair card (Add / View) on the shared log engine.
+      ...CARD_LOG_CARDS,
       // Company settings — admins only (GenericIndustryApp hides adminOnly
       // cards from everyone else). First tool: Excel export of every sweets
       // report, the same exporter Al Mawashi's Settings uses, scoped to the
