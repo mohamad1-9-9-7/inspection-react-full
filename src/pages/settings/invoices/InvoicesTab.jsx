@@ -20,7 +20,7 @@ import { loadSeller, normalizeSeller, sellerGaps } from "../_shared/sellerProfil
 import { logSettingsAudit } from "../../../utils/settingsAudit";
 import {
   STATUS, apiInvoiceAction, apiIssueInvoice, apiListInvoices, currencyOf, day, fmtDate, fmtMoney,
-  moneyMap, nextPeriod, priceOf, promoLineFor, statusOf, todayISO,
+  moneyMap, nextPeriod, priceOf, statusOf, todayISO,
 } from "./invoiceCore";
 import { buildInvoiceHtml, downloadInvoicePdf, printInvoice } from "./invoiceDocument";
 import SellerProfileTab from "../SellerProfileTab";
@@ -248,9 +248,8 @@ function IssueModal({ companies, invoices, seller, onClose, onIssued }) {
     if (!company) return;
     const p = nextPeriod(company, invoices);
     setPeriod(p);
-    // A promo code in its first year adds its own discount line.
-    const promo = promoLineFor(company, p.start);
-    setLines([{ description: `Subscription — ${company.plan_name || "custom"} plan`, qty: 1, unit_price: priceOf(company) }, ...(promo ? [promo] : [])]);
+    const custom = Number(company.custom_monthly) > 0;
+    setLines([{ description: custom ? "INSPECT PRO subscription — custom package" : "INSPECT PRO subscription — single branch", qty: 1, unit_price: priceOf(company) }]);
     setConfirming(false);
   }, [companyId]); // eslint-disable-line react-hooks/exhaustive-deps
 

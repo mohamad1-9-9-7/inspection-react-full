@@ -61,33 +61,26 @@ describe("early termination term", () => {
   });
 });
 
-describe("standard plans", () => {
+describe("standard package (one branch, monthly by card)", () => {
   const { smartBuildLines, standardBranchPrice, computeTotals: ct } = require("./quotationCore");
-  test("per-branch price by plan, cycle and volume", () => {
-    expect(standardBranchPrice(1, "monthly")).toBe(350);
-    expect(standardBranchPrice(2, "yearly")).toBe(300 * 12);
-    expect(standardBranchPrice(3, "monthly")).toBe(490);
-    expect(standardBranchPrice(10, "monthly", "professional")).toBe(416.5);
-    expect(standardBranchPrice(5, "monthly", "enterprise")).toBe(621);
-    expect(standardBranchPrice(20, "yearly", "enterprise")).toBe(6018);
+  test("300 a month on 12 months, 350 on 6; no volume discount", () => {
+    expect(standardBranchPrice(1, "monthly")).toBe(300);
+    expect(standardBranchPrice(1, "monthly", "half")).toBe(350);
+    expect(standardBranchPrice(30, "monthly", "year")).toBe(300);
+    expect(standardBranchPrice(1, "monthly", "essential")).toBe(300); // a retired plan id falls back
   });
-  test("Essential is the floor: no volume discount below 300", () => {
-    expect(standardBranchPrice(30, "monthly", "essential")).toBe(350);
-    expect(standardBranchPrice(30, "yearly", "essential")).toBe(3600);
-  });
-  test("standard build: one priced line, the rest included", () => {
-    const lines = smartBuildLines({ industry: "restaurant", branches: 4, pricing: "standard", cycle: "monthly", trainingHours: 2 });
+  test("standard build: one priced line, the rest included, no setup fee", () => {
+    const lines = smartBuildLines({ industry: "restaurant", branches: 1, pricing: "standard", cycle: "monthly", trainingHours: 2 });
     const t = ct({ cycle: "monthly", lines, discountPct: 0, vatPct: 0 });
-    expect(t.recurringTotal).toBe(4 * 490);
-    expect(t.oneTimeTotal).toBe(1000);
-    const picked = smartBuildLines({ industry: "restaurant", branches: 4, pricing: "standard", cycle: "monthly", plan: "essential" });
-    expect(ct({ cycle: "monthly", lines: picked, discountPct: 0, vatPct: 0 }).recurringTotal).toBe(4 * 350);
-    const yearly = smartBuildLines({ industry: "restaurant", branches: 4, pricing: "standard", cycle: "yearly" });
-    expect(ct({ cycle: "yearly", lines: yearly, discountPct: 0, vatPct: 0 }).oneTimeTotal).toBe(0);
+    expect(t.recurringTotal).toBe(300);
+    expect(t.oneTimeTotal).toBe(0);
+    const half = smartBuildLines({ industry: "restaurant", branches: 1, pricing: "standard", cycle: "monthly", plan: "half" });
+    expect(ct({ cycle: "monthly", lines: half, discountPct: 0, vatPct: 0 }).recurringTotal).toBe(350);
   });
 });
 
-describe("promo code — first year only", () => {
+// Promo codes were retired (Dec 2026); quotations saved with one must still compute.
+describe("legacy promo code on an old quotation — first year only", () => {
   const branchLine = emptyLine({ titleEn: "Per branch", qty: 3, unit: "branch", unitPrice: 420, kind: "recurring" });
   const q = { cycle: "monthly", contractMonths: 24, currency: "AED", discountPct: 0, vatPct: 0, lines: [branchLine] };
 

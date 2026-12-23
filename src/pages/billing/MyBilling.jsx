@@ -3,14 +3,14 @@
 // /my-billing — a company admin's own subscription and invoices, inside the
 // app. Replaces e-mailing invoices: the customer opens the app every day, so
 // the invoice is here, and the payment comes back the same way —
-//   • see the subscription (plan, monthly price, promo, days left);
-//   • open / print / download every invoice;
+//   • subscribe / renew by card (Mamo, monthly) — CardSubscription.jsx;
+//   • see the subscription (monthly price, days left);
+//   • open / print / download every invoice (card payments issue paid ones);
 //   • pay by bank transfer, then upload the receipt picture: it is read on
 //     this device (OCR) to fill the form, compared with the invoice, and sent
-//     to INSPECT PRO for confirmation — confirming extends the subscription;
-//   • in the last 60 days of a promo year: lock the discounted rate for
-//     another year by paying it up front (issues that invoice at once).
-// Server: routes/myBilling.cjs. Who may open it: the company's admins.
+//     to INSPECT PRO for confirmation — confirming extends the subscription.
+// Server: routes/myBilling.cjs + routes/mamoBilling.cjs. Who may open it: the
+// company's admins (trials too — they subscribe from here).
 // -----------------------------------------------------------------------------
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
@@ -20,8 +20,9 @@ import { buildInvoiceHtml, downloadInvoicePdf, printInvoice } from "../settings/
 import { fmtDate, fmtMoney, statusOf } from "../settings/invoices/invoiceCore";
 import ScaledDoc from "../settings/_shared/ScaledDoc";
 import { deleteImage, uploadImage } from "../../utils/imageUpload";
+import CardSubscription from "./CardSubscription";
 import {
-  apiMyBilling, apiRateLock, apiSendProof, apiWithdrawProof, daysUntil, DUE_SOON_DAYS, isBillingAdmin,
+  apiMyBilling, apiSendProof, apiWithdrawProof, canOpenBilling, daysUntil, DUE_SOON_DAYS,
   matchReceipt, parseReceipt, todayISO,
 } from "./myBillingCore";
 
@@ -45,7 +46,7 @@ export default function MyBilling() {
   const navigate = useNavigate();
   const { t, lang, dir, toggle } = useSettingsLang();
   const L = useCallback((en, ar) => t({ en, ar }), [t]);
-  const allowed = isBillingAdmin();
+  const allowed = canOpenBilling();
 
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -53,8 +54,6 @@ export default function MyBilling() {
   const [msg, setMsg] = useState("");
   const [openInv, setOpenInv] = useState(null);
   const [payFor, setPayFor] = useState(null);
-  const [locking, setLocking] = useState(false);
-  const [lockAsk, setLockAsk] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -80,24 +79,6 @@ export default function MyBilling() {
   }, [proofs]);
   const due = invoices.filter((i) => ["unpaid", "overdue"].includes(statusOf(i)));
   const days = daysUntil(company?.end_date);
-  const promoOn = !!(company?.promo_code && company?.promo_until && company.promo_until >= todayISO());
-  const monthlyOff = promoOn ? promoOffOf(company) : 0;
-
-  async function lockRate() {
-    setLocking(true);
-    setErr("");
-    try {
-      const inv = await apiRateLock(lang);
-      setLockAsk(false);
-      await load();
-      setOpenInv(inv);
-      setMsg(L(`Invoice ${inv.invoice_number} is ready — pay it to lock your rate.`, `الفاتورة ${inv.invoice_number} جاهزة — ادفعها لتثبيت سعرك.`));
-    } catch (e) {
-      setErr(e.message);
-    } finally {
-      setLocking(false);
-    }
-  }
 
   if (!allowed) {
     return (
@@ -132,11 +113,14 @@ export default function MyBilling() {
 
       {company && (
         <>
+          {/* Card subscription (Mamo) — hidden for a billing-exempt company */}
+          {!company.billing_exempt && <CardSubscription L={L} lang={lang} sx={sx} C={C} bank={data.bank} onPaid={load} />}
+
           {/* Subscription */}
           <section style={sx.grid}>
             <div style={sx.card}>
               <div className="mbp-xs" style={sx.k}>{L("Subscription", "الاشتراك")}</div>
-              <div className="mbp-lg" style={{ fontWeight: 900 }}>{company.plan_name || L("Custom plan", "خطة خاصة")}</div>
+              <div className="mbp-lg" style={{ fontWeight: 900 }}>{company.custom_months ? L("Custom package", "باقة مخصصة") : "INSPECT PRO"}</div>
               <StatusChip status={company.status} L={L} />
               <div style={{ marginTop: 10, color: C.sub }}>
                 {L("Branches", "الفروع")}: <b style={{ color: C.ink }}>{company.branches || 1}</b>
@@ -144,15 +128,7 @@ export default function MyBilling() {
             </div>
             <div style={sx.card}>
               <div className="mbp-xs" style={sx.k}>{L("Monthly price", "السعر الشهري")}</div>
-              <div className="mbp-lg" style={{ fontWeight: 900 }}>{fmtMoney(company.price - monthlyOff, company.currency)}</div>
-              {promoOn && monthlyOff > 0 && (
-                <div style={{ color: C.teal, fontWeight: 800, marginTop: 4 }}>
-                  🏷️ {company.promo_code} · <s style={{ color: C.sub }}>{fmtMoney(company.price, company.currency)}</s>
-                  <div className="mbp-xs" style={{ color: C.sub, fontWeight: 700 }}>
-                    {L(`Promo price until ${fmtDate(company.promo_until)}`, `سعر الخصم حتى ${fmtDate(company.promo_until)}`)}
-                  </div>
-                </div>
-              )}
+              <div className="mbp-lg" style={{ fontWeight: 900 }}>{fmtMoney(company.price, company.currency)}</div>
             </div>
             <div style={{ ...sx.card, ...(days != null && days <= DUE_SOON_DAYS ? { borderColor: days < 0 ? "#fca5a5" : "#fcd34d" } : {}) }}>
               <div className="mbp-xs" style={sx.k}>{L("Active until", "فعّال حتى")}</div>
@@ -174,9 +150,6 @@ export default function MyBilling() {
             </div>
           )}
 
-          {/* Rate lock */}
-          <RateLock offer={data.rateLock} L={L} lockAsk={lockAsk} setLockAsk={setLockAsk} locking={locking} onLock={lockRate}
-            onOpen={(id) => setOpenInv(invoices.find((i) => i.id === id) || null)} />
 
           {/* Invoices */}
           <section style={sx.card}>
@@ -193,7 +166,7 @@ export default function MyBilling() {
                     <div key={i.id} style={sx.row}>
                       <div style={{ minWidth: 0, flex: "1 1 220px" }}>
                         <div style={{ fontWeight: 900, color: C.brand }}>
-                          {i.invoice_number} {i.kind === "promo_lock" && <span title={L("Rate lock", "تثبيت السعر")}>🔒</span>}
+                          {i.invoice_number} {i.kind === "mamo" && <span title={L("Paid by card", "مدفوعة بالبطاقة")}>💳</span>}
                         </div>
                         <div className="mbp-xs" style={{ color: C.sub }}>
                           {i.period_start ? `${fmtDate(i.period_start)} → ${fmtDate(i.period_end)}` : fmtDate(i.issue_date)}
@@ -278,59 +251,6 @@ export default function MyBilling() {
 /* The banner hides once a receipt was sent for the current end date. */
 function currentCompanyKey() {
   try { return String(JSON.parse(localStorage.getItem("currentUser") || "{}").companyId || ""); } catch { return ""; }
-}
-
-function promoOffOf(c) {
-  const price = Number(c?.price) || 0;
-  const amount = Number(c?.promo_amount) || 0;
-  if (!(price > 0) || !(amount > 0)) return 0;
-  const off = c.promo_kind === "aed" ? amount * Math.max(1, Number(c.branches) || 1) : (price * amount) / 100;
-  return Math.min(price, Math.round(off * 100) / 100);
-}
-
-/* ─────────── rate lock ─────────── */
-
-function RateLock({ offer, L, lockAsk, setLockAsk, locking, onLock, onOpen }) {
-  if (!offer) return null;
-  if (offer.reason === "issued") {
-    return (
-      <section style={{ ...sx.card, background: "linear-gradient(135deg,#ecfeff,#f0f9ff)" }}>
-        <div style={{ fontWeight: 900 }}>🔒 {L("Rate lock", "تثبيت السعر")}</div>
-        <div style={{ color: C.sub, margin: "4px 0 10px" }}>
-          {offer.status === "paid"
-            ? L("Paid — your promo rate continues for another year.", "مدفوعة — سعر الخصم مستمر لسنة كمان.")
-            : L(`Invoice ${offer.invoiceNumber} is waiting for payment. Pay it before ${fmtDate(offer.promoUntil)} to keep your rate.`,
-              `الفاتورة ${offer.invoiceNumber} بانتظار الدفع. ادفعها قبل ${fmtDate(offer.promoUntil)} لتحافظ على سعرك.`)}
-        </div>
-        <button type="button" style={sx.btn()} onClick={() => onOpen(offer.invoiceId)}>👁 {L("Open invoice", "فتح الفاتورة")}</button>
-      </section>
-    );
-  }
-  if (!offer.eligible) return null;
-  const cur = offer.currency;
-  return (
-    <section style={{ ...sx.card, background: "linear-gradient(135deg,#f0fdfa,#eff6ff)", borderColor: "#99f6e4" }}>
-      <div className="mbp-lg" style={{ fontWeight: 900 }}>🔒 {L("Keep your promo price for another year", "ثبّت سعر الخصم لسنة كمان")}</div>
-      <p style={{ color: C.sub, margin: "6px 0 12px" }}>
-        {L(`Your code ${offer.code} price ends on ${fmtDate(offer.promoUntil)} (${offer.daysLeft} days). After that the monthly price goes back to ${fmtMoney(offer.monthly, cur)}. Pay 12 months now and keep ${fmtMoney(offer.monthlyNet, cur)} a month.`,
-          `سعر الكود ${offer.code} بينتهي ${fmtDate(offer.promoUntil)} (باقي ${offer.daysLeft} يوم). بعدها السعر الشهري بيرجع ${fmtMoney(offer.monthly, cur)}. ادفع 12 شهر هلق وخلّي سعرك ${fmtMoney(offer.monthlyNet, cur)} شهرياً.`)}
-      </p>
-      <div style={sx.grid}>
-        <Fact k={L("12 months", "12 شهر")} v={fmtMoney(offer.subtotal, cur)} sub={L("before VAT", "قبل الضريبة")} />
-        <Fact k={L("You save", "بتوفّر")} v={fmtMoney(offer.savings, cur)} good />
-        <Fact k={L("Covers", "بيغطي")} v={`${fmtDate(offer.periodStart)} → ${fmtDate(offer.periodEnd)}`} />
-      </div>
-      {!lockAsk ? (
-        <button type="button" style={{ ...sx.btn("primary"), marginTop: 12 }} onClick={() => setLockAsk(true)}>🔒 {L("Lock my rate", "ثبّت سعري")}</button>
-      ) : (
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginTop: 12 }}>
-          <span style={{ fontWeight: 800, color: C.warn }}>{L("This issues a yearly invoice now. Continue?", "هالخطوة بتصدر فاتورة سنوية هلق. نكمل؟")}</span>
-          <button type="button" style={sx.btn("primary")} disabled={locking} onClick={onLock}>{locking ? "…" : L("Yes, issue it", "نعم، أصدرها")}</button>
-          <button type="button" style={sx.btn()} disabled={locking} onClick={() => setLockAsk(false)}>{L("Not now", "مش هلق")}</button>
-        </div>
-      )}
-    </section>
-  );
 }
 
 /* ─────────── bank details ─────────── */
@@ -542,14 +462,6 @@ const Chip = ({ ok, text }) => (
   <span style={{ padding: "4px 12px", borderRadius: 999, fontWeight: 800, color: ok ? C.ok : C.warn, background: ok ? C.okBg : C.warnBg }}>
     {ok ? "✓" : "⚠"} {text}
   </span>
-);
-
-const Fact = ({ k, v, sub, good }) => (
-  <div style={{ ...sx.row, flexDirection: "column", alignItems: "flex-start", gap: 2, background: "#fff" }}>
-    <span className="mbp-xs" style={{ color: C.sub }}>{k}</span>
-    <b className="mbp-lg" style={{ color: good ? C.ok : C.ink }}>{v}</b>
-    {sub && <span className="mbp-xs" style={{ color: C.sub }}>{sub}</span>}
-  </div>
 );
 
 function Field({ label, children }) {

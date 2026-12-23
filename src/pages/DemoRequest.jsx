@@ -14,7 +14,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import API_BASE from "../config/api";
 import "./DemoRequest.css";
 import { BrandLockup } from "./readiness/brand";
-import { PaperVsTable, PricingPlans, SavingsCalculator, usePromo } from "./DemoValue";
+import { PaperVsTable, PricingPlans, SavingsCalculator } from "./DemoValue";
 import { usePublicTitle } from "../config/pageTitles";
 import { useSiteStats } from "../utils/siteStats";
 import { SECTORS, SECTOR_ORDER, SECTOR_UI, withSector } from "./demoSectors";
@@ -132,7 +132,7 @@ const TXT = {
       ["Does it work in Arabic?", "Yes. Every screen works in Arabic and English, and each user works in their own language."],
       ["Do we need our own server or IT team?", "No. InspectPro runs in the cloud and opens in any browser — on a phone at the branch or a computer at head office."],
       ["Can our current forms be kept?", "Yes. Your paper forms are turned into digital checklists that follow the same layout, and reports print in that layout too."],
-      ["How is it priced?", "Per branch, and you choose the plan that fits your budget: Essential AED 350 a month (300 billed annually), Professional 490 (420), Enterprise 690 (590). Professional and Enterprise get −10 % from 5 branches and −15 % from 10. Setup is AED 1,000 once, free on annual billing. More than 20 branches get a custom quote."],
+      ["How is it priced?", "One package for one branch, charged monthly by card: AED 300 a month on a 12-month commitment, or AED 350 a month on 6 months. More than one branch gets a custom package priced for your group. The first month is free."],
     ],
     footRights: "All rights reserved.",
     footSignIn: "Customer sign-in",
@@ -221,7 +221,7 @@ const TXT = {
       ["هل يعمل النظام باللغة العربية؟", "نعم. جميع الشاشات تعمل بالعربية والإنجليزية، ويعمل كل مستخدم بلغته."],
       ["هل نحتاج إلى خادم خاص أو فريق تقنية معلومات؟", "لا. يعمل InspectPro سحابيًا ويُفتح من أي متصفح — من الجوال في الفرع أو من الحاسوب في الإدارة."],
       ["هل يمكن الإبقاء على نماذجنا الحالية؟", "نعم. تتحول نماذجكم الورقية إلى قوائم فحص رقمية بالتصميم نفسه، وتُطبع التقارير بذلك التصميم أيضًا."],
-      ["كيف يُحتسب السعر؟", "لكل فرع، وأنت تختار الباقة حسب البدجت: الأساسية 350 درهمًا شهريًا (300 بالدفع السنوي)، والاحترافية 490 (420)، والمتكاملة 690 (590). الاحترافية والمتكاملة عليهما خصم 10% من 5 فروع و15% من 10 فروع. رسوم التجهيز 1,000 درهم مرة واحدة، ومجانية بالدفع السنوي. أكثر من 20 فرعًا: عرض سعر خاص."],
+      ["كيف يُحتسب السعر؟", "باقة واحدة لفرع واحد، تُدفع شهريًا بالبطاقة: 300 درهم شهريًا بالتزام 12 شهرًا، أو 350 درهمًا شهريًا بالتزام 6 أشهر. أكثر من فرع: باقة مخصصة بسعر خاص لمجموعتك. الشهر الأول مجاني."],
     ],
     footRights: "جميع الحقوق محفوظة.",
     footSignIn: "دخول العملاء",
@@ -425,12 +425,6 @@ export default function DemoRequest() {
 
   const source = useMemo(() => (params.get("src") || params.get("utm_source") || "").slice(0, 60), [params]);
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
-  // A promo code (?code=TAWFIQ on the link the owner sent, or typed by the
-  // visitor) discounts the prices and rides on the lead / trial, so the owner
-  // knows who brought this customer.
-  const linkCode = useMemo(() => (params.get("code") || "").slice(0, 30), [params]);
-  const promoState = usePromo(linkCode);
-  const promoCode = promoState.promo?.code || "";
 
   // WhatsApp number, launch offer, referral and customer story are all set by
   // the owner in Platform Center → Demo Requests; anything unset is not shown.
@@ -552,7 +546,6 @@ export default function DemoRequest() {
           ...f,
           message: withExtras(f.message, interests, when, P),
           source,
-          promoCode,
           referrer: (typeof document !== "undefined" && document.referrer) || "",
           lang,
         }),
@@ -923,7 +916,7 @@ export default function DemoRequest() {
             <h2 className="dp-h2 fs-h2">{t.priceTitle}</h2>
             <p className="dp-sub fs-lead">{t.priceSub}</p>
           </div>
-          <div className="dp-reveal"><PricingPlans lang={lang} promoState={promoState} onBook={(b, note) => bookFromCalc(b, "pricing", note)} /></div>
+          <div className="dp-reveal"><PricingPlans lang={lang} onBook={(b, note) => bookFromCalc(b, "pricing", note)} /></div>
         </div>
       </section>
 
@@ -1045,7 +1038,7 @@ export default function DemoRequest() {
 
       {trialOpen && (
         <Suspense fallback={null}>
-          <TrialSignup lang={lang} sector={sector} source={source} promoCode={promoCode} track={track} onClose={() => setTrialOpen(false)} />
+          <TrialSignup lang={lang} sector={sector} source={source} track={track} onClose={() => setTrialOpen(false)} />
         </Suspense>
       )}
 

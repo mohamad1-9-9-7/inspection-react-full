@@ -24,7 +24,7 @@ import {
   daysLeft, defaultTermsList, dmy, emptyConfig, emptyLine, emptyQuote, fmtMoney, isExpired, lineTotal,
   makeCustomTerm, makeTerm, moduleCatalog, newLineId, nextQuoteNumber, num, priceFor, priceKey,
   quoteInsights, quoteSummaryText, smartBuildLines, standardPlanFor, standardVolumeOff, STANDARD_PLAN_IDS, statusById, termTemplate, termText,
-  termsListOf, themeById, todayISO, validUntil, PROMO_MONTHS,
+  termsListOf, themeById, todayISO, validUntil, PACKAGE_PLANS,
 } from "./quotationCore";
 import { buildQuoteHtml, downloadQuotePdf, downloadQuoteXlsx, printQuote } from "./quotationExport";
 import { allowedVatPct, licenseLine, loadSeller, normalizeSeller } from "../_shared/sellerProfile";
@@ -67,7 +67,6 @@ export default function QuotationsTab() {
   const [openSmart, setOpenSmart] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [companies, setCompanies] = useState([]);
-  const [plans, setPlans] = useState([]);
   const [seller, setSeller] = useState(() => normalizeSeller(null));
   const [config, setConfig] = useState(emptyConfig());
 
@@ -79,16 +78,14 @@ export default function QuotationsTab() {
 
   const load = useCallback(async () => {
     setLoading(true);
-    const [q, c, p, bp, cfg] = await Promise.all([
+    const [q, c, bp, cfg] = await Promise.all([
       apiListQuotes().catch((e) => { flash(e.message, "err"); return []; }),
       fetch(`${API_BASE}/api/companies`).then((r) => r.json()).catch(() => ({})),
-      fetch(`${API_BASE}/api/plans`).then((r) => r.json()).catch(() => ({})),
       loadSeller().catch(() => normalizeSeller(null)),
       apiLoadConfig(),
     ]);
     setQuotes(q);
     setCompanies(c?.ok ? c.companies || [] : []);
-    setPlans(p?.ok ? (p.plans || []).filter((x) => x.is_active !== false) : []);
     setSeller(bp);
     setConfig(cfg);
     setLoading(false);
@@ -162,7 +159,7 @@ export default function QuotationsTab() {
         <QuoteEditor
           initial={editing}
           companies={companies}
-          plans={plans}
+          plans={PACKAGE_PLANS}
           existing={quotes}
           config={config}
           seller={seller}
@@ -399,7 +396,10 @@ function QuoteEditor({ initial, companies, plans, existing, config, seller, save
   const cyc = cycleById(q.cycle);
   const th = themeById(q.theme);
   const company = companies.find((c) => String(c.id) === String(q.companyId)) || null;
-  const plan = company ? plans.find((p) => String(p.id) === String(company.plan_id)) : null;
+  // The company's own package: its custom one (multi-branch), else none on record.
+  const plan = company && Number(company.custom_monthly) > 0
+    ? { id: `custom-${company.id}`, name: `Custom package (${company.custom_months || "?"} months)`, price: Number(company.custom_monthly), currency: "AED" }
+    : null;
   const priceBook = config.priceBook || {};
   const logo = logoOf(seller, config);
   const opts = useMemo(() => ({ logo }), [logo]);
@@ -410,9 +410,6 @@ function QuoteEditor({ initial, companies, plans, existing, config, seller, save
     set({
       companyId: c.id, clientName: c.name || "", clientContact: c.contact_name || "",
       clientEmail: c.contact_email || "", clientPhone: c.contact_phone || "", industry: c.industry || "meat",
-      ...(c.promo_code && Number(c.promo_amount) > 0
-        ? { promo: { code: c.promo_code, kind: c.promo_kind === "aed" ? "aed" : "pct", amount: Number(c.promo_amount), holder: "" } }
-        : {}),
     });
   };
 
@@ -635,9 +632,6 @@ function QuoteEditor({ initial, companies, plans, existing, config, seller, save
               </Field>
               <Field label={`🎁 ${L("Free months (from signing)", "أشهر مجانية (من التوقيع)")}`}>
                 <Stepper value={q.freeMonths || 0} disabled={cyc.months === 0} max={Math.max(0, num(q.contractMonths))} onChange={(v) => set({ freeMonths: v })} presets={[0, 1, 2, 3]} />
-              </Field>
-              <Field label={`🏷️ ${L(`Promo code (first ${PROMO_MONTHS} months)`, `كود خصم (أول ${PROMO_MONTHS} شهر)`)}`}>
-                <PromoPicker value={q.promo} disabled={cyc.months === 0} onChange={(promo) => set({ promo })} />
               </Field>
               <Field label={L("Overall discount %", "خصم إجمالي %")}>
                 <Stepper value={q.discountPct} step={0.5} max={100} onChange={(v) => set({ discountPct: v })} presets={[0, 5, 10, 15, 20]} suffix="%" />
@@ -1182,21 +1176,21 @@ function SmartBuild({ q, priceBook, industry: ind0, onClose, onBuild }) {
         <Btn tone="primary" disabled={!lines.length} onClick={() => onBuild(lines, f.replace, f.industry)}>⚡ {L(`Build ${lines.length} items`, `ابنِ ${lines.length} بند`)}</Btn>
       </>}>
       <Field label={L("Pricing", "التسعير")}>
-        <Segmented value={f.pricing} onChange={(v) => set({ pricing: v })} options={[{ id: "standard", label: L("Standard plans (per branch)", "الباقات القياسية (لكل فرع)") }, { id: "custom", label: L("Custom (price book)", "مخصص (دفتر الأسعار)") }]} />
+        <Segmented value={f.pricing} onChange={(v) => set({ pricing: v })} options={[{ id: "standard", label: L("Standard package (one branch)", "الباقة القياسية (فرع واحد)") }, { id: "custom", label: L("Custom package (price book)", "باقة مخصصة (دفتر الأسعار)") }]} />
       </Field>
       {f.pricing === "standard" && (() => {
-        const planId = f.plan || standardPlanFor(f.branches);
+        const planId = STANDARD_PLAN_IDS.includes(f.plan) ? f.plan : standardPlanFor(f.branches);
         const p = STANDARD_PLANS[planId];
         const off = standardVolumeOff(f.branches, planId);
         return (
           <>
-            <Field label={L("Plan (the customer's budget)", "الباقة (حسب بدجت العميل)")}>
-              <Segmented value={planId} onChange={(v) => set({ plan: v })} options={STANDARD_PLAN_IDS.map((id) => ({ id, label: `${L(STANDARD_PLANS[id].en, STANDARD_PLANS[id].ar)} · ${STANDARD_PLANS[id].annual}` }))} />
+            <Field label={L("Commitment", "مدة الالتزام")}>
+              <Segmented value={planId} onChange={(v) => set({ plan: v })} options={STANDARD_PLAN_IDS.map((id) => ({ id, label: `${L(STANDARD_PLANS[id].en, STANDARD_PLANS[id].ar)} · ${STANDARD_PLANS[id].monthly}` }))} />
             </Field>
             <div className="bpx-sm" style={{ color: "#0f766e", margin: "8px 0 12px" }}>
               {L(
-                `${p.en}: AED ${p.monthly} / branch / month, or ${p.annual} billed yearly${off ? ` · volume −${off * 100} % applied` : ""} · setup AED ${p.setup}, free on yearly · hosting, support and modules included`,
-                `${p.ar}: ${p.monthly} درهم / فرع / شهر، أو ${p.annual} بالدفع السنوي${off ? ` · خصم عدد الفروع ${off * 100}% مطبّق` : ""} · التجهيز ${p.setup} درهم، مجاني بالدفع السنوي · الاستضافة والدعم والوحدات مشمولة`
+                `${p.en}: AED ${p.monthly} / month, billed monthly by card for ${p.months} months${off ? ` · −${off * 100} %` : ""} · more than one branch → use a custom package · hosting, support and modules included`,
+                `${p.ar}: ${p.monthly} درهم / شهر، دفع شهري بالبطاقة لمدة ${p.months} شهرًا${off ? ` · −${off * 100}%` : ""} · أكثر من فرع ← باقة مخصصة · الاستضافة والدعم والوحدات مشمولة`
               )}
             </div>
           </>
@@ -1378,44 +1372,6 @@ function Modal({ title, sub, children, footer, onClose, wide }) {
         <div style={{ padding: "18px 22px", overflow: "auto", flex: 1 }}>{children}</div>
         {footer && <div style={S.modalFoot}>{footer}</div>}
       </div>
-    </div>
-  );
-}
-
-/* The promo codes the owner made (Platform Center → Promo codes). The
-   discount is copied into the quotation when picked, so a later edit of
-   the code never changes a quotation already sent. */
-function PromoPicker({ value, onChange, disabled }) {
-  const { t } = useSettingsLang();
-  const L = (en, ar) => t({ en, ar });
-  const [codes, setCodes] = useState([]);
-  useEffect(() => {
-    let live = true;
-    fetch(`${API_BASE}/api/promo-codes`, { cache: "no-store" }).then((r) => r.json())
-      .then((j) => { if (live && j?.ok) setCodes(j.codes || []); }).catch(() => {});
-    return () => { live = false; };
-  }, []);
-  const off = (p) => (p.kind === "aed" ? L(`AED ${Number(p.amount)}/branch`, `${Number(p.amount)} درهم/فرع`) : `${Number(p.amount)}%`);
-  const known = codes.some((c) => c.code === value?.code);
-  return (
-    <div style={{ opacity: disabled ? 0.5 : 1 }}>
-      <select style={S.input} disabled={disabled} value={value?.code || ""}
-        onChange={(e) => {
-          const c = codes.find((x) => x.code === e.target.value);
-          if (!e.target.value) onChange(null);
-          else if (c) onChange({ code: c.code, kind: c.kind, amount: Number(c.amount), holder: c.holder || "" });
-        }}>
-        <option value="">{L("— No code —", "— بدون كود —")}</option>
-        {value?.code && !known && <option value={value.code}>{value.code} · −{off(value)}</option>}
-        {codes.map((c) => (
-          <option key={c.id} value={c.code}>{c.code} · −{off(c)}{c.holder ? ` · ${c.holder}` : ""}{!c.active ? L(" (off)", " (موقوف)") : ""}</option>
-        ))}
-      </select>
-      {value?.code && (
-        <div className="bpx-sm" style={{ marginTop: 6, color: "#0f766e", fontWeight: 700 }}>
-          −{off(value)} · {L("first year only, then the full price", "السنة الأولى فقط، بعدها السعر الكامل")}
-        </div>
-      )}
     </div>
   );
 }

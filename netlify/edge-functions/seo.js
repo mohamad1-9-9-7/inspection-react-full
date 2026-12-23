@@ -82,13 +82,13 @@ const FAQ = {
     ["Does it work in Arabic?", "Yes. Every screen works in Arabic and English, and each user works in their own language."],
     ["Do we need our own server or IT team?", "No. InspectPro runs in the cloud and opens in any browser — on a phone at the branch or a computer at head office."],
     ["Can our current forms be kept?", "Yes. Your paper forms are turned into digital checklists that follow the same layout, and reports print in that layout too."],
-    ["How is it priced?", "Per branch, and you choose the plan that fits your budget: Essential AED 350 a month (300 billed annually), Professional 490 (420), Enterprise 690 (590). Professional and Enterprise get −10 % from 5 branches and −15 % from 10. Setup is AED 1,000 once, free on annual billing. More than 20 branches get a custom quote."],
+    ["How is it priced?", "One package for one branch, charged monthly by card: AED 300 a month on a 12-month commitment, or AED 350 a month on 6 months. More than one branch gets a custom package priced for your group. The first month is free."],
   ],
   ar: [
     ["هل يعمل النظام باللغة العربية؟", "نعم. جميع الشاشات تعمل بالعربية والإنجليزية، ويعمل كل مستخدم بلغته."],
     ["هل نحتاج إلى خادم خاص أو فريق تقنية معلومات؟", "لا. يعمل InspectPro سحابيًا ويُفتح من أي متصفح — من الجوال في الفرع أو من الحاسوب في الإدارة."],
     ["هل يمكن الإبقاء على نماذجنا الحالية؟", "نعم. تتحول نماذجكم الورقية إلى قوائم فحص رقمية بالتصميم نفسه، وتُطبع التقارير بذلك التصميم أيضًا."],
-    ["كيف يُحتسب السعر؟", "لكل فرع، وأنت تختار الباقة حسب البدجت: الأساسية 350 درهمًا شهريًا (300 بالدفع السنوي)، والاحترافية 490 (420)، والمتكاملة 690 (590). الاحترافية والمتكاملة عليهما خصم 10% من 5 فروع و15% من 10 فروع. رسوم التجهيز 1,000 درهم مرة واحدة، ومجانية بالدفع السنوي. أكثر من 20 فرعًا: عرض سعر خاص."],
+    ["كيف يُحتسب السعر؟", "باقة واحدة لفرع واحد، تُدفع شهريًا بالبطاقة: 300 درهم شهريًا بالتزام 12 شهرًا، أو 350 درهمًا شهريًا بالتزام 6 أشهر. أكثر من فرع: باقة مخصصة بسعر خاص لمجموعتك. الشهر الأول مجاني."],
   ],
 };
 
@@ -106,7 +106,7 @@ export function jsonLd(path, m) {
       description: m.description,
       image: m.image,
       publisher: { "@id": `${SITE}/#org` },
-      offers: [plan("Essential", 350), plan("Professional", 490), plan("Enterprise", 690)],
+      offers: [plan("Single branch — 12-month commitment", 300), plan("Single branch — 6-month commitment", 350)],
     });
     graph.push({
       "@type": "FAQPage",

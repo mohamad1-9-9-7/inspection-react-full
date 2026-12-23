@@ -3,7 +3,7 @@ import { FiBarChart2, FiBriefcase, FiCreditCard, FiFileText, FiLayers } from "re
 import InvoicesTab from "./invoices/InvoicesTab";
 import BillingOverviewTab from "./BillingOverviewTab";
 import CompaniesTab from "./CompaniesTab";
-import PlansTab from "./PlansTab";
+import MamoBillingTab from "./MamoBillingTab";
 import QuotationsTab from "./quotations/QuotationsTab";
 import { useSettingsLang } from "./_shared/settingsI18n";
 import { ui } from "./_shared/SettingsUIKit";
@@ -24,11 +24,12 @@ const TABS = [
     render: () => <CompaniesTab />,
   },
   {
-    id: "plans",
+    // Card subscriptions through Mamo (one package; per-company exempt / custom package).
+    id: "card",
     Icon: FiLayers,
-    en: "Plans",
-    ar: "الخطط",
-    render: () => <PlansTab />,
+    en: "Card subscriptions",
+    ar: "الاشتراكات بالبطاقة",
+    render: () => <MamoBillingTab />,
   },
   {
     id: "quotations",

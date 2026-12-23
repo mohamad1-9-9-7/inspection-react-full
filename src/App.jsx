@@ -27,7 +27,6 @@ const TrialBanner = lazy(() => import("./pages/trial/TrialBanner"));
 const MyBilling = lazy(() => import("./pages/billing/MyBilling"));
 const BillingDueBanner = lazy(() => import("./pages/billing/BillingDueBanner"));
 // Public: a promo code holder's own page (what the code brought + commission).
-const ReferrerPortal = lazy(() => import("./pages/referrer/ReferrerPortal"));
 const InspectorWeek = lazy(() => import("./pages/public/InspectorWeek"));
 const EmailCenter = lazy(() => import("./pages/email-center/EmailCenter"));
 
@@ -42,6 +41,7 @@ const InspectionAnnualPlan = lazy(() => import("./pages/inspection/InspectionAnn
 const InspectionEvidencePublic = lazy(() => import("./pages/InspectionEvidencePublic"));
 const DemoRequest = lazy(() => import("./pages/DemoRequest"));
 const ReadinessCheck = lazy(() => import("./pages/readiness/ReadinessCheck"));
+const Terms = lazy(() => import("./pages/legal/Terms"));
 
 // 🔪 قسم الجزار — تسجيل أوزان القطع (كشك، الدخول بالرقم الوظيفي) + العرض
 const ButcherHub = lazy(() => import("./pages/butcher/ButcherHub"));
@@ -956,8 +956,8 @@ export default function App() {
         <Route path="/demo" element={<DemoRequest />} />
         {/* Public: inspection-readiness check (lead magnet) — no login */}
         <Route path="/readiness" element={<ReadinessCheck />} />
-        {/* Public: a referrer's private page — the token in the link is the key */}
-        <Route path="/ref/:token" element={<ReferrerPortal />} />
+        {/* Subscription terms — public; the card checkout links here */}
+        <Route path="/terms" element={<Terms />} />
         {/* Public: an outside inspector's QR — last 7 days of one report, read-only (server: routes/inspectorLinks.cjs) */}
         <Route path="/inspector/:token" element={<InspectorWeek />} />
         {/* 💳 A company admin's subscription, invoices and payment receipts */}

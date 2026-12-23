@@ -679,23 +679,29 @@ export const SERVICE_PRESETS = [
    book; anything without a remembered price is left blank (yellow in the
    editor) rather than guessed. */
 
-/* The published per-branch plans (same numbers as the public /demo page,
-   pages/DemoValue.jsx PRICING — change both together). AED per branch per
-   month; "annual" is the monthly rate when billed yearly. Any plan fits any
-   branch count — the customer picks by budget. Essential annual (300) is the
-   floor: no volume discount on it. Setup is charged once and waived on a
-   yearly bill. */
+/* The published packages (Dec 2026; same numbers as the public /demo page,
+   pages/DemoValue.jsx PRICING, and the server's utils/mamoBilling.cjs
+   PACKAGES — change all three together). One branch, AED per month, billed
+   monthly by card on a commitment. More branches = a custom package priced by
+   hand ("custom" pricing below). The old per-branch plans and volume
+   discounts were retired. Shape kept (monthly/annual/volume/setup) so saved
+   quotations still compute. */
 export const STANDARD_PLANS = {
-  essential: { en: "Essential", ar: "الأساسية", monthly: 350, annual: 300, volume: false, setup: 1000 },
-  professional: { en: "Professional", ar: "الاحترافية", monthly: 490, annual: 420, volume: true, setup: 1000 },
-  enterprise: { en: "Enterprise", ar: "المتكاملة", monthly: 690, annual: 590, volume: true, setup: 1000 },
-  volume: [{ from: 10, off: 0.15 }, { from: 5, off: 0.10 }],
+  year: { en: "Single branch — 12-month commitment", ar: "فرع واحد — التزام 12 شهرًا", months: 12, monthly: 300, annual: 300, volume: false, setup: 0 },
+  half: { en: "Single branch — 6-month commitment", ar: "فرع واحد — التزام 6 أشهر", months: 6, monthly: 350, annual: 350, volume: false, setup: 0 },
+  volume: [],
 };
 
-export const STANDARD_PLAN_IDS = ["essential", "professional", "enterprise"];
+/* The packages as quotation "plans" (Items → Add a plan…). */
+export const PACKAGE_PLANS = [
+  { id: "year", name: STANDARD_PLANS.year.en, price: 300, currency: "AED", description: "Billed monthly by card · 12-month commitment" },
+  { id: "half", name: STANDARD_PLANS.half.en, price: 350, currency: "AED", description: "Billed monthly by card · 6-month commitment" },
+];
+
+export const STANDARD_PLAN_IDS = ["year", "half"];
 
 /** The plan we suggest when nobody picked one. */
-export const standardPlanFor = (branches) => (num(branches) <= 2 ? "essential" : "professional");
+export const standardPlanFor = () => "year";
 
 export const standardVolumeOff = (branches, planId) =>
   (STANDARD_PLANS[planId]?.volume ? STANDARD_PLANS.volume.find((v) => num(branches) >= v.from)?.off || 0 : 0);
@@ -703,7 +709,7 @@ export const standardVolumeOff = (branches, planId) =>
 /** Per-branch price for one billing period of `cycleId`, volume discount
  *  included. Yearly uses the annual rate × 12. */
 export function standardBranchPrice(branches, cycleId, planId = standardPlanFor(branches)) {
-  const plan = STANDARD_PLANS[planId] || STANDARD_PLANS.essential;
+  const plan = STANDARD_PLANS[planId] || STANDARD_PLANS.year;
   const off = standardVolumeOff(branches, planId);
   const months = cycleById(cycleId).months || 1;
   const rate = cycleId === "yearly" ? plan.annual : plan.monthly;
@@ -728,8 +734,8 @@ export function smartBuildLines({ industry, branches = 1, users = 0, modules = "
     const cat = moduleCatalog(industry || "meat");
     out.push(preset("svc:branch", {
       qty: n,
-      titleEn: `INSPECT PRO ${plan.en} plan — per branch / site`,
-      titleAr: `باقة INSPECT PRO ${plan.ar} — لكل فرع / موقع`,
+      titleEn: `INSPECT PRO — ${plan.en}`,
+      titleAr: `INSPECT PRO — ${plan.ar}`,
       details: off ? `Volume discount ${off * 100}% included` : "",
       unitPrice: standardBranchPrice(n, cycle, planId),
     }));
@@ -742,7 +748,7 @@ export function smartBuildLines({ industry, branches = 1, users = 0, modules = "
     out.push(preset("svc:hosting", { unitPrice: 0 }));
     out.push(preset("svc:support", { unitPrice: 0 }));
     out.push(preset("svc:setup", { unitPrice: cycle !== "yearly" ? plan.setup : 0 }));
-    if (num(trainingHours) > 0) out.push(preset("svc:training", { qty: num(trainingHours), unitPrice: planId !== "essential" ? 0 : pb("svc:training") }));
+    if (num(trainingHours) > 0) out.push(preset("svc:training", { qty: num(trainingHours), unitPrice: 0 })); // team training is part of every subscription
     return out;
   }
 

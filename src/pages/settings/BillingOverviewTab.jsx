@@ -60,7 +60,7 @@ export default function BillingOverviewTab({ onGo }) {
       .map((c) => ({
         c,
         missing: [
-          !c.plan_id && !c.plan_name && c.price == null ? L("plan or price", "خطة أو سعر") : null,
+          (Number(c.branches) || 1) > 1 && !(Number(c.custom_monthly) > 0) && !c.billing_exempt ? L("custom package", "باقة مخصصة") : null,
           !c.contact_email ? L("e-mail", "إيميل") : null,
           !c.end_date ? L("end date", "تاريخ انتهاء") : null,
         ].filter(Boolean),

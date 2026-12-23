@@ -87,38 +87,19 @@ export function nextPeriod(company, invoices, today = todayISO()) {
   return { start, end: addDaysISO(addMonthsISO(start, 1), -1) };
 }
 
-/* A company's monthly price: its own custom price, else its plan's. */
-export const priceOf = (c) => Number(c?.price ?? c?.plan_price ?? 0);
-export const currencyOf = (c) => c?.currency || c?.plan_currency || "AED";
+/* A company's monthly price (one package since Dec 2026): the owner-set
+   custom package (multi-branch), else its own custom price, else the
+   single-branch rate. Promo codes and per-branch plans were retired. */
+export const SINGLE_BRANCH_MONTHLY = 300;
+export const priceOf = (c) => {
+  const custom = Number(c?.custom_monthly);
+  if (custom > 0) return custom;
+  return Number(c?.price ?? SINGLE_BRANCH_MONTHLY);
+};
+export const currencyOf = (c) => c?.currency || "AED";
 
-/* The company's promo code (Companies → Promo code) — frozen on the company
-   when attached, and only for its first year: it applies to a period that
-   STARTS on or before promo_until. */
-export const promoRunsOn = (c, iso = todayISO()) =>
-  !!(c?.promo_code && c?.promo_until && Number(c?.promo_amount) > 0 && iso && day(iso) <= day(c.promo_until));
-
-/* What the promo takes off one month: a percentage of the monthly price, or
-   AED per billed branch — never more than the price itself. */
-export function promoMonthlyOff(c) {
-  const price = priceOf(c);
-  const amount = Number(c?.promo_amount) || 0;
-  if (!(price > 0) || !(amount > 0)) return 0;
-  const off = c.promo_kind === "aed" ? amount * Math.max(1, Number(c.branches) || 1) : (price * amount) / 100;
-  return Math.min(price, Math.round((off + Number.EPSILON) * 100) / 100);
-}
-
-/* What the company pays a month on `iso` (the promo while it runs). */
-export const netPriceOf = (c, iso = todayISO()) => priceOf(c) - (promoRunsOn(c, iso) ? promoMonthlyOff(c) : 0);
-
-/* The invoice line for the promo, or null: one month's discount as its own
-   negative line, so the invoice shows the list price and what came off. */
-export function promoLineFor(c, periodStart) {
-  if (!promoRunsOn(c, periodStart)) return null;
-  const off = promoMonthlyOff(c);
-  if (!off) return null;
-  const what = c.promo_kind === "aed" ? `AED ${Number(c.promo_amount)} off per branch` : `${Number(c.promo_amount)}% off`;
-  return { description: `Promo code ${c.promo_code} — ${what} (first year, until ${fmtDate(c.promo_until)})`, qty: 1, unit_price: -off };
-}
+/* What the company pays a month (no discounts any more — same as priceOf). */
+export const netPriceOf = (c) => priceOf(c);
 
 /* Headline numbers, per currency (never add AED to USD). */
 export function invoiceKpis(invoices, today = todayISO()) {

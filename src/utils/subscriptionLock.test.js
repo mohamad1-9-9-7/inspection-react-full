@@ -1,4 +1,4 @@
-import { isLocked, needsRefresh, SUB_CACHE_MAX_AGE } from "./subscriptionLock";
+import { isLocked, isReadOnly, needsRefresh, SUB_CACHE_MAX_AGE } from "./subscriptionLock";
 
 const NOW = new Date(2026, 8, 25, 10, 0); // 25 Sep 2026, local
 const tenant = { companyId: 2 };
@@ -10,23 +10,27 @@ describe("in-app subscription lock", () => {
     expect(isLocked(tenant, cache(), NOW)).toBe(false);
   });
 
-  test("expired or suspended locks", () => {
-    expect(isLocked(tenant, cache({ status: "expired" }), NOW)).toBe(true);
+  test("only a suspended company is locked out; expired is read-only instead", () => {
     expect(isLocked(tenant, cache({ status: "suspended" }), NOW)).toBe(true);
+    expect(isLocked(tenant, cache({ status: "expired" }), NOW)).toBe(false);
+    expect(isReadOnly(tenant, cache({ status: "expired" }))).toBe(true);
+    expect(isReadOnly(tenant, cache({ status: "suspended" }))).toBe(false);
   });
 
-  test("the end date itself is still usable; the day after is not (server rule)", () => {
-    expect(isLocked(tenant, cache({ end_date: "2026-09-25" }), NOW)).toBe(false);
-    expect(isLocked(tenant, cache({ end_date: "2026-09-24" }), NOW)).toBe(true);
-    expect(isLocked(tenant, cache({ end_date: "2026-09-24T20:00:00.000Z" }), NOW)).toBe(true);
+  test("read-only follows the server, not the local end date (the server adds the grace days)", () => {
+    expect(isReadOnly(tenant, cache({ end_date: "2026-09-20" }))).toBe(false);
+    expect(isReadOnly(tenant, cache({ readOnly: true }))).toBe(true);
+    expect(isLocked(tenant, cache({ end_date: "2020-01-01" }), NOW)).toBe(false);
   });
 
-  test("the platform owner is never locked, whatever is cached", () => {
-    expect(isLocked(owner, cache({ status: "expired" }), NOW)).toBe(false);
+  test("the platform owner is never locked or read-only, whatever is cached", () => {
+    expect(isLocked(owner, cache({ status: "suspended" }), NOW)).toBe(false);
+    expect(isReadOnly(owner, cache({ status: "expired" }))).toBe(false);
   });
 
   test("another company's cache never locks this account (the old Al Mawashi bug)", () => {
-    expect(isLocked(tenant, cache({ companyId: 1, status: "expired" }), NOW)).toBe(false);
+    expect(isLocked(tenant, cache({ companyId: 1, status: "suspended" }), NOW)).toBe(false);
+    expect(isReadOnly(tenant, cache({ companyId: 1, status: "expired" }))).toBe(false);
   });
 
   test("a cache written before the fix (no companyId) is ignored", () => {

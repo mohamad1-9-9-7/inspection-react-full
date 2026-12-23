@@ -1,30 +1,38 @@
 // src/pages/billing/BillingDueBanner.jsx
-// The renewal reminder a company ADMIN sees on every screen in the last
-// DUE_SOON_DAYS of the subscription (mounted once in App.jsx). It replaces
-// reminder e-mails: the admin sees it while working, and one tap opens
-// /my-billing to pay. Staff accounts never see it (they cannot pay), nor do
-// trial companies (TrialBanner speaks to them) or the platform owner.
+// The one billing bar at the bottom of every screen (mounted once in App.jsx).
+// In order of importance:
+//   1. READ-ONLY — the company is unpaid past its grace days (server:
+//      utils/billingGate.cjs). Every account of the company sees it; an admin
+//      gets the button to pay. Cannot be hidden.
+//   2. CARD PAYMENT FAILED — the Mamo subscription is past due (admins).
+//   3. COMMITMENT ENDING — the last 30 days of a card commitment with no
+//      renewal booked (admins).
+//   4. INVOICE DUE — a bank-transfer company in the last DUE_SOON_DAYS of its
+//      period (admins). Never for a company paying by card: its period is
+//      always a month ahead and renews itself.
+// 2–4 can be closed for the day. Trial admins and the platform owner never see
+// 2–4 (TrialBanner speaks to trials). AL MAWASHI (billing-exempt) sees nothing.
 //
-// Data: the subscription cache App.jsx already keeps for the in-app lock
-// (utils/subscriptionLock.js) — no extra request. It can be closed for the
-// day, and it steps aside once a receipt was sent for this end date.
+// Data: the subscription cache App.jsx already keeps (utils/subscriptionLock.js)
+// and, for admins, GET /api/billing/status at most every 15 minutes.
 
 import React, { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { SUB_CACHE_KEY } from "../../utils/subscriptionLock";
+import { isReadOnly, READ_ONLY_EVENT, SUB_CACHE_KEY } from "../../utils/subscriptionLock";
 import { getSettingsLang } from "../settings/_shared/settingsI18n";
-import { currentAccount, daysUntil, DUE_SOON_DAYS, isBillingAdmin, todayISO } from "./myBillingCore";
+import { apiBillingStatus, currentAccount, daysUntil, DUE_SOON_DAYS, isBillingAdmin, todayISO } from "./myBillingCore";
 
-const HIDDEN_ON = ["/", "/demo", "/readiness", "/subscription-expired", "/my-billing"];
+const HIDDEN_ON = ["/", "/demo", "/readiness", "/subscription-expired", "/my-billing", "/terms"];
+const STATUS_TTL = 15 * 60 * 1000;
 
-function readJson(key) {
-  try { return JSON.parse(localStorage.getItem(key) || "{}") || {}; } catch { return {}; }
+function readJson(key, store = localStorage) {
+  try { return JSON.parse(store.getItem(key) || "{}") || {}; } catch { return {}; }
 }
 function read(key) {
   try { return localStorage.getItem(key) || ""; } catch { return ""; }
 }
 
-/* What the bar should say right now, or null. Pure apart from storage. */
+/* The invoice-due reminder (4.), or null. Pure apart from storage. */
 export function dueState(user, cache, now = new Date()) {
   if (!isBillingAdmin(user)) return null;
   if (!cache?.end_date || Number(cache.companyId) !== Number(user.companyId)) return null;
@@ -33,19 +41,58 @@ export function dueState(user, cache, now = new Date()) {
   return { days, endDate: String(cache.end_date).slice(0, 10) };
 }
 
+/* Which bar to show, or null. Pure (tested). `billing` = GET /api/billing/status or null. */
+export function barState(user, cache, billing, now = new Date()) {
+  if (!user || user.isSuperAdmin || !(Number(user.companyId) > 0)) return null;
+  if (billing?.exempt) return null;
+  if (isReadOnly(user, cache) || billing?.company?.readOnly) return { kind: "readonly", admin: !!user.isAdmin };
+  if (!isBillingAdmin(user)) return null;
+  const card = billing?.current;
+  if (card?.status === "past_due") return { kind: "past_due", reason: card.lastError || "" };
+  const booked = billing?.renewal && billing.renewal.status !== "pending";
+  if (card && billing?.renew?.notice && !booked) return { kind: "renew", days: billing.renew.daysLeft, end: billing.renew.commitmentEnd };
+  if (card && ["active", "past_due"].includes(card.status)) return null; // charged automatically
+  const due = dueState(user, cache, now);
+  return due ? { kind: "due", ...due } : null;
+}
+
+/* GET /api/billing/status for this admin, at most every STATUS_TTL. */
+async function billingStatusFor(user) {
+  const key = `billing_status_${user.companyId}`;
+  const hit = readJson(key, sessionStorage);
+  if (hit.at && Date.now() - hit.at < STATUS_TTL) return hit.data || null;
+  const data = await apiBillingStatus("en").catch(() => null);
+  try { sessionStorage.setItem(key, JSON.stringify({ at: Date.now(), data })); } catch { /* ignore */ }
+  return data;
+}
+
 export default function BillingDueBanner() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const [tick, setTick] = useState(0);
+  const [billing, setBilling] = useState(null);
 
-  // Re-read on navigation: sign-in, sign-out and the hourly cache refresh happen elsewhere.
+  // Re-read on navigation (sign-in, sign-out, refreshes happen elsewhere) and when a write was refused.
   useEffect(() => { setTick((n) => n + 1); }, [pathname]);
+  useEffect(() => {
+    const on = () => setTick((n) => n + 1);
+    window.addEventListener(READ_ONLY_EVENT, on);
+    return () => window.removeEventListener(READ_ONLY_EVENT, on);
+  }, []);
 
   const user = currentAccount();
-  const state = HIDDEN_ON.includes(pathname) ? null : dueState(user, readJson(SUB_CACHE_KEY));
+  const admin = !!user?.isAdmin && !user?.isSuperAdmin && Number(user?.companyId) > 0 && !user?.companyTrial;
+  useEffect(() => {
+    let live = true;
+    if (admin && localStorage.getItem("authToken")) billingStatusFor(user).then((b) => { if (live) setBilling(b); });
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [admin, user?.companyId, tick]);
+
+  const state = HIDDEN_ON.includes(pathname) ? null : barState(user, readJson(SUB_CACHE_KEY), billing);
   const key = String(user?.companyId || "");
-  const dismissed = state && read(`billing_due_dismissed_${key}`) === todayISO();
-  const proofSent = state && read(`billing_proof_sent_${key}`) === state.endDate;
+  const dismissed = state && state.kind !== "readonly" && read(`billing_due_dismissed_${key}`) === todayISO();
+  const proofSent = state?.kind === "due" && read(`billing_proof_sent_${key}`) === state.endDate;
   const show = !!state && !dismissed && !proofSent;
 
   useEffect(() => {
@@ -57,30 +104,53 @@ export default function BillingDueBanner() {
 
   if (!show) return null;
   const ar = getSettingsLang() === "ar";
-  const d = state.days;
-  const text = ar
-    ? d < 0 ? `انتهى اشتراك شركتكم قبل ${-d} يوم` : d === 0 ? "اشتراك شركتكم بينتهي اليوم" : `اشتراك شركتكم بينتهي بعد ${d} ${d === 1 ? "يوم" : "أيام"}`
-    : d < 0 ? `Your subscription ended ${-d} day${d === -1 ? "" : "s"} ago` : d === 0 ? "Your subscription ends today" : `Your subscription ends in ${d} day${d === 1 ? "" : "s"}`;
-  const urgent = d <= 3;
+  let text = "";
+  let button = null;
+  let urgent = true;
+  if (state.kind === "readonly") {
+    text = ar
+      ? "حسابكم بوضع القراءة فقط — الاشتراك غير مدفوع. فيكم تشوفوا السجلات، بس ما فيكم تضيفوا أو تعدّلوا."
+      : "Read-only — the subscription is unpaid. You can view your records, but not add or edit.";
+    button = state.admin ? (ar ? "ادفع الاشتراك" : "Pay the subscription") : null;
+    if (!state.admin) text += ar ? " راجع مدير حسابكم." : " Ask your admin.";
+  } else if (state.kind === "past_due") {
+    text = ar ? `فشل الدفع بالبطاقة${state.reason ? ` (${state.reason})` : ""} — حدّث البطاقة` : `Card payment failed${state.reason ? ` (${state.reason})` : ""} — update your card`;
+    button = ar ? "الفوترة" : "Open billing";
+  } else if (state.kind === "renew") {
+    urgent = state.days <= 7;
+    text = ar ? `مدة الالتزام بتخلص بعد ${state.days} يوم — جدّد اشتراكك` : `Your commitment ends in ${state.days} day${state.days === 1 ? "" : "s"} — renew it`;
+    button = ar ? "جدّد" : "Renew";
+  } else {
+    const d = state.days;
+    urgent = d <= 3;
+    text = ar
+      ? d < 0 ? `انتهى اشتراك شركتكم قبل ${-d} يوم` : d === 0 ? "اشتراك شركتكم بينتهي اليوم" : `اشتراك شركتكم بينتهي بعد ${d} ${d === 1 ? "يوم" : "أيام"}`
+      : d < 0 ? `Your subscription ended ${-d} day${d === -1 ? "" : "s"} ago` : d === 0 ? "Your subscription ends today" : `Your subscription ends in ${d} day${d === 1 ? "" : "s"}`;
+    button = ar ? "ادفع الفاتورة" : "Pay the invoice";
+  }
 
   return (
-    <div role="status" dir={ar ? "rtl" : "ltr"} data-billing-banner="" data-tick={tick} style={{
+    <div role="status" dir={ar ? "rtl" : "ltr"} data-billing-banner={state.kind} data-tick={tick} style={{
       position: "fixed", insetInline: 0, bottom: 0, zIndex: 8990,
       display: "flex", alignItems: "center", justifyContent: "center", gap: "8px 14px", flexWrap: "wrap",
       padding: "9px 16px calc(9px + env(safe-area-inset-bottom))",
       background: urgent ? "linear-gradient(90deg,#991b1b,#dc2626)" : "linear-gradient(90deg,#0c4a6e,#0369a1)",
       color: "#fff", boxShadow: "0 -6px 20px rgba(0,0,0,.18)", fontWeight: 800, textAlign: "center",
     }}>
-      <span>💳 {text}</span>
-      <button type="button" onClick={() => navigate("/my-billing")} style={{
-        color: urgent ? "#991b1b" : "#0c4a6e", background: "#fff", border: "none", borderRadius: 999,
-        padding: "5px 14px", fontWeight: 900, cursor: "pointer",
-      }}>{ar ? "ادفع الفاتورة" : "Pay the invoice"}</button>
-      <button type="button" aria-label={ar ? "إخفاء لليوم" : "Hide for today"} title={ar ? "إخفاء لليوم" : "Hide for today"}
-        onClick={() => { try { localStorage.setItem(`billing_due_dismissed_${key}`, todayISO()); } catch { /* ignore */ } setTick((n) => n + 1); }}
-        style={{ background: "transparent", color: "#fff", border: "1px solid rgba(255,255,255,.5)", borderRadius: 999, padding: "3px 10px", cursor: "pointer", fontWeight: 900 }}>
-        ✕
-      </button>
+      <span>{state.kind === "readonly" ? "🔒" : "💳"} {text}</span>
+      {button && (
+        <button type="button" onClick={() => navigate("/my-billing")} style={{
+          color: urgent ? "#991b1b" : "#0c4a6e", background: "#fff", border: "none", borderRadius: 999,
+          padding: "5px 14px", fontWeight: 900, cursor: "pointer",
+        }}>{button}</button>
+      )}
+      {state.kind !== "readonly" && (
+        <button type="button" aria-label={ar ? "إخفاء لليوم" : "Hide for today"} title={ar ? "إخفاء لليوم" : "Hide for today"}
+          onClick={() => { try { localStorage.setItem(`billing_due_dismissed_${key}`, todayISO()); } catch { /* ignore */ } setTick((n) => n + 1); }}
+          style={{ background: "transparent", color: "#fff", border: "1px solid rgba(255,255,255,.5)", borderRadius: 999, padding: "3px 10px", cursor: "pointer", fontWeight: 900 }}>
+          ✕
+        </button>
+      )}
     </div>
   );
 }

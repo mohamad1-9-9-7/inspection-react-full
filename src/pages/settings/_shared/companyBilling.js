@@ -1,7 +1,6 @@
 // src/pages/settings/_shared/companyBilling.js
 // One rule set for "what state is this company in" and "what is it worth a
-// month", shared by the Billing tabs. Before this, Overview / Plans /
-// Companies each had their own copy and showed three different MRRs.
+// month", shared by the Billing tabs (Overview, Companies).
 
 import { currencyOf, netPriceOf, priceOf } from "../invoices/invoiceCore";
 
@@ -25,18 +24,21 @@ export function daysLeft(endDate) {
 export function companyStatus(c) {
   if (c?.disabled_at) return "disabled";
   const s = String(c?.status || "active").toLowerCase();
-  if (s === "expired" || s === "suspended") return s;
+  if (s === "suspended") return s;
+  // Billing exempt (Al Mawashi): never expires, whatever the dates say (server rule).
+  if (c?.billing_exempt) return s === "expired" ? "active" : s;
+  if (s === "expired") return s;
   const d = daysLeft(c?.end_date);
   return d !== null && d < 0 ? "expired" : s;
 }
 
 /* Monthly recurring revenue per currency — paying (active) companies only,
-   each at its own custom price, else its plan's, less its promo code while
-   that runs (first year). Never adds AED to USD. */
+   billing-exempt ones left out, each at its custom package / own price, else
+   the single-branch rate. Never adds AED to USD. */
 export function mrrByCurrency(companies) {
   const out = {};
   for (const c of companies || []) {
-    if (companyStatus(c) !== "active") continue;
+    if (companyStatus(c) !== "active" || c.billing_exempt) continue;
     const p = netPriceOf(c);
     if (!p) continue;
     const cur = currencyOf(c);
@@ -44,8 +46,3 @@ export function mrrByCurrency(companies) {
   }
   return out;
 }
-
-/* Does company `c` sit on plan `plan`? (by id, or by name for old rows) */
-export const onPlan = (c, plan) =>
-  (c?.plan_id != null && String(c.plan_id) === String(plan?.id)) ||
-  (!c?.plan_id && !!c?.plan_name && String(c.plan_name).toLowerCase() === String(plan?.name || "").toLowerCase());

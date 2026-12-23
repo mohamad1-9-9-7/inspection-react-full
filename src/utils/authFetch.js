@@ -4,6 +4,7 @@
 import { API_BASE, IMAGE_API_BASE } from "../config/api";
 import { windowRuleForType, canSeeFullHistory, filterRowsByWindow } from "./reportWindow";
 import { captureReportRows, isAdminViewer } from "./entryStamp";
+import { markReadOnly } from "./subscriptionLock";
 
 const ORIGINAL_FETCH = window.fetch.bind(window);
 const API_ORIGINS = [API_BASE, IMAGE_API_BASE].filter(Boolean);
@@ -291,6 +292,12 @@ window.fetch = function authFetch(input, init = {}) {
       if (!["/", "/demo", "/readiness"].includes(window.location.pathname) && !window.location.pathname.startsWith("/ref/") && !window.location.pathname.startsWith("/inspector/")) {
         window.location.href = "/";
       }
+      return res;
+    }
+    // Unpaid past the grace days: the server refuses writes (utils/billingGate.cjs).
+    // Show the read-only bar; the caller still gets the 402 and shows its own error.
+    if (res.status === 402) {
+      res.clone().json().then((j) => { if (j && j.error === "subscription_read_only") markReadOnly(); }).catch(() => {});
       return res;
     }
     // Trim windowed report lists for non-privileged accounts.

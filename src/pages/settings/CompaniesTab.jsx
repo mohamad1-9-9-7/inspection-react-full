@@ -7,14 +7,12 @@ import { logSettingsAudit } from "../../utils/settingsAudit";
 import { industryOptions } from "../../industries";
 import { defaultModuleFor, moduleOptions, MODULES } from "../../companies";
 import { companyStatus, currencyOf, daysLeft, priceOf } from "./_shared/companyBilling";
-import { promoMonthlyOff, promoRunsOn } from "./invoices/invoiceCore";
 import { deleteImage, uploadImage } from "../../utils/imageUpload";
 
 const emptyForm = {
   name:"", contact_name:"", contact_email:"", contact_phone:"",
   plan_id:"", status:"active", start_date:"", end_date:"", notes:"", industry:"meat", module:"almawashi",
   price:"", currency:"", logo_url:"", branches:"1",
-  promo_code:"", promo_until:"",
 };
 
 /* Server refusals → something the owner can act on. */
@@ -26,7 +24,6 @@ const SAVE_ERRORS = {
   currency_invalid: { en: "Unsupported currency.", ar: "عملة غير مدعومة." },
   branches_invalid: { en: "Branches must be a whole number from 1 to 999.", ar: "عدد الفروع لازم يكون رقم صحيح من 1 لـ 999." },
   plan_not_found:   { en: "That plan no longer exists — pick another.", ar: "الخطة غير موجودة — اختر غيرها." },
-  promo_not_found:  { en: "That promo code doesn't exist (Platform Center → Promo codes).", ar: "كود الخصم غير موجود (مركز المنصّة ← أكواد الخصم)." },
   logo_must_be_hosted_url: { en: "Upload the picture with the button — a pasted image cannot be saved.", ar: "ارفع الصورة من الزر — ما بتنحفظ صورة ملصوقة." },
   super_admin_required: { en: "Only the platform owner can change companies.", ar: "مالك المنصّة وحده يعدّل الشركات." },
 };
@@ -46,7 +43,6 @@ export default function CompaniesTab() {
     disabled:  { bg:"#1f2937", text:"#f9fafb", label:"⛔ " + t("stDisabled") },
   };
   const [companies, setCompanies] = useState([]);
-  const [plans,     setPlans]     = useState([]);
   const [loading,   setLoading]   = useState(true);
   const [editing,   setEditing]   = useState(null); // null | "new" | company object
   const [form,      setForm]      = useState(emptyForm);
@@ -56,9 +52,7 @@ export default function CompaniesTab() {
   const [deleting,  setDeleting]  = useState(null); // company being deleted (DeleteCompanyModal)
   const [query,     setQuery]     = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
-  const [planFilter, setPlanFilter] = useState("all");
   const [uploading, setUploading] = useState(false);
-  const [promoCodes, setPromoCodes] = useState([]);
 
   const u = getUser();
   // سوبر أدمن حقيقي بس — أدمن عادي (حتى لو بمستوى الأدمن) ما بيدير شركات
@@ -71,14 +65,8 @@ export default function CompaniesTab() {
   async function load() {
     setLoading(true);
     try {
-      const [c, p, pc] = await Promise.all([
-        fetch(`${API_BASE}/api/companies`).then(r => r.json()),
-        fetch(`${API_BASE}/api/plans`).then(r => r.json()),
-        isSuperAdmin ? fetch(`${API_BASE}/api/promo-codes`).then(r => r.json()).catch(() => ({})) : {},
-      ]);
+      const c = await fetch(`${API_BASE}/api/companies`).then(r => r.json());
       if (c.ok) setCompanies(c.companies);
-      if (p.ok) setPlans(p.plans.filter(x => x.is_active));
-      if (pc?.ok) setPromoCodes(pc.codes || []);
     } catch { }
     setLoading(false);
   }
@@ -108,8 +96,6 @@ export default function CompaniesTab() {
       currency:      c.currency || "",
       logo_url:      c.logo_url || "",
       branches:      String(c.branches || 1),
-      promo_code:    c.promo_code || "",
-      promo_until:   c.promo_until?.substring(0,10) || "",
     });
     setEditing(c); setMsg("");
   }
@@ -149,13 +135,10 @@ export default function CompaniesTab() {
       end_date:   form.end_date   || null,
       industry:   form.industry || "meat",
       module:     form.module || defaultModuleFor(form.industry || "meat"),
-      // "" = no custom price → the plan's price applies.
+      // "" = no custom price → the single-branch rate applies (300).
       price:      form.price === "" ? null : Number(form.price),
       currency:   form.currency || null,
       branches:   Math.max(1, parseInt(form.branches, 10) || 1),
-      // A new code is frozen on the company by the server; no last day → a year from the start date.
-      promo_code: form.promo_code || "",
-      promo_until: form.promo_code ? form.promo_until || null : null,
     };
     try {
       const isNew = editing === "new";
@@ -208,28 +191,25 @@ export default function CompaniesTab() {
   const enrichedCompanies = useMemo(() => companies.map((company) => {
     const days = daysLeft(company.end_date);
     const status = companyStatus(company);
-    const plan = plans.find((p) =>
-      String(p.id || "") === String(company.plan_id || "") ||
-      String(p.name || "").toLowerCase() === String(company.plan_name || "").toLowerCase()
-    );
+    const customPackage = Number(company.custom_monthly) > 0;
     return {
       ...company,
       days,
       status,
-      planDisplay: company.plan_name || plan?.name || "",
-      planKey: String(company.plan_id || plan?.id || company.plan_name || ""),
-      // A custom price on the company wins over its plan's list price.
-      customPrice: company.price != null,
-      monthlyValue: priceOf(company) || Number(plan?.price || 0),
-      currencyShown: company.currency || company.plan_currency || plan?.currency || currencyOf(company),
+      // One package since Dec 2026; a multi-branch company gets a custom one
+      // (Platform Center → Card subscriptions).
+      planDisplay: company.billing_exempt ? "Exempt" : customPackage ? "Custom package" : "Single branch",
+      customPackage,
+      customPrice: company.price != null && !customPackage,
+      monthlyValue: priceOf(company),
+      currencyShown: currencyOf(company),
     };
-  }), [companies, plans]);
+  }), [companies]);
 
   const visibleCompanies = useMemo(() => {
     const q = query.trim().toLowerCase();
     return enrichedCompanies
       .filter((company) => statusFilter === "all" || company.status === statusFilter)
-      .filter((company) => planFilter === "all" || company.planKey === planFilter)
       .filter((company) => !q || [
         company.name,
         company.contact_name,
@@ -237,7 +217,7 @@ export default function CompaniesTab() {
         company.contact_phone,
         company.planDisplay,
       ].join(" ").toLowerCase().includes(q));
-  }, [enrichedCompanies, query, statusFilter, planFilter]);
+  }, [enrichedCompanies, query, statusFilter]);
 
   return (
     <div style={ui.page} dir={dir}>
@@ -267,10 +247,6 @@ export default function CompaniesTab() {
           <option value="trial">{t("stTrial")}</option>
           <option value="expired">{t("stExpired")}</option>
           <option value="disabled">{t("stDisabled")}</option>
-        </select>
-        <select value={planFilter} onChange={(e) => setPlanFilter(e.target.value)} style={{ ...inputStyle, width: 190, fontSize: 16 }}>
-          <option value="all">{t("allPlans")}</option>
-          {plans.map((plan) => <option key={plan.id} value={String(plan.id)}>{plan.name}</option>)}
         </select>
       </div>
 
@@ -332,19 +308,8 @@ export default function CompaniesTab() {
               <input value={form.name} onChange={e => setForm(f=>({...f,name:e.target.value}))}
                 placeholder="Acme Foods Ltd." style={inputStyle} />
             </Field>
-            <Field label={t("plan")}>
-              <select value={form.plan_id} onChange={e => setForm(f=>({...f,plan_id:e.target.value}))} style={inputStyle}>
-                <option value="">{t("noPlan")}</option>
-                {plans.map(p => (
-                  <option key={p.id} value={p.id}>
-                    {p.name} ({p.price > 0 ? `${p.price} ${p.currency}${p.per_branch ? (lang === "ar" ? " / فرع" : " / branch") : ""}/${t("moShort")}` : t("free")})
-                  </option>
-                ))}
-              </select>
-            </Field>
             <Field label={lang === "ar" ? "عدد الفروع (للفوترة)" : "Branches (billed)"}>
-              {/* A per-branch plan costs its price × this count, less the
-                  volume discount (server: routes/billing.cjs PLAN_PRICE_SQL). */}
+              {/* More than one branch = a custom package (Card subscriptions tab). */}
               <input type="number" min="1" max="999" step="1" value={form.branches}
                 onChange={e => setForm(f=>({...f,branches:e.target.value}))} style={inputStyle} />
             </Field>
@@ -403,63 +368,16 @@ export default function CompaniesTab() {
               </select>
             </Field>
             <Field label={lang === "ar" ? "سعر خاص / شهرياً (اختياري)" : "Custom monthly price (optional)"}>
-              {(() => {
-                const plan = plans.find(p => String(p.id) === String(form.plan_id));
-                return (
-                  <div style={{ display:"flex", gap:8 }}>
-                    <input type="number" min="0" step="any" value={form.price}
-                      onChange={e => setForm(f=>({...f,price:e.target.value}))}
-                      placeholder={plan ? `${plan.price}${plan.per_branch ? ` × ${form.branches || 1}` : ""} (${lang === "ar" ? "سعر الخطة" : "plan price"})` : "—"}
-                      style={{ ...inputStyle, flex:1 }} />
-                    <select value={form.currency} onChange={e => setForm(f=>({...f,currency:e.target.value}))} style={{ ...inputStyle, width:110 }}>
-                      <option value="">{plan?.currency || "AED"}</option>
-                      {["AED","SAR","USD","EUR","GBP"].filter(c => c !== (plan?.currency || "AED")).map(c => <option key={c} value={c}>{c}</option>)}
-                    </select>
-                  </div>
-                );
-              })()}
-            </Field>
-            <Field label={lang === "ar" ? "🏷️ كود خصم (السنة الأولى فقط)" : "🏷️ Promo code (first year only)"}>
-              {(() => {
-                const saved = editing && editing !== "new" && editing.promo_code === form.promo_code && form.promo_code ? editing : null;
-                const known = promoCodes.some(p => p.code === form.promo_code);
-                const offText = (kind, amount) => kind === "aed"
-                  ? (lang === "ar" ? `${Number(amount)} درهم/فرع` : `AED ${Number(amount)}/branch`)
-                  : `${Number(amount)}%`;
-                return (
-                  <div style={{ display:"grid", gap:6 }}>
-                    <div style={{ display:"flex", gap:8 }}>
-                      <select value={form.promo_code}
-                        onChange={e => setForm(f => ({ ...f, promo_code: e.target.value, promo_until: "" }))}
-                        style={{ ...inputStyle, flex:1 }}>
-                        <option value="">{lang === "ar" ? "— بدون كود —" : "— No code —"}</option>
-                        {form.promo_code && !known && <option value={form.promo_code}>{form.promo_code}</option>}
-                        {promoCodes.map(p => (
-                          <option key={p.id} value={p.code}>
-                            {p.code} · −{offText(p.kind, p.amount)}{p.holder ? ` · ${p.holder}` : ""}{!p.active ? (lang === "ar" ? " (موقوف)" : " (off)") : ""}
-                          </option>
-                        ))}
-                      </select>
-                      {form.promo_code && (
-                        <input type="date" value={form.promo_until} title={lang === "ar" ? "آخر يوم للخصم" : "Last day of the discount"}
-                          onChange={e => setForm(f => ({ ...f, promo_until: e.target.value }))}
-                          style={{ ...inputStyle, width:170 }} />
-                      )}
-                    </div>
-                    {form.promo_code && (
-                      <div style={{ fontSize:13, color:"#0f766e", fontWeight:700 }}>
-                        {saved
-                          ? (lang === "ar"
-                              ? `مثبّت على الشركة: −${offText(saved.promo_kind, saved.promo_amount)} حتى ${saved.promo_until || "—"}`
-                              : `Frozen on this company: −${offText(saved.promo_kind, saved.promo_amount)} until ${saved.promo_until || "—"}`)
-                          : (lang === "ar"
-                              ? "بيتثبّت الخصم عند الحفظ — بدون تاريخ = سنة من تاريخ البداية."
-                              : "The discount is frozen on save — no date = one year from the start date.")}
-                      </div>
-                    )}
-                  </div>
-                );
-              })()}
+              <div style={{ display:"flex", gap:8 }}>
+                <input type="number" min="0" step="any" value={form.price}
+                  onChange={e => setForm(f=>({...f,price:e.target.value}))}
+                  placeholder={`300 (${lang === "ar" ? "فرع واحد" : "single branch"})`}
+                  style={{ ...inputStyle, flex:1 }} />
+                <select value={form.currency} onChange={e => setForm(f=>({...f,currency:e.target.value}))} style={{ ...inputStyle, width:110 }}>
+                  <option value="">AED</option>
+                  {["SAR","USD","EUR","GBP"].map(c => <option key={c} value={c}>{c}</option>)}
+                </select>
+              </div>
             </Field>
             <Field label={t("startDate")}>
               <input type="date" value={form.start_date} onChange={e => setForm(f=>({...f,start_date:e.target.value}))} style={inputStyle} />
@@ -510,23 +428,14 @@ export default function CompaniesTab() {
                       <span style={{ fontWeight:800, fontSize:20, color:"#1e293b" }}>{c.name}</span>
                       <span style={{ fontSize:14, fontWeight:700, background:sc.bg, color:sc.text,
                                      borderRadius:20, padding:"3px 12px" }}>{sc.label}</span>
-                      {(c.plan_name || c.customPrice) && (
-                        <span style={{ fontSize:14, fontWeight:700, background:"#ede9fe", color:"#5b21b6",
-                                       borderRadius:20, padding:"3px 12px" }}>
-                          💳 {c.plan_name || (lang === "ar" ? "بدون خطة" : "No plan")}
-                          {c.monthlyValue > 0 ? ` · ${c.monthlyValue.toLocaleString("en-US")} ${c.currencyShown}/mo` : ""}
-                          {c.customPrice && <span style={{ marginInlineStart:6, color:"#b45309" }}>· {lang === "ar" ? "سعر خاص" : "custom"}</span>}
-                        </span>
-                      )}
-                      {c.promo_code && (
-                        <span title={lang === "ar" ? "كود خصم — السنة الأولى" : "Promo code — first year"}
-                          style={{ fontSize:14, fontWeight:700, borderRadius:20, padding:"3px 12px",
-                                   background: promoRunsOn(c) ? "#ccfbf1" : "#f1f5f9", color: promoRunsOn(c) ? "#0f766e" : "#64748b" }}>
-                          🏷️ {c.promo_code}
-                          {promoRunsOn(c) && promoMonthlyOff(c) > 0 ? ` · −${promoMonthlyOff(c).toLocaleString("en-US")} ${c.currencyShown}/mo` : ""}
-                          {c.promo_until ? ` · ${promoRunsOn(c) ? (lang === "ar" ? "حتى" : "until") : (lang === "ar" ? "انتهى" : "ended")} ${c.promo_until.substring(0,10)}` : ""}
-                        </span>
-                      )}
+                      <span style={{ fontSize:14, fontWeight:700, background:"#ede9fe", color:"#5b21b6",
+                                     borderRadius:20, padding:"3px 12px" }}>
+                        {c.billing_exempt
+                          ? (lang === "ar" ? "⭐ معفاة من الدفع" : "⭐ Billing exempt")
+                          : <>💳 {c.customPackage ? (lang === "ar" ? "باقة مخصصة" : "Custom package") : (lang === "ar" ? "فرع واحد" : "Single branch")}
+                              {c.monthlyValue > 0 ? ` · ${c.monthlyValue.toLocaleString("en-US")} ${c.currencyShown}/mo` : ""}
+                              {c.customPrice && <span style={{ marginInlineStart:6, color:"#b45309" }}>· {lang === "ar" ? "سعر خاص" : "custom"}</span>}</>}
+                      </span>
                     </div>
 
                     <div style={{ display:"flex", gap:16, marginTop:8, flexWrap:"wrap", fontSize:15, color:"#64748b" }}>

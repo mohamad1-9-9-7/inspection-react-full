@@ -1,41 +1,55 @@
 // src/utils/subscriptionLock.js
 // -----------------------------------------------------------------------------
-// The in-app subscription lock. The server's login lock is the real one
-// (routes/admin.cjs); this catches a company whose subscription lapses while
-// someone is already signed in. Both judge the same thing: the company's own
-// row in `companies`, served by GET /api/subscription.
+// The in-app subscription state of the signed-in account's company, from the
+// server (login response, then GET /api/subscription hourly):
+//   • LOCKED    — the company is suspended: nothing opens (/subscription-expired).
+//   • READ-ONLY — unpaid past the grace days (server: utils/billingGate.cjs):
+//                 everything still opens and reads, writes are refused by the
+//                 server with 402, and a bar says how to pay. Since Dec 2026 a
+//                 lapsed subscription no longer locks the company out.
+// The server is the authority; this only decides what to SHOW.
 //
-// The cache belongs to ONE company (cache.companyId). It used to be filled
-// before login with no token, which the server answered with Al Mawashi's
-// row — so whoever signed in next, from any company, was judged by Al
-// Mawashi's dates for up to an hour. Now a platform account (super-admin, no
-// company) never locks, and a cache from another company is ignored.
+// The cache belongs to ONE company (cache.companyId) — an older cache filled
+// before login was answered with Al Mawashi's row and judged whoever signed in
+// next. A platform account (super-admin, no company) is never judged.
 // -----------------------------------------------------------------------------
 
 export const SUB_CACHE_KEY = "subscription_cache";
 export const SUB_CACHE_MAX_AGE = 60 * 60 * 1000;
+export const READ_ONLY_EVENT = "app:subscription-read-only";
 
 function readJsonKey(key) {
   try { return JSON.parse(localStorage.getItem(key) || "{}") || {}; } catch { return {}; }
 }
 
-const todayISO = (now = new Date()) =>
-  `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-
-/* The pure rule, so it can be tested: same as the server — expired or
-   suspended, or an end date before today. */
-export function isLocked(user, cache, now = new Date()) {
+/* The cache, if it is THIS account's company. */
+function ownCache(user, cache) {
   const companyId = Number(user?.companyId) || null;
-  if (!companyId || user?.isSuperAdmin) return false;             // platform account
-  if (!cache?.status || !cache.companyId) return false;            // nothing known, or a pre-fix cache
-  if (Number(cache.companyId) !== companyId) return false;         // another company's
-  if (cache.status === "expired" || cache.status === "suspended") return true;
-  const end = String(cache.end_date || "").slice(0, 10);
-  return !!end && end < todayISO(now);
+  if (!companyId || user?.isSuperAdmin) return null;               // platform account
+  if (!cache?.status || !cache.companyId) return null;              // nothing known, or a pre-fix cache
+  if (Number(cache.companyId) !== companyId) return null;           // another company's
+  return cache;
+}
+
+/* Pure rule (tested): only a suspended company is locked out. */
+export function isLocked(user, cache) {
+  const c = ownCache(user, cache);
+  return !!c && c.status === "suspended";
+}
+
+/* Pure rule (tested): unpaid past the grace days — the server said so. */
+export function isReadOnly(user, cache) {
+  const c = ownCache(user, cache);
+  if (!c || c.status === "suspended") return false;
+  return c.readOnly === true || c.status === "expired";
 }
 
 export function isSubscriptionExpired() {
   return isLocked(readJsonKey("currentUser"), readJsonKey(SUB_CACHE_KEY));
+}
+
+export function isCompanyReadOnly() {
+  return isReadOnly(readJsonKey("currentUser"), readJsonKey(SUB_CACHE_KEY));
 }
 
 /* Store what the server said about the signed-in account's company. */
@@ -44,11 +58,28 @@ export function writeSubscriptionCache(companyId, s) {
     localStorage.setItem(SUB_CACHE_KEY, JSON.stringify({
       companyId: Number(companyId),
       status: s?.status,
+      readOnly: s?.readOnly ?? s?.read_only ?? null,
       end_date: s?.end_date ?? s?.endDate ?? null,
       plan: s?.plan ?? s?.planName ?? null,
       fetchedAt: Date.now(),
     }));
-  } catch { /* storage unavailable — the login lock still stands */ }
+  } catch { /* storage unavailable — the server still refuses writes */ }
+}
+
+/* A write was refused as read-only (402): remember it until the next refresh,
+   and tell the bar to show. */
+export function markReadOnly() {
+  try {
+    const user = readJsonKey("currentUser");
+    const c = readJsonKey(SUB_CACHE_KEY);
+    if (Number(user?.companyId) > 0 && !user.isSuperAdmin) {
+      localStorage.setItem(SUB_CACHE_KEY, JSON.stringify({
+        ...c, companyId: Number(user.companyId), status: c.status || "expired", readOnly: true,
+        fetchedAt: Date.now() - SUB_CACHE_MAX_AGE + 5 * 60 * 1000, // re-ask the server in 5 min
+      }));
+    }
+  } catch { /* ignore */ }
+  try { window.dispatchEvent(new Event(READ_ONLY_EVENT)); } catch { /* ignore */ }
 }
 
 /* Whether the cache needs a refresh for this account. */

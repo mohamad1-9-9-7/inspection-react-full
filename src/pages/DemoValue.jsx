@@ -7,105 +7,22 @@
 // Prices and savings assumptions live in PRICING / SAVINGS below. They are
 // estimates for a sales page; the written quote after the demo is what binds.
 
-import React, { useCallback, useEffect, useState } from "react";
-import API_BASE from "../config/api";
+import React, { useState } from "react";
 
-/* Per branch, per month, AED (same numbers as STANDARD_PLANS in
-   settings/quotations/quotationCore.js — change both together). The visitor
-   gives a branch count and picks a plan by budget; any plan fits any count.
-   Essential annual (300) is the floor, so it never takes a volume discount;
-   Professional and Enterprise get 5–9 branches −10 %, 10+ −15 %. Setup is
-   charged once and waived on annual billing. */
+/* One package since Dec 2026 (server: utils/mamoBilling.cjs PACKAGES): one
+   branch, billed monthly by card, on a commitment — 300 AED/month for 12
+   months or 350 AED/month for 6. More branches = a custom package we price
+   for the group. Promo codes and the three per-branch plans were retired. */
 export const PRICING = {
-  essential: { monthly: 350, annual: 300, volume: false },
-  professional: { monthly: 490, annual: 420, volume: true },
-  enterprise: { monthly: 690, annual: 590, volume: true },
-  volume: [
-    { from: 10, off: 0.15 },
-    { from: 5, off: 0.10 },
-  ],
-  setup: 1000,
-  maxSites: 20,                 // above this: custom quote
+  year: { months: 12, monthly: 300 },
+  half: { months: 6, monthly: 350 },
+  maxSites: 20,                 // the calculator's slider stops here
 };
 
-/** The plan we suggest for a branch count (the savings calculator uses it). */
-export const planFor = (sites) => (sites <= 2 ? "essential" : "professional");
-
-export const volumeOff = (sites, planId) =>
-  (PRICING[planId].volume ? PRICING.volume.find((v) => sites >= v.from)?.off || 0 : 0);
-
-/** Price per branch per month in AED, volume discount included. */
-export const branchPrice = (sites, planId, annual = true) =>
-  Math.round(PRICING[planId][annual ? "annual" : "monthly"] * (1 - volumeOff(sites, planId)));
-
-/* Promo codes (Platform Center → Promo codes; server routes/promoCodes.cjs).
-   One code per person who brings customers; it takes a percent or AED off the
-   per-branch monthly price. The server decides whether a code is usable. */
-export const promoPrice = (per, promo) => {
-  if (!promo) return per;
-  const off = promo.kind === "aed" ? promo.amount : per * (promo.amount / 100);
-  return Math.max(0, Math.round(per - off));
-};
-
-const PROMO_KEY = "inspectpro.promo";
-const VISIT_KEY = "inspectpro.promo.visit";
-
-/** The visitor's code: from ?code= on the link, or typed on the page. Checked on the server. */
-export function usePromo(initialCode) {
-  const [promo, setPromo] = useState(null);
-  const [checking, setChecking] = useState(false);
-  const [error, setError] = useState("");
-
-  // visit: a landing from the holder's link — counted once per browser session (referrer page stats).
-  const apply = useCallback(async (raw, { visit = false } = {}) => {
-    const code = String(raw || "").trim().toUpperCase();
-    if (!code) return false;
-    setChecking(true);
-    setError("");
-    try {
-      const res = await fetch(`${API_BASE}/api/promo-codes/check?code=${encodeURIComponent(code)}${visit ? "&visit=1" : ""}`, { cache: "no-store" });
-      const j = await res.json().catch(() => ({}));
-      if (res.status === 429) { setError("busy"); return false; }
-      if (!res.ok || !j.promo) { setError("invalid"); setPromo(null); return false; }
-      setPromo(j.promo);
-      try { sessionStorage.setItem(PROMO_KEY, j.promo.code); } catch { /* private mode */ }
-      return true;
-    } catch {
-      setError("offline");
-      return false;
-    } finally {
-      setChecking(false);
-    }
-  }, []);
-
-  const clear = useCallback(() => {
-    setPromo(null);
-    setError("");
-    try { sessionStorage.removeItem(PROMO_KEY); } catch { /* private mode */ }
-  }, []);
-
-  // The link's code wins; otherwise the one applied earlier in this visit.
-  useEffect(() => {
-    let saved = "";
-    try { saved = sessionStorage.getItem(PROMO_KEY) || ""; } catch { /* private mode */ }
-    const code = initialCode || saved;
-    if (!code) return;
-    let visit = false;
-    if (initialCode) {
-      try {
-        visit = sessionStorage.getItem(VISIT_KEY) !== String(initialCode).toUpperCase();
-        if (visit) sessionStorage.setItem(VISIT_KEY, String(initialCode).toUpperCase());
-      } catch { /* private mode: not counted */ }
-    }
-    apply(code, { visit });
-  }, [initialCode, apply]);
-
-  return { promo, apply, clear, checking, error };
-}
-
-/** Monthly subscription in AED for the whole account, billed annually. */
-export function monthlyPrice(sites, planId = planFor(sites)) {
-  return sites * branchPrice(sites, planId, true);
+/** Indicative monthly subscription in AED for the whole account (the single-branch
+    12-month rate per branch; more than one branch is quoted as a custom package). */
+export function monthlyPrice(sites) {
+  return sites * PRICING.year.monthly;
 }
 
 /* Monthly, AED. Supervisor time: ½ hour of paperwork per branch per working
@@ -155,8 +72,7 @@ const T = {
     saveLbl: "Paper costs you about",
     perMonth: "AED / month",
     subLbl: "InspectPro subscription",
-    subNote: (p, d) => `${p} plan, billed annually · about AED ${d} a day`,
-    planName: { essential: "Essential", professional: "Professional", enterprise: "Enterprise" },
+    subNote: (multi, d) => (multi ? `Indicative — more branches get a custom package · about AED ${d} a day` : `12-month commitment, billed monthly · about AED ${d} a day`),
     net: (n) => `You keep AED ${n} a month`,
     roi: (x) => `The system returns ${x}× its cost`,
     custom: "More than 20 branches? We prepare a custom quote.",
@@ -165,7 +81,7 @@ const T = {
     cta: "Confirm my numbers in a free demo",
     foundTag: "Founding customers",
     foundTitle: "For the first 10 companies",
-    found: ["Price locked for 2 years", "No setup fee"],
+    found: ["No setup fee"],
     inclTitle: "Every subscription includes",
     incl: ["First month free", "Team training", "Support", "Maintenance and updates"],
   },
@@ -185,8 +101,7 @@ const T = {
     saveLbl: "تكلّفك الأوراق نحو",
     perMonth: "درهم / شهريًا",
     subLbl: "اشتراك InspectPro",
-    subNote: (p, d) => `باقة ${p}، دفع سنوي · نحو ${d} درهم يوميًا`,
-    planName: { essential: "الأساسية", professional: "الاحترافية", enterprise: "المتكاملة" },
+    subNote: (multi, d) => (multi ? `تقديري — الفروع المتعددة لها باقة مخصصة · نحو ${d} درهم يوميًا` : `التزام 12 شهرًا، دفع شهري · نحو ${d} درهم يوميًا`),
     net: (n) => `يبقى لك ${n} درهم شهريًا`,
     roi: (x) => `يعيد النظام تكلفته ${x} مرة`,
     custom: "أكثر من 20 فرعًا؟ نعدّ لك عرض سعر خاصًا.",
@@ -195,7 +110,7 @@ const T = {
     cta: "أكّد أرقامي في عرض مجاني",
     foundTag: "العملاء المؤسسون",
     foundTitle: "لأول 10 شركات",
-    found: ["سعر ثابت لمدة سنتين", "بدون رسوم تأسيس"],
+    found: ["بدون رسوم تأسيس"],
     inclTitle: "يشمل كل اشتراك",
     incl: ["الشهر الأول مجانًا", "تدريب فريقك", "الدعم الفني", "الصيانة والتحديثات"],
   },
@@ -274,7 +189,7 @@ export function SavingsCalculator({ lang, onBook }) {
             ) : (
               <>
                 <div><b className="fs-kpi" dir="ltr">{fmt(price)}</b> <span className="fs-sm">{t.perMonth}</span></div>
-                <small className="fs-xs">{t.subNote(t.planName[planFor(n)], fmt(price / 30))}</small>
+                <small className="fs-xs">{t.subNote(n > 1, fmt(price / 30))}</small>
               </>
             )}
           </div>
@@ -309,239 +224,81 @@ export function SavingsCalculator({ lang, onBook }) {
   );
 }
 
-/* ───────── Plans — branch count first, then a budget to pick ───────── */
+/* ───────── Pricing — one package, two commitments, custom for groups ───────── */
 const PLANS_T = {
   en: {
-    step1: "1 · How many branches do you have?",
-    step2: "2 · Choose the monthly budget that suits you",
-    branchesUnit: (n) => (n === 1 ? "branch" : "branches"),
-    over: (n) => `${n}+`,
-    monthly: "Monthly",
-    annual: "Annual",
-    save: "save ~15 %",
     perMonth: "AED / month",
-    perBranch: (p) => `AED ${p} per branch`,
-    billedAnnually: "billed annually",
-    billedMonthly: "billed monthly",
-    volume: (x) => `−${x} % for your branch count`,
-    setup: (p) => `Setup AED ${p} once`,
-    setupFree: "Setup free",
-    was: (p) => `AED ${p} on monthly billing`,
-    yearSave: (p) => `You save AED ${p} a year`,
-    orAnnual: (p, y) => `or AED ${p} a month on annual billing, save AED ${y} a year`,
-    promoAsk: "Have a promo code?",
-    promoPh: "Enter your code",
-    promoApply: "Apply",
-    promoOn: (c, off) => `Code ${c} applied: ${off}`,
-    promoOff: (pr) => (pr.kind === "aed" ? `AED ${pr.amount} off per branch a month, first year` : `${pr.amount} % off the first year`),
-    promoRemove: "Remove code",
-    promoErr: { invalid: "This code isn't valid or has expired.", busy: "Too many tries, please wait a little.", offline: "Couldn't check the code, please try again." },
-    pickedCode: (c) => ` Promo code: ${c}.`,
-    popular: "Most popular",
-    quote: "Custom quote",
-    quoteSub: "More than 20 branches: we prepare a price for your group.",
-    choose: "Choose this budget",
+    billed: (m) => `billed monthly by card · ${m}-month commitment`,
+    total: (t) => `AED ${t} over the commitment`,
+    best: "Best price",
+    year: "12-month commitment",
+    half: "6-month commitment",
+    oneBranch: "One branch",
+    custom: "Custom package",
+    customSub: "More than one branch, a central kitchen or a factory: we price a package for your group.",
+    choose: "Start with this",
     talk: "Talk to us",
-    note: "Prices exclude VAT where it applies. A central kitchen, warehouse or factory counts as a branch. Professional and Enterprise: 5–9 branches −10 %, 10 or more −15 %.",
-    picked: (plan, n, total, annual) => `Chosen budget: ${plan}, ${n} ${n === 1 ? "branch" : "branches"}, about AED ${total} a month (${annual ? "billed annually" : "billed monthly"}).`,
-    plans: [
-      {
-        id: "essential", name: "Essential", tag: "Economy",
-        feats: ["All daily food-safety logs for your business type", "Limits checked as you type, corrective actions", "OHC cards and training certificates, with expiry alerts", "Excel & PDF exports, works offline", "Arabic & English · unlimited users"],
-      },
-      {
-        id: "professional", name: "Professional", tag: "Balanced",
-        feats: ["Everything in Essential", "Every branch live on one screen", "Traceability, suppliers, CAPA and training", "Your own forms set up for you", "Team training at your site · priority support"],
-      },
-      {
-        id: "enterprise", name: "Enterprise", tag: "Complete",
-        feats: ["Everything in Professional", "The full quality system: production & yield, audits, HSE", "A system built around your operation", "Dedicated onboarding and account manager"],
-      },
-    ],
+    feats: ["All daily food-safety logs for your business type", "Limits checked as you type, corrective actions", "OHC cards and training certificates, with expiry alerts", "Excel & PDF exports, works offline", "Arabic & English · unlimited users", "First month free"],
+    customFeats: ["Every branch live on one screen", "Your own forms set up for you", "Team training at your site", "One monthly amount for the whole group"],
+    note: "Prices exclude VAT where it applies. Charged monthly by card through Mamo; a commitment runs to its end and is renewed a month before it finishes.",
+    picked: (label, m) => `Chosen: one branch, ${label}, AED ${m} a month.`,
   },
   ar: {
-    step1: "١ · كم فرعًا لديك؟",
-    step2: "٢ · اختر البدجت الشهري الذي يناسبك",
-    branchesUnit: (n) => (n <= 2 ? "فرع" : n <= 10 ? "فروع" : "فرعًا"),
-    over: (n) => `${n}+`,
-    monthly: "شهري",
-    annual: "سنوي",
-    save: "وفّر نحو 15%",
     perMonth: "درهم / شهريًا",
-    perBranch: (p) => `${p} درهم لكل فرع`,
-    billedAnnually: "بالدفع السنوي",
-    billedMonthly: "بالدفع الشهري",
-    volume: (x) => `خصم ${x}% لعدد فروعك`,
-    setup: (p) => `التجهيز ${p} درهم مرة واحدة`,
-    setupFree: "التجهيز مجاني",
-    was: (p) => `${p} درهم بالدفع الشهري`,
-    yearSave: (p) => `توفّر ${p} درهم في السنة`,
-    orAnnual: (p, y) => `أو ${p} درهم شهريًا بالدفع السنوي، وتوفّر ${y} درهم في السنة`,
-    promoAsk: "لديك كود خصم؟",
-    promoPh: "أدخل الكود",
-    promoApply: "تطبيق",
-    promoOn: (c, off) => `تم تطبيق الكود ${c}: ${off}`,
-    promoOff: (pr) => (pr.kind === "aed" ? `خصم ${pr.amount} درهم لكل فرع شهريًا للسنة الأولى` : `خصم ${pr.amount}% للسنة الأولى`),
-    promoRemove: "إزالة الكود",
-    promoErr: { invalid: "الكود غير صالح أو انتهت صلاحيته.", busy: "محاولات كثيرة، انتظر قليلًا.", offline: "تعذّر التحقق من الكود، حاول مرة أخرى." },
-    pickedCode: (c) => ` كود الخصم: ${c}.`,
-    popular: "الأكثر طلبًا",
-    quote: "عرض سعر خاص",
-    quoteSub: "أكثر من 20 فرعًا: نعدّ سعرًا خاصًا لمجموعتك.",
-    choose: "اختر هذا البدجت",
+    billed: (m) => `دفع شهري بالبطاقة · التزام ${m} شهرًا`,
+    total: (t) => `${t} درهم على كامل مدة الالتزام`,
+    best: "أوفر سعر",
+    year: "التزام 12 شهرًا",
+    half: "التزام 6 أشهر",
+    oneBranch: "فرع واحد",
+    custom: "باقة مخصصة",
+    customSub: "أكثر من فرع، أو مطبخ مركزي أو مصنع: نعدّ باقة بسعر خاص لمجموعتك.",
+    choose: "ابدأ بها",
     talk: "تواصل معنا",
-    note: "الأسعار لا تشمل ضريبة القيمة المضافة حيث تنطبق. المطبخ المركزي أو المستودع أو المصنع يُحتسب فرعًا. الاحترافية والمتكاملة: من 5 إلى 9 فروع خصم 10%، و10 فروع فأكثر خصم 15%.",
-    picked: (plan, n, total, annual) => `البدجت المختار: ${plan}، ${n} ${n <= 2 ? "فرع" : n <= 10 ? "فروع" : "فرعًا"}، نحو ${total} درهم شهريًا (${annual ? "بالدفع السنوي" : "بالدفع الشهري"}).`,
-    plans: [
-      {
-        id: "essential", name: "الأساسية", tag: "اقتصادي",
-        feats: ["جميع سجلات سلامة الغذاء اليومية لنوع نشاطك", "فحص الحدود لحظة الإدخال مع الإجراءات التصحيحية", "البطاقات الصحية وشهادات التدريب مع تنبيه قبل الانتهاء", "تصدير Excel وPDF، ويعمل دون إنترنت", "عربي وإنجليزي · مستخدمون بلا حدود"],
-      },
-      {
-        id: "professional", name: "الاحترافية", tag: "متوازن",
-        feats: ["كل ما في الأساسية", "جميع الفروع مباشرةً على شاشة واحدة", "التتبّع والموردون والإجراءات التصحيحية والتدريب", "نجهّز نماذجك الخاصة لك", "تدريب فريقك في موقعك · دعم بأولوية"],
-      },
-      {
-        id: "enterprise", name: "المتكاملة", tag: "متكامل",
-        feats: ["كل ما في الاحترافية", "نظام الجودة الكامل: الإنتاج والمردود، التدقيق، السلامة المهنية", "نظام مبني حول عملياتك", "تهيئة مخصصة ومدير حساب"],
-      },
-    ],
+    feats: ["جميع سجلات سلامة الغذاء اليومية لنوع نشاطك", "فحص الحدود لحظة الإدخال مع الإجراءات التصحيحية", "البطاقات الصحية وشهادات التدريب مع تنبيه قبل الانتهاء", "تصدير Excel وPDF، ويعمل دون إنترنت", "عربي وإنجليزي · مستخدمون بلا حدود", "الشهر الأول مجانًا"],
+    customFeats: ["جميع الفروع مباشرةً على شاشة واحدة", "نجهّز نماذجك الخاصة لك", "تدريب فريقك في موقعك", "مبلغ شهري واحد للمجموعة كلها"],
+    note: "الأسعار لا تشمل ضريبة القيمة المضافة حيث تنطبق. الدفع شهري بالبطاقة عبر Mamo؛ مدة الالتزام تكتمل حتى نهايتها وتُجدَّد قبل انتهائها بشهر.",
+    picked: (label, m) => `المختار: فرع واحد، ${label}، ${m} درهم شهريًا.`,
   },
 };
 
-const SITE_PRESETS = [1, 3, 5, 10];
-
-export function PricingPlans({ lang, onBook, promoState }) {
+export function PricingPlans({ lang, onBook }) {
   const t = PLANS_T[lang];
-  const [sites, setSites] = useState(1);
-  const [annual, setAnnual] = useState(true);
-  const promo = promoState?.promo || null;
-  const [codeDraft, setCodeDraft] = useState("");
-  const submitCode = async (e) => {
-    e.preventDefault();
-    if (await promoState.apply(codeDraft)) setCodeDraft("");
-  };
-  const over = sites > PRICING.maxSites;
-  const bump = (d) => setSites((n) => Math.min(PRICING.maxSites + 1, Math.max(1, n + d)));
-
+  const cards = [
+    { id: "year", label: t.year, ...PRICING.year, featured: true },
+    { id: "half", label: t.half, ...PRICING.half, featured: false },
+  ];
   return (
     <div className="dp-plans">
-      <div className="dp-plans-step">
-        <b className="fs-md">{t.step1}</b>
-        <div className="dp-plans-sites">
-          <button type="button" className="fs-md" onClick={() => bump(-1)} disabled={sites <= 1} aria-label="−">−</button>
-          <output className="fs-kpi" dir="ltr" aria-live="polite">{over ? t.over(PRICING.maxSites) : sites}</output>
-          <button type="button" className="fs-md" onClick={() => bump(1)} disabled={over} aria-label="+">+</button>
-          <span className="unit fs-sm">{t.branchesUnit(sites)}</span>
-        </div>
-        <div className="dp-plans-presets" role="group">
-          {SITE_PRESETS.map((n) => (
-            <button key={n} type="button" className={`fs-sm${sites === n ? " on" : ""}`} aria-pressed={sites === n} onClick={() => setSites(n)} dir="ltr">{n}</button>
-          ))}
-          <button type="button" className={`fs-sm${over ? " on" : ""}`} aria-pressed={over} onClick={() => setSites(PRICING.maxSites + 1)} dir="ltr">{t.over(PRICING.maxSites)}</button>
-        </div>
-      </div>
-
-      <div className="dp-plans-step">
-        <b className="fs-md">{t.step2}</b>
-        <div className="dp-plans-toggle" role="group">
-          <button type="button" className={`fs-sm${!annual ? " on" : ""}`} aria-pressed={!annual} onClick={() => setAnnual(false)}>{t.monthly}</button>
-          <button type="button" className={`fs-sm${annual ? " on" : ""}`} aria-pressed={annual} onClick={() => setAnnual(true)}>
-            {t.annual} <em className="fs-xs">{t.save}</em>
-          </button>
-        </div>
-        {promoState && (promo ? (
-          <div className="dp-promo on fs-md" role="status">
-            <span>🏷️ {t.promoOn(promo.code, t.promoOff(promo))}</span>
-            <button type="button" className="fs-sm" onClick={promoState.clear}>{t.promoRemove}</button>
-          </div>
-        ) : (
-          // Always on show: the people the owner sends a code to should not have to hunt for it.
-          <form className="dp-promo fs-md" onSubmit={submitCode}>
-            <label htmlFor="promo-code" className="ask fs-md">🏷️ {t.promoAsk}</label>
-            <div className="row">
-              <input
-                id="promo-code" className="dp-input fs-md" dir="ltr" value={codeDraft} maxLength={30}
-                onChange={(e) => setCodeDraft(e.target.value.toUpperCase())}
-                placeholder={t.promoPh} autoComplete="off"
-              />
-              <button type="submit" className="dp-btn primary fs-md" disabled={promoState.checking || !codeDraft.trim()}>
-                {promoState.checking ? "…" : t.promoApply}
-              </button>
-            </div>
-            {promoState.error && <span className="err fs-sm" role="alert">{t.promoErr[promoState.error] || t.promoErr.invalid}</span>}
-          </form>
-        ))}
-      </div>
-
       <div className="dp-plans-grid">
-        {t.plans.map((p) => {
-          const featured = p.id === "professional";
-          const basePer = branchPrice(sites, p.id, annual);
-          const per = promoPrice(basePer, promo);
-          const total = sites * per;
-          const off = volumeOff(sites, p.id);
-          /* Before/after is real: the struck "before" is the same plan on monthly
-             billing (annual), or its list price before the promo code (monthly). */
-          const monthlyTotal = sites * branchPrice(sites, p.id, false);
-          const wasTotal = annual ? monthlyTotal : sites * basePer;
-          const showWas = !over && wasTotal > total;
-          // Monthly: point at what the same plan costs on annual billing.
-          const annualTotal = sites * promoPrice(branchPrice(sites, p.id, true), promo);
-          const showAnnualHint = !annual && !over && annualTotal < total;
-          return (
-            <div key={p.id} className={`dp-plan${featured ? " featured" : ""}`}>
-              {featured && <span className="badge fs-xs">{t.popular}</span>}
-              <span className="tag fs-xs">{p.tag}</span>
-              <b className="name fs-md">{p.name}</b>
-              {showWas && (
-                <span className="was fs-sm">
-                  <s dir="ltr" aria-label={annual ? t.was(fmt(wasTotal)) : undefined}>{fmt(wasTotal)}</s>
-                  <em className="fs-xs">{t.yearSave(fmt((wasTotal - total) * 12))}</em>
-                </span>
-              )}
-              <div className={`price${showWas ? " after" : ""}`}>
-                {over ? (
-                  <b className="fs-kpi">{t.quote}</b>
-                ) : (
-                  <>
-                    <b className="fs-stat" dir="ltr">{fmt(total)}</b>
-                    <span className="fs-xs">{t.perMonth}<br />{annual ? t.billedAnnually : t.billedMonthly}</span>
-                  </>
-                )}
-              </div>
-              <span className="for fs-sm">
-                {over ? t.quoteSub : (
-                  <>
-                    {t.perBranch(fmt(per))}
-                    {off > 0 && <> · <em className="off">{t.volume(Math.round(off * 100))}</em></>}
-                    <br />{annual ? <><s className="setup-was">{t.setup(fmt(PRICING.setup))}</s> {t.setupFree}</> : t.setup(fmt(PRICING.setup))}
-                    {showAnnualHint && <><br /><button type="button" className="annual-hint" onClick={() => setAnnual(true)}>{t.orAnnual(fmt(annualTotal), fmt((total - annualTotal) * 12))}</button></>}
-                  </>
-                )}
-              </span>
-              {/* Higher plans open with "Everything in …" and mark what they ADD with +. */}
-              <ul>
-                {p.feats.map((f, i) => {
-                  const base = p.id !== "essential" && i === 0;
-                  const extra = p.id !== "essential" && i > 0;
-                  return (
-                    <li key={f} className={`fs-sm${base ? " base" : ""}${extra ? " plus" : ""}`}>
-                      <i aria-hidden="true">{extra ? "+" : "✓"}</i>{f}
-                    </li>
-                  );
-                })}
-              </ul>
-              <button
-                type="button"
-                className={`dp-btn ${featured ? "primary" : "dark"} fs-md`}
-                onClick={() => onBook(branchBucket(sites), over ? "" : t.picked(p.name, sites, fmt(total), annual) + (promo ? t.pickedCode(promo.code) : ""))}
-              >
-                {over ? t.talk : t.choose}
-              </button>
+        {cards.map((p) => (
+          <div key={p.id} className={`dp-plan${p.featured ? " featured" : ""}`}>
+            {p.featured && <span className="badge fs-xs">{t.best}</span>}
+            <span className="tag fs-xs">{t.oneBranch}</span>
+            <b className="name fs-md">{p.label}</b>
+            <div className="price">
+              <b className="fs-stat" dir="ltr">{fmt(p.monthly)}</b>
+              <span className="fs-xs">{t.perMonth}<br />{t.billed(p.months)}</span>
             </div>
-          );
-        })}
+            <span className="for fs-sm">{t.total(fmt(p.monthly * p.months))}</span>
+            <ul>
+              {t.feats.map((f) => <li key={f} className="fs-sm"><i aria-hidden="true">✓</i>{f}</li>)}
+            </ul>
+            <button type="button" className={`dp-btn ${p.featured ? "primary" : "dark"} fs-md`} onClick={() => onBook("1", t.picked(p.label, fmt(p.monthly)))}>
+              {t.choose}
+            </button>
+          </div>
+        ))}
+        <div className="dp-plan">
+          <span className="tag fs-xs">2+</span>
+          <b className="name fs-md">{t.custom}</b>
+          <div className="price"><b className="fs-kpi">{t.custom}</b></div>
+          <span className="for fs-sm">{t.customSub}</span>
+          <ul>
+            {t.customFeats.map((f) => <li key={f} className="fs-sm"><i aria-hidden="true">✓</i>{f}</li>)}
+          </ul>
+          <button type="button" className="dp-btn dark fs-md" onClick={() => onBook("2-5", "")}>{t.talk}</button>
+        </div>
       </div>
       <p className="dp-calc-note fs-xs">{t.note}</p>
     </div>
