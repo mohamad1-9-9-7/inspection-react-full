@@ -43,7 +43,9 @@ export default function SweetsStaffManager({ open, onClose, inline = false }) {
 
   const apply = () => {
     try {
-      setList((l) => upsertSweetsStaff(l, draft, editingNo));
+      // Validate first (throws on a bad entry); never throw inside a state updater.
+      const next = upsertSweetsStaff(list, draft, editingNo);
+      setList(next);
       setDraft(blank);
       setEditingNo("");
       setDirty(true);

@@ -121,7 +121,9 @@ export function ProductCatalogInput() {
 
   const addOrUpdate = () => {
     try {
-      setProducts((list) => upsertCatalogProduct(list, draft));
+      // Validate first (throws on a bad entry); never throw inside a state updater.
+      const next = upsertCatalogProduct(products, draft);
+      setProducts(next);
       setDirty(true);
       setMsg({ ok: true, text: editing ? "Updated. Press Save catalogue to keep it." : "Added. Press Save catalogue to keep it." });
       resetDraft();
