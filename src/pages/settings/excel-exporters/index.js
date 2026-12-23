@@ -104,6 +104,7 @@ import pos19_calibration_log               from "./pos19_calibration_log";
 import prod_cleaning_checklist  from "./prod_cleaning_checklist";
 import prod_personal_hygiene    from "./prod_personal_hygiene";
 import prod_defrosting_record   from "./prod_defrosting_record";
+import prod_freezing_record     from "./prod_freezing_record";
 import prd_traceability_log     from "./prd_traceability_log";
 import prod_online_cutting      from "./prod_online_cutting";
 import prod_dried_meat          from "./prod_dried_meat";
@@ -264,6 +265,7 @@ const CUSTOM = {
   "prod_cleaning_checklist":                prod_cleaning_checklist,
   "prod_personal_hygiene":                  prod_personal_hygiene,
   "prod_defrosting_record":                 prod_defrosting_record,
+  "prod_freezing_record":                   prod_freezing_record,
   "prd_traceability_log":                   prd_traceability_log,
   "prod_online_cutting":                    prod_online_cutting,
   "prod_dried_meat":                        prod_dried_meat,

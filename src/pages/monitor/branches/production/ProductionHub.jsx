@@ -9,6 +9,7 @@ import { useLang } from "./_shared/i18n";
 
 /* ===== Lazy Inputs ===== */
 const PRDReceivingLogInput       = lazy(() => import("./PRDReceivingLogInput"));
+const PRDFreezingRecordInput     = lazy(() => import("./PRDFreezingRecordInput"));
 const PersonalHygienePRDInput    = lazy(() => import("./PersonalHygienePRDInput"));
 const CleaningChecklistPRDInput  = lazy(() => import("./CleaningChecklistPRDInput"));
 const PRDDefrostingRecordInput   = lazy(() => import("./PRDDefrostingRecordInput"));
@@ -47,6 +48,7 @@ const TABS = [
     accent: "#f97316",
     Comp: PRDReceivingLogInput,
   },
+  { key: "freezing", titleKey: "tab_freezing", subtitleKey: "tab_freezing_sub", Icon: IconDefrost, accent: "#0e7490", Comp: PRDFreezingRecordInput },
   {
     key: "personal",
     titleKey: "tab_hygiene",

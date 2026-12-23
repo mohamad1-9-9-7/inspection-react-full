@@ -145,6 +145,7 @@ Object.assign(BRANCH_REPORTS, {
   "FTR 2": [...ftr("cooklog").slice(0, -2), r("tasting", "Food Tasting", "tasting", "tasting"), OVERVIEW, CERTS],
   PRODUCTION: [
     r("receiving",     "Products Receiving",                "receiving",     "receiving"),
+    r("freezing",      "Chilled Products Freezing",         "freezing",      "freezing"),
     r("hygiene",       "Personal Hygiene",                  "personal",      "hygiene"),
     r("cleaning",      "Cleaning Checklist",                "cleaning",      "cleaning"),
     r("defrost",       "Defrosting Record",                 "defrost",       "defrost"),

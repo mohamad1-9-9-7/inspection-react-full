@@ -5,6 +5,7 @@ import BranchDailyView from "../_shared/BranchDailyView";
 import BranchDashboard from "../_shared/BranchDashboard";
 
 const PRDReceivingLogView      = lazy(() => import("./PRDReceivingLogView"));
+const PRDFreezingRecordView    = lazy(() => import("./PRDFreezingRecordView"));
 const CleaningChecklistPRDView = lazy(() => import("./CleaningChecklistPRDView"));
 const PersonalHygienePRDView   = lazy(() => import("./PersonalHygienePRDView"));
 const PRDDefrostingRecordView  = lazy(() => import("./PRDDefrostingRecordView"));
@@ -17,6 +18,7 @@ const EquipmentInspectionView = lazy(() => import("../pos15/POS15EquipmentInspec
 
 const DASH_TYPES = [
   { type: "prod_receiving_log_butchery", key: "receiving", icon: "📥", titleEn: "Products Receiving", titleAr: "استلام المنتجات", accent: "#f97316" },
+  { type: "prod_freezing_record", key: "freezing", icon: "❄️", titleEn: "Chilled Products Freezing", titleAr: "تجميد المنتجات المبردة", accent: "#0e7490" },
   { type: "prod_personal_hygiene",    key: "hygiene",  icon: "🧑‍🍳", titleEn: "Personal Hygiene",   titleAr: "النظافة الشخصية",   accent: "#0ea5e9" },
   { type: "prod_cleaning_checklist",  key: "cleaning", icon: "🧽",    titleEn: "Cleaning Checklist", titleAr: "قائمة النظافة",      accent: "#22c55e" },
   { type: "prod_defrosting_record",   key: "defrost",  icon: "❄️",    titleEn: "Defrosting Record",  titleAr: "سجل إذابة التجميد",  accent: "#3b82f6" },
@@ -33,6 +35,7 @@ const TABS = [
     element: <BranchDashboard branchName="Production" branchNameAr="الإنتاج" reportTypes={DASH_TYPES} accent="#0f766e" />
   },
   { key: "receiving", icon: "📥", label: "Products Receiving", labelAr: "استلام المنتجات", element: <PRDReceivingLogView /> },
+  { key: "freezing", icon: "❄️", label: "Chilled Products Freezing", labelAr: "تجميد المنتجات المبردة", element: <PRDFreezingRecordView /> },
   { key: "cleaning",  icon: "🧽", label: "Cleaning Checklist", labelAr: "قائمة النظافة",    element: <CleaningChecklistPRDView /> },
   { key: "hygiene",   icon: "🧑‍🍳", label: "Personal Hygiene", labelAr: "النظافة الشخصية",    element: <PersonalHygienePRDView /> },
   { key: "defrost",   icon: "❄️",  label: "Defrosting Record", labelAr: "سجل إذابة التجميد",    element: <PRDDefrostingRecordView /> },
