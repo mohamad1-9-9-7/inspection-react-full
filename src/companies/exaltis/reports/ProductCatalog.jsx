@@ -17,7 +17,7 @@ import { ALLERGEN_COLS, containsOf, mayContainOf } from "./allergenMatrixData";
 // Doubled class names out-rank the global `#root *` font rules.
 const CSS = `
 #root .pc.pc { font-size: 14px !important; color: #0f172a; }
-.pc { max-width: 1180px; margin: 0 auto; padding: 16px 12px 40px; box-sizing: border-box; }
+.pc { width: 100%; padding: 16px 12px 40px; box-sizing: border-box; }
 .pc *, .pc *::before, .pc *::after { box-sizing: border-box; }
 .pc-head { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
 .pc-icon { width: 46px; height: 46px; flex: none; border-radius: 14px; display: grid; place-items: center;

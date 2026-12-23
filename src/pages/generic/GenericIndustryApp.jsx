@@ -362,6 +362,13 @@ export default function GenericIndustryApp() {
         /* ── Report sidebar ── */
         html:has(.gia-shell),body:has(.gia-shell),#root:has(.gia-shell){overflow-x:clip}
         .gia-shell{display:flex;align-items:stretch;min-height:calc(100vh - 70px)}
+        /* Report sheets fill the screen width by themselves: tables stretch to the
+           space and their columns shrink, so no sideways scrolling when there is room. */
+        .gia-report-body{min-width:0}
+        .gia-report-body table{width:100% !important;table-layout:auto !important}
+        .gia-report-body th,.gia-report-body td{word-break:normal}
+        .gia-report-body th:first-child,.gia-report-body td:first-child{min-width:44px}
+        .gia-report-body td input,.gia-report-body td select,.gia-report-body td textarea{width:100% !important;min-width:0 !important;max-width:100% !important;box-sizing:border-box}
         .gia-side{width:292px;flex-shrink:0;background:#fff;border-inline-end:1px solid rgba(15,23,42,.08);box-shadow:6px 0 24px rgba(15,23,42,.04);transition:width .2s ease}
         .gia-side-in{position:sticky;top:0;max-height:100vh;overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding:14px 12px;box-sizing:border-box;min-height:calc(100vh - 70px)}
         .gia-sh{display:flex;align-items:center;gap:10px;padding:2px 2px 12px;border-bottom:1px solid #eef2f7}
@@ -728,7 +735,7 @@ export default function GenericIndustryApp() {
             <span style={S.mainHeadTitle}>{mode === "view" ? <Two en={card.viewLabel} ar={card.viewLabelAr} /> : <Two en={card.inputLabel} ar={card.inputLabelAr} />}</span>
             <button style={{ ...S.btn, marginInlineStart: "auto", color: ACCENT, borderColor: "rgba(15,118,110,.3)", background: "#ccfbf1" }} onClick={() => go({ card: cardId })}>← <Two en="Back" ar="رجوع" /></button>
           </div>
-          <div style={{ ...S.mainBody, padding: 0 }}>
+          <div className="gia-report-body" style={{ ...S.mainBody, padding: 0 }}>
             {Leaf ? (
               <CompanyBoundary module={moduleKey || industry} resetKey={leafKey} onHome={() => go({})}><Suspense fallback={<Loading />}><Leaf /></Suspense></CompanyBoundary>
             ) : (
@@ -783,7 +790,7 @@ export default function GenericIndustryApp() {
                 </span>
               </div>
             )}
-            <div style={S.mainBody}>
+            <div className="gia-report-body" style={S.mainBody}>
               {Leaf && found?.report?.guide && (
                 <ReportGuide
                   key={`${card.id}:${found.report.type}`}
