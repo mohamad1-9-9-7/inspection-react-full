@@ -4,6 +4,7 @@
 import { useState, useEffect } from "react";
 import { listReports, reportDateOf, getReportRowByDate } from "../../../../pages/monitor/branches/_shared/reportApi";
 import { loadAllergenMatrix } from "../allergenMatrixData";
+import { fetchProductCatalog } from "../productCatalogData";
 import { shiftISO } from "./logCore";
 
 /* ───────── raw-lot suggestions for "lots" columns ───────── */
@@ -97,16 +98,28 @@ export function useOpenItems(schema, date, active) {
 }
 
 /* ───────── allergen matrix → production allergens ───────── */
-// A column with `matrix: "<target key>"` suggests the matrix's products and,
-// when the typed name matches one, fills the target column with its allergens.
+// A column with `matrix: "<target key>"` suggests the products and, when the
+// typed name matches one, fills the target column with its allergens.
+// A column with `catalog: true` only suggests the names.
+// Products come from the product catalogue first; the allergen matrix fills in
+// the products the catalogue does not list yet. Both are optional.
 export function useMatrixProducts(active) {
   const [products, setProducts] = useState([]);
   useEffect(() => {
     if (!active) return undefined;
     const ctl = new AbortController();
-    loadAllergenMatrix(ctl.signal)
-      .then((m) => { if (!ctl.signal.aborted) setProducts((m?.products || []).filter((p) => p.name)); })
-      .catch(() => { /* matrix is optional */ });
+    Promise.all([
+      loadAllergenMatrix(ctl.signal).catch(() => null),
+      fetchProductCatalog(ctl.signal).catch(() => []),
+    ]).then(([m, catalog]) => {
+      if (ctl.signal.aborted) return;
+      const fromCatalog = (catalog || [])
+        .filter((p) => p.active && p.name)
+        .map((p) => ({ name: p.name, nutTypes: p.nutTypes || "", cells: p.cells || {} }));
+      const known = new Set(fromCatalog.map((p) => p.name.trim().toLowerCase()));
+      const fromMatrix = (m?.products || []).filter((p) => p.name && !known.has(p.name.trim().toLowerCase()));
+      setProducts([...fromCatalog, ...fromMatrix]);
+    });
     return () => ctl.abort();
   }, [active]);
   return products;

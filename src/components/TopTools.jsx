@@ -16,6 +16,7 @@ import { createPortal } from "react-dom";
 import ThemeToggle from "./ThemeToggle";
 import AccessibilityMenu from "./AccessibilityMenu";
 import LanguageSwitcher from "./LanguageSwitcher";
+import { usePageLang, usePageLangSingle, setPageLang } from "../utils/pageLang";
 import AlertsBell from "./AlertsBell";
 import EntryLogButton from "./EntryLogButton";
 
@@ -91,6 +92,19 @@ html[data-theme="dark"] #root .top-tools .abl.abl { background: rgba(255,255,255
 @media print { .top-tools { display: none !important; } }
 `;
 
+/* Companies with one language per page (EXALTIS): the same round button slot
+   switches the language of THIS page only. Same row, same size as the others. */
+function PageLangToggle() {
+  const lang = usePageLang();
+  const next = lang === "ar" ? "en" : "ar";
+  const label = next === "ar" ? "التبديل إلى العربية" : "Switch to English";
+  return (
+    <button type="button" className="lsw lsw" lang={next} title={label} aria-label={label} onClick={() => setPageLang(next)}>
+      {next === "ar" ? "ع" : "EN"}
+    </button>
+  );
+}
+
 const DOCK_ID = "top-tools-dock";
 
 /* A page with its own header puts <TopToolsDock /> where the buttons should
@@ -134,12 +148,13 @@ function useDock() {
 
 export default function TopTools() {
   const dock = useDock();
+  const pageLangSingle = usePageLangSingle();
   const row = (
     <div className={`top-tools${dock ? " docked" : ""}`} role="toolbar" aria-label="Page tools">
       <style>{CSS}</style>
       <AlertsBell />
       <EntryLogButton />
-      <LanguageSwitcher />
+      {pageLangSingle ? <PageLangToggle /> : <LanguageSwitcher />}
       <AccessibilityMenu />
       <ThemeToggle />
     </div>

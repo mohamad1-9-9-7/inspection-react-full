@@ -22,7 +22,7 @@ export function LogForm({ schema, record = null, onSaved, onCancel }) {
   const [msg, setMsg] = useState(null);
   const lotsType = schema.tables.flatMap((t) => t.columns).find((c) => c.lotsFrom)?.lotsFrom || null;
   const lotOptions = useLotSuggestions(lotsType, !!lotsType);
-  const matrixProducts = useMatrixProducts(schema.tables.some((t) => t.columns.some((c) => c.matrix)));
+  const matrixProducts = useMatrixProducts(schema.tables.some((t) => t.columns.some((c) => c.matrix || c.catalog)));
   const lookupCol = schema.tables.flatMap((t) => t.columns).find((c) => c.lookup) || null;
   const lookupOptions = useLookupOptions(lookupCol);
   const openPrev = useOpenItems(schema, date, !record);
@@ -231,9 +231,9 @@ export function LogForm({ schema, record = null, onSaved, onCancel }) {
                 <button onClick={() => addRow(t)} style={S.btn(ACCENT)}><Bi en="+ Add Row" /></button>
               </div>
             </div>
-            {t.columns.filter((c) => (c.options && c.type !== "select") || c.matrix).map((c) => (
+            {t.columns.filter((c) => (c.options && c.type !== "select") || c.matrix || c.catalog).map((c) => (
               <datalist key={c.key} id={`dl-${schema.type}-${t.key}-${c.key}`}>
-                {(c.matrix ? matrixProducts.map((p) => p.name) : c.options).map((o) => <option key={o} value={o} />)}
+                {((c.matrix || c.catalog) ? matrixProducts.map((p) => p.name) : c.options).map((o) => <option key={o} value={o} />)}
               </datalist>
             ))}
             {t.columns.filter((c) => c.lookup).map((c) => (

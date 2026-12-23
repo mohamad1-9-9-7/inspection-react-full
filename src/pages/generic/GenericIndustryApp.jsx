@@ -9,7 +9,7 @@
 // URL-driven: (none)=home cards · ?card=X=that card (sidebar) · ?card=X&type=Y=report.
 import React, { Suspense, useEffect, useState } from "react";
 import { useNavigate, useSearchParams, useLocation } from "react-router-dom";
-import { usePageLang, usePageLangSingle, loadPageLang, setPageLang, setSingleLanguage, getPageLang, isSingleLanguage } from "../../utils/pageLang";
+import { usePageLang, usePageLangSingle, loadPageLang, setSingleLanguage, getPageLang, isSingleLanguage } from "../../utils/pageLang";
 import API_BASE from "../../config/api";
 import { clearAppSession } from "../../utils/authFetch";
 import { confirmLogoutWithOutbox } from "../../utils/offlineOutbox";
@@ -18,6 +18,7 @@ import { findReportType, canSeeCard } from "../../industries";
 import { openExternal } from "../../config/externalLinks";
 import { useCompanyManifest } from "../../companies";
 import CompanyBoundary from "../../companies/CompanyBoundary";
+import { TopToolsDock } from "../../components/TopTools";
 import ReportGuide from "./ReportGuide";
 import LockedCards, { LockedIsoSection, TRIAL_LOCKED_REPORT_KEYS } from "../trial/LockedCards";
 import DailyReportsSection from "./DailyReportsSection";
@@ -75,28 +76,6 @@ function bl(en, ar) {
 
 /* The switch for the page on screen (companies with singleLanguage). It shows
    the language a tap switches TO, and changes only this page. */
-function PageLangButton() {
-  const lang = usePageLang();
-  const next = lang === "ar" ? "en" : "ar";
-  const label = next === "ar" ? "التبديل إلى العربية" : "Switch to English";
-  return (
-    <button
-      type="button"
-      lang={next}
-      onClick={() => setPageLang(next)}
-      title={label}
-      aria-label={label}
-      style={{
-        position: "fixed", bottom: 18, left: 18, zIndex: 9990, minWidth: 52, height: 42, padding: "0 14px",
-        borderRadius: 999, border: "1px solid rgba(15,23,42,.15)", background: "#fff", color: "#0f766e",
-        fontWeight: 900, boxShadow: "0 4px 14px rgba(15,23,42,.22)", cursor: "pointer",
-      }}
-    >
-      {next === "ar" ? "عربي" : "EN"}
-    </button>
-  );
-}
-
 const RAIL_KEY = "gia_side_rail_v1";
 function readRail() {
   try { return localStorage.getItem(RAIL_KEY) === "1"; } catch { return false; }
@@ -355,7 +334,6 @@ export default function GenericIndustryApp() {
 
   return (
     <main className="gia" style={S.page} dir="ltr">
-      {singleLang && <PageLangButton />}
       <style>{`
         #root .gia.gia h1{font-size:21px !important}
         #root .gia.gia .gia-ct{font-size:17px !important}
@@ -458,6 +436,7 @@ export default function GenericIndustryApp() {
               </div>
             </div>
             <div style={S.heroActions}>
+              {singleLang && <TopToolsDock />}
               <span style={S.clock}>{timeStr}</span>
               <button style={{ ...S.btn, ...S.btnLight }} onClick={() => go({})}>🏠 <Two en="Home" ar="الرئيسية" /></button>
               {isSuperAdmin && (
@@ -507,6 +486,7 @@ export default function GenericIndustryApp() {
                   </div>
                 </div>
                 <div style={S.actionRow}>
+                  {singleLang && <TopToolsDock />}
                   <button type="button" style={S.heroBtn} title={dateStr}>{timeStr}</button>
                   {isSuperAdmin && (
                     <button type="button" style={S.heroBtn} onClick={() => { clearActiveCompany(); navigate("/select-company"); }}>

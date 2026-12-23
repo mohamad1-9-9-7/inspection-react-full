@@ -296,6 +296,23 @@ const sweets = {
       icon: "🏛️",
       grad: "linear-gradient(135deg,#b91c1c,#7f1d1d)",
     },
+    {
+      // Product catalogue — Add (manage) / View. The products the other reports suggest.
+      id: "products",
+      kind: "pair",
+      label: "Products Catalogue",
+      desc: "Products, codes, storage and allergens",
+      icon: "🧾",
+      grad: "linear-gradient(135deg,#0d9488,#0f766e)",
+      inputLabel: "Manage Products",
+      inputDesc: "Add, edit or remove products",
+      inputIcon: "➕",
+      viewLabel: "View Products",
+      viewDesc: "Browse the product catalogue",
+      viewIcon: "🗂️",
+      Input: lazy(() => import("./reports/ProductCatalog.jsx").then((m) => ({ default: m.ProductCatalogInput }))),
+      View: lazy(() => import("./reports/ProductCatalog.jsx").then((m) => ({ default: m.ProductCatalogView }))),
+    },
     // EXALTIS-only cards: HSE, maintenance work orders, product returns,
     // stock count — each a pair card (Add / View) on the shared log engine.
     ...CARD_LOG_CARDS,

@@ -166,7 +166,7 @@ const returns = {
       columns: [
         { key: "time", label: "Time", type: "time", autoNow: true, width: 90 },
         { key: "customer", label: "Customer", width: 150 },
-        { key: "product", label: "Product", width: 170 },
+        { key: "product", label: "Product", width: 170, catalog: true },
         { key: "lot", label: "Lot / Batch", width: 110, hint: "as printed on pack" },
         { key: "qty", label: "Qty", type: "number", width: 70 },
         { key: "unit", label: "Unit", type: "select", options: UNITS, width: 80 },
@@ -214,7 +214,7 @@ const stockCount = {
       defaultRows: 12,
       carry: ["item", "category", "unit"],
       columns: [
-        { key: "item", label: "Item", width: 200 },
+        { key: "item", label: "Item", width: 200, catalog: true },
         { key: "category", label: "Category", type: "select", options: ["Finished product", "Raw material", "Packaging", "Chemical"], width: 140 },
         { key: "unit", label: "Unit", type: "select", options: UNITS, width: 80 },
         { key: "opening", label: "Opening", type: "number", width: 85 },

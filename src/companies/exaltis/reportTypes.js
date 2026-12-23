@@ -60,6 +60,7 @@ export const SWEETS_REPORT_MODULES = [
       ["sweets_training_settings", "Training Settings"],
       ["sweets_training_certificate", "Training Certificates"],
       ["sweets_ohc_certificate", "OHC Certificates"],
+      ["sweets_product_catalog", "Products Catalogue"],
     ],
   },
   {

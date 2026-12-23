@@ -90,7 +90,7 @@ export function Cell({ col, value, row, onChange, lotOptions, listId }) {
       type={type}
       step={type === "number" ? "any" : undefined}
       value={value ?? ""}
-      list={col.options || col.matrix || col.lookup ? listId : undefined}
+      list={col.options || col.matrix || col.catalog || col.lookup ? listId : undefined}
       onChange={(e) => onChange(e.target.value)}
     />
   );

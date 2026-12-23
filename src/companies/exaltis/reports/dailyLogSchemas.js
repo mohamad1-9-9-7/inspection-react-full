@@ -145,7 +145,7 @@ const bakingCooking = {
       title: "Batches",
       defaultRows: 6,
       columns: [
-        { key: "product", label: "Product", width: 170 },
+        { key: "product", label: "Product", width: 170, catalog: true },
         { key: "batch", label: "Batch No.", width: 110 },
         { key: "process", label: "Process", type: "select", options: ["Baking", "Cooking (syrup / custard / filling)", "Frying", "Roasting (nuts)"], width: 150 },
         { key: "oven", label: "Oven / Equipment", width: 110 },
@@ -190,7 +190,7 @@ const coolingDisplay = {
       title: "Cooling after preparation (60 → 21 °C in 2 h, → 5 °C within 6 h)",
       defaultRows: 5,
       columns: [
-        { key: "product", label: "Product", width: 170 },
+        { key: "product", label: "Product", width: 170, catalog: true },
         { key: "batch", label: "Batch No.", width: 110 },
         { key: "startTime", label: "Start Time", type: "time", autoNow: true, width: 90 },
         { key: "startTemp", label: "Start °C", type: "number", width: 80 },
