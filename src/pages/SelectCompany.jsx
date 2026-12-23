@@ -572,7 +572,7 @@ const PC_CSS = `
 /* ── sidebar ── */
 .pc .pc-side{
   position:relative; overflow:hidden auto; display:flex; flex-direction:column; gap:18px;
-  padding:22px 16px 72px; color:#fff;
+  padding:76px 16px 72px; color:#fff; /* top: room for the global Page-tools bar (.top-tools) */
   background:linear-gradient(170deg,#0b1220 0%,#0f2e35 45%,#0f766e 100%);
   border-right:1px solid rgba(255,255,255,.08);
 }
@@ -624,7 +624,7 @@ const PC_CSS = `
   padding:clamp(10px,1.6vw,22px); animation:pcFade .25s ease both}
 
 /* stat tiles */
-.pc .pc-stats{display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:14px}
+.pc .pc-stats{display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:14px}
 .pc .pc-stat{position:relative; display:grid; gap:8px; text-align:start; padding:16px 18px; border-radius:16px; background:#fff; cursor:pointer;
   border:1px solid rgba(15,23,42,.08); box-shadow:0 10px 26px rgba(15,23,42,.06); transition:transform .15s, box-shadow .15s, border-color .15s; overflow:hidden}
 .pc .pc-stat::before{content:""; position:absolute; inset:0 auto 0 0; width:4px; background:var(--tint)}
@@ -807,7 +807,7 @@ const PC_CSS = `
 /* ── phones: sidebar folds into a top bar, page scrolls normally ── */
 @media (max-width:900px){
   .pc.pc-shell{display:block; height:auto; min-height:100vh; overflow:visible}
-  .pc .pc-side{flex-direction:row; flex-wrap:wrap; align-items:center; gap:10px; padding:12px 14px; overflow:visible}
+  .pc .pc-side{flex-direction:row; flex-wrap:wrap; align-items:center; gap:10px; padding:64px 14px 12px; overflow:visible}
   .pc .pc-brand{border:none; padding:0; flex:1}
   .pc .pc-logo{width:40px; height:40px}
   .pc .pc-nav{order:3; width:100%; display:flex; overflow-x:auto; gap:6px; padding-bottom:2px}
