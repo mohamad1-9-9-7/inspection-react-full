@@ -1,0 +1,82 @@
+// src/companies/exaltis/inspection/branchInspectionStyles.js
+// The look shared by the branch inspection screens. Inline styles, like the other
+// EXALTIS pages.
+
+const button = (background, color, borderColor = "transparent") => ({
+  border: `1px solid ${borderColor}`,
+  borderRadius: 8,
+  padding: "8px 12px",
+  fontSize: 13,
+  fontWeight: 900,
+  fontFamily: "inherit",
+  cursor: "pointer",
+  background,
+  color,
+});
+
+const panel = {
+  background: "#fff",
+  border: "1px solid #dbe4e2",
+  borderRadius: 10,
+  padding: 12,
+  boxShadow: "0 6px 16px rgba(15,23,42,.05)",
+};
+
+export const S = {
+  page: {
+    display: "grid",
+    gap: 12,
+    padding: "8px 2px 24px",
+    fontFamily: 'Cairo, system-ui, "Segoe UI", Arial, sans-serif',
+    color: "#0f172a",
+  },
+  titleRow: { display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 12, flexWrap: "wrap" },
+  kicker: { fontSize: 12, fontWeight: 900, color: "#0f766e" },
+  title: { margin: "2px 0 0", fontSize: 20, fontWeight: 1000 },
+  panel,
+  metaGrid: { ...panel, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 10 },
+  fieldBox: { display: "grid", gap: 4, minWidth: 0 },
+  fieldLabel: { fontSize: 12, fontWeight: 900, color: "#475569" },
+  input: {
+    width: "100%",
+    boxSizing: "border-box",
+    border: "1px solid #cbd5e1",
+    borderRadius: 8,
+    padding: "8px 10px",
+    fontSize: 14,
+    fontFamily: "inherit",
+    background: "#fff",
+    color: "#0f172a",
+  },
+  check: { display: "flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 800 },
+  filters: { display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" },
+  toolbar: { display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" },
+  kpiRow: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10 },
+  kpi: { ...panel, padding: "8px 12px", display: "grid", gap: 2 },
+  kpiLabel: { fontSize: 11, fontWeight: 900, color: "#64748b" },
+  kpiValue: { fontSize: 18, fontWeight: 1000 },
+  btnPrimary: button("#0f766e", "#fff"),
+  btnSuccess: button("#16a34a", "#fff"),
+  btnDanger: button("#fff1f2", "#b91c1c", "#fecaca"),
+  btnGhost: button("#fff", "#0f172a", "#cbd5e1"),
+  btnSmall: { ...button("#fff", "#0f766e", "#99f6e4"), padding: "5px 9px", fontSize: 12 },
+  btnSave: { ...button("#0f766e", "#fff"), padding: "10px 18px", fontSize: 14 },
+  saveBar: { display: "flex", alignItems: "center", flexWrap: "wrap", gap: 10 },
+  okText: { color: "#166534", fontWeight: 900, fontSize: 14 },
+  errText: { color: "#b91c1c", fontWeight: 900, fontSize: 14 },
+  errBox: { ...panel, borderColor: "#fecaca", color: "#991b1b", fontWeight: 800, fontSize: 14 },
+  emptyBox: { ...panel, borderStyle: "dashed", color: "#475569", fontWeight: 800, textAlign: "center" },
+  note: { margin: 0, fontSize: 14, lineHeight: 1.5 },
+  printArea: { display: "grid", gap: 10, background: "#fff", padding: 12 },
+  table: { width: "100%", borderCollapse: "collapse", background: "#fff", fontSize: 13 },
+  th: {
+    textAlign: "start",
+    padding: "8px",
+    background: "#f0fdfa",
+    color: "#134e4a",
+    fontWeight: 900,
+    borderBottom: "1px solid #99f6e4",
+    whiteSpace: "nowrap",
+  },
+  td: { padding: "8px", borderBottom: "1px solid #e2e8f0", verticalAlign: "top" },
+};

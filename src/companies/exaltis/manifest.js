@@ -211,22 +211,16 @@ const sweets = {
       View: lazy(() => import("./ohc/OHCView")),
     },
     {
-      // Inspection (Internal Audit) — its own Add / View pages, isolated
-      // under the sweets_internal_audit report type.
+      // Inspection: one card for both kinds of inspection. The internal audit
+      // checklist and the branch inspection (before and correction photos) each
+      // keep their own pages; the card opens them from inspection/InspectionHub.jsx.
       id: "inspection",
-      kind: "pair",
+      kind: "hub",
       label: "Inspection",
       desc: "Internal audit & inspection",
       icon: "📋",
       grad: "linear-gradient(135deg,#0891b2,#0e7490)",
-      inputLabel: "New Audit",
-      inputDesc: "Fill a new internal audit",
-      inputIcon: "➕",
-      viewLabel: "View Audits",
-      viewDesc: "Browse saved audits",
-      viewIcon: "🗂️",
-      Input: lazy(() => import("./reports/InternalAuditInput")),
-      View: lazy(() => import("./reports/InternalAuditView")),
+      Hub: lazy(() => import("./inspection/InspectionHub")),
     },
     {
       // Training Certificates (BFS / PIC / EFST / HACCP) — Add / View pages,

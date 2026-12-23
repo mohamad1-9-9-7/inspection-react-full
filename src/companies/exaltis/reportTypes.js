@@ -51,6 +51,7 @@ export const SWEETS_REPORT_MODULES = [
     emoji: "🎓",
     types: [
       ["sweets_internal_audit", "Internal Audit"],
+      ["sweets_branch_inspection", "Branch Inspection Reports"],
       ["sweets_training_record", "Internal Training (legacy single records)"],
       ["sweets_training_session", "Training Sessions"],
       ["sweets_training_annual_plan", "Annual Training Plan"],
