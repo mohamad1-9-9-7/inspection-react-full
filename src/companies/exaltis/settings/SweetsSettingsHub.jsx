@@ -100,7 +100,7 @@ export default function SweetsSettingsHub() {
         <button type="button" style={S.back} onClick={() => setOpenId(null)}>
           ← <Bi en="Back to Settings" ar="رجوع للإعدادات" />
         </button>
-        <SweetsStaffManager open onClose={() => setOpenId(null)} />
+        <SweetsStaffManager open inline />
       </main>
     );
   }

@@ -17,7 +17,7 @@ import {
 
 const blank = { empNo: "", name: "", job: "", active: true };
 
-export default function SweetsStaffManager({ open, onClose }) {
+export default function SweetsStaffManager({ open, onClose, inline = false }) {
   const [list, setList] = useState([]);
   const [draft, setDraft] = useState(blank);
   const [editingNo, setEditingNo] = useState("");
@@ -77,9 +77,9 @@ export default function SweetsStaffManager({ open, onClose }) {
     ? list.filter((s) => `${s.empNo} ${s.name} ${s.job}`.toLowerCase().includes(needle))
     : list;
 
-  return (
-    <div style={S.backdrop} role="dialog" aria-modal="true" onClick={close}>
-      <div style={S.box} onClick={(e) => e.stopPropagation()}>
+  // inline: a page section (Settings) — no pop-up, the page has its own Back button.
+  const panel = (
+      <div style={inline ? { ...S.box, ...S.inline } : S.box} onClick={inline ? undefined : (e) => e.stopPropagation()} role={inline ? "region" : undefined} aria-label={inline ? "Staff List" : undefined}>
         <div style={S.head}>
           <div>
             <div style={S.title}>👥 <Bi en="Staff List" /></div>
@@ -87,17 +87,17 @@ export default function SweetsStaffManager({ open, onClose }) {
               <Bi en="Active people fill the Personal Hygiene sheet and the Sick Employee pickers." ar="الموظفون النشطون يظهرون في ورقة النظافة الشخصية واختيار الموظف المريض." />
             </div>
           </div>
-          <button type="button" style={S.x} onClick={close} aria-label="Close">✕</button>
+          {!inline && <button type="button" style={S.x} onClick={close} aria-label="Close">✕</button>}
         </div>
 
-        <div style={S.form}>
+        <div style={S.form} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); apply(); } }}>
           <input style={S.in} placeholder="Emp. No. · الرقم الوظيفي" value={draft.empNo}
             onChange={(e) => setDraft({ ...draft, empNo: e.target.value })} />
           <input style={{ ...S.in, flex: 2 }} placeholder="Full name · الاسم الكامل" value={draft.name}
             onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
           <input style={{ ...S.in, flex: 1.4 }} placeholder="Job title · المسمى الوظيفي" value={draft.job}
             onChange={(e) => setDraft({ ...draft, job: e.target.value })}
-            onKeyDown={(e) => { if (e.key === "Enter") apply(); }} />
+            />
           <button type="button" style={S.primary} onClick={apply}>
             {editingNo ? <Bi en="Update" /> : <>＋ <Bi en="Add" /></>}
           </button>
@@ -155,18 +155,25 @@ export default function SweetsStaffManager({ open, onClose }) {
 
         <div style={S.foot}>
           <span style={S.msg}>{msg || (dirty ? "Unsaved changes · تغييرات غير محفوظة" : `${list.length} people · موظف`)}</span>
-          <button type="button" style={S.ghost} onClick={close}><Bi en="Close" /></button>
+          {!inline && <button type="button" style={S.ghost} onClick={close}><Bi en="Close" /></button>}
           <button type="button" style={{ ...S.primary, opacity: busy || !dirty ? 0.6 : 1 }}
             disabled={busy || !dirty} onClick={save}>
             {busy ? <Bi en="Saving…" /> : <>💾 <Bi en="Save list" ar="حفظ القائمة" /></>}
           </button>
         </div>
       </div>
+  );
+
+  if (inline) return panel;
+  return (
+    <div style={S.backdrop} role="dialog" aria-modal="true" onClick={close}>
+      {panel}
     </div>
   );
 }
 
 const S = {
+  inline: { width: "100%", maxHeight: "none", boxShadow: "none", border: "1px solid #e2e8f0" },
   backdrop: { position: "fixed", inset: 0, background: "rgba(15,23,42,.45)", zIndex: 1000, display: "grid", placeItems: "center", padding: 16 },
   box: { width: "min(860px,100%)", maxHeight: "90vh", display: "flex", flexDirection: "column", background: "#fff", borderRadius: 16, padding: 18, boxShadow: "0 30px 80px rgba(15,23,42,.35)", color: "#0f172a" },
   head: { display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, marginBottom: 12 },
@@ -174,7 +181,7 @@ const S = {
   sub: { color: "#64748b", fontWeight: 600, fontSize: 13, marginTop: 2 },
   x: { border: "none", background: "#f1f5f9", borderRadius: 8, width: 32, height: 32, cursor: "pointer", fontWeight: 900 },
   form: { display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10 },
-  in: { flex: 1, minWidth: 110, padding: "9px 11px", borderRadius: 9, border: "1px solid #cbd5e1", fontWeight: 700, boxSizing: "border-box", fontFamily: "inherit" },
+  in: { flex: 1, minWidth: 190, padding: "9px 11px", borderRadius: 9, border: "1px solid #cbd5e1", fontWeight: 700, boxSizing: "border-box", fontFamily: "inherit" },
   primary: { padding: "9px 16px", borderRadius: 9, border: "none", background: "linear-gradient(135deg,#0f766e,#0891b2)", color: "#fff", fontWeight: 900, cursor: "pointer" },
   ghost: { padding: "9px 14px", borderRadius: 9, border: "1px solid #cbd5e1", background: "#fff", fontWeight: 800, cursor: "pointer" },
   mini: { padding: "4px 10px", marginInlineStart: 6, borderRadius: 7, border: "1px solid #e2e8f0", background: "#fff", fontWeight: 800, cursor: "pointer" },
