@@ -37,6 +37,9 @@ const T = {
     update: "تعديل",
     delete: "حذف",
     device: "عنوان الجهاز",
+    onTime: "أُدخل بنفس يوم التقرير",
+    late: (n) => `⚠️ إدخال متأخر: ${n} ${n === 1 ? "يوم" : n === 2 ? "يومين" : n <= 10 ? "أيام" : "يوماً"} بعد تاريخ التقرير`,
+    early: "أُدخل قبل تاريخ التقرير",
   },
   en: {
     title: "Entry details",
@@ -60,10 +63,24 @@ const T = {
     update: "Edited",
     delete: "Deleted",
     device: "Device address",
+    onTime: "Entered on the report day",
+    late: (n) => `⚠️ Late entry: ${n} day${n === 1 ? "" : "s"} after the report date`,
+    early: "Entered before the report date",
   },
 };
 
 const s = (v) => String(v ?? "").trim();
+
+/* Whole days between the report's own date and the UAE day it was entered.
+   null when either date is unknown. */
+function lateDays(reportDate, enteredIso) {
+  const rd = s(reportDate).slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(rd)) return null;
+  const d = new Date(enteredIso);
+  if (Number.isNaN(d.getTime())) return null;
+  const entered = d.toLocaleDateString("en-CA", { timeZone: "Asia/Dubai" });
+  return Math.round((Date.parse(entered) - Date.parse(rd)) / 86400000);
+}
 
 function splitStamp(iso) {
   const [d = "", t = ""] = fmtEntryTime(iso).split(" · ");
@@ -104,6 +121,13 @@ export default function EntryDetailsPanel({ record, linesCount, style }) {
   const edited = editedOf(record);
   const p = record.payload || {};
   const at = splitStamp(e.at);
+  const late = lateDays(p.reportDate, e.at);
+  // 0 = same day (green), 1 = next day (amber), 2+ = red
+  const lateStyle = late == null ? null
+    : late > 1 ? { bg: "#fee2e2", bd: "#fca5a5", fg: "#991b1b", text: t.late(late) }
+    : late === 1 ? { bg: "#fef3c7", bd: "#fcd34d", fg: "#92400e", text: t.late(1) }
+    : late === 0 ? { bg: "#d1fae5", bd: "#6ee7b7", fg: "#065f46", text: `✅ ${t.onTime}` }
+    : { bg: "#e0e7ff", bd: "#a5b4fc", fg: "#3730a3", text: t.early };
 
   const cell = { display: "flex", flexDirection: "column", gap: 2, minWidth: 120 };
   const lab = { fontSize: 11, color: "#64748b", fontWeight: 700 };
@@ -125,6 +149,11 @@ export default function EntryDetailsPanel({ record, linesCount, style }) {
         <div style={{ fontWeight: 900, color: "#0c4a6e", fontSize: 14 }}>
           🕒 {t.title} <span style={{ fontSize: 11, color: "#64748b", fontWeight: 700 }}>· 🔒 {t.adminOnly}</span>
         </div>
+        {lateStyle ? (
+          <span style={{ padding: "4px 12px", borderRadius: 999, background: lateStyle.bg, border: `1px solid ${lateStyle.bd}`, color: lateStyle.fg, fontWeight: 900, fontSize: 12.5 }}>
+            {lateStyle.text}
+          </span>
+        ) : null}
         {id ? (
           <button
             type="button"
