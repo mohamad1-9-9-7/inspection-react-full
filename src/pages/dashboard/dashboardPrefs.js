@@ -29,8 +29,8 @@ let saveTimer = null;
 function save(prefs) {
   const cu = readUser();
   if (!cu.username) return;
-  try { localStorage.setItem("currentUser", JSON.stringify({ ...cu, uiPrefs: prefs })); } catch { /* storage blocked */ }
-  try { window.dispatchEvent(new Event(EVENT)); } catch { /* no DOM */ }
+  try { localStorage.setItem("currentUser", JSON.stringify({ ...cu, uiPrefs: prefs })); } catch (err) { console.warn("dashboardPrefs.js: ignored error", err); /* storage blocked */  }
+  try { window.dispatchEvent(new Event(EVENT)); } catch (err) { console.warn("dashboardPrefs.js: ignored error", err); /* no DOM */  }
   // One request for a burst of changes. fetch is wrapped by authFetch.js,
   // which attaches the session token.
   clearTimeout(saveTimer);
@@ -40,7 +40,7 @@ function save(prefs) {
       headers: { "Content-Type": "application/json" },
       keepalive: true, // opening a card navigates away right after
       body: JSON.stringify({ prefs: getDashPrefs() }),
-    }).catch(() => { /* offline: the cached choice stands; saved with the next change */ });
+    }).catch((err) => { console.warn("dashboardPrefs.js: ignored error", err); /* offline: the cached choice stands; saved with the next change */  });
   }, 800);
 }
 

@@ -446,8 +446,8 @@ export default function DemoRequest() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ source }),
         keepalive: true,
-      }).catch(() => {});
-    } catch { /* counting never blocks the chat */ }
+      }).catch((err) => { console.warn("DemoRequest.jsx: ignored error", err); });
+    } catch (err) { console.warn("DemoRequest.jsx: ignored error", err); /* counting never blocks the chat */  }
   };
 
   useEffect(() => {
@@ -576,7 +576,7 @@ export default function DemoRequest() {
       const u = new URL(window.location.href);
       if (next) u.searchParams.set("sector", next); else u.searchParams.delete("sector");
       window.history.replaceState(window.history.state, "", u);
-    } catch { /* the address bar is a convenience only */ }
+    } catch (err) { console.warn("DemoRequest.jsx: ignored error", err); /* the address bar is a convenience only */  }
   };
 
   // accordion "see it for my business": pick the sector (unless already picked) and jump to its pains

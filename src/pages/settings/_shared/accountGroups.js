@@ -93,9 +93,9 @@ export function loadGroupsCache() {
 function saveGroupsCache(list) {
   try {
     localStorage.setItem(GROUPS_CACHE_KEY, JSON.stringify(list));
-  } catch {
+  } catch (err) { console.warn("accountGroups.js: ignored error", err);
     /* a full or blocked storage must never break the screen */
-  }
+   }
 }
 
 /* ══════════════════════════════════════ server */
@@ -140,9 +140,9 @@ export async function saveAccountGroups(list, user = "") {
   saveGroupsCache(groups);
   try {
     window.dispatchEvent(new CustomEvent(GROUPS_EVENT, { detail: groups }));
-  } catch {
+  } catch (err) { console.warn("accountGroups.js: ignored error", err);
     /* CustomEvent is unavailable in some embedded webviews */
-  }
+   }
   return groups;
 }
 

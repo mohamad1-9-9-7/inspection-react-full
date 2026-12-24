@@ -2,6 +2,7 @@
 import React, { useEffect, useState } from "react";
 import CncToggle from "../_shared/CncToggle";
 import { useBranchSupervisor, SupervisorBlock } from "../_shared/branchSupervisor";
+import { notify } from '../../../../utils/notify';
 
 const API_BASE =
   process.env.REACT_APP_API_URL || "https://inspection-server-4nvj.onrender.com";
@@ -166,22 +167,22 @@ export default function FTR2DailyCleanliness() {
   const handleSave = async () => {
     if (saving) return;
     // fail closed: a failed or unfinished day check must not let a second report through
-    if (dateBusy) return alert("⏳ Checking whether this day already has a report…");
-    if (dateError) return alert(dateError);
+    if (dateBusy) return notify("⏳ Checking whether this day already has a report…");
+    if (dateError) return notify(dateError);
     if (!date)
-      return alert(
+      return notify(
         "⚠️ يرجى اختيار تاريخ التقرير.\n⚠️ Please select report date."
       );
     if (!time)
-      return alert(
+      return notify(
         "⚠️ يرجى إدخال الوقت.\n⚠️ Please enter time."
       );
-    if (sup.errors.length) return alert("⚠️ Please fix:\n\n- " + sup.errors.join("\n- "));
+    if (sup.errors.length) return notify("⚠️ Please fix:\n\n- " + sup.errors.join("\n- "));
     if (!sup.confirmOtherBranch()) return;
 
     // منع حفظ تقريرين لنفس اليوم
     if (dateTaken) {
-      alert(
+      notify(
         "⛔ غير مسموح بحفظ أكثر من تقرير لنفس التاريخ ولنفس الفرع.\n" +
         "Not allowed to save more than one report for the same date and branch.\n\n" +
         "اختر تاريخًا آخر أو عدّل التقرير السابق من شاشة التقارير.\n" +

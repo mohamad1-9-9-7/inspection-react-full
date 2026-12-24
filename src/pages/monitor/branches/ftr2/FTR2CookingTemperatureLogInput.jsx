@@ -1,6 +1,7 @@
 // src/pages/monitor/branches/ftr2/FTR2CookingTemperatureLogInput.jsx
 import React, { useEffect, useMemo, useState } from "react";
 import API_BASE from "../../../../config/api";
+import { notify } from '../../../../utils/notify';
 
 /* ===== Draft (localStorage) ===== */
 const DRAFT_KEY = "ftr2_cooking_temp_log_draft_v1";
@@ -72,7 +73,7 @@ export default function FTR2CookingTemperatureLogInput() {
         DRAFT_KEY,
         JSON.stringify({ reportDate, verifiedBy, rows, ts: Date.now() })
       );
-    } catch {}
+    } catch (err) { console.warn("FTR2CookingTemperatureLogInput.jsx: ignored error", err); }
   }, [reportDate, verifiedBy, rows]);
 
   // حالة فحص تكرار التاريخ
@@ -202,26 +203,26 @@ export default function FTR2CookingTemperatureLogInput() {
   async function handleSave() {
     if (saving) return;
     // fail closed: a failed or unfinished day check must not let a second report through
-    if (dateBusy) return alert("⏳ Checking whether this day already has a report…");
-    if (dateError) return alert(dateError);
+    if (dateBusy) return notify("⏳ Checking whether this day already has a report…");
+    if (dateError) return notify(dateError);
     const entries = rows.filter((r) =>
       Object.values(r).some((v) => String(v || "").trim() !== "")
     );
-    if (!entries.length) return alert("لا يوجد بيانات للحفظ.\nNo data to save.");
+    if (!entries.length) return notify("لا يوجد بيانات للحفظ.\nNo data to save.");
 
     if (!reportDate) {
-      alert("⚠️ يرجى اختيار تاريخ التقرير.\n⚠️ Please select a report date.");
+      notify("⚠️ يرجى اختيار تاريخ التقرير.\n⚠️ Please select a report date.");
       return;
     }
 
     if (!verifiedBy.trim()) {
-      alert("⚠️ يرجى إدخال اسم الشخص الذي قام بالتحقق.\n⚠️ Please enter the name of the person who verified.");
+      notify("⚠️ يرجى إدخال اسم الشخص الذي قام بالتحقق.\n⚠️ Please enter the name of the person who verified.");
       return;
     }
 
     // منع حفظ تقريرين لنفس التاريخ لنفس الفرع
     if (dateTaken) {
-      alert(
+      notify(
         "⛔ غير مسموح بحفظ أكثر من تقرير لنفس التاريخ ولنفس الفرع.\n" +
         "Not allowed to save more than one report for the same date and branch.\n\n" +
         "اختر تاريخًا آخر أو عدّل التقرير السابق من شاشة التقارير.\n" +
@@ -261,12 +262,12 @@ export default function FTR2CookingTemperatureLogInput() {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       // the day is filed now — a second press must not POST it again
       setDateTaken(true);
-      try { localStorage.removeItem(DRAFT_KEY); } catch {}
-      alert("✅ تم الحفظ بنجاح!\n✅ Saved successfully!");
+      try { localStorage.removeItem(DRAFT_KEY); } catch (err) { console.warn("FTR2CookingTemperatureLogInput.jsx: ignored error", err); }
+      notify("✅ تم الحفظ بنجاح!\n✅ Saved successfully!");
       // بإمكانك هنا تصفير الحقول إذا رغبت
     } catch (e) {
       console.error(e);
-      alert("❌ فشل الحفظ. تحقق من السيرفر أو الشبكة.\n❌ Failed to save. Please check the server or network.");
+      notify("❌ فشل الحفظ. تحقق من السيرفر أو الشبكة.\n❌ Failed to save. Please check the server or network.");
     } finally {
       setSaving(false);
     }

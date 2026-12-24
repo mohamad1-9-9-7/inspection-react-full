@@ -7,6 +7,7 @@ import SignatureName from "../../../shared/SignatureName";
 import { DateTreeSidebar } from "../_shared/branchViewKit";
 import useReportIndex from "../_shared/useReportIndex";
 import { canDelete } from "../../../../utils/perms";
+import { notify } from '../../../../utils/notify';
 
 /* ===== API base (نفس أسلوب مشروعك) ===== */
 
@@ -98,11 +99,11 @@ export default function DailyCleanlinessView() {
     try {
       const res = await fetch(`${API_BASE}/api/reports/${getId(report)}`, { method: "DELETE" });
       if (!res.ok) throw new Error("Delete failed");
-      alert("✅ Report deleted.");
+      notify("✅ Report deleted.");
       await fetchReports();
     } catch (e) {
       console.error(e);
-      alert("❌ Failed to delete.");
+      notify("❌ Failed to delete.");
     }
   };
 
@@ -129,7 +130,7 @@ export default function DailyCleanlinessView() {
       URL.revokeObjectURL(url);
     } catch (e) {
       console.error(e);
-      alert("❌ Failed to export JSON.");
+      notify("❌ Failed to export JSON.");
     }
   };
 
@@ -149,7 +150,7 @@ export default function DailyCleanlinessView() {
         Array.isArray(json?.items) ? json.items :
         Array.isArray(json?.data) ? json.data : [];
 
-      if (!items.length) { alert("⚠️ ملف JSON لا يحتوي عناصر."); return; }
+      if (!items.length) { notify("⚠️ ملف JSON لا يحتوي عناصر."); return; }
 
       let ok = 0, fail = 0;
       for (const it of items) {
@@ -164,11 +165,11 @@ export default function DailyCleanlinessView() {
           if (res.ok) ok++; else fail++;
         } catch { fail++; }
       }
-      alert(`✅ Imported: ${ok}${fail ? ` | ❌ Failed: ${fail}` : ""}`);
+      notify(`✅ Imported: ${ok}${fail ? ` | ❌ Failed: ${fail}` : ""}`);
       await fetchReports();
     } catch (e2) {
       console.error(e2);
-      alert("❌ Invalid JSON file.");
+      notify("❌ Invalid JSON file.");
     } finally {
       setBusy(false);
       if (e?.target) e.target.value = "";

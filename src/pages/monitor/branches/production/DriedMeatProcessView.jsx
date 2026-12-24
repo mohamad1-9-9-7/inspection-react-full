@@ -8,6 +8,7 @@ import { useLang } from "./_shared/i18n";
 import API_BASE from "../../../../config/api";
 import SignatureName from "../../../shared/SignatureName";
 import { canDelete } from "../../../../utils/perms";
+import { notify } from '../../../../utils/notify';
 
 
 const TYPE = "prod_dried_meat";
@@ -87,18 +88,18 @@ export default function DriedMeatProcessView() {
 
   async function handleDelete() {
     if (!record) return;
-    if ((window.prompt("Enter password:") || "") !== "9999") return alert("❌ Wrong password");
+    if ((window.prompt("Enter password:") || "") !== "9999") return notify("❌ Wrong password");
     if (!window.confirm(isAr ? "هل تريد الحذف؟" : "Delete this report?")) return;
     const rid = getId(record);
-    if (!rid) return alert("⚠️ Missing id.");
+    if (!rid) return notify("⚠️ Missing id.");
     try {
       setLoading(true);
       const res = await fetch(`${API_BASE}/api/reports/${encodeURIComponent(rid)}`, { method: "DELETE" });
       if (!res.ok) throw new Error();
-      alert("✅ Deleted");
+      notify("✅ Deleted");
       await fetchAllDates();
       setRecord(null);
-    } catch (e) { alert("❌ Delete failed."); }
+    } catch (e) { notify("❌ Delete failed."); }
     finally { setLoading(false); }
   }
 
@@ -268,7 +269,7 @@ export default function DriedMeatProcessView() {
       URL.revokeObjectURL(a.href);
     } catch (e) {
       console.error(e);
-      alert("XLSX export failed");
+      notify("XLSX export failed");
     }
   }
 

@@ -26,7 +26,7 @@ export function useDemoConfig() {
           testimonials: Array.isArray(j.testimonials) ? j.testimonials : [],
         });
       })
-      .catch(() => {});
+      .catch((err) => { console.warn("promoBlocks.jsx: ignored error", err); });
     return () => { alive = false; };
   }, []);
   return cfg;

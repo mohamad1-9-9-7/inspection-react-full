@@ -63,7 +63,7 @@ export function writeSubscriptionCache(companyId, s) {
       plan: s?.plan ?? s?.planName ?? null,
       fetchedAt: Date.now(),
     }));
-  } catch { /* storage unavailable — the server still refuses writes */ }
+  } catch (err) { console.warn("subscriptionLock.js: ignored error", err); /* storage unavailable — the server still refuses writes */  }
 }
 
 /* A write was refused as read-only (402): remember it until the next refresh,
@@ -78,8 +78,8 @@ export function markReadOnly() {
         fetchedAt: Date.now() - SUB_CACHE_MAX_AGE + 5 * 60 * 1000, // re-ask the server in 5 min
       }));
     }
-  } catch { /* ignore */ }
-  try { window.dispatchEvent(new Event(READ_ONLY_EVENT)); } catch { /* ignore */ }
+  } catch (err) { console.warn("subscriptionLock.js: ignored error", err); /* ignore */  }
+  try { window.dispatchEvent(new Event(READ_ONLY_EVENT)); } catch (err) { console.warn("subscriptionLock.js: ignored error", err); /* ignore */  }
 }
 
 /* Whether the cache needs a refresh for this account. */
@@ -99,5 +99,5 @@ export function refreshSubscriptionCache(apiBase) {
       const s = data?.ok ? data.subscription : null;
       if (s && Number(s.company_id) === companyId) writeSubscriptionCache(companyId, s);
     })
-    .catch(() => {}); // non-fatal
+    .catch((err) => { console.warn("subscriptionLock.js: ignored error", err); }); // non-fatal
 }

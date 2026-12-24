@@ -21,7 +21,7 @@ import { queuedMessage } from "../../../../utils/reportOutbox";
 import { loadDay, quickIdsOf, saveBranchDay, stripSavedRows, stripSavedList, isSheetFiled } from "../_shared/branchTempDay";
 import { getLatestPayload, getReportRowByDate, payloadOf } from "../_shared/reportApi";
 import TemperatureMatchingReport, { makePV, countValidMatches, MIN_MATCHES } from "../_shared/TemperatureMatchingReport";
-import CalibrationExpiryBadge, { useCalibrations } from "../../../haccp and iso/Calibration/CalibrationExpiryBadge";
+import CalibrationExpiryBadge, { useCalibrations } from "../../../haccp-iso/Calibration/CalibrationExpiryBadge";
 import { useStaffDirectory } from "../_shared/staffRegistry";
 import { useFtrSignatures, FtrSignatureBlock } from "./ftr1Signatures";
 import InspectorLinksPanel, { canManageInspectorLinks } from "./InspectorLinksPanel";
@@ -29,6 +29,7 @@ import {
   TYPE, TIMES, GRID_TIMES, UNIT_TYPES, DEFAULT_UNITS,
   blankUnit, unitTypeOf, makeClassify, outOfRange, calcKPI,
 } from "./ftr1TempUnits";
+import { notify } from '../../../../utils/notify';
 
 /** Calibration records name this site "Supervisor Food Truck" (مشرف = Mushrif). */
 const CALIB_BRANCH = "Supervisor Food Truck";
@@ -105,7 +106,7 @@ export default function FTR1Temperature() {
         const list = unitsFrom(p);
         if (alive && list.length && !savedRef.current) setUnits(list);
       })
-      .catch(() => {});
+      .catch((err) => { console.warn("FTR1Temperature.jsx: ignored error", err); });
     return () => { alive = false; };
   }, [draft.coolers]);
 
@@ -118,7 +119,7 @@ export default function FTR1Temperature() {
         reportDate,
         ts: Date.now(),
       }));
-    } catch {}
+    } catch (err) { console.warn("FTR1Temperature.jsx: ignored error", err); }
   }, [units, productVerifications, reportDate]);
 
   /* Open the day's record (if any) whenever the date changes. */
@@ -221,7 +222,7 @@ export default function FTR1Temperature() {
 
   const handleSave = async () => {
     if (errors.length) {
-      alert("⚠️ Please fix:\n\n- " + errors.join("\n- "));
+      notify("⚠️ Please fix:\n\n- " + errors.join("\n- "));
       return;
     }
     const d = toISODate(reportDate);
@@ -249,7 +250,7 @@ export default function FTR1Temperature() {
       if (Array.isArray(r.rows)) setUnits(r.rows);
       setEditingDay(true);
       setPhoneOnly(false);
-      try { localStorage.removeItem(DRAFT_KEY); } catch {}
+      try { localStorage.removeItem(DRAFT_KEY); } catch (err) { console.warn("FTR1Temperature.jsx: ignored error", err); }
       setOpMsg(r.queued ? queuedMessage("en") : r.updated ? "✅ Saved — the day's report was updated." : "✅ Saved successfully!");
     } catch (e) {
       console.error(e);

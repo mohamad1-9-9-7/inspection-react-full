@@ -11,6 +11,7 @@ import {
   canDeleteHSE, HSE_DELETE_DENIED,
 } from "./hseShared";
 import { HSEReportForm, HSEPanel, HSEField, useHSEValidation } from "./hseFormKit";
+import { notify } from '../../utils/notify';
 
 const STORAGE_KEY = "evacuation_drills";
 
@@ -538,22 +539,22 @@ export default function HSEEvacuationDrills() {
       setEditingId(null);
       validation.reset();
       setTab("list");
-      alert(pick(T.saved));
+      notify(pick(T.saved));
     } catch (e) {
-      alert((pick({ ar: "❌ خطأ بالحفظ: ", en: "❌ Save error: " })) + (e?.message || e));
+      notify((pick({ ar: "❌ خطأ بالحفظ: ", en: "❌ Save error: " })) + (e?.message || e));
     } finally {
       setSaving(false);
     }
   }
 
   async function remove(id) {
-    if (!canDeleteHSE()) { alert(pick(HSE_DELETE_DENIED)); return; }
+    if (!canDeleteHSE()) { notify(pick(HSE_DELETE_DENIED)); return; }
     if (!window.confirm(pick(T.confirmDelete))) return;
     try {
       await apiDelete(id);
       await reload();
     } catch (e) {
-      alert((pick({ ar: "❌ خطأ بالحذف: ", en: "❌ Delete error: " })) + (e?.message || e));
+      notify((pick({ ar: "❌ خطأ بالحذف: ", en: "❌ Delete error: " })) + (e?.message || e));
     }
   }
 

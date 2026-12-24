@@ -3,6 +3,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { queuedMessage, saveReport } from "../../../../utils/reportOutbox";
 import API_BASE from "../../../../config/api";
 import { getReportRowByDate, payloadOf } from "../_shared/reportApi";
+import { notify } from '../../../../utils/notify';
 
 /* ===== API base ===== */
 
@@ -434,7 +435,7 @@ export default function MeatProductInspectionReport() {
   async function handleSave() {
     const anyChecked = samples.some((s) => s.productCode || s.productName || s.productTemp || s.labelling);
     if (!anyChecked) {
-      alert("أدخل بيانات على الأقل لعيّنة واحدة.");
+      notify("أدخل بيانات على الأقل لعيّنة واحدة.");
       return;
     }
 

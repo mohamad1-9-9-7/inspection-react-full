@@ -2,6 +2,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { queuedMessage, saveReport } from "../../../../utils/reportOutbox";
 import { dropKeptPhoto, isKeptPhoto, keepPhotoOrUpload } from "../../../../utils/offlineOutbox";
+import { notify } from '../../../../utils/notify';
 
 /* ====== API (aligned with Returns.js) ====== */
 const API_ROOT_DEFAULT = "https://inspection-server-4nvj.onrender.com";
@@ -353,7 +354,7 @@ export default function FreshChickenInter() {
     if (typeof window === "undefined") return;
     try {
       window.localStorage.setItem(PRODUCT_CATALOG_KEY, JSON.stringify(productCatalog));
-    } catch {}
+    } catch (err) { console.warn("FreshChickenInter.jsx: ignored error", err); }
   }, [productCatalog]);
 
   const productExists = (name) => {
@@ -618,18 +619,18 @@ export default function FreshChickenInter() {
     if (dest === "certs") {
       const remaining = Math.max(0, 2 - certs.length);
       if (remaining <= 0) {
-        alert("يسمح بملفين كحد أقصى لشهادات الحلال.");
+        notify("يسمح بملفين كحد أقصى لشهادات الحلال.");
         return;
       }
       const limited = files.slice(0, remaining);
       if (limited.length < files.length)
-        alert("تم تجاوز الحد — أُضيف أول ملفين فقط لشهادات الحلال.");
+        notify("تم تجاوز الحد — أُضيف أول ملفين فقط لشهادات الحلال.");
       for (const file of limited) {
         try {
           const { url } = await uploadImageViaServer(file);
           if (url) setCerts((p) => [...p, { url, name: file.name }]);
         } catch {
-          alert(`Upload failed: ${file?.name || ""}`);
+          notify(`Upload failed: ${file?.name || ""}`);
         }
       }
       return;
@@ -640,7 +641,7 @@ export default function FreshChickenInter() {
         const { url } = await uploadImageViaServer(file);
         if (url) setImages((p) => [...p, { url, name: file.name }]);
       } catch {
-        alert(`Upload failed: ${file?.name || ""}`);
+        notify(`Upload failed: ${file?.name || ""}`);
       }
     }
   };
@@ -653,8 +654,8 @@ export default function FreshChickenInter() {
   const onDeleteImg = async (url, from = "images") => {
     try {
       await deleteImageUrl(url);
-    } catch {
-    } finally {
+    } catch (err) { console.warn("FreshChickenInter.jsx: ignored error", err);
+     } finally {
       const setters = { images: setImages, certs: setCerts };
       const setFn = setters[from] || setImages;
       setFn((p) => p.filter((x) => x.url !== url));
@@ -723,7 +724,7 @@ export default function FreshChickenInter() {
         ...(missing.length ? ["• Missing:", ...missing.map((m) => `  - ${m}`)] : []),
         ...(invalid.length ? ["• Invalid:", ...invalid.map((m) => `  - ${m}`)] : []),
       ].join("\n");
-      alert(`Please complete required fields before saving:\n\n${list}`);
+      notify(`Please complete required fields before saving:\n\n${list}`);
       return;
     }
 
@@ -760,12 +761,12 @@ export default function FreshChickenInter() {
       setSaving(true);
       const res = await saveReportOnServer({ type: REPORT_TYPE_KEY, payload });
       setSaving(false);
-      alert(res?.queued
+      notify(res?.queued
         ? queuedMessage("en")
         : `✅ Saved '${variant}' for ${toDMYfromISO(entryDateISO)}. ID: ${res?.id || res?._id || "N/A"}`);
     } catch (err) {
       setSaving(false);
-      alert(String(err?.message || "Saving to server failed."));
+      notify(String(err?.message || "Saving to server failed."));
     }
   };
 

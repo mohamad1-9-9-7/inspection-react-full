@@ -6,6 +6,7 @@ import { mergeCustomerOptions } from "./shared/customerReturnsCustomers";
 import { uploadImage } from "../utils/imageUpload";
 import { getRefNo } from "../utils/reportRef";
 import { DEFAULT_ORIGIN, OriginSelect, buildOriginOptions } from "./shared/customerReturnsOrigins";
+import { notify } from '../utils/notify';
 
 /* Left date-tree panel: remember whether the user folded it away (UI preference only). */
 const TREE_HIDDEN_KEY = "customerReturnView.treeHidden";
@@ -199,7 +200,7 @@ async function appendActionChange(reportDate, changeItem) {
         existing = Array.isArray(latest?.payload?.items) ? latest.payload.items : [];
       }
     }
-  } catch {}
+  } catch (err) { console.warn("CustomerReturnView.js: ignored error", err); }
   const merged = [...existing, changeItem];
   const upsertPayload = {
     reporter: "anonymous",
@@ -244,7 +245,7 @@ function ImageManagerModal({ open, row, onClose, onAddImages, onRemoveImage, rem
         urls.push(await uploadImage(f, "returns_customers"));
       } catch (err) {
         console.error("Upload failed", err);
-        alert(`❌ فشل رفع الصورة ${f.name}: ${err?.message || err}`);
+        notify(`❌ فشل رفع الصورة ${f.name}: ${err?.message || err}`);
       }
     }
     if (urls.length) onAddImages(urls);
@@ -492,7 +493,7 @@ export default function CustomerReturnView() {
 
   /* ========== Date tree folding ========== */
   useEffect(() => {
-    try { localStorage.setItem(TREE_HIDDEN_KEY, treeHidden ? "1" : "0"); } catch {}
+    try { localStorage.setItem(TREE_HIDDEN_KEY, treeHidden ? "1" : "0"); } catch (err) { console.warn("CustomerReturnView.js: ignored error", err); }
   }, [treeHidden]);
 
   const allTreeOpen = useMemo(() => {

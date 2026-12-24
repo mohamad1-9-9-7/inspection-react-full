@@ -5,6 +5,7 @@ import { useNavigate } from "react-router-dom";
 import API_BASE from "../../../config/api";
 import { uploadImage } from "../../../utils/imageUpload";
 import { kitType, kitIndustry } from "../kitType";
+import { notify } from '../../../utils/notify';
 
 /* ========= API ========= */
 
@@ -486,7 +487,7 @@ export default function TrainingCertificatesView() {
   // تصدير CSV للسجلات الظاهرة حالياً
   function exportCSV() {
     if (!rows.length) {
-      alert("No certificates to export.");
+      notify("No certificates to export.");
       return;
     }
     const header = [
@@ -526,12 +527,12 @@ export default function TrainingCertificatesView() {
   // طباعة الجدول الحالي
   function printList() {
     if (!rows.length) {
-      alert("No certificates to print.");
+      notify("No certificates to print.");
       return;
     }
     const w = window.open("", "_blank");
     if (!w) {
-      alert("Please allow pop-ups to print.");
+      notify("Please allow pop-ups to print.");
       return;
     }
     const styleColor = (key) =>
@@ -616,7 +617,7 @@ export default function TrainingCertificatesView() {
   // بدء تعديل سطر
   function startEdit(row) {
     if (!row._rid) {
-      alert("⚠️ Missing record id. Cannot edit this row.");
+      notify("⚠️ Missing record id. Cannot edit this row.");
       return;
     }
     if (
@@ -661,7 +662,7 @@ export default function TrainingCertificatesView() {
     if (!file) return;
 
     if (!/^image\//.test(file.type)) {
-      alert("Please select an image file.");
+      notify("Please select an image file.");
       return;
     }
 
@@ -675,7 +676,7 @@ export default function TrainingCertificatesView() {
       }));
     } catch (err) {
       console.error("edit image compress error:", err);
-      alert("Image processing failed. Try another image.");
+      notify("Image processing failed. Try another image.");
     }
   }
 
@@ -786,7 +787,7 @@ export default function TrainingCertificatesView() {
   // Toggle Left Company in place (PUT on the same record)
   async function toggleLeftCompany(row) {
     if (!row?._rid) {
-      alert("⚠️ Missing record id. Cannot update this row.");
+      notify("⚠️ Missing record id. Cannot update this row.");
       return;
     }
     const newVal = !row.leftCompany;
@@ -843,7 +844,7 @@ export default function TrainingCertificatesView() {
   async function handleDeleteCert(row) {
     const rid = row._rid;
     if (!rid) {
-      alert("⚠️ Missing record id. Cannot delete this row.");
+      notify("⚠️ Missing record id. Cannot delete this row.");
       return;
     }
     if (

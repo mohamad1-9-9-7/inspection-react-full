@@ -82,9 +82,9 @@ export function typeSheetCells(ws, maxRows = 20000) {
         if (!cell.numFmt || cell.numFmt === "General") cell.numFmt = t.numFmt;
       });
     });
-  } catch {
+  } catch (err) { console.warn("_postpass.js: ignored error", err);
     /* Cosmetics never fail an export. */
-  }
+   }
 }
 
 /* ─── Filter row on the main table ─── */
@@ -167,9 +167,9 @@ export function autoFilterSheet(ws) {
       const v = (ws.views && ws.views[0]) || {};
       ws.views = [{ ...v, state: "frozen", ySplit: best.head, showGridLines: v.showGridLines ?? false }];
     }
-  } catch {
+  } catch (err) { console.warn("_postpass.js: ignored error", err);
     /* Cosmetics never fail an export. */
-  }
+   }
 }
 
 /** Both passes, in the order that matters: types first, then the filter. */

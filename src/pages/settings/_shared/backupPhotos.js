@@ -318,7 +318,7 @@ export function relinkToLocal(wb, localByUrl) {
           if (link && localByUrl.has(link)) cell.value = { ...v, hyperlink: localByUrl.get(link) };
         });
       });
-    } catch { /* cosmetics */ }
+    } catch (err) { console.warn("backupPhotos.js: ignored error", err); /* cosmetics */  }
   });
 }
 
@@ -347,6 +347,6 @@ export function stripEvidenceLinks(wb) {
           }
         });
       });
-    } catch { /* cosmetics */ }
+    } catch (err) { console.warn("backupPhotos.js: ignored error", err); /* cosmetics */  }
   });
 }

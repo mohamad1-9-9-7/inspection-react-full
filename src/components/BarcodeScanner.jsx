@@ -148,12 +148,12 @@ function beep() {
     osc.connect(gain); gain.connect(ctx.destination);
     osc.start();
     osc.stop(ctx.currentTime + 0.09);
-    osc.onended = () => ctx.close().catch(() => {});
-  } catch { /* no sound */ }
+    osc.onended = () => ctx.close().catch((err) => { console.warn("BarcodeScanner.jsx: ignored error", err); });
+  } catch (err) { console.warn("BarcodeScanner.jsx: ignored error", err); /* no sound */  }
 }
 
 const readCam = () => { try { return localStorage.getItem(CAM_KEY) || ""; } catch { return ""; } };
-const saveCam = (id) => { try { localStorage.setItem(CAM_KEY, id); } catch { /* cache only */ } };
+const saveCam = (id) => { try { localStorage.setItem(CAM_KEY, id); } catch (err) { console.warn("BarcodeScanner.jsx: ignored error", err); /* cache only */  } };
 
 /* The part of the video picture under the green frame (object-fit: cover
    crops the picture, so the frame's screen box is mapped back to pixels),
@@ -205,7 +205,7 @@ export default function BarcodeScanner({ open, lang = "en", onResult, onClose })
       if (!text || doneRef.current) return;
       doneRef.current = true;
       beep();
-      try { navigator.vibrate?.(80); } catch { /* no vibration */ }
+      try { navigator.vibrate?.(80); } catch (err) { console.warn("BarcodeScanner.jsx: ignored error", err); /* no vibration */  }
       controlsRef.current?.stop();
       onResultRef.current?.(text);
     };
@@ -264,7 +264,7 @@ export default function BarcodeScanner({ open, lang = "en", onResult, onClose })
         const native = await nativeDetector();
         if (native) {
           video.srcObject = stream;
-          await video.play().catch(() => {});
+          await video.play().catch((err) => { console.warn("BarcodeScanner.jsx: ignored error", err); });
           const canvas = document.createElement("canvas");
           const ctx = canvas.getContext("2d", { willReadFrequently: true });
           let timer = 0;
@@ -289,7 +289,7 @@ export default function BarcodeScanner({ open, lang = "en", onResult, onClose })
                 const best = codes && codes.length ? bestCode(codes, cx, cy) : null;
                 if (best) offer(best.rawValue, best.format);
               }
-            } catch { /* frame not ready */ }
+            } catch (err) { console.warn("BarcodeScanner.jsx: ignored error", err); /* frame not ready */  }
             if (!doneRef.current) timer = setTimeout(tick, 90);
           };
           tick();
@@ -311,7 +311,7 @@ export default function BarcodeScanner({ open, lang = "en", onResult, onClose })
             if (!result) return;
             offer(result.getText(), ZX_FORMAT[BarcodeFormat[result.getBarcodeFormat()]] || "");
           });
-          controlsRef.current = { stop: () => { try { controls.stop(); } catch { /* stopped */ } stopStream(); }, torch: torchFn, zoom: zoomFn };
+          controlsRef.current = { stop: () => { try { controls.stop(); } catch (err) { console.warn("BarcodeScanner.jsx: ignored error", err); /* stopped */  } stopStream(); }, torch: torchFn, zoom: zoomFn };
         }
         if (!alive) { controlsRef.current.stop(); return; }
         setState("live");
@@ -328,7 +328,7 @@ export default function BarcodeScanner({ open, lang = "en", onResult, onClose })
     return () => {
       alive = false;
       clearTimeout(slowTimer); clearTimeout(seenTimer);
-      try { controlsRef.current?.stop(); } catch { /* already stopped */ }
+      try { controlsRef.current?.stop(); } catch (err) { console.warn("BarcodeScanner.jsx: ignored error", err); /* already stopped */  }
       controlsRef.current = null;
       setTorch(null); setZoom(null);
     };

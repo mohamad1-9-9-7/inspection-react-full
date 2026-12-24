@@ -244,7 +244,7 @@ const PRODUCT_FORMS = {
 
 /** رجّة قصيرة — إشارة لمس بدل رسالة، الجزار ماسك السكين وما بيقرأ. */
 function buzz(ms) {
-  try { navigator.vibrate?.(ms); } catch { /* ignore */ }
+  try { navigator.vibrate?.(ms); } catch (err) { console.warn("ButcherLog.jsx: ignored error", err); /* ignore */  }
 }
 
 /* ═══ الذيل المشترك بأسماء الأصناف ═══
@@ -364,7 +364,7 @@ export default function ButcherLog() {
   const compact = compactPref === "on" ? true : compactPref === "off" ? false : narrow;
   const setCompact = (on) => {
     setCompactPref(on ? "on" : "off");
-    try { localStorage.setItem(COMPACT_KEY, on ? "on" : "off"); } catch { /* ignore */ }
+    try { localStorage.setItem(COMPACT_KEY, on ? "on" : "off"); } catch (err) { console.warn("ButcherLog.jsx: ignored error", err); /* ignore */  }
   };
   // كرت المادة الخام: مفتوح بالبداية، وبينطوي لسطر واحد بالوضع المضغوط
   const [rawOpen, setRawOpen] = useState(true);
@@ -433,7 +433,7 @@ export default function ButcherLog() {
   const [draft, setDraft] = useState(null);
   const clearDraft = useCallback(() => {
     setDraft(null);
-    try { localStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
+    try { localStorage.removeItem(DRAFT_KEY); } catch (err) { console.warn("ButcherLog.jsx: ignored error", err); /* ignore */  }
   }, []);
   useEffect(() => {
     try {
@@ -445,7 +445,7 @@ export default function ButcherLog() {
         return;
       }
       setDraft(d);
-    } catch { /* ignore */ }
+    } catch (err) { console.warn("ButcherLog.jsx: ignored error", err); /* ignore */  }
   }, []);
 
   const [saved, setSaved] = useState(null);     // ملخّص آخر حفظ
@@ -484,7 +484,7 @@ export default function ButcherLog() {
       const lastBranch = localStorage.getItem(LAST_BRANCH_KEY);
       if (lastEmp) setEmpNo(lastEmp);
       if (lastBranch) setBranch(lastBranch);
-    } catch { /* ignore */ }
+    } catch (err) { console.warn("ButcherLog.jsx: ignored error", err); /* ignore */  }
   }, [locked]);
 
   /* ساعة حيّة لتاريخ الإدخال — جهاز الكشك بيضل مفتوح طول الدوام، وبلا
@@ -870,7 +870,7 @@ export default function ButcherLog() {
           v: 1, ts: Date.now(), bomId: bom.id, bomRef: bom.ref || "",
           empNo, branch, carcass, pieceCount, partialPiece, rawExpiry, cutDate, values,
         }));
-      } catch { /* ignore */ }
+      } catch (err) { console.warn("ButcherLog.jsx: ignored error", err); /* ignore */  }
     }, 500);
     return () => clearTimeout(id);
   }, [step, bom, empNo, branch, carcass, pieceCount, partialPiece, rawExpiry, cutDate, values]);
@@ -938,7 +938,7 @@ export default function ButcherLog() {
     try {
       localStorage.setItem(LAST_EMP_KEY, emp);
       localStorage.setItem(LAST_BRANCH_KEY, branch);
-    } catch { /* ignore */ }
+    } catch (err) { console.warn("ButcherLog.jsx: ignored error", err); /* ignore */  }
     setEmpNo(emp);
     goToFirstFilter();
     dayPlan.reload();
@@ -2706,7 +2706,7 @@ function ItemCard({
     if (!el || el.disabled || document.activeElement === el) return;
     el.focus();
     // select بعد ما يستقرّ الـfocus — إعادة الوزن بتصير كتابة فوق، لا مسح رقم رقم
-    setTimeout(() => { try { el.select(); } catch { /* ignore */ } }, 0);
+    setTimeout(() => { try { el.select(); } catch (err) { console.warn("ButcherLog.jsx: ignored error", err); /* ignore */  } }, 0);
   };
 
   /* الوضع المضغوط: نفس الكرت بس مضجّع — صورة، اسم، خانة وزن، بصفّ واحد.

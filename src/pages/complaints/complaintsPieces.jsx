@@ -265,7 +265,7 @@ export function PhotoUploader({ images, onAdd, onRemove }) {
   const remove = async (i) => {
     const url = images[i];
     onRemove(i);
-    try { await deleteImage(url); } catch { /* ignore */ }
+    try { await deleteImage(url); } catch (err) { console.warn("complaintsPieces.jsx: ignored error", err); /* ignore */  }
   };
 
   const hiddenInputStyle = {

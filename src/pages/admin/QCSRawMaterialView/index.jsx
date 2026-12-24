@@ -19,6 +19,7 @@ import {
   countBase64Certs,
   uploadImageViaServer,
 } from "./viewUtils";
+import { notify } from '../../../utils/notify';
 
 export default function QCSRawMaterialView() {
   const [reports, setReports] = useState([]);
@@ -132,7 +133,7 @@ export default function QCSRawMaterialView() {
     });
 
     const ok = await deleteOnServer(record);
-    if (!ok) alert("⚠️ Failed to delete from server. Removed locally.");
+    if (!ok) notify("⚠️ Failed to delete from server. Removed locally.");
   };
 
   // ===== Migrate base64 certificates → Cloudinary =====
@@ -141,7 +142,7 @@ export default function QCSRawMaterialView() {
       (r) => typeof r?.certificateFile === "string" && r.certificateFile.startsWith("data:")
     );
     if (!toMigrate.length) {
-      alert("✅ No base64 certificates found. All records already use Cloudinary URLs.");
+      notify("✅ No base64 certificates found. All records already use Cloudinary URLs.");
       return;
     }
     if (
@@ -198,11 +199,11 @@ export default function QCSRawMaterialView() {
     setMigrateProgress({ done: 0, total: 0 });
 
     if (failures.length) {
-      alert(
+      notify(
         `Migration done: ${successCount} ✅  |  ${failures.length} ❌ failed:\n${failures.join(", ")}`
       );
     } else {
-      alert(`✅ Migration complete — ${successCount} certificate(s) uploaded to Cloudinary.`);
+      notify(`✅ Migration complete — ${successCount} certificate(s) uploaded to Cloudinary.`);
     }
   };
 
@@ -273,9 +274,9 @@ export default function QCSRawMaterialView() {
 
   // ✅ NEW: thumbnails stay small in PDF + clickable -> jump to full-image pages
   const exportToPDF = async () => {
-    if (!selectedReport) return alert("No selected report to export.");
+    if (!selectedReport) return notify("No selected report to export.");
     const target = printAreaRef.current;
-    if (!target) return alert("Print area not found.");
+    if (!target) return notify("Print area not found.");
 
     const prevOverflow = mainRef.current?.style.overflowY;
     const prevMax = mainRef.current?.style.maxHeight;
@@ -376,7 +377,7 @@ export default function QCSRawMaterialView() {
             fr.readAsDataURL(blob);
           });
           return b64;
-        } catch {}
+        } catch (err) { console.warn("index.jsx: ignored error", err); }
 
         // fallback: Image -> canvas (needs CORS headers)
         const img = await new Promise((resolve, reject) => {
@@ -470,7 +471,7 @@ export default function QCSRawMaterialView() {
       pdf.save(`${filename}.pdf`);
     } catch (err) {
       console.error(err);
-      alert("Failed to create PDF. Make sure jspdf and html2canvas are installed.");
+      notify("Failed to create PDF. Make sure jspdf and html2canvas are installed.");
     } finally {
       document.body.classList.remove("qcs-pdf-exporting");
 
@@ -504,7 +505,7 @@ export default function QCSRawMaterialView() {
       try {
         const data = JSON.parse(target.result);
         if (!Array.isArray(data))
-          return alert("Invalid JSON: expected an array of reports.");
+          return notify("Invalid JSON: expected an array of reports.");
         const map = new Map();
         [...reports, ...data].forEach((r) =>
           map.set(r.id, { ...map.get(r.id), ...r })
@@ -516,9 +517,9 @@ export default function QCSRawMaterialView() {
         );
         setReports(merged);
         saveToLocal(merged);
-        alert("Reports imported successfully.");
+        notify("Reports imported successfully.");
       } catch {
-        alert("Failed to parse the file or invalid format.");
+        notify("Failed to parse the file or invalid format.");
       }
     };
     reader.readAsText(file);
@@ -526,7 +527,7 @@ export default function QCSRawMaterialView() {
 
   // ── Excel export (filtered reports) ──
   const handleExportExcel = async () => {
-    if (!filteredReports.length) return alert("No reports to export.");
+    if (!filteredReports.length) return notify("No reports to export.");
     const { utils, writeFile } = await import("xlsx");
     const rows = filteredReports.map((r) => ({
       "AWB / Invoice":   getDisplayId(r),

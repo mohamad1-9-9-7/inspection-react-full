@@ -59,7 +59,7 @@ function readCache() {
 }
 
 function writeCache(list) {
-  try { localStorage.setItem(CACHE_KEY, JSON.stringify(list)); } catch { /* ignore */ }
+  try { localStorage.setItem(CACHE_KEY, JSON.stringify(list)); } catch (err) { console.warn("workforceAccounts.js: ignored error", err); /* ignore */  }
 }
 
 /** جلب كل حسابات الدخول من السيرفر. */

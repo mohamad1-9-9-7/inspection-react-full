@@ -1,5 +1,5 @@
 // src/pages/settings/excel-exporters/municipality_inspection.js
-// Mirrors src/pages/haccp and iso/MunicipalityInspectionView.jsx (each record = one sheet).
+// Mirrors src/pages/haccp-iso/MunicipalityInspectionView.jsx (each record = one sheet).
 
 import {
   COLORS, BORDER_BLACK, fillSolid, center, left,

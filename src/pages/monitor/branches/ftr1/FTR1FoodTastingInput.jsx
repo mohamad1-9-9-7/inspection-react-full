@@ -18,6 +18,7 @@ import {
   RECEIVED_DAYS, SENSES, senseName, senseOptions, emptyTastingRow, tastingResult,
   shiftISO, productKey, dmy, t,
 } from "./ftr1Tasting";
+import { notify } from '../../../../utils/notify';
 
 /* Draft cache only — the server copy is the record. */
 const loadDraft = (key) => {
@@ -99,7 +100,7 @@ export default function FTR1FoodTastingInput({ site = "ftr1" }) {
   const win = { from: dmy(received.from), to: dmy(received.to) };
 
   useEffect(() => {
-    try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ reportDate, rows, ts: Date.now() })); } catch {}
+    try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ reportDate, rows, ts: Date.now() })); } catch (err) { console.warn("FTR1FoodTastingInput.jsx: ignored error", err); }
   }, [reportDate, rows]);
 
   const updateRow = (i, key, val) =>
@@ -117,9 +118,9 @@ export default function FTR1FoodTastingInput({ site = "ftr1" }) {
   async function handleSave() {
     if (saving) return;
     const entries = rows.filter((r) => !isBlankRow(r));
-    if (!entries.length) return alert(ar ? "لا يوجد بيانات للحفظ." : "Nothing to save.");
-    if (received.loading) return alert(ar ? "⏳ جاري تحميل سجل الاستلام — حاول بعد لحظة." : `⏳ Still loading the ${S.code} Receiving Log — try again in a moment.`);
-    if (received.error) return alert("⚠️ " + T("recvError") + (ar ? " لا يمكن التحقق من الأصناف، فلم يُحفظ شيء." : " The products cannot be checked, so nothing was saved."));
+    if (!entries.length) return notify(ar ? "لا يوجد بيانات للحفظ." : "Nothing to save.");
+    if (received.loading) return notify(ar ? "⏳ جاري تحميل سجل الاستلام — حاول بعد لحظة." : `⏳ Still loading the ${S.code} Receiving Log — try again in a moment.`);
+    if (received.error) return notify("⚠️ " + T("recvError") + (ar ? " لا يمكن التحقق من الأصناف، فلم يُحفظ شيء." : " The products cannot be checked, so nothing was saved."));
     const rowErrors = [];
     entries.forEach((r) => {
       const i = rows.indexOf(r) + 1;
@@ -137,9 +138,9 @@ export default function FTR1FoodTastingInput({ site = "ftr1" }) {
         rowErrors.push(ar ? `${row}: مرفوض — اكتب الإجراء التصحيحي (لا يُقدَّم؛ يُتلف أو يُعاد تحضيره).` : `${row}: rejected — write the corrective action (do not serve; discard or re-prepare).`);
     });
     const fix = ar ? "⚠️ يرجى التصحيح:\n\n- " : "⚠️ Please fix:\n\n- ";
-    if (day.errors.length) return alert("⚠️ " + day.errors.join("\n"));
-    if (rowErrors.length) return alert(fix + rowErrors.join("\n- "));
-    if (sig.errors.length) return alert(fix + sig.errors.join("\n- "));
+    if (day.errors.length) return notify("⚠️ " + day.errors.join("\n"));
+    if (rowErrors.length) return notify(fix + rowErrors.join("\n- "));
+    if (sig.errors.length) return notify(fix + sig.errors.join("\n- "));
     const signed = sig.fields();
 
     const payload = {
@@ -174,11 +175,11 @@ export default function FTR1FoodTastingInput({ site = "ftr1" }) {
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       day.markTaken();
-      try { localStorage.removeItem(DRAFT_KEY); } catch {}
-      alert(ar ? "✅ تم الحفظ بنجاح! يمكن للمتذوقين الآن مسح رمز QR." : "✅ Saved! Tasters can now scan the QR code.");
+      try { localStorage.removeItem(DRAFT_KEY); } catch (err) { console.warn("FTR1FoodTastingInput.jsx: ignored error", err); }
+      notify(ar ? "✅ تم الحفظ بنجاح! يمكن للمتذوقين الآن مسح رمز QR." : "✅ Saved! Tasters can now scan the QR code.");
     } catch (e) {
       console.error(e);
-      alert(ar ? "❌ فشل الحفظ. تحقق من السيرفر أو الشبكة." : "❌ Save failed. Check the server or the network.");
+      notify(ar ? "❌ فشل الحفظ. تحقق من السيرفر أو الشبكة." : "❌ Save failed. Check the server or the network.");
     } finally {
       setSaving(false);
     }

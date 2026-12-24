@@ -90,7 +90,7 @@ export default function ProductRejectionInput() {
       setBusy(true);
       const urls = [];
       for (const f of files.slice(0, remaining)) {
-        try { const u = await uploadImage(f, TYPE); if (u) urls.push(u); } catch { /* next file */ }
+        try { const u = await uploadImage(f, TYPE); if (u) urls.push(u); } catch (err) { console.warn("ProductRejectionInput.jsx: ignored error", err); /* next file */  }
       }
       if (urls.length) {
         setPhotos((prev) => [...prev, ...urls].slice(0, MAX_EXTRA_IMAGES));
@@ -107,7 +107,7 @@ export default function ProductRejectionInput() {
   async function removePhotoAt(i) {
     const url = photos[i];
     setPhotos((prev) => prev.filter((_, idx) => idx !== i));
-    if (url) { try { await deleteImage(url); } catch { /* already gone */ } }
+    if (url) { try { await deleteImage(url); } catch (err) { console.warn("ProductRejectionInput.jsx: ignored error", err); /* already gone */  } }
   }
 
   function resetForm() {

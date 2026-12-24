@@ -51,7 +51,6 @@ const setValue = (el, v) => {
 
 test("day sheet opens as cards, missing reason is refused, save updates the same record", async () => {
   window.confirm = () => true;
-  window.alert = () => {};
   const host = document.createElement("div");
   document.body.appendChild(host);
   const root = createRoot(host);

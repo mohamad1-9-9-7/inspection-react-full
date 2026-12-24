@@ -6,6 +6,7 @@ import React, { useEffect, useRef, useState } from "react";
 import PRDReportHeader from "./_shared/PRDReportHeader";
 import { useLang } from "./_shared/i18n";
 import API_BASE from "../../../../config/api";
+import { notify } from '../../../../utils/notify';
 
 
 const TYPE   = "prod_online_cutting";
@@ -199,7 +200,7 @@ export default function OnlineCuttingRecordInput() {
 
   const addProduct = () => {
     if (products.length >= 4) {
-      alert(isAr ? "الحد الأقصى 4 منتجات لكل تقرير" : "Maximum 4 products per report");
+      notify(isAr ? "الحد الأقصى 4 منتجات لكل تقرير" : "Maximum 4 products per report");
       return;
     }
     setProducts((prev) => [...prev, emptyProduct()]);
@@ -213,7 +214,7 @@ export default function OnlineCuttingRecordInput() {
 
   /* ─── Save ─── */
   async function save() {
-    if (!reportDate) return alert(isAr ? "الرجاء تحديد التاريخ" : "Please select a date");
+    if (!reportDate) return notify(isAr ? "الرجاء تحديد التاريخ" : "Please select a date");
 
     setSaving(true);
     try {
@@ -261,7 +262,7 @@ export default function OnlineCuttingRecordInput() {
       setTimeout(() => setLoadMsg(""), 2500);
     } catch (e) {
       console.error(e);
-      alert((isAr ? "فشل الحفظ: " : "Failed to save: ") + (e?.message || String(e)));
+      notify((isAr ? "فشل الحفظ: " : "Failed to save: ") + (e?.message || String(e)));
     } finally {
       setSaving(false);
     }

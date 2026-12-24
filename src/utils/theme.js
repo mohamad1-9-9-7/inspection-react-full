@@ -47,12 +47,12 @@ export function applyTheme(theme = getTheme()) {
       el.setAttribute("data-theme", t);
       el.removeAttribute(GLASS_LOOK_ATTR);
     }
-  } catch { /* no DOM */ }
+  } catch (err) { console.warn("theme.js: ignored error", err); /* no DOM */  }
 }
 
 export function setTheme(theme) {
   const t = normalizeTheme(theme);
-  try { localStorage.setItem(THEME_KEY, t); } catch { /* storage blocked — still applies for this visit */ }
+  try { localStorage.setItem(THEME_KEY, t); } catch (err) { console.warn("theme.js: ignored error", err); /* storage blocked — still applies for this visit */  }
   applyTheme(t);
-  try { window.dispatchEvent(new CustomEvent("app:theme-changed", { detail: t })); } catch { /* ignore */ }
+  try { window.dispatchEvent(new CustomEvent("app:theme-changed", { detail: t })); } catch (err) { console.warn("theme.js: ignored error", err); /* ignore */  }
 }

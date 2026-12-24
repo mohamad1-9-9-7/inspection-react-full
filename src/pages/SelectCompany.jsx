@@ -97,7 +97,7 @@ export default function SelectCompany() {
   const setTab = (id) => {
     setParams((p) => { const n = new URLSearchParams(p); n.set("tab", id); return n; }, { replace: true });
     /* a new tab starts at its own header, not wherever the last list was scrolled */
-    try { window.scrollTo({ top: 0 }); } catch {}
+    try { window.scrollTo({ top: 0 }); } catch (err) { console.warn("SelectCompany.jsx: ignored error", err); }
   };
   const [companies, setCompanies] = useState([]);
   const [pendingProofs, setPendingProofs] = useState(0);
@@ -112,7 +112,7 @@ export default function SelectCompany() {
   const [sortKey, setSortKey] = useState("name");
   const [view, setViewState] = useState(readView);
   const searchRef = useRef(null);
-  const setView = (v) => { setViewState(v); try { localStorage.setItem("pc_view", v); } catch { /* per-viewer convenience only */ } };
+  const setView = (v) => { setViewState(v); try { localStorage.setItem("pc_view", v); } catch (err) { console.warn("SelectCompany.jsx: ignored error", err); /* per-viewer convenience only */  } };
 
   const currentUser = useMemo(() => {
     try { return JSON.parse(localStorage.getItem("currentUser") || "{}"); } catch { return {}; }
@@ -123,7 +123,7 @@ export default function SelectCompany() {
     setErr("");
     // Receipts customers sent from /my-billing — a badge on Billing until reviewed.
     fetch(`${API_BASE}/api/payment-proofs/count`).then((r) => r.json())
-      .then((j) => setPendingProofs(j?.ok ? Number(j.pending) || 0 : 0)).catch(() => {});
+      .then((j) => setPendingProofs(j?.ok ? Number(j.pending) || 0 : 0)).catch((err) => { console.warn("SelectCompany.jsx: ignored error", err); });
     try {
       const r = await fetch(`${API_BASE}/api/companies`);
       const d = await r.json();

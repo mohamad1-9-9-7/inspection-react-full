@@ -128,7 +128,7 @@ export default function HSEKPIs() {
     if (h > 0) {
       setWorkHours(h);
       setSavedHours(h);
-      try { localStorage.setItem(HOURS_CACHE_KEY, String(h)); } catch {}
+      try { localStorage.setItem(HOURS_CACHE_KEY, String(h)); } catch (err) { console.warn("HSEKPIs.jsx: ignored error", err); }
     }
   }
 
@@ -142,7 +142,7 @@ export default function HSEKPIs() {
         : await apiSave(KPI_SETTINGS_TYPE, { workHours: v });
       if (saved?.id) setSettingsId(saved.id);
       setSavedHours(v);
-      try { localStorage.setItem(HOURS_CACHE_KEY, String(v)); } catch {}
+      try { localStorage.setItem(HOURS_CACHE_KEY, String(v)); } catch (err) { console.warn("HSEKPIs.jsx: ignored error", err); }
       setHoursStatus("saved");
     } catch (e) {
       console.warn("KPI work-hours save error:", e?.message || e);

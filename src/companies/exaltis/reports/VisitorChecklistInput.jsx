@@ -4,6 +4,7 @@ import { getActiveCompanyName } from "../../../utils/companyContext";
 import API_BASE from "../../../config/api";
 import { getLatestReport } from "../../../pages/monitor/branches/_shared/reportApi";
 import { Bi } from "./bilingual";
+import { notify } from '../../../utils/notify';
 
 /* ===== API base ===== */
 
@@ -218,9 +219,9 @@ export default function VisitorChecklistInput() {
   }
 
   async function handleSave() {
-    if (!meta.visitorName.trim()) return alert("Please enter the visitor name. · أدخل اسم الزائر.");
-    if (!meta.visitDate)            return alert("Please pick the visit date. · اختر تاريخ الزيارة.");
-    if (!decision)                  return alert("Please choose Allowed / Not Allowed. · اختر مسموح / غير مسموح.");
+    if (!meta.visitorName.trim()) return notify("Please enter the visitor name. · أدخل اسم الزائر.");
+    if (!meta.visitDate)            return notify("Please pick the visit date. · اختر تاريخ الزيارة.");
+    if (!decision)                  return notify("Please choose Allowed / Not Allowed. · اختر مسموح / غير مسموح.");
 
     const payload = {
       headerTop: {

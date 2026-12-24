@@ -59,7 +59,7 @@ const ROWS = new Map(); // id → row (no payload kept beyond what we show)
 const listeners = new Set();
 let lastPath = typeof window !== "undefined" ? window.location.pathname : "";
 
-function notify() { listeners.forEach((fn) => { try { fn(); } catch { /* ignore */ } }); }
+function notify() { listeners.forEach((fn) => { try { fn(); } catch (err) { console.warn("entryStamp.js: ignored error", err); /* ignore */  } }); }
 
 function businessDate(p) {
   return s(p?.reportDate || p?.date || p?.cutDate || p?.createdDate || p?.header?.reportDate || p?.header?.date).slice(0, 10);

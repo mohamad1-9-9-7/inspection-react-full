@@ -78,17 +78,17 @@ function readDraft() {
 function writeDraft(form) {
   try {
     localStorage.setItem(DRAFT_KEY, JSON.stringify(form));
-  } catch {
+  } catch (err) { console.warn("BranchInspectionForm.jsx: ignored error", err);
     /* storage full or blocked: the form still works, it is just not kept */
-  }
+   }
 }
 
 function clearDraft() {
   try {
     localStorage.removeItem(DRAFT_KEY);
-  } catch {
+  } catch (err) { console.warn("BranchInspectionForm.jsx: ignored error", err);
     /* nothing to clear */
-  }
+   }
 }
 
 /** A form with nothing typed in is not kept as a draft. */

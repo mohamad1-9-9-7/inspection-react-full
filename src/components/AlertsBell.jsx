@@ -17,7 +17,7 @@ import { fetchOpenAlertsShared, ackAlert, ALERTS_EVENT, SEVERITY } from "../util
 
 const PUBLIC_PAGES = ["/", "/demo", "/readiness", "/subscription-expired", "/terms", "/payment-result"];
 const PUBLIC_PREFIXES = [
-  "/ref/", "/inspector/", "/t/", "/training/quiz/", "/training/verify", "/sweets-training/",
+  "/ref/", "/inspector/", "/t/", "/tasting/", "/training/quiz/", "/training/verify", "/sweets-training/",
   "/supplier-approval/", "/supplier-evaluation/", "/inspection/evidence/", "/menu-nutrition",
 ];
 const REFRESH_MS = 10 * 60_000;
@@ -63,9 +63,9 @@ export default function AlertsBell() {
     lastLoad.current = Date.now();
     try {
       setList(await fetchOpenAlertsShared());
-    } catch {
+    } catch (err) { console.warn("AlertsBell.jsx: ignored error", err);
       /* the bell stays as it was; the Alerts page shows read errors */
-    }
+     }
   }, []);
 
   useEffect(() => onAppLang(setLang), []);
@@ -91,7 +91,7 @@ export default function AlertsBell() {
 
   const ack = async (a) => {
     setBusy(a.id);
-    try { await ackAlert(a.id); } catch { /* list reloads anyway */ } finally { setBusy(0); }
+    try { await ackAlert(a.id); } catch (err) { console.warn("AlertsBell.jsx: ignored error", err); /* list reloads anyway */  } finally { setBusy(0); }
   };
 
   return (

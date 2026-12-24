@@ -11,6 +11,7 @@ import { findPolicy } from "./hsePolicyData";
 import { exportNodeToPdf, safeFileName, pdfStageStyle, PDF_UI } from "./hsePdf";
 import mawashiLogo from "../../assets/almawashi-logo.jpg";
 import { hideSectionLangToggle } from "../../utils/appLang";
+import { notify } from '../../utils/notify';
 
 /* PDF exports are English-only: html2canvas cannot shape Arabic, so an Arabic
    page would print broken letters. The PDF stage always renders with this
@@ -388,7 +389,7 @@ export default function HSESOPs() {
         await exportNodeToPdf(sopRef.current, safeFileName(selected.item.code), { orientation: "p" });
       }
     } catch (e) {
-      alert((pick({ ar: "❌ خطأ بالتصدير: ", en: "❌ Export error: " })) + (e?.message || e));
+      notify((pick({ ar: "❌ خطأ بالتصدير: ", en: "❌ Export error: " })) + (e?.message || e));
     } finally {
       setExporting("");
     }

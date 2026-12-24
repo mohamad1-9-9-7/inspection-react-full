@@ -315,9 +315,9 @@ export async function recordConfigChange(prev, next) {
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify({ reporter: actor.user || "mrp", type: AUDIT_TYPE, payload: batch }),
     });
-  } catch {
+  } catch (err) { console.warn("mrpAudit.js: ignored error", err);
     /* بلا نت ما ينكتب السجل — الحفظ نفسه أهم من سطر السجل */
-  }
+   }
   return batch;
 }
 

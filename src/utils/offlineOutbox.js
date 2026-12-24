@@ -91,7 +91,7 @@ async function refresh() {
     failed: rows.filter((r) => r.status === "failed"),
     flushing,
   };
-  listeners.forEach((fn) => { try { fn(state); } catch { /* listener bugs stay local */ } });
+  listeners.forEach((fn) => { try { fn(state); } catch (err) { console.warn("offlineOutbox.js: ignored error", err); /* listener bugs stay local */  } });
   return state;
 }
 
@@ -185,7 +185,7 @@ export async function flushOutbox() {
           });
         }
       }
-    } catch { /* storage unavailable: nothing to send */ }
+    } catch (err) { console.warn("offlineOutbox.js: ignored error", err); /* storage unavailable: nothing to send */  }
     flushing = false;
     return refresh();
   };
@@ -249,7 +249,7 @@ export async function keepPhotoOrUpload(file, upload) {
     try {
       const { shrinkForUpload } = await import("./imageUpload");
       blob = await shrinkForUpload(file);
-    } catch { /* keep the original */ }
+    } catch (err) { console.warn("offlineOutbox.js: ignored error", err); /* keep the original */  }
     const url = URL.createObjectURL(blob);
     await tx("readwrite", (s) => { s.put({ id: url, scope, blob, name: file?.name || "photo.jpg", createdAt: Date.now(), uploadedUrl: "" }); }, PHOTOS);
     return url;
@@ -271,8 +271,8 @@ export async function markKeptPhotoUploaded(url, uploadedUrl) {
 
 /** The user removed a photo that never left the device. */
 export async function dropKeptPhoto(url) {
-  try { await tx("readwrite", (s) => { s.delete(url); }, PHOTOS); } catch { /* nothing kept */ }
-  try { URL.revokeObjectURL(url); } catch { /* not ours */ }
+  try { await tx("readwrite", (s) => { s.delete(url); }, PHOTOS); } catch (err) { console.warn("offlineOutbox.js: ignored error", err); /* nothing kept */  }
+  try { URL.revokeObjectURL(url); } catch (err) { console.warn("offlineOutbox.js: ignored error", err); /* not ours */  }
 }
 
 /** Forgets kept photos that no waiting save refers to and that are older than
@@ -289,5 +289,5 @@ export async function pruneKeptPhotos(maxAgeMs = 7 * 864e5) {
     const photos = await tx("readonly", (s) => reqP(s.getAll()), PHOTOS);
     const old = (photos || []).filter((p) => !used.has(p.id) && Date.now() - p.createdAt > maxAgeMs);
     if (old.length) await tx("readwrite", (s) => { old.forEach((p) => s.delete(p.id)); }, PHOTOS);
-  } catch { /* storage unavailable */ }
+  } catch (err) { console.warn("offlineOutbox.js: ignored error", err); /* storage unavailable */  }
 }

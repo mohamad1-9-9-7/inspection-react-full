@@ -6,6 +6,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import PRDReportHeader from "./_shared/PRDReportHeader";
 import { useLang } from "./_shared/i18n";
 import API_BASE from "../../../../config/api";
+import { notify } from '../../../../utils/notify';
 
 
 const TYPE   = "prod_dried_meat";
@@ -253,7 +254,7 @@ export default function DriedMeatProcessInput() {
   }
 
   async function save() {
-    if (!reportDate) return alert(isAr ? "الرجاء تحديد التاريخ" : "Please select a date");
+    if (!reportDate) return notify(isAr ? "الرجاء تحديد التاريخ" : "Please select a date");
     setSaving(true);
     try {
       const payload = {
@@ -308,7 +309,7 @@ export default function DriedMeatProcessInput() {
       setTimeout(() => setLoadMsg(""), 2500);
     } catch (e) {
       console.error(e);
-      alert((isAr ? "فشل الحفظ: " : "Failed to save: ") + (e?.message || String(e)));
+      notify((isAr ? "فشل الحفظ: " : "Failed to save: ") + (e?.message || String(e)));
     } finally {
       setSaving(false);
     }

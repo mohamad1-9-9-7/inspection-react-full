@@ -8,6 +8,7 @@ import { DateTreeSidebar } from "../../../pages/monitor/branches/_shared/branchV
 import { SweetsReportActions, printNode, excelFromNode } from "./_sweetsReportKit";
 import useReportIndex from "../../../pages/monitor/branches/_shared/useReportIndex";
 import { canDelete } from "../../../utils/perms";
+import { notify } from '../../../utils/notify';
 
 /* ===== API base (نفس أسلوب مشروعك) ===== */
 
@@ -81,11 +82,11 @@ export default function DailyCleanlinessView() {
     try {
       const res = await fetch(`${API_BASE}/api/reports/${getId(report)}`, { method: "DELETE" });
       if (!res.ok) throw new Error("Delete failed");
-      alert("✅ Report deleted.");
+      notify("✅ Report deleted.");
       await fetchReports();
     } catch (e) {
       console.error(e);
-      alert("❌ Failed to delete.");
+      notify("❌ Failed to delete.");
     }
   };
 

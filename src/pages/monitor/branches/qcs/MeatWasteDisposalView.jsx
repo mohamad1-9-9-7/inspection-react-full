@@ -24,6 +24,7 @@ import { deleteReport, downloadReportsJson, listReports, reportId, REPORTS_MAX_L
 import { uploadImageToServer } from "../shipment_recc/qcsRawApi";
 import { canDelete, canEdit } from "../../../../utils/perms";
 import API_BASE from "../../../../config/api";
+import { notify } from '../../../../utils/notify';
 
 const TYPE = "qcs_meat_waste_disposal";
 const REPORTER = "qcs";
@@ -816,7 +817,7 @@ export default function MeatWasteDisposalView() {
   /* ── Delete ── */
   async function del(rec) {
     const id = reportId(rec);
-    if (!id) return alert("⚠️ Missing record id.");
+    if (!id) return notify("⚠️ Missing record id.");
     if (!window.confirm(`Delete the record of ${formatDMY(dateOf(rec))} permanently?`)) return;
     try {
       await deleteReport(id);
@@ -824,7 +825,7 @@ export default function MeatWasteDisposalView() {
       if (editingId === id) { setEditingId(""); setDraft(null); }
       await load();
     } catch (e) {
-      alert("❌ Delete failed: " + (e?.message || e));
+      notify("❌ Delete failed: " + (e?.message || e));
     }
   }
 
@@ -873,7 +874,7 @@ export default function MeatWasteDisposalView() {
     if (!files.length) return;
     const current = draft?.entries?.[idx]?.images || [];
     const remaining = MAX_IMAGES_PER_ENTRY - current.length;
-    if (remaining <= 0) { alert(`Maximum ${MAX_IMAGES_PER_ENTRY} images per entry.`); return; }
+    if (remaining <= 0) { notify(`Maximum ${MAX_IMAGES_PER_ENTRY} images per entry.`); return; }
     setUploadingKey(`${editingId}:${idx}`);
     try {
       const urls = [];
@@ -885,7 +886,7 @@ export default function MeatWasteDisposalView() {
           console.warn("upload failed", e);
         }
       }
-      if (!urls.length) alert("❌ No image uploaded.");
+      if (!urls.length) notify("❌ No image uploaded.");
       else setEntryField(idx, "images", [...current, ...urls].slice(0, MAX_IMAGES_PER_ENTRY));
     } finally {
       setUploadingKey("");
@@ -903,14 +904,14 @@ export default function MeatWasteDisposalView() {
 
   async function saveEdit(rec) {
     if (!draft) return;
-    if (!draft.reportDate) return alert("⚠️ Report date is required.");
-    if (!String(draft.disposedBy || "").trim()) return alert("⚠️ 'Disposed By' is required.");
-    if (!draft.entries.length) return alert("⚠️ Add at least one entry.");
+    if (!draft.reportDate) return notify("⚠️ Report date is required.");
+    if (!String(draft.disposedBy || "").trim()) return notify("⚠️ 'Disposed By' is required.");
+    if (!draft.entries.length) return notify("⚠️ Add at least one entry.");
     if (draft.entries.some((e) => e.quantityKg === "" || e.quantityKg == null))
-      return alert("⚠️ Enter a quantity for every entry.");
+      return notify("⚠️ Enter a quantity for every entry.");
 
     const id = reportId(rec);
-    if (!id) return alert("⚠️ Missing record id — cannot update.");
+    if (!id) return notify("⚠️ Missing record id — cannot update.");
 
     const entries = draft.entries.map((e) => ({
       meatType: e.meatType,
@@ -950,9 +951,9 @@ export default function MeatWasteDisposalView() {
       setEditingId("");
       setDraft(null);
       await load();
-      alert("✅ Changes saved.");
+      notify("✅ Changes saved.");
     } catch (e) {
-      alert("❌ Saving failed: " + (e?.message || e));
+      notify("❌ Saving failed: " + (e?.message || e));
     } finally {
       setSaving(false);
     }
@@ -991,7 +992,7 @@ export default function MeatWasteDisposalView() {
   }, [ex.scope, ex.months, ex.from, ex.to, selected.size, filtersActive]);
 
   async function runExport() {
-    if (!exportSorted.length) { alert("⚠️ No records match the selected export scope."); return; }
+    if (!exportSorted.length) { notify("⚠️ No records match the selected export scope."); return; }
     setExporting(true);
     try {
       if (ex.format === "pdf") {
@@ -1012,7 +1013,7 @@ export default function MeatWasteDisposalView() {
       setExportOpen(false);
     } catch (e) {
       console.error(e);
-      alert("❌ Export failed: " + (e?.message || e));
+      notify("❌ Export failed: " + (e?.message || e));
     } finally {
       setExporting(false);
     }
@@ -1029,7 +1030,7 @@ export default function MeatWasteDisposalView() {
       });
       doc.save(`QCS_MeatWaste_${dateOf(rec) || "record"}.pdf`);
     } catch (e) {
-      alert("❌ Export failed: " + (e?.message || e));
+      notify("❌ Export failed: " + (e?.message || e));
     } finally {
       setExporting(false);
     }

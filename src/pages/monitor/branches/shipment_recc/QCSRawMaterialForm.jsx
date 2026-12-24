@@ -372,7 +372,7 @@ const saveLocalType = (name) => {
   try {
     const arr = uniq([...getLocalTypes(), name]);
     localStorage.setItem(TYPES_LS_KEY, JSON.stringify(arr));
-  } catch {}
+  } catch (err) { console.warn("QCSRawMaterialForm.jsx: ignored error", err); }
 };
 
 // ✅ Suppliers (server + local fallback)
@@ -392,7 +392,7 @@ const saveLocalSupplier = (name) => {
   try {
     const arr = uniq([...getLocalSuppliers(), name]);
     localStorage.setItem(SUPPLIERS_LS_KEY, JSON.stringify(arr));
-  } catch {}
+  } catch (err) { console.warn("QCSRawMaterialForm.jsx: ignored error", err); }
 };
 
 // ✅ Brands + Origins — cached the same way suppliers and types are: the server
@@ -408,7 +408,7 @@ const getLocalList = (key) => {
 const saveLocalListItem = (key, name) => {
   try {
     localStorage.setItem(key, JSON.stringify(uniq([...getLocalList(key), name])));
-  } catch {}
+  } catch (err) { console.warn("QCSRawMaterialForm.jsx: ignored error", err); }
 };
 
 /* ═════════════════════════════════════════ Searchable dropdown
@@ -854,9 +854,9 @@ export default function QCSRawMaterialForm() {
         server = (await listReportsByType("qcs_brand"))
           .map((r) => normStr(r?.payload?.name))
           .filter(Boolean);
-      } catch {
+      } catch (err) { console.warn("QCSRawMaterialForm.jsx: ignored error", err);
         /* offline — the local cache below still answers */
-      }
+       }
       setBrandOptions(uniq([...server, ...getLocalList(BRANDS_LS_KEY)]));
     })();
   }, []);
@@ -871,17 +871,17 @@ export default function QCSRawMaterialForm() {
         fromCatalog = (Array.isArray(rows) ? rows : [])
           .map((it) => normStr(it?.origin))
           .filter(Boolean);
-      } catch {
+      } catch (err) { console.warn("QCSRawMaterialForm.jsx: ignored error", err);
         /* items.json missing — FALLBACK_ORIGINS still covers the usual list */
-      }
+       }
       let server = [];
       try {
         server = (await listReportsByType("qcs_origin"))
           .map((r) => normStr(r?.payload?.name))
           .filter(Boolean);
-      } catch {
+      } catch (err) { console.warn("QCSRawMaterialForm.jsx: ignored error", err);
         /* offline */
-      }
+       }
       setOriginOptions(
         uniq([...FALLBACK_ORIGINS, ...fromCatalog, ...server, ...getLocalList(ORIGINS_LS_KEY)])
           .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
@@ -1209,7 +1209,7 @@ export default function QCSRawMaterialForm() {
         setCertificateName(file.name);
         // the replaced file is nobody's now — drop it instead of orphaning it
         if (previous && previous !== url) {
-          try { await deleteImage(previous); } catch { /* keep the new one anyway */ }
+          try { await deleteImage(previous); } catch (err) { console.warn("QCSRawMaterialForm.jsx: ignored error", err); /* keep the new one anyway */  }
         }
         showToast("success", "تم رفع شهادة الحلال.");
       })
@@ -1405,7 +1405,7 @@ export default function QCSRawMaterialForm() {
     if (missing.size) {
       const names = [...missing].map((f) => REQUIRED_LABELS[f] || f);
       showToast("error", `حقول إلزامية ناقصة (${names.length}): ${names.slice(0, 3).join("، ")}${names.length > 3 ? " …" : ""}`);
-      try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch { /* older browsers */ }
+      try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch (err) { console.warn("QCSRawMaterialForm.jsx: ignored error", err); /* older browsers */  }
       return false;
     }
 
@@ -1446,7 +1446,7 @@ export default function QCSRawMaterialForm() {
     setEntrySequence(1);
     autoExpiryRef.current = new Map();
     autoProductionRef.current = new Map();
-    try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch { /* older browsers */ }
+    try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch (err) { console.warn("QCSRawMaterialForm.jsx: ignored error", err); /* older browsers */  }
   }
 
   function handleSave() {

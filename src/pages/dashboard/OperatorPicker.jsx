@@ -58,7 +58,7 @@ function useCompanyRegister() {
     let alive = true;
     import("../monitor/branches/_shared/staffRegistry")
       .then((m) => { if (alive) setPeople(m.COMPANY_DIRECTORY || []); })
-      .catch(() => { /* typing a name still works */ });
+      .catch((err) => { console.warn("OperatorPicker.jsx: ignored error", err); /* typing a name still works */  });
     return () => { alive = false; };
   }, []);
   return people;

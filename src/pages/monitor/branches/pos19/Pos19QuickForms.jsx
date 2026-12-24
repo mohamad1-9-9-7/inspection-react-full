@@ -502,7 +502,7 @@ function RowFormScreen({ formKey }) {
     let alive = true;
     loadLastRows(spec.type, date, [spec.recent.key, ...(spec.recent.also || [])])
       .then((r) => { if (alive) setRecent(r?.rows || []); })
-      .catch(() => {});
+      .catch((err) => { console.warn("Pos19QuickForms.jsx: ignored error", err); });
     return () => { alive = false; };
   }, [spec.type, spec.recent, date]);
 

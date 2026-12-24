@@ -14,6 +14,7 @@ import {
 } from "../_shared/branchViewKit";
 import { listReportDates, getReportRowByDate, getReportById, reportDateOf } from "../_shared/reportApi";
 import { escapeHtml } from "../../../../utils/escapeHtml";
+import { notify } from '../../../../utils/notify';
 
 /* "22000 · NAME" — the item code glued to its product name, so one cell
    carries both wherever the row is rendered, printed or exported. */
@@ -142,10 +143,10 @@ export default function POS15TraceabilityLogView() {
   }
 
   async function saveEdit() {
-    if (!askPass("Save changes")) return alert("❌ Wrong password");
+    if (!askPass("Save changes")) return notify("❌ Wrong password");
     if (!record) return;
-    if (!editRows.some(isFilledRow)) return alert("⚠️ Please fill at least one row before saving.");
-    if (!editReportDate) return alert("⚠️ Please select Report Date before saving.");
+    if (!editRows.some(isFilledRow)) return notify("⚠️ Please fill at least one row before saving.");
+    if (!editReportDate) return notify("⚠️ Please select Report Date before saving.");
     const rid = getId(record);
     const cleaned = editRows.filter(isFilledRow);
     const payload = { ...(record?.payload || {}), branch: BRANCH, reportDate: editReportDate, entries: cleaned, checkedBy: editCheckedBy, verifiedBy: editVerifiedBy, savedAt: Date.now() };
@@ -153,24 +154,24 @@ export default function POS15TraceabilityLogView() {
       setLoading(true);
       const postRes = await fetch(rid ? `${API_BASE}/api/reports/${encodeURIComponent(rid)}` : `${API_BASE}/api/reports`, { method: rid ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reporter: "pos15", type: TYPE, payload }) });
       if (!postRes.ok) throw new Error(`HTTP ${postRes.status}`);
-      alert("✅ Changes saved"); setEditing(false); await fetchAllDates(); setPickedId(rid ? String(rid) : ""); setDate(editReportDate); await fetchRecord(editReportDate, rid ? String(rid) : "");
-    } catch (e) { console.error(e); alert("❌ Saving failed.\n" + String(e?.message || e)); }
+      notify("✅ Changes saved"); setEditing(false); await fetchAllDates(); setPickedId(rid ? String(rid) : ""); setDate(editReportDate); await fetchRecord(editReportDate, rid ? String(rid) : "");
+    } catch (e) { console.error(e); notify("❌ Saving failed.\n" + String(e?.message || e)); }
     finally { setLoading(false); }
   }
 
   async function handleDelete() {
     if (!record) return;
-    if (!askPass("Delete confirmation")) return alert("❌ Wrong password");
+    if (!askPass("Delete confirmation")) return notify("❌ Wrong password");
     if (!window.confirm("Are you sure you want to delete this report?")) return;
-    const rid = getId(record); if (!rid) return alert("⚠️ Missing record id.");
+    const rid = getId(record); if (!rid) return notify("⚠️ Missing record id.");
     try {
       setLoading(true);
       const res = await fetch(`${API_BASE}/api/reports/${encodeURIComponent(rid)}`, { method: "DELETE" });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      alert("✅ Deleted"); await fetchAllDates();
+      notify("✅ Deleted"); await fetchAllDates();
       const next = allDates.find((d) => d !== record?.payload?.reportDate) || todayDubai;
       setPickedId(""); setDate(next);
-    } catch (e) { console.error(e); alert("❌ Delete failed."); }
+    } catch (e) { console.error(e); notify("❌ Delete failed."); }
     finally { setLoading(false); }
   }
 
@@ -194,8 +195,8 @@ export default function POS15TraceabilityLogView() {
   async function exportXLSX() {
     try {
       async function loadExcelJS() {
-        try { const m = await import("exceljs/dist/exceljs.min.js"); return m?.default ?? m; } catch (_) {}
-        try { const m2 = await import("exceljs"); return m2?.default ?? m2; } catch (_) {}
+        try { const m = await import("exceljs/dist/exceljs.min.js"); return m?.default ?? m; } catch (_) { console.warn("POS15TraceabilityLogView.jsx: ignored error", _); }
+        try { const m2 = await import("exceljs"); return m2?.default ?? m2; } catch (_) { console.warn("POS15TraceabilityLogView.jsx: ignored error", _); }
         throw new Error("Failed to load ExcelJS");
       }
       const ExcelJS = await loadExcelJS(); const { saveAs } = await import("file-saver");
@@ -214,8 +215,8 @@ export default function POS15TraceabilityLogView() {
       saveAs(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), `POS15_TraceabilityLog_${p.reportDate || date}.xlsx`);
     } catch (err) {
       console.error("[XLSX export error]", err);
-      try { fallbackCSV(record?.payload || {}); alert("⚠️ XLSX export failed, CSV exported instead.\n" + (err?.message || err)); }
-      catch (e2) { alert("⚠️ XLSX and CSV export both failed.\n" + (err?.message || err)); }
+      try { fallbackCSV(record?.payload || {}); notify("⚠️ XLSX export failed, CSV exported instead.\n" + (err?.message || err)); }
+      catch (e2) { notify("⚠️ XLSX and CSV export both failed.\n" + (err?.message || err)); }
     }
   }
 
@@ -227,8 +228,8 @@ export default function POS15TraceabilityLogView() {
       setLoading(true);
       const res = await fetch(`${API_BASE}/api/reports`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reporter: "pos15", type: TYPE, payload }) });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      alert("✅ Imported and saved"); setPickedId(""); setDate(payload.reportDate); await fetchAllDates(); await fetchRecord(payload.reportDate, "");
-    } catch (e) { console.error(e); alert("❌ Invalid JSON or save failed"); }
+      notify("✅ Imported and saved"); setPickedId(""); setDate(payload.reportDate); await fetchAllDates(); await fetchRecord(payload.reportDate, "");
+    } catch (e) { console.error(e); notify("❌ Invalid JSON or save failed"); }
     finally { if (fileInputRef.current) fileInputRef.current.value = ""; setLoading(false); }
   }
 

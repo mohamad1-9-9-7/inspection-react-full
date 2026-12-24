@@ -126,14 +126,14 @@ export async function stockKeyForUnit(branch, unit) {
     const rooms = (await fetchRooms())?.rooms || loadCache() || [];
     const i = rooms.findIndex((r) => r?.link && r.link.branch === branch && r.link.key === unit);
     if (i >= 0) return { key: String(i), room: i, name: rooms[i].name };
-  } catch { /* no rooms config — the unit keeps its own list */ }
+  } catch (err) { console.warn("coldRoomsStock.js: ignored error", err); /* no rooms config — the unit keeps its own list */  }
   return { key: `unit:${branch}:${unit}`, room: null, name: "" };
 }
 
 const shapeRoom = (r) => ({ ...(r || {}), items: normalizeList(r?.items), moves: Array.isArray(r?.moves) ? r.moves : [] });
 // first-paint / no-connection copy only — the server record is the truth
 const readCache = (key) => { try { const v = localStorage.getItem(CACHE_PREFIX + key); return v ? shapeRoom(JSON.parse(v)) : null; } catch { return null; } };
-const writeCache = (key, room) => { try { localStorage.setItem(CACHE_PREFIX + key, JSON.stringify(room)); } catch { /* cache only */ } };
+const writeCache = (key, room) => { try { localStorage.setItem(CACHE_PREFIX + key, JSON.stringify(room)); } catch (err) { console.warn("coldRoomsStock.js: ignored error", err); /* cache only */  } };
 
 /** One room/unit's { items, moves, updatedAt, updatedBy, offline? } — fresh
     from the server, or the copy kept on this phone when there is no connection. */

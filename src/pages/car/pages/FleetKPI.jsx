@@ -72,7 +72,7 @@ async function fetchReports(type) {
       const rows = data?.rows || data?.data || (Array.isArray(data) ? data : []);
       if (!Array.isArray(rows)) continue;
       return rows.filter((x) => !type || x?.type === type);
-    } catch {}
+    } catch (err) { console.warn("FleetKPI.jsx: ignored error", err); }
   }
   return [];
 }
@@ -124,7 +124,7 @@ export default function FleetKPI() {
   const toggleLang = () => {
     const next = lang === "ar" ? "en" : "ar";
     setLang(next);
-    try { localStorage.setItem("fleet_kpi_lang", next); } catch {}
+    try { localStorage.setItem("fleet_kpi_lang", next); } catch (err) { console.warn("FleetKPI.jsx: ignored error", err); }
   };
 
   const [loading, setLoading] = useState(true);

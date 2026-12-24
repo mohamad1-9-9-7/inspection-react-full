@@ -6,6 +6,7 @@ import SignatureName from "../../../shared/SignatureName";
 import { IsoShell, ISO_UI, DateTreeSidebar, SidebarLayout, EmptyState, recordTreeItems } from "../_shared/branchViewKit";
 import { listReportDates, getReportRowByDate, getReportById, reportDateOf } from "../_shared/reportApi";
 import { escapeHtml } from "../../../../utils/escapeHtml";
+import { notify } from '../../../../utils/notify';
 
 const DEFAULT_TYPE   = "pos15_equipment_inspection";
 const DEFAULT_BRANCH = "POS 15";
@@ -111,11 +112,11 @@ export default function POS15EquipmentInspectionSanitizingLogView({
   }
 
   async function saveEdit() {
-    if (!askPass("Save changes")) return alert("❌ Wrong password");
+    if (!askPass("Save changes")) return notify("❌ Wrong password");
     if (!record) return;
     for (const r of editRows) {
       const risky = r.freeFromDamage === "No" || r.freeFromBrokenPieces === "No" || SLOTS.some((s) => r[s.key] === "✗");
-      if (risky && !String(r.correctiveAction || "").trim()) { alert("هناك صف به (✗ أو No) بدون Corrective Action."); return; }
+      if (risky && !String(r.correctiveAction || "").trim()) { notify("هناك صف به (✗ أو No) بدون Corrective Action."); return; }
     }
     const rid = getId(record);
     const payload = { ...(record?.payload || {}), formRef: FORM_REF, branch, reportDate: record?.payload?.reportDate, entries: editRows, savedAt: Date.now() };
@@ -124,25 +125,25 @@ export default function POS15EquipmentInspectionSanitizingLogView({
       if (rid) { try { await fetch(`${API_BASE}/api/reports/${encodeURIComponent(rid)}`, { method: "DELETE" }); } catch (e) { console.warn("DELETE ignored:", e); } }
       const postRes = await fetch(`${API_BASE}/api/reports`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reporter, type: reportType, payload }) });
       if (!postRes.ok) throw new Error(`HTTP ${postRes.status}`);
-      alert("✅ Changes saved"); setEditing(false); await fetchRecord(payload.reportDate, ""); await fetchAllDates();
-    } catch (e) { console.error(e); alert("❌ Saving failed.\n" + String(e?.message || e)); }
+      notify("✅ Changes saved"); setEditing(false); await fetchRecord(payload.reportDate, ""); await fetchAllDates();
+    } catch (e) { console.error(e); notify("❌ Saving failed.\n" + String(e?.message || e)); }
     finally { setLoading(false); }
   }
 
   async function handleDelete() {
     if (!record) return;
-    if (!askPass("Delete confirmation")) return alert("❌ Wrong password");
+    if (!askPass("Delete confirmation")) return notify("❌ Wrong password");
     if (!window.confirm("Are you sure you want to delete this report?")) return;
     const rid = getId(record);
-    if (!rid) return alert("⚠️ Missing record id.");
+    if (!rid) return notify("⚠️ Missing record id.");
     try {
       setLoading(true);
       const res = await fetch(`${API_BASE}/api/reports/${encodeURIComponent(rid)}`, { method: "DELETE" });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      alert("✅ Deleted"); await fetchAllDates();
+      notify("✅ Deleted"); await fetchAllDates();
       const next = allDates.find((d) => d !== record?.payload?.reportDate) || todayDubai;
       setPickedId(""); setDate(next);
-    } catch (e) { console.error(e); alert("❌ Delete failed."); }
+    } catch (e) { console.error(e); notify("❌ Delete failed."); }
     finally { setLoading(false); }
   }
 
@@ -181,7 +182,7 @@ export default function POS15EquipmentInspectionSanitizingLogView({
       const fRight = ws.getCell(rIdx, Math.ceil(lastCol/2)+1); fRight.value = `Verified by: ${safe(p.verifiedBy)}`; fRight.alignment = { horizontal: "left", vertical: "middle" }; fRight.border = thinBorder; fRight.font = { bold: true };
       const buf = await wb.xlsx.writeBuffer(); const blob = new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
       const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `POS15_EquipmentInspection_${reportDate}.xlsx`; a.click(); URL.revokeObjectURL(a.href);
-    } catch (e) { console.error(e); alert("⚠️ فشل إنشاء XLSX (ExcelJS).\n" + (e?.message || e)); }
+    } catch (e) { console.error(e); notify("⚠️ فشل إنشاء XLSX (ExcelJS).\n" + (e?.message || e)); }
   }
 
   async function importJSON(file) {
@@ -192,8 +193,8 @@ export default function POS15EquipmentInspectionSanitizingLogView({
       payload.formRef = FORM_REF; setLoading(true);
       const res = await fetch(`${API_BASE}/api/reports`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reporter, type: reportType, payload }) });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      alert("✅ Imported and saved"); setPickedId(""); setDate(payload.reportDate); await fetchAllDates(); await fetchRecord(payload.reportDate, "");
-    } catch (e) { console.error(e); alert("❌ Invalid JSON or save failed"); }
+      notify("✅ Imported and saved"); setPickedId(""); setDate(payload.reportDate); await fetchAllDates(); await fetchRecord(payload.reportDate, "");
+    } catch (e) { console.error(e); notify("❌ Invalid JSON or save failed"); }
     finally { if (fileInputRef.current) fileInputRef.current.value = ""; setLoading(false); }
   }
 

@@ -7,6 +7,7 @@ import CreatorBadge from "./CreatorBadge";
 import { canDelete } from "../../../../utils/perms";
 import { listReportDates, listReports, getReportById, getReportRowByDate, reportDateOf, payloadOf } from "../_shared/reportApi";
 import { DateTreeSidebar } from "../_shared/branchViewKit";
+import { notify } from '../../../../utils/notify';
 
 const API_BASE =
   process.env.REACT_APP_API_URL || "https://inspection-server-4nvj.onrender.com";
@@ -57,7 +58,7 @@ export default function FTR1PersonalHygieneView() {
       setSelectedReport(null); // nothing open until the user picks a date
     } catch (err) {
       console.error(err);
-      alert("⚠️ Failed to fetch data.");
+      notify("⚠️ Failed to fetch data.");
     } finally {
       setLoading(false);
     }
@@ -173,23 +174,23 @@ export default function FTR1PersonalHygieneView() {
     const pwd = window.prompt("Enter password to delete this report:");
     if (pwd === null) return;
     if (pwd.trim() !== "9999") {
-      alert("❌ Wrong password.");
+      notify("❌ Wrong password.");
       return;
     }
     if (!window.confirm("Are you sure you want to delete this report?")) return;
 
     const rid = getId(report);
-    if (!rid) return alert("⚠️ Missing report ID.");
+    if (!rid) return notify("⚠️ Missing report ID.");
     try {
       const res = await fetch(`${API_BASE}/api/reports/${encodeURIComponent(rid)}`, {
         method: "DELETE",
       });
       if (!res.ok) throw new Error("Failed to delete");
-      alert("✅ Report deleted successfully.");
+      notify("✅ Report deleted successfully.");
       fetchReports(); // ✅ سيعيد اختيار أحدث تقرير تلقائياً
     } catch (err) {
       console.error(err);
-      alert("⚠️ Failed to delete report.");
+      notify("⚠️ Failed to delete report.");
     }
   };
 
@@ -218,7 +219,7 @@ export default function FTR1PersonalHygieneView() {
       URL.revokeObjectURL(url);
     } catch (err) {
       console.error(err);
-      alert("❌ Failed to export JSON.");
+      notify("❌ Failed to export JSON.");
     }
   };
 
@@ -241,7 +242,7 @@ export default function FTR1PersonalHygieneView() {
         : [];
 
       if (!itemsRaw.length) {
-        alert("⚠️ ملف JSON لا يحتوي عناصر قابلة للاستيراد.");
+        notify("⚠️ ملف JSON لا يحتوي عناصر قابلة للاستيراد.");
         return;
       }
 
@@ -271,11 +272,11 @@ export default function FTR1PersonalHygieneView() {
         }
       }
 
-      alert(`✅ Imported: ${ok} ${fail ? `| ❌ Failed: ${fail}` : ""}`);
+      notify(`✅ Imported: ${ok} ${fail ? `| ❌ Failed: ${fail}` : ""}`);
       await fetchReports(); // ✅ سيعرض أحدث تقرير تلقائياً
     } catch (err) {
       console.error(err);
-      alert("❌ Invalid JSON file.");
+      notify("❌ Invalid JSON file.");
     } finally {
       setLoading(false);
       if (e?.target) e.target.value = "";

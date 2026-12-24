@@ -253,7 +253,7 @@ function loadPresets() {
   catch { return []; }
 }
 function savePresetsAll(arr) {
-  try { localStorage.setItem(PRESETS_KEY, JSON.stringify(arr)); } catch {}
+  try { localStorage.setItem(PRESETS_KEY, JSON.stringify(arr)); } catch (err) { console.warn("BrowseMeatDaily.jsx: ignored error", err); }
 }
 
 /* ============================================================
@@ -1303,7 +1303,7 @@ export default function BrowseMeatDaily() {
     try { return JSON.parse(localStorage.getItem("bmd:reviews:v1") || "{}"); } catch { return {}; }
   });
   function persistReviews(next) {
-    try { localStorage.setItem("bmd:reviews:v1", JSON.stringify(next)); } catch {}
+    try { localStorage.setItem("bmd:reviews:v1", JSON.stringify(next)); } catch (err) { console.warn("BrowseMeatDaily.jsx: ignored error", err); }
   }
   function reviewKey(date, row) { return `${date}__${itemKey(row)}`; }
   function addReview(date, row) {
@@ -1401,7 +1401,7 @@ export default function BrowseMeatDaily() {
       if (v("tab")) setTab(["overview", "browse", "compare", "reviews"].includes(v("tab")) ? v("tab") : "overview");
       if (v("gb")) setGroupBy(["none", "pos", "status"].includes(v("gb")) ? v("gb") : "none");
       if (v("d")) setSelectedDate(v("d"));
-    } catch {}
+    } catch (err) { console.warn("BrowseMeatDaily.jsx: ignored error", err); }
   }, []);
 
   useEffect(() => {
@@ -1424,7 +1424,7 @@ export default function BrowseMeatDaily() {
       const path = window.location.pathname;
       const hash = window.location.hash || "";
       window.history.replaceState({}, "", qs ? `${path}?${qs}${hash}` : `${path}${hash}`);
-    } catch {}
+    } catch (err) { console.warn("BrowseMeatDaily.jsx: ignored error", err); }
   }, [filterFrom, filterTo, posSel, statusSel, qtySel, hasImages, remarksState, search, searchScope, tab, groupBy, selectedDate]);
 
   function copyShareLink() {
@@ -1532,7 +1532,7 @@ export default function BrowseMeatDaily() {
 
   /* Auto-refresh polling */
   useEffect(() => {
-    try { localStorage.setItem("bmd:autoRefresh", autoRefresh ? "1" : "0"); } catch {}
+    try { localStorage.setItem("bmd:autoRefresh", autoRefresh ? "1" : "0"); } catch (err) { console.warn("BrowseMeatDaily.jsx: ignored error", err); }
   }, [autoRefresh]);
 
   useEffect(() => {
@@ -1552,7 +1552,7 @@ export default function BrowseMeatDaily() {
           setNewCount(Math.max(delta, newDates));
           setPendingFetch({ returns: normalized });
         }
-      } catch {}
+      } catch (err) { console.warn("BrowseMeatDaily.jsx: ignored error", err); }
     };
     // بدل poll كل 5 دقائق (يمنع Neon من النوم) — نفحص لحظة فتح/الرجوع للتاب فقط
     const onFocus = () => { if (!document.hidden) tick(); };

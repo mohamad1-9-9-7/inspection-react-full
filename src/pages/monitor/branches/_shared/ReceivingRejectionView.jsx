@@ -12,6 +12,7 @@ import {
 } from "./branchViewKit";
 import { listReportDates, getReportById, getReportRowByDate, reportDateOf } from "./reportApi";
 import { reasonLabel, actionLabel } from "./receivingRejection";
+import { notify } from '../../../../utils/notify';
 
 const L = (isAr, en, ar) => (isAr ? ar : en);
 
@@ -97,7 +98,7 @@ export default function ReceivingRejectionView({ type, branch }) {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       await load();
     } catch (e) {
-      alert(L(isAr, "Delete failed: ", "فشل الحذف: ") + (e?.message || e));
+      notify(L(isAr, "Delete failed: ", "فشل الحذف: ") + (e?.message || e));
     }
   }
 

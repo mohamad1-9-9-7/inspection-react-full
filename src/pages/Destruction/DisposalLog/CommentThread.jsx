@@ -134,7 +134,7 @@ export default function CommentThread({ title, list, onAdd, onDelete }) {
       setText("");
     } catch (e) {
       /* Nothing points at photos of a comment that never saved. */
-      urls.forEach((u) => deleteImage(u).catch(() => {}));
+      urls.forEach((u) => deleteImage(u).catch((err) => { console.warn("CommentThread.jsx: ignored error", err); }));
       setErr(e?.message || "Could not send the comment.");
     } finally {
       setBusy("");
@@ -145,7 +145,7 @@ export default function CommentThread({ title, list, onAdd, onDelete }) {
     if (!window.confirm(c.images?.length ? "Delete this comment and its photos?" : "Delete this comment?")) return;
     setBusy("Deleting…");
     const ok = await onDelete(c.id);
-    if (ok !== false) (c.images || []).forEach((u) => deleteImage(u).catch(() => {}));
+    if (ok !== false) (c.images || []).forEach((u) => deleteImage(u).catch((err) => { console.warn("CommentThread.jsx: ignored error", err); }));
     setBusy("");
   };
 

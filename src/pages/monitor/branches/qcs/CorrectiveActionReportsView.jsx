@@ -5,13 +5,14 @@ import html2canvas from "../../../../utils/html2canvasPlain";
 import jsPDF from "jspdf";
 import { DateTreeSidebar, GlassShell, GLASS, EmptyState, btn } from "../_shared/branchViewKit";
 import { canDelete } from "../../../../utils/perms";
+import { notify } from '../../../../utils/notify';
 
 /* ===== API base ===== */
 const API_BASE_DEFAULT = "https://inspection-server-4nvj.onrender.com";
 const CRA =
   (typeof process !== "undefined" && process.env && process.env.REACT_APP_API_URL) || undefined;
 let VITE;
-try { VITE = import.meta.env?.VITE_API_URL; } catch {}
+try { VITE = import.meta.env?.VITE_API_URL; } catch (err) { console.warn("CorrectiveActionReportsView.jsx: ignored error", err); }
 const API_BASE = (VITE || CRA || API_BASE_DEFAULT).replace(/\/$/, "");
 const IS_SAME_ORIGIN = (() => {
   try { return new URL(API_BASE).origin === window.location.origin; } catch { return false; }
@@ -135,7 +136,7 @@ export default function CorrectiveActionReportsView(props) {
     if (!window.confirm("حذف التقرير نهائيًا؟")) return;
     setBusy(true);
     const ok = await deleteReport(safeRouteId);
-    if (!ok) alert("فشل الحذف");
+    if (!ok) notify("فشل الحذف");
     const rows = await listReports(TYPE);
     setData(rows);
     setActiveId("");

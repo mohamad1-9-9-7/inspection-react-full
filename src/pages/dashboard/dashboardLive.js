@@ -125,21 +125,21 @@ export function useDashboardLive({ wantDaily, wantReturns, wantMaintenance }) {
     lastLoad.current = Date.now();
     fetchOpenAlertsShared()
       .then((list) => { if (alive.current) { setAlerts(list); setAlertsLoaded(true); } })
-      .catch(() => { /* the section simply stays as it was */ });
+      .catch((err) => { console.warn("dashboardLive.js: ignored error", err); /* the section simply stays as it was */  });
     if (wantDaily) {
       fetchDailyToday()
         .then((v) => { if (alive.current) setDaily(v); })
-        .catch(() => { /* card shows no count */ });
+        .catch((err) => { console.warn("dashboardLive.js: ignored error", err); /* card shows no count */  });
     }
     if (wantReturns) {
       cached("returns", fetchReturnsToday)
         .then((v) => { if (alive.current) setReturnsToday(v); })
-        .catch(() => { /* card shows no count */ });
+        .catch((err) => { console.warn("dashboardLive.js: ignored error", err); /* card shows no count */  });
     }
     if (wantMaintenance) {
       cached("maintenance", fetchMaintenanceOpen)
         .then((v) => { if (alive.current) setMaintenanceOpen(v); })
-        .catch(() => { /* card shows no count */ });
+        .catch((err) => { console.warn("dashboardLive.js: ignored error", err); /* card shows no count */  });
     }
   }, [wantDaily, wantReturns, wantMaintenance]);
 

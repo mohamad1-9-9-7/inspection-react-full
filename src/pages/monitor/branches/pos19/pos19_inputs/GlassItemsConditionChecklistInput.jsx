@@ -6,6 +6,7 @@ import {
   usePos19Day, savePos19Report, DayStatus, todayDubai,
   usePos19CheckedBy, CheckedByField, TickCell, tickAll, AllTickButton, CopyLastButton,
 } from "../_shared/pos19EntryKit";
+import { notify } from '../../../../../utils/notify';
 
 const TYPE    = "pos19_glass_items_condition";
 const BRANCH  = "POS 19";
@@ -133,8 +134,8 @@ export default function GlassItemsConditionChecklistInput() {
     const entries = rows.filter((r) =>
       Object.entries(r).some(([k, v]) => k !== "checkedBy" && String(v || "").trim() !== "")
     );
-    if (entries.length === 0) { alert("لا يوجد بيانات للحفظ."); return; }
-    if (sig.errors.length) { alert("⚠️ " + sig.errors.join("\n")); return; }
+    if (entries.length === 0) { notify("لا يوجد بيانات للحفظ."); return; }
+    if (sig.errors.length) { notify("⚠️ " + sig.errors.join("\n")); return; }
     const signed = sig.fields();
 
     setSaving(true);

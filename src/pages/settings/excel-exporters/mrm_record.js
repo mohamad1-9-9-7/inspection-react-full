@@ -1,6 +1,6 @@
 // src/pages/settings/excel-exporters/mrm_record.js
 // Management Review Meeting record (ISO 22000:2018 §9.3).
-// Mirrors src/pages/haccp and iso/MRM/MRMView.jsx — header, attendees,
+// Mirrors src/pages/haccp-iso/MRM/MRMView.jsx — header, attendees,
 // Review Inputs (§9.3.2) and Review Outputs (§9.3.3) sections.
 
 import {

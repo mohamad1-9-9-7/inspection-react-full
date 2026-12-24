@@ -31,9 +31,9 @@ export async function findDayRow(type, d) {
       const hit = rows.find((r) => String(reportDateOf(r)).slice(0, 10) === d);
       if (hit) return hit;
     }
-  } catch {
+  } catch (err) { console.warn("useDayTaken.jsx: ignored error", err);
     /* fall back to the index */
-  }
+   }
   const index = await listReportDates(type);
   return index.find((r) => String(r.reportDate || "").slice(0, 10) === d) || null;
 }

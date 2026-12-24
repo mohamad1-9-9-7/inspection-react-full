@@ -246,7 +246,7 @@ function People({ t, isAr, locked, rules, setReminders, mailbox, dirty }) {
   const [note, setNote] = useState("");
   // the e-mail center's contact book — same people and picker as every e-mail popup
   const [book, setBook] = useState([]);
-  const loadBook = () => listEmailContacts().then((l) => setBook(Array.isArray(l) ? l : [])).catch(() => {});
+  const loadBook = () => listEmailContacts().then((l) => setBook(Array.isArray(l) ? l : [])).catch((err) => { console.warn("AlertsSettings.jsx: ignored error", err); });
   useEffect(() => { loadBook(); }, []);
   const nameOf = (email) => book.find((b) => b.email?.toLowerCase() === email)?.name || email;
 
@@ -284,7 +284,7 @@ function People({ t, isAr, locked, rules, setReminders, mailbox, dirty }) {
     const label = t(rail.find((b) => b.key === r.branch) || { en: r.branch, ar: r.branch });
     let ok = 0;
     for (const email of people) {
-      try { await sendTestAlertMail({ email, name: nameOf(email) === email ? "" : nameOf(email), branches: [label] }); ok++; } catch { /* counted below */ }
+      try { await sendTestAlertMail({ email, name: nameOf(email) === email ? "" : nameOf(email), branches: [label] }); ok++; } catch (err) { console.warn("AlertsSettings.jsx: ignored error", err); /* counted below */  }
     }
     setNote(ok === people.length
       ? t({ en: `Test e-mail sent to ${ok} person(s).`, ar: `انبعت إيميل تجريبي لـ ${ok} شخص.` })

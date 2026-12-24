@@ -1152,7 +1152,7 @@ function ResetPasswordModal({ user, onClose, onSave, saving }) {
   const copy = async () => {
     if (!pw) return;
     try { await navigator.clipboard.writeText(pw); setCopied(true); setTimeout(() => setCopied(false), 1800); }
-    catch { /* clipboard may be blocked — user can still read it */ }
+    catch (err) { console.warn("AccountsManagementTab.jsx: ignored error", err); /* clipboard may be blocked — user can still read it */  }
   };
 
   const submit = (e) => {
@@ -1350,7 +1350,7 @@ function FailedLoginsTab() {
       if (r.status === 404) { setNotFound(true); setLoading(false); return; }
       const d = await r.json();
       if (d.ok) setData({ recent: d.recent || [], byIpLastHour: d.byIpLastHour || [] });
-    } catch { /* ignore */ }
+    } catch (err) { console.warn("AccountsManagementTab.jsx: ignored error", err); /* ignore */  }
     setLoading(false);
   }, []);
   useEffect(() => { load(); }, [load]);
@@ -1505,7 +1505,7 @@ function ActivityLogTab() {
       const r = await fetch(`${API_BASE}/api/activity-log?limit=500`);
       const d = await r.json();
       if (d.ok) setLogs(d.logs || []);
-    } catch { /* ignore */ }
+    } catch (err) { console.warn("AccountsManagementTab.jsx: ignored error", err); /* ignore */  }
     setLoading(false);
   }, []);
   useEffect(() => { load(); }, [load]);
@@ -2208,7 +2208,7 @@ export default function AccountsManagementTab({ onClose }) {
     if (!isSuperAdmin) return;
     fetch(`${API_BASE}/api/companies`).then(r => r.json())
       .then(d => { if (d.ok) setCompanies(d.companies || []); })
-      .catch(() => {});
+      .catch((err) => { console.warn("AccountsManagementTab.jsx: ignored error", err); });
   }, [isSuperAdmin]);
 
   const loadUsers = useCallback(async () => {

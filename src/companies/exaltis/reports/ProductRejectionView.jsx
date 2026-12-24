@@ -6,6 +6,7 @@ import API_BASE from "../../../config/api";
 import { canDelete } from "../../../utils/perms";
 import { SweetsReportActions, printNode, pdfFromNode, excelFromNode } from "./_sweetsReportKit";
 import { businessDateOf, enLabel } from "./sweetsRecord";
+import { notify } from '../../../utils/notify';
 
 const TYPE = "sweets_product_rejection";
 
@@ -57,7 +58,7 @@ export default function ProductRejectionView() {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       load();
     } catch (e) {
-      alert(`Delete failed: ${e?.message || e}`);
+      notify(`Delete failed: ${e?.message || e}`);
     }
   }
 

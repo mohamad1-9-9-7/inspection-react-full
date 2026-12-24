@@ -11,6 +11,7 @@ import { deleteSheet } from "./api";
 import { Hint } from "./Cell";
 import { fmtDate, listText, statusOf, summarize } from "./rows";
 import { MARK, S, TONE } from "./styles";
+import { notify } from '../../../utils/notify';
 
 function SheetTable({ table: t, rows, header }) {
   return (
@@ -67,7 +68,7 @@ export default function LogSheet({ schema, record, onBack, onEdit, onDeleted }) 
       await deleteSheet(schema, record);
       onDeleted();
     } catch (e) {
-      alert(`Failed to delete: ${e.message || e}`);
+      notify(`Failed to delete: ${e.message || e}`);
       setBusy(false);
     }
   }

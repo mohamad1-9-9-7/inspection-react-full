@@ -1,5 +1,5 @@
 import React from "react";
-import VegSanitationView from "../pos19/view pos 19/VegSanitationView";
+import VegSanitationView from "../pos19/view/VegSanitationView";
 
 export default function PRDVegSanitationView() {
   return (

@@ -33,6 +33,7 @@ import {
   rangeOf,
   warnBandOf,
 } from "./coolerDefs";
+import { notify } from '../../../../utils/notify';
 
 const TYPE_COOLERS = "qcs-coolers";
 
@@ -182,7 +183,7 @@ export default function CoolersView() {
     } catch (e) {
       console.error(e);
       setAllRows([]);
-      alert("Failed to list coolers reports.");
+      notify("Failed to list coolers reports.");
     } finally {
       setLoadingList(false);
     }
@@ -204,7 +205,7 @@ export default function CoolersView() {
       } catch (e) {
         console.error(e);
         setReport(null);
-        alert("Failed to load coolers report.");
+        notify("Failed to load coolers report.");
       }
     })();
     return () => { cancelled = true; };
@@ -265,7 +266,7 @@ export default function CoolersView() {
   const saveEditing = async () => {
     try {
       const dateToSave = selectedDate || toYMD(report?.reportDate) || toYMD(report?.date);
-      if (!dateToSave) { alert("⚠️ No date to save with this report."); return; }
+      if (!dateToSave) { notify("⚠️ No date to save with this report."); return; }
       setSaving(true);
       const payloadToSave = {
         ...(report || {}),
@@ -281,11 +282,11 @@ export default function CoolersView() {
       setReport(rep);
       hydrateEdit(rep);
       setEditing(false);
-      alert("✅ Saved coolers temperatures.");
+      notify("✅ Saved coolers temperatures.");
       await refreshList();
     } catch (e) {
       console.error(e);
-      alert("❌ Failed to save coolers.");
+      notify("❌ Failed to save coolers.");
     } finally {
       setSaving(false);
     }
@@ -297,11 +298,11 @@ export default function CoolersView() {
     if (!window.confirm(`⚠️ Delete coolers report dated ${selectedDate}?`)) return;
     try {
       await deleteReportByDate(TYPE_COOLERS, selectedDate);
-      alert("✅ Report deleted.");
+      notify("✅ Report deleted.");
       await refreshList();
     } catch (e) {
       console.error(e);
-      alert("❌ Failed to delete.");
+      notify("❌ Failed to delete.");
     }
   };
   const handleExportJSON = async () => {
@@ -310,7 +311,7 @@ export default function CoolersView() {
       downloadReportsJson(TYPE_COOLERS, rows, "QCS_Coolers_ALL");
     } catch (e) {
       console.error(e);
-      alert("❌ Failed to export JSON.");
+      notify("❌ Failed to export JSON.");
     }
   };
   const handleImportTrigger = () => fileInputRef.current?.click();
@@ -322,13 +323,13 @@ export default function CoolersView() {
       const txt = await file.text();
       const data = JSON.parse(txt);
       const items = parseJsonImport(data);
-      if (!items.length) { alert("⚠️ JSON file has no items."); return; }
+      if (!items.length) { notify("⚠️ JSON file has no items."); return; }
       const { ok, fail } = await importReportPayloads(TYPE_COOLERS, items);
-      alert(`✅ Imported: ${ok}${fail ? ` | ❌ Failed: ${fail}` : ""}`);
+      notify(`✅ Imported: ${ok}${fail ? ` | ❌ Failed: ${fail}` : ""}`);
       await refreshList();
     } catch (e2) {
       console.error(e2);
-      alert("❌ Invalid JSON file.");
+      notify("❌ Invalid JSON file.");
     } finally {
       setLoadingList(false);
       if (e?.target) e.target.value = "";

@@ -135,7 +135,7 @@ const readLS = (key, fallback) => {
   } catch { return fallback; }
 };
 const writeLS = (key, val) => {
-  try { localStorage.setItem(key, JSON.stringify(val)); } catch { /* quota / private mode */ }
+  try { localStorage.setItem(key, JSON.stringify(val)); } catch (err) { console.warn("POS19Layout.jsx: ignored error", err); /* quota / private mode */  }
 };
 
 /* ===== Search (bilingual) ===== */

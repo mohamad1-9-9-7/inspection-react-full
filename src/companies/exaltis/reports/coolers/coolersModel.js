@@ -51,7 +51,7 @@ export const loadDraft = () => {
     if (!raw) return {};
     const draft = JSON.parse(raw);
     if (draft && draft.date && draft.date !== todayDubaiISO()) {
-      try { localStorage.removeItem(draftKey()); } catch {}
+      try { localStorage.removeItem(draftKey()); } catch (err) { console.warn("coolersModel.js: ignored error", err); }
       return {};
     }
     return draft || {};

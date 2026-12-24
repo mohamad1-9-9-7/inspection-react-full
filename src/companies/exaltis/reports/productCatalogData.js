@@ -75,8 +75,8 @@ export function loadCatalogCache() {
   try { return cleanCatalog(JSON.parse(localStorage.getItem(cacheKey()) || "[]")); } catch { return []; }
 }
 function saveCatalogCache(list) {
-  try { localStorage.setItem(cacheKey(), JSON.stringify(list)); } catch { /* optional */ }
-  try { window.dispatchEvent(new CustomEvent(CATALOG_EVENT)); } catch { /* ignore */ }
+  try { localStorage.setItem(cacheKey(), JSON.stringify(list)); } catch (err) { console.warn("productCatalogData.js: ignored error", err); /* optional */  }
+  try { window.dispatchEvent(new CustomEvent(CATALOG_EVENT)); } catch (err) { console.warn("productCatalogData.js: ignored error", err); /* ignore */  }
 }
 
 /* ───────── server ───────── */

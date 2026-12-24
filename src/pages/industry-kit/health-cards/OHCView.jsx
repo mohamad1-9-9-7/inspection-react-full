@@ -3,6 +3,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import API_BASE from "../../../config/api";
 import { uploadImage } from "../../../utils/imageUpload";
 import { kitType, kitIndustry } from "../kitType";
+import { notify } from '../../../utils/notify';
 
 /* ========= API ========= */
 
@@ -512,7 +513,7 @@ export default function OHCView() {
   // تصدير CSV للسجلات الظاهرة
   function exportCSV() {
     if (!filtered.length) {
-      alert("No certificates to export.");
+      notify("No certificates to export.");
       return;
     }
     const header = [
@@ -558,12 +559,12 @@ export default function OHCView() {
   // طباعة
   function printList() {
     if (!filtered.length) {
-      alert("No certificates to print.");
+      notify("No certificates to print.");
       return;
     }
     const w = window.open("", "_blank");
     if (!w) {
-      alert("Please allow pop-ups to print.");
+      notify("Please allow pop-ups to print.");
       return;
     }
     const styleColor = (key) =>

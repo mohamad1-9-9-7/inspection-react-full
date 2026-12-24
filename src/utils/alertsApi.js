@@ -27,7 +27,7 @@ async function call(path, { method = "GET", body } = {}) {
   return json;
 }
 let openMemo = null; // { at, promise } — the bell and the home dashboard share one read
-const changed = () => { openMemo = null; try { window.dispatchEvent(new Event(ALERTS_EVENT)); } catch { /* non-browser */ } };
+const changed = () => { openMemo = null; try { window.dispatchEvent(new Event(ALERTS_EVENT)); } catch (err) { console.warn("alertsApi.js: ignored error", err); /* non-browser */  } };
 
 /** status: "open" | "ack" | "resolved" | "active" | "all" */
 export const fetchAlerts = (status = "open", limit = 100) =>

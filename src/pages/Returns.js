@@ -541,7 +541,7 @@ const CATALOG_CACHE_KEY = "returns_server_items_v1";
 const CATALOG_TTL_MS = 10 * 60 * 1000;
 
 function dropCatalogCache() {
-  try { sessionStorage.removeItem(CATALOG_CACHE_KEY); } catch { /* ignore */ }
+  try { sessionStorage.removeItem(CATALOG_CACHE_KEY); } catch (err) { console.warn("Returns.js: ignored error", err); /* ignore */  }
 }
 
 async function fetchServerItemsCached() {
@@ -551,7 +551,7 @@ async function fetchServerItemsCached() {
       const { at, items } = JSON.parse(raw);
       if (Array.isArray(items) && Date.now() - at < CATALOG_TTL_MS) return items;
     }
-  } catch { /* unreadable cache - just refetch */ }
+  } catch (err) { console.warn("Returns.js: ignored error", err); /* unreadable cache - just refetch */  }
 
   const server = await fetchServerItems();
   if (Array.isArray(server)) {
@@ -560,7 +560,7 @@ async function fetchServerItemsCached() {
         CATALOG_CACHE_KEY,
         JSON.stringify({ at: Date.now(), items: server })
       );
-    } catch { /* quota full - running without the cache is fine */ }
+    } catch (err) { console.warn("Returns.js: ignored error", err); /* quota full - running without the cache is fine */  }
   }
   return server;
 }
@@ -1708,9 +1708,9 @@ export default function Returns() {
       const raw = localStorage.getItem(DRAFT_KEY);
       const parsed = raw ? JSON.parse(raw) : null;
       if (Array.isArray(parsed) && parsed.length) return parsed;
-    } catch {
+    } catch (err) { console.warn("Returns.js: ignored error", err);
       // ignore
-    }
+     }
     return [makeEmptyRow()];
   });
 
@@ -1726,14 +1726,14 @@ export default function Returns() {
     try {
       const d = JSON.parse(localStorage.getItem(DRAFT_SIGN_KEY) || "{}");
       if (typeof d.checkedBy === "string") return d.checkedBy;
-    } catch { /* ignore */ }
+    } catch (err) { console.warn("Returns.js: ignored error", err); /* ignore */  }
     return signedInName();
   });
   const [verifiedBy, setVerifiedBy] = useState(() => {
     try {
       const d = JSON.parse(localStorage.getItem(DRAFT_SIGN_KEY) || "{}");
       if (typeof d.verifiedBy === "string") return d.verifiedBy;
-    } catch { /* ignore */ }
+    } catch (err) { console.warn("Returns.js: ignored error", err); /* ignore */  }
     return "";
   });
 
@@ -1795,9 +1795,9 @@ export default function Returns() {
         localStorage.setItem(DRAFT_KEY, json);
         localStorage.setItem(DRAFT_DATE_KEY, reportDate);
         localStorage.setItem(DRAFT_SIGN_KEY, JSON.stringify({ checkedBy, verifiedBy }));
-      } catch {
+      } catch (err) { console.warn("Returns.js: ignored error", err);
         // ignore
-      }
+       }
       /* The two signatures are part of the report, so typing one is an unsaved
          change like any other - the snapshot below carries them with the rows. */
       const snap = JSON.stringify({ rows, checkedBy, verifiedBy });
@@ -1836,9 +1836,9 @@ export default function Returns() {
             return;
           }
         }
-      } catch {
+      } catch (err) { console.warn("Returns.js: ignored error", err);
         // continue
-      }
+       }
 
       try {
         const base = (process.env.PUBLIC_URL || "").replace(/\/$/, "");
@@ -2011,9 +2011,9 @@ export default function Returns() {
           body: JSON.stringify({ scope: "returns_items", item }),
         });
         if (res.ok) return true;
-      } catch {
+      } catch (err) { console.warn("Returns.js: ignored error", err);
         // try next
-      }
+       }
     }
     return false;
   }
@@ -2039,9 +2039,9 @@ export default function Returns() {
     try {
       await trySaveCustomItemToServer(newItem);
       dropCatalogCache();
-    } catch {
+    } catch (err) { console.warn("Returns.js: ignored error", err);
       // ignore
-    }
+     }
 
     setRows((prev) =>
       prev.map((r) => {
@@ -2177,7 +2177,7 @@ export default function Returns() {
     const el = host.querySelector(sel);
     if (!el) return false;
     el.focus();
-    if (el.select) { try { el.select(); } catch { /* selects are not selectable */ } }
+    if (el.select) { try { el.select(); } catch (err) { console.warn("Returns.js: ignored error", err); /* selects are not selectable */  } }
     return true;
   };
 
@@ -2303,7 +2303,7 @@ export default function Returns() {
     setRows((prev) => prev.filter((_, i) => i !== idx));
     // fire-and-forget: the row is gone from the report either way
     orphans.forEach((url) => {
-      deleteImage(url).catch(() => {});
+      deleteImage(url).catch((err) => { console.warn("Returns.js: ignored error", err); });
     });
   };
 
@@ -2577,7 +2577,7 @@ export default function Returns() {
     setRows(kept);
     setRowErrors({});
     clearSelection();
-    orphans.forEach((url) => deleteImage(url).catch(() => {}));
+    orphans.forEach((url) => deleteImage(url).catch((err) => { console.warn("Returns.js: ignored error", err); }));
     setSaveMsg("🗑 Removed the selected rows.");
     setTimeout(() => setSaveMsg(""), 2800);
   };
@@ -2607,9 +2607,9 @@ export default function Returns() {
       if (url) {
         try {
           await deleteImage(url);
-        } catch {
+        } catch (err) { console.warn("Returns.js: ignored error", err);
           // ignore
-        }
+         }
       }
       setRows((prev) =>
         prev.map((r, i) => {
@@ -2888,7 +2888,7 @@ export default function Returns() {
            they are dropped from the draft: a verifier signs one day's report,
            never tomorrow's by inheritance. */
         localStorage.removeItem(DRAFT_SIGN_KEY);
-      } catch { /* ignore */ }
+      } catch (err) { console.warn("Returns.js: ignored error", err); /* ignore */  }
 
       const saved = res?.report || {};
       const ref = saved?.payload?.refNo || saved?.id || "—";

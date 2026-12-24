@@ -92,7 +92,7 @@ export default function InspectionHub() {
   const toggleLang = () => {
     const next = isAr ? "en" : "ar";
     setLang(next);
-    try { localStorage.setItem("internal_audit_lang", next); } catch {}
+    try { localStorage.setItem("internal_audit_lang", next); } catch (err) { console.warn("InspectionHub.jsx: ignored error", err); }
   };
 
   /* This month's coverage — reinforces the "1 inspection per branch per month" rule */
@@ -121,7 +121,7 @@ export default function InspectionHub() {
         }
         if (!alive) return;
         setCoverage({ done: covered.size, total: active.size, month: m, year: y });
-      } catch { /* stat is optional — never block the hub */ }
+      } catch (err) { console.warn("InspectionHub.jsx: ignored error", err); /* stat is optional — never block the hub */  }
     })();
     return () => { alive = false; };
   }, []);

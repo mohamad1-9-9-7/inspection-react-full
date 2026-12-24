@@ -8,6 +8,7 @@ import { useLang } from "./pos6I18n";
 import { BRANCH, DOCS, EQUIPMENT_SLOTS, TYPES, todayISO, useSaveReport } from "./pos6Api";
 import FormShell, { GuidanceNote, SaveBar, SignatureFooter } from "../_shared/BranchFormShell";
 import { GUIDANCE } from "./pos6Guidance";
+import { notify } from '../../../../utils/notify';
 
 /** Document control for this sheet — shared with the viewer (pos6Api.DOCS). */
 const DOC = DOCS[TYPES.equipmentInspection];
@@ -62,17 +63,17 @@ export default function POS6EquipmentInspectionInput() {
     setRows((p) => (p.length > 1 ? p.filter((_, i) => i !== idx) : p));
 
   const handleSave = () => {
-    if (!date) return alert("⚠️ " + t("hdr_report_date"));
+    if (!date) return notify("⚠️ " + t("hdr_report_date"));
     const entries = rows.filter(isFilled);
-    if (entries.length === 0) return alert("⚠️ " + t("eq_req_row"));
+    if (entries.length === 0) return notify("⚠️ " + t("eq_req_row"));
 
     for (let i = 0; i < entries.length; i++) {
       if (hasRisk(entries[i]) && !String(entries[i].correctiveAction || "").trim()) {
-        return alert(`⚠️ ${i + 1}: ${t("eq_req_action")}`);
+        return notify(`⚠️ ${i + 1}: ${t("eq_req_action")}`);
       }
     }
     if (!checkedBy.trim() || !verifiedBy.trim())
-      return alert("⚠️ " + t("sig_checked_by") + " / " + t("sig_verified_by"));
+      return notify("⚠️ " + t("sig_checked_by") + " / " + t("sig_verified_by"));
 
     save(TYPES.equipmentInspection, {
       uniqueKey: `${TYPES.equipmentInspection}__${BRANCH}__${date}`,

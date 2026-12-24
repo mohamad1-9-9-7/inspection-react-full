@@ -11,6 +11,7 @@ import { cachedRecipes, fetchRecipes, RECIPES_EVENT, toNum } from "../../../../r
 import { findRecipe, recipeRawRows } from "./recipeFill";
 import { listReports } from "../../_shared/reportApi";
 import { RECEIVING_TYPE, buildLotIndex, fillLotDates, lotLabel, lotsFor, withLot } from "./receivingLots";
+import { notify } from '../../../../../utils/notify';
 
 /* ===== ثابت التقرير ===== */
 const TYPE   = "pos19_traceability_log";
@@ -596,7 +597,7 @@ export default function TraceabilityLogInput() {
     from.setDate(from.getDate() - 180);
     listReports(RECEIVING_TYPE, { from: toYMD(from), to: date, limit: 1000, signal: ac.signal })
       .then((rows) => setLotIndex(buildLotIndex(rows)))
-      .catch(() => { /* offline: dates stay typed by hand */ });
+      .catch((err) => { console.warn("TraceabilityLogInput.jsx: ignored error", err); /* offline: dates stay typed by hand */  });
     return () => ac.abort();
   }, [date]);
   useEffect(() => {
@@ -825,12 +826,12 @@ export default function TraceabilityLogInput() {
   /* ===== حفظ ===== */
   async function handleSave() {
     if (!date) {
-      alert("الرجاء تحديد التاريخ.");
+      notify("الرجاء تحديد التاريخ.");
       return;
     }
 
     if (hasExistingForDate) {
-      alert(
+      notify(
         "⚠️ تم العثور على تقرير محفوظ لنفس التاريخ لهذا الفرع.\n" +
           "A report is already saved for this date for this branch.\n" +
           "لا يمكن حفظ تقرير جديد لنفس اليوم. يرجى تغيير التاريخ أو مراجعة التقرير من شاشة التقارير."
@@ -852,17 +853,17 @@ export default function TraceabilityLogInput() {
         )
     );
     if (!hasAnyData) {
-      alert(
+      notify(
         "الرجاء تعبئة دفعة واحدة على الأقل بمادة أولية أو منتج نهائي قبل الحفظ."
       );
       return;
     }
     if (sig.errors.length) {
-      alert("⚠️ " + sig.errors.join("\n"));
+      notify("⚠️ " + sig.errors.join("\n"));
       return;
     }
     if (!verifiedBy.trim()) {
-      alert("حقل Verified by إلزامي.");
+      notify("حقل Verified by إلزامي.");
       return;
     }
 
@@ -902,7 +903,7 @@ export default function TraceabilityLogInput() {
         // receiving sheet is where they're wrong, so they don't block the save
         if (!inp.recvRef && inp.origProdDate && inp.origExpDate && inp.origExpDate <= inp.origProdDate) {
           setSaving(false);
-          alert(`⚠️ الدفعة "${batchId}" - المادة الخام ${i + 1}: تاريخ الصلاحية يجب أن يكون أكبر من تاريخ الإنتاج.`);
+          notify(`⚠️ الدفعة "${batchId}" - المادة الخام ${i + 1}: تاريخ الصلاحية يجب أن يكون أكبر من تاريخ الإنتاج.`);
           return;
         }
       }
@@ -910,7 +911,7 @@ export default function TraceabilityLogInput() {
         const out = outputs[i];
         if (out.finalProdDate && out.finalExpDate && out.finalExpDate <= out.finalProdDate) {
           setSaving(false);
-          alert(`⚠️ الدفعة "${batchId}" - المنتج النهائي ${i + 1}: تاريخ الصلاحية يجب أن يكون أكبر من تاريخ الإنتاج.`);
+          notify(`⚠️ الدفعة "${batchId}" - المنتج النهائي ${i + 1}: تاريخ الصلاحية يجب أن يكون أكبر من تاريخ الإنتاج.`);
           return;
         }
       }
@@ -999,17 +1000,17 @@ export default function TraceabilityLogInput() {
         ({ queued } = await saveReport({ body: { reporter: "pos19", type: TYPE, payload }, label: `POS 19 Traceability ${payload.reportDate || ""}` }));
       } catch (err) {
         if (err?.status === 409) {
-          alert("⚠️ يوجد تقرير محفوظ لنفس التاريخ. عدّله من شاشة العرض (View).");
+          notify("⚠️ يوجد تقرير محفوظ لنفس التاريخ. عدّله من شاشة العرض (View).");
           dateStatus.refresh();
           return;
         }
         throw err;
       }
-      alert(queued ? queuedMessage("ar") : "✅ تم الحفظ بنجاح");
+      notify(queued ? queuedMessage("ar") : "✅ تم الحفظ بنجاح");
       dateStatus.refresh();
     } catch (e) {
       console.error(e);
-      alert("❌ فشل الحفظ. تحقق من السيرفر أو الشبكة.");
+      notify("❌ فشل الحفظ. تحقق من السيرفر أو الشبكة.");
     } finally {
       setSaving(false);
     }

@@ -49,7 +49,7 @@ export default function ReportGuide({ guide, id, compact = false }) {
   const toggle = () => {
     const next = !open;
     setOpen(next);
-    try { localStorage.setItem(KEY, JSON.stringify({ ...readOpen(), [stateKey]: next })); } catch { /* optional */ }
+    try { localStorage.setItem(KEY, JSON.stringify({ ...readOpen(), [stateKey]: next })); } catch (err) { console.warn("ReportGuide.jsx: ignored error", err); /* optional */  }
   };
 
   return (

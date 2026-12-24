@@ -115,7 +115,7 @@ export default function MaintenanceRequests() {
       setCopied(false);
       setSavedNo(rn); // open the success popup with the request number
       reset();
-      nextRequestNo(rn).then(setRequestNo).catch(() => {});
+      nextRequestNo(rn).then(setRequestNo).catch((err) => { console.warn("MaintenanceRequests.js: ignored error", err); });
     } catch (ex) {
       setErr("❌ فشل الحفظ على السيرفر / Save failed\n" + (ex?.message || ""));
     } finally {

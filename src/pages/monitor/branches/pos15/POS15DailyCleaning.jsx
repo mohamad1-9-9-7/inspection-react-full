@@ -3,6 +3,7 @@ import React, { useState } from "react";
 import CncToggle from "../_shared/CncToggle";
 import { useBranchSupervisor, SupervisorBlock } from "../_shared/branchSupervisor";
 import { queuedMessage, saveReport } from "../../../../utils/reportOutbox";
+import { notify } from '../../../../utils/notify';
 
 
 /* ===== أقسام POS 15 طبقًا للنموذج ===== */
@@ -107,9 +108,9 @@ export default function POS15DailyCleaning() {
   };
 
   const handleSave = async () => {
-    if (!date) return alert("⚠️ Please select report date.");
-    if (!time) return alert("⚠️ Please enter Time.");
-    if (sup.errors.length) return alert("⚠️ Please fix:\n\n- " + sup.errors.join("\n- "));
+    if (!date) return notify("⚠️ Please select report date.");
+    if (!time) return notify("⚠️ Please enter Time.");
+    if (sup.errors.length) return notify("⚠️ Please fix:\n\n- " + sup.errors.join("\n- "));
     if (!sup.confirmOtherBranch()) return;
 
     try {

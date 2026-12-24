@@ -32,6 +32,7 @@ import {
   normalizeName as normalizeCatalogName,
 } from "../../_shared/CodedProductField";
 import { normalizeCode as normalizeCatalogCode } from "../../_shared/ProductPicker";
+import { notify } from '../../../../../utils/notify';
 
 export const REPORTER = "pos19";
 export const TICK_OK = "√";
@@ -174,11 +175,11 @@ export async function savePos19Report({ type, payload, day, dateStatus, label, m
     return true;
   } catch (err) {
     if (err?.status === 409) {
-      alert("⚠️ A report already exists for this date — reload the page to open it.\nيوجد تقرير محفوظ لنفس التاريخ — أعد فتح الصفحة لتعديله.");
+      notify("⚠️ A report already exists for this date — reload the page to open it.\nيوجد تقرير محفوظ لنفس التاريخ — أعد فتح الصفحة لتعديله.");
       dateStatus?.refresh?.();
       return false;
     }
-    alert("❌ Save failed: " + (err?.message || String(err)));
+    notify("❌ Save failed: " + (err?.message || String(err)));
     return false;
   }
 }

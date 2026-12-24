@@ -6,6 +6,7 @@ import logo from "../../assets/almawashi-logo.jpg";
 import TrainingReferenceModal, { MODULE_DETAILS_BI } from './TrainingReferenceModal';
 import { getModuleName } from './TrainingSessionsList.helpers';
 import { loadTrainingCatalog, catalogModules, catalogQuestions, catalogContent, catalogLinks } from './trainingCatalog';
+import { notify } from '../../utils/notify';
 
 /* ===================== API base ===================== */
 const API_ROOT_DEFAULT = "https://inspection-server-4nvj.onrender.com";
@@ -327,7 +328,7 @@ export default function TrainingSessionCreate() {
 
   const onSave = async () => {
     const err = validate();
-    if (err) return alert(err);
+    if (err) return notify(err);
     setSaving(true);
     try {
       const existing = await listReportsByType(TYPE);
@@ -335,7 +336,7 @@ export default function TrainingSessionCreate() {
         ? existing.find((r) => (r?.payload?.uniqueKey || "").toLowerCase() === uniqueKey)
         : null;
       if (found) {
-        alert("Duplicate session found for the same Branch + Date + Module ✅\nPlease change date/branch/module.");
+        notify("Duplicate session found for the same Branch + Date + Module ✅\nPlease change date/branch/module.");
         setSaving(false);
         return;
       }
@@ -351,11 +352,11 @@ export default function TrainingSessionCreate() {
         questionsBank: questionsPack,
       };
       await createReport({ type: TYPE, title, branch, payload });
-      alert("Saved successfully ✅");
+      notify("Saved successfully ✅");
       nav("/training");
     } catch (e) {
       console.error(e);
-      alert(String(e?.message || e));
+      notify(String(e?.message || e));
     } finally {
       setSaving(false);
     }

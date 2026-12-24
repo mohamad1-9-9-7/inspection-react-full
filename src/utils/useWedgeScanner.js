@@ -57,7 +57,7 @@ function takeBack(el, text) {
   try {
     if (setter) setter.call(el, next); else el.value = next;
     el.dispatchEvent(new Event("input", { bubbles: true }));
-  } catch { /* not a plain box */ }
+  } catch (err) { console.warn("useWedgeScanner.js: ignored error", err); /* not a plain box */  }
 }
 
 export default function useWedgeScanner(onCode, enabled = true) {

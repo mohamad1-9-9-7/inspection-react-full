@@ -70,7 +70,7 @@ const COLS = [
 ];
 const COLS_KEY = "products_catalog_hidden_cols_v1";
 const readHidden = () => { try { const v = JSON.parse(localStorage.getItem(COLS_KEY) || "[]"); return Array.isArray(v) ? v : []; } catch { return []; } };
-const writeHidden = (v) => { try { localStorage.setItem(COLS_KEY, JSON.stringify(v)); } catch { /* preference only */ } };
+const writeHidden = (v) => { try { localStorage.setItem(COLS_KEY, JSON.stringify(v)); } catch (err) { console.warn("ProductsTab.jsx: ignored error", err); /* preference only */  } };
 
 const dmy = (iso) => {
   const d = new Date(iso);
@@ -370,11 +370,11 @@ export default function ProductsTab({ navActions = null }) {
     try {
       const c = JSON.parse(localStorage.getItem(KEY) || "null");
       if (c && Date.now() - c.at < 864e5 && Array.isArray(c.list)) { setSupList(c.list); return; }
-    } catch { /* no copy */ }
+    } catch (err) { console.warn("ProductsTab.jsx: ignored error", err); /* no copy */  }
     fetchSuppliers()
       .then((list) => {
         setSupList(list);
-        try { localStorage.setItem(KEY, JSON.stringify({ at: Date.now(), list })); } catch { /* cache only */ }
+        try { localStorage.setItem(KEY, JSON.stringify({ at: Date.now(), list })); } catch (err) { console.warn("ProductsTab.jsx: ignored error", err); /* cache only */  }
       })
       .catch(() => setSupList([]));
   }, [pf, supList]);
@@ -702,14 +702,14 @@ export default function ProductsTab({ navActions = null }) {
     // a removed product takes its barcodes and photos with it (a revert keeps them — the master product stays)
     if (row.source === "custom") {
       if (barcodesOf(row).length) {
-        try { setBcMap(await recodeBarcodes(row.code, null, userName())); } catch { /* the list keeps them */ }
+        try { setBcMap(await recodeBarcodes(row.code, null, userName())); } catch (err) { console.warn("ProductsTab.jsx: ignored error", err); /* the list keeps them */  }
       }
       const imgs = imagesOf(media, row.code);
       if (media[String(row.code).trim()]) {
         try {
           setMedia(await setProductExtras(row.code, { images: [], storage: null, allergens: [], active: true, ptype: null }, userName()));
-          imgs.forEach((u) => deleteImage(u).catch(() => {}));
-        } catch { /* kept */ }
+          imgs.forEach((u) => deleteImage(u).catch((err) => { console.warn("ProductsTab.jsx: ignored error", err); }));
+        } catch (err) { console.warn("ProductsTab.jsx: ignored error", err); /* kept */  }
       }
     }
     if (!synced) flash("Removed on this device only — the server could not be reached.", true);

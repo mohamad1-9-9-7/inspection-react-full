@@ -15,7 +15,7 @@ const CRA_URL =
     : undefined;
 
 let VITE_URL;
-try { VITE_URL = import.meta.env?.VITE_API_URL; } catch {}
+try { VITE_URL = import.meta.env?.VITE_API_URL; } catch (err) { console.warn("LoadingReports.jsx: ignored error", err); }
 
 const API_BASE = String(VITE_URL || CRA_URL || API_BASE_DEFAULT).replace(/\/$/, "");
 const REPORTS_URL = `${API_BASE}/api/reports`;

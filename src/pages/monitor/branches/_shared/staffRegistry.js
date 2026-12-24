@@ -242,14 +242,14 @@ export function saveStaffCache(list) {
   const clean = sortStaff((Array.isArray(list) ? list : []).map(normalizeStaff).filter(Boolean));
   try {
     localStorage.setItem(STAFF_CACHE_KEY, JSON.stringify(clean));
-  } catch {
+  } catch (err) { console.warn("staffRegistry.js: ignored error", err);
     /* quota / private mode — the server copy stays authoritative */
-  }
+   }
   try {
     window.dispatchEvent(new CustomEvent(STAFF_EVENT));
-  } catch {
+  } catch (err) { console.warn("staffRegistry.js: ignored error", err);
     /* ignore */
-  }
+   }
   return clean;
 }
 

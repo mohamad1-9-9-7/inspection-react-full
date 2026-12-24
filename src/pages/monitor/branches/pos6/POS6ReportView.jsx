@@ -29,6 +29,7 @@ import API_BASE from "../../../../config/api";
 import { REPORTER } from "./pos6Api";
 import { useLang } from "./pos6I18n";
 import { escapeHtml } from "../../../../utils/escapeHtml";
+import { notify } from '../../../../utils/notify';
 
 /* Values a sheet stores that should read as pass / fail rather than plain text. */
 const GOOD = new Set(["C", "Yes", "√"]);
@@ -163,10 +164,10 @@ export default function POS6ReportView({
       setDraft(null);
       invalidateReportIndex(type);
       await reload();
-      alert(isAr ? "✅ تم حفظ التعديلات." : "✅ Changes saved.");
+      notify(isAr ? "✅ تم حفظ التعديلات." : "✅ Changes saved.");
     } catch (e) {
       console.error("[POS 6] edit save failed:", e);
-      alert((isAr ? "❌ فشل الحفظ: " : "❌ Save failed: ") + (e?.message || e));
+      notify((isAr ? "❌ فشل الحفظ: " : "❌ Save failed: ") + (e?.message || e));
     } finally {
       setBusy(false);
     }
@@ -184,10 +185,10 @@ export default function POS6ReportView({
       setDraft(null);
       invalidateReportIndex(type);
       await reload();
-      alert(isAr ? "✅ تم حذف التقرير." : "✅ Report deleted.");
+      notify(isAr ? "✅ تم حذف التقرير." : "✅ Report deleted.");
     } catch (e) {
       console.error("[POS 6] delete failed:", e);
-      alert((isAr ? "❌ فشل الحذف: " : "❌ Delete failed: ") + (e?.message || e));
+      notify((isAr ? "❌ فشل الحذف: " : "❌ Delete failed: ") + (e?.message || e));
     } finally {
       setBusy(false);
     }

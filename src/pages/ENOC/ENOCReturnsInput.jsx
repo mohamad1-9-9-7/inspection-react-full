@@ -422,9 +422,9 @@ export default function ENOCReturnsInput() {
         setSaveMsg("Draft loaded.");
         setTimeout(() => setSaveMsg(""), 1500);
       }
-    } catch {
+    } catch (err) { console.warn("ENOCReturnsInput.jsx: ignored error", err);
       // ignore
-    } finally {
+     } finally {
       hydratedRef.current = true;
     }
   }, []);
@@ -439,9 +439,9 @@ export default function ENOCReturnsInput() {
           DRAFT_KEY,
           JSON.stringify({ reportDate, rows, ts: Date.now() })
         );
-      } catch {
+      } catch (err) { console.warn("ENOCReturnsInput.jsx: ignored error", err);
         // ignore
-      }
+       }
     }, 250);
 
     return () => clearTimeout(t);
@@ -450,7 +450,7 @@ export default function ENOCReturnsInput() {
   const clearDraft = () => {
     try {
       localStorage.removeItem(DRAFT_KEY);
-    } catch {}
+    } catch (err) { console.warn("ENOCReturnsInput.jsx: ignored error", err); }
     setSaveMsg("Draft cleared.");
     setTimeout(() => setSaveMsg(""), 1500);
   };
@@ -664,9 +664,9 @@ export default function ENOCReturnsInput() {
       if (url) {
         try {
           await deleteImage(url);
-        } catch {
+        } catch (err) { console.warn("ENOCReturnsInput.jsx: ignored error", err);
           // ignore
-        }
+         }
       }
 
       setSaveMsg("Image removed.");
@@ -756,9 +756,9 @@ export default function ENOCReturnsInput() {
         setTimeout(() => setSaveMsg(""), 3500);
         return;
       }
-    } catch {
+    } catch (err) { console.warn("ENOCReturnsInput.jsx: ignored error", err);
       // ignore
-    } finally {
+     } finally {
       setSaving(false);
     }
 
@@ -826,7 +826,7 @@ export default function ENOCReturnsInput() {
 
       try {
         localStorage.removeItem(DRAFT_KEY);
-      } catch {}
+      } catch (err) { console.warn("ENOCReturnsInput.jsx: ignored error", err); }
     } catch (err) {
       setSaveMsg("Save failed. Please try again.");
       console.error(err);

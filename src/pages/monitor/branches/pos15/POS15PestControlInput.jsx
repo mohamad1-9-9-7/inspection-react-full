@@ -3,6 +3,7 @@ import React, { useState } from "react";
 import { queuedMessage, saveReport } from "../../../../utils/reportOutbox";
 import { uploadImage as uploadImageNow, photoOf } from "../../../../utils/imageUpload";
 import { keepPhotoOrUpload } from "../../../../utils/offlineOutbox";
+import { notify } from '../../../../utils/notify';
 
 /* Without a connection a photo is kept on the device (blob: URL) and
    uploaded when the report is sent. */
@@ -70,7 +71,7 @@ export default function POS15PestControlInput() {
       setRow(i, "photoUrl", url);
     } catch (e) {
       console.error(e);
-      alert(`❌ فشل رفع الصورة: ${e?.message || e}`);
+      notify(`❌ فشل رفع الصورة: ${e?.message || e}`);
     } finally {
       setUploading(-1);
     }
@@ -80,9 +81,9 @@ export default function POS15PestControlInput() {
 
   async function handleSave() {
     try {
-      if (!form.reportDate) return alert("⚠️ Please select a date.");
+      if (!form.reportDate) return notify("⚠️ Please select a date.");
       if (!form.checkedBy.trim() || !form.verifiedBy.trim()) {
-        return alert("⚠️ Checked By and Verified By are required.");
+        return notify("⚠️ Checked By and Verified By are required.");
       }
 
       setSaving(true);

@@ -5,6 +5,7 @@ import { keepPhotoOrUpload } from "../../../../utils/offlineOutbox";
 import API_BASE from "../../../../config/api";
 import { getReportRowByDate, payloadOf } from "../_shared/reportApi";
 import { uploadImage as uploadImageNow } from "../../../../utils/imageUpload";
+import { notify } from '../../../../utils/notify';
 
 /* Without a connection a photo is kept on the device (blob: URL) and
    uploaded when the report is sent. */
@@ -447,7 +448,7 @@ export default function MeatProductInspectionReportFTR1() {
       setVal(colIdx, key, await uploadImage(file, TYPE));
     } catch (e) {
       console.error(e);
-      alert(`❌ فشل رفع الصورة: ${e?.message || e}`);
+      notify(`❌ فشل رفع الصورة: ${e?.message || e}`);
     }
   }
 
@@ -485,7 +486,7 @@ export default function MeatProductInspectionReportFTR1() {
       (s) => s.productCode || s.productName || s.productTemp || s.labelling || s.photo1Base64 || s.photo2Base64
     );
     if (!anyChecked) {
-      alert("أدخل بيانات على الأقل لعيّنة واحدة.");
+      notify("أدخل بيانات على الأقل لعيّنة واحدة.");
       return;
     }
 

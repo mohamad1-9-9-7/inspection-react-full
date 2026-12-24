@@ -442,7 +442,7 @@ export default function ButcherMyWork() {
   const start = () => {
     const v = empInput.trim();
     if (!v) return;
-    try { localStorage.setItem(LAST_EMP_KEY, v); } catch { /* ignore */ }
+    try { localStorage.setItem(LAST_EMP_KEY, v); } catch (err) { console.warn("ButcherMyWork.jsx: ignored error", err); /* ignore */  }
     setEmp(v);
     setSelDay("");
   };

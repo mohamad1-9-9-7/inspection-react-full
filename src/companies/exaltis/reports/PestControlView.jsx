@@ -9,6 +9,7 @@ import { deleteReport, listReports, reportId } from "../../../pages/monitor/bran
 import { pdfSafeText } from "../../../utils/pdfImageUtils";
 import { canDelete } from "../../../utils/perms";
 import { businessDateOf, enLabel } from "./sweetsRecord";
+import { notify } from '../../../utils/notify';
 
 const TYPE = "sweets_pest_control";
 
@@ -116,7 +117,7 @@ export default function PestControlView() {
       await deleteReport(id);
       await load();
     } catch (e) {
-      alert(`Delete failed: ${e?.message || e}`);
+      notify(`Delete failed: ${e?.message || e}`);
     }
   }
 
@@ -177,7 +178,7 @@ export default function PestControlView() {
       const doc = buildPestPDF(filtered);
       doc.save(`Pest_Control_${new Date().toISOString().slice(0, 10)}.pdf`);
     } catch (e) {
-      alert("PDF export failed: " + (e?.message || e));
+      notify("PDF export failed: " + (e?.message || e));
     } finally {
       setExportingPDF(false);
     }

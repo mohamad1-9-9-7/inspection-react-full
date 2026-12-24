@@ -1,6 +1,6 @@
 // src/pages/settings/excel-exporters/mock_recall_drill.js
 // Mock Recall / Traceability Drill record (ISO 22000:2018 §8.9.5).
-// Mirrors src/pages/haccp and iso/MockRecall/MockRecallView.jsx — drill header,
+// Mirrors src/pages/haccp-iso/MockRecall/MockRecallView.jsx — drill header,
 // product info, backward-trace table, forward-trace table, timing, results, sign-off.
 
 import {

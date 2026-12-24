@@ -2,6 +2,7 @@
 // Confectionery copy of the truck cleaning reports browser (sweets_* type).
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import API_BASE from "../../../../config/api";
+import { notify } from '../../../../utils/notify';
 
 /* ================= API base → src/config/api.js (one source of truth) ================= */
 
@@ -308,12 +309,12 @@ canvas.toDataURL("image/png");      const pdf = new jsPDF({ orientation: "landsc
       }
       pdf.save(`truck-daily-cleaning_${dayData?.ymd || ""}.pdf`);
     } catch (e) {
-      alert(`PDF export failed: ${String(e.message || e)}`);
+      notify(`PDF export failed: ${String(e.message || e)}`);
     }
   }
 
   async function handleDelete() {
-    if (!activeRecord?.id) { alert("Select a record to delete from the dropdown."); return; }
+    if (!activeRecord?.id) { notify("Select a record to delete from the dropdown."); return; }
     if (!window.confirm(`Confirm delete report: ${activeRecord.id}?`)) return;
     try {
       await call(`/api/reports/${encodeURIComponent(activeRecord.id)}`, { method:"DELETE" });
@@ -322,7 +323,7 @@ canvas.toDataURL("image/png");      const pdf = new jsPDF({ orientation: "landsc
     }
     await load();
     setActiveRecId(null);
-    alert("Deleted.");
+    notify("Deleted.");
   }
 
   /* ===== render ===== */

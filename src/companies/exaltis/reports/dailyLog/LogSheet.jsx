@@ -7,6 +7,7 @@ import { SweetsReportActions, excelFromNode, pdfFromNode, printNode } from "../_
 import { canEdit, canDelete } from "../../../../utils/perms";
 import { REPORTS_URL, credentials, fmtDate, listText, statusOf, summarize } from "./logCore";
 import { S, TONE, Hint } from "./logStyles";
+import { notify } from '../../../../utils/notify';
 
 /* ═════════════════════════ Saved sheet (read-only) ═════════════════════════ */
 export function LogSheet({ schema, record, onBack, onEdit, onDeleted }) {
@@ -26,7 +27,7 @@ export function LogSheet({ schema, record, onBack, onEdit, onDeleted }) {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       onDeleted();
     } catch (e) {
-      alert(`Failed to delete: ${e.message || e}`);
+      notify(`Failed to delete: ${e.message || e}`);
       setBusy(false);
     }
   }

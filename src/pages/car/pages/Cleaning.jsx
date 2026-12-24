@@ -334,7 +334,7 @@ export default function Cleaning() {
         const list = JSON.parse(localStorage.getItem(KEY) || "[]");
         list.unshift({ ...(res || {}), localCopy: payload });
         localStorage.setItem(KEY, JSON.stringify(list));
-      } catch {}
+      } catch (err) { console.warn("Cleaning.jsx: ignored error", err); }
 
       setMsg("Saved successfully.");
       clearAll();

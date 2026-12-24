@@ -361,10 +361,10 @@ export function linkifySheet(ws, maxRows) {
         cell.font = { ...(cell.font || {}), color: { argb: "1D4ED8" }, underline: true };
       });
     });
-  } catch {
+  } catch (err) { console.warn("_lib.js: ignored error", err);
     /* A sheet that cannot be walked is still a valid sheet — never fail an
        export over cosmetics. */
-  }
+   }
 }
 
 /* ─── Apply page setup (landscape, fit width) ─── */

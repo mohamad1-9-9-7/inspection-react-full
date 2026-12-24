@@ -161,7 +161,7 @@ export default function InspectionAnnualPlan() {
   const toggleLang = () => {
     const next = isAr ? "en" : "ar";
     setLang(next);
-    try { localStorage.setItem("internal_audit_lang", next); } catch {}
+    try { localStorage.setItem("internal_audit_lang", next); } catch (err) { console.warn("InspectionAnnualPlan.jsx: ignored error", err); }
   };
 
   const now = new Date();
@@ -531,8 +531,8 @@ export default function InspectionAnnualPlan() {
 
   /* ---------- Excel export (mirrors the on-screen matrix) ---------- */
   async function loadExcelJS() {
-    try { const m = await import("exceljs/dist/exceljs.min.js"); const E = m?.default ?? m; if (E?.Workbook) return E; } catch (_) {}
-    try { const m2 = await import("exceljs/dist/exceljs.min"); const E2 = m2?.default ?? m2; if (E2?.Workbook) return E2; } catch (_) {}
+    try { const m = await import("exceljs/dist/exceljs.min.js"); const E = m?.default ?? m; if (E?.Workbook) return E; } catch (_) { console.warn("InspectionAnnualPlan.jsx: ignored error", _); }
+    try { const m2 = await import("exceljs/dist/exceljs.min"); const E2 = m2?.default ?? m2; if (E2?.Workbook) return E2; } catch (_) { console.warn("InspectionAnnualPlan.jsx: ignored error", _); }
     const m3 = await import("exceljs"); const E3 = m3?.default ?? m3; if (E3?.Workbook) return E3;
     throw new Error("Failed to load ExcelJS");
   }

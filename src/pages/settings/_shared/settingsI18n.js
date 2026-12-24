@@ -643,8 +643,8 @@ export function useSettingsLang() {
 
   const setLang = useCallback((next) => {
     setLangState(next);
-    try { localStorage.setItem(SETTINGS_LANG_KEY, next); } catch {}
-    try { window.dispatchEvent(new CustomEvent(EVT, { detail: next })); } catch {}
+    try { localStorage.setItem(SETTINGS_LANG_KEY, next); } catch (err) { console.warn("settingsI18n.js: ignored error", err); }
+    try { window.dispatchEvent(new CustomEvent(EVT, { detail: next })); } catch (err) { console.warn("settingsI18n.js: ignored error", err); }
   }, []);
 
   const toggle = useCallback(() => {

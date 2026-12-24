@@ -91,7 +91,7 @@ export default function BillingPlansTab({ fullScreen = false }) {
   });
   const setActive = (id) => {
     setActiveState(id);
-    try { sessionStorage.setItem(TAB_KEY, id); } catch { /* ignore */ }
+    try { sessionStorage.setItem(TAB_KEY, id); } catch (err) { console.warn("BillingPlansTab.jsx: ignored error", err); /* ignore */  }
   };
   const current = TABS.find((tab) => tab.id === active) || TABS[0];
 

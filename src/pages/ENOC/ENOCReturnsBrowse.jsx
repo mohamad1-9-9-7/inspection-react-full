@@ -285,7 +285,7 @@ export default function ENOCReturnsBrowse() {
     try { return localStorage.getItem(TREE_HIDDEN_KEY) === "1"; } catch { return false; }
   });
   useEffect(() => {
-    try { localStorage.setItem(TREE_HIDDEN_KEY, treeHidden ? "1" : "0"); } catch {}
+    try { localStorage.setItem(TREE_HIDDEN_KEY, treeHidden ? "1" : "0"); } catch (err) { console.warn("ENOCReturnsBrowse.jsx: ignored error", err); }
   }, [treeHidden]);
 
   // edit report

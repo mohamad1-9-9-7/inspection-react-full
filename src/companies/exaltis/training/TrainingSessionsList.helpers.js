@@ -19,14 +19,14 @@ export function getStoredLang() {
     const v = localStorage.getItem(LANG_STORAGE_KEY);
     if (v === "ar" || v === "AR") return "ar";
     if (v === "en" || v === "EN") return "en";
-  } catch {}
+  } catch (err) { console.warn("TrainingSessionsList.helpers.js: ignored error", err); }
   return "en";
 }
 
 export function setStoredLang(lang) {
   try {
     localStorage.setItem(LANG_STORAGE_KEY, lang === "ar" || lang === "AR" ? "ar" : "en");
-  } catch {}
+  } catch (err) { console.warn("TrainingSessionsList.helpers.js: ignored error", err); }
 }
 
 /* Training pages follow the page's own language (utils/pageLang.js): one

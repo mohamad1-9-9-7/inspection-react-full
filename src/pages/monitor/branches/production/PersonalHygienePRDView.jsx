@@ -5,6 +5,7 @@ import API_BASE from "../../../../config/api";
 import { btn, formatDMY, GlassShell, DateTreeSidebar, SidebarLayout, EmptyState } from "../_shared/branchViewKit";
 import { canDelete } from "../../../../utils/perms";
 import { escapeHtml } from "../../../../utils/escapeHtml";
+import { notify } from '../../../../utils/notify';
 
 const TYPE = "prod_personal_hygiene";
 
@@ -155,7 +156,7 @@ export default function PersonalHygienePRDView() {
         Array.isArray(parsed) ? parsed :
         parsed.items ?? parsed.data ?? parsed.reports ?? [];
       if (!Array.isArray(items) || items.length === 0) {
-        alert("الملف لا يحتوي عناصر صالحة.");
+        notify("الملف لا يحتوي عناصر صالحة.");
         return;
       }
       let ok = 0, fail = 0;
@@ -175,9 +176,9 @@ export default function PersonalHygienePRDView() {
         }
       }
       await load();
-      alert(`تم الاستيراد: ${ok} ناجحة / ${fail} فاشلة`);
+      notify(`تم الاستيراد: ${ok} ناجحة / ${fail} فاشلة`);
     } catch (err) {
-      alert("ملف JSON غير صالح: " + (err?.message || String(err)));
+      notify("ملف JSON غير صالح: " + (err?.message || String(err)));
     } finally {
       setImporting(false);
       e.target.value = "";
@@ -188,7 +189,7 @@ export default function PersonalHygienePRDView() {
   async function handleDelete() {
     if (!selected) return;
     const reportDateIso = normYMD(selected.payload?.reportDate || selected.createdAt)?.iso;
-    if (!reportDateIso) return alert("لا يوجد تاريخ صالح للحذف.");
+    if (!reportDateIso) return notify("لا يوجد تاريخ صالح للحذف.");
 
     if (!window.confirm("هل تريد حذف هذا التقرير نهائيًا؟")) return;
 
@@ -212,12 +213,12 @@ export default function PersonalHygienePRDView() {
       } catch (e) { errText = e.message || String(e); }
     }
     setLoading(false);
-    if (!ok) return alert("تعذّر الحذف: " + (errText || "Unknown error"));
+    if (!ok) return notify("تعذّر الحذف: " + (errText || "Unknown error"));
 
     const next = reports.filter((r) => getKey(r) !== selectedKey);
     setReports(next);
     setSelected(next[next.length - 1] || null);
-    alert("تم الحذف بنجاح ✓");
+    notify("تم الحذف بنجاح ✓");
   }
 
   return (

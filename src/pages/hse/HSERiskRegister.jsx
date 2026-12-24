@@ -17,6 +17,7 @@ import { SOP_OPTIONS, findSop } from "./hseSopData";
 import { exportNodeToPdf, safeFileName, pdfStageStyle, PDF_UI } from "./hsePdf";
 import { ISO_UI, UI } from "./hseIsoUi";
 import mawashiLogo from "../../assets/almawashi-logo.jpg";
+import { notify } from '../../utils/notify';
 
 
 /* PDF exports are English-only: html2canvas cannot shape Arabic, so an Arabic
@@ -400,20 +401,20 @@ export default function HSERiskRegister() {
       await reload();
       setShowForm(false); setEditingId(null); validation.reset();
     } catch (e) {
-      alert((pick({ ar: "❌ خطأ بالحفظ: ", en: "❌ Save error: " })) + (e?.message || e));
+      notify((pick({ ar: "❌ خطأ بالحفظ: ", en: "❌ Save error: " })) + (e?.message || e));
     } finally {
       setSaving(false);
     }
   }
 
   async function remove(id) {
-    if (!canDeleteHSE()) { alert(pick(HSE_DELETE_DENIED)); return; }
+    if (!canDeleteHSE()) { notify(pick(HSE_DELETE_DENIED)); return; }
     if (!window.confirm(pick(T.confirmDel))) return;
     try {
       await apiDelete(id);
       await reload();
     } catch (e) {
-      alert((pick({ ar: "❌ خطأ بالحذف: ", en: "❌ Delete error: " })) + (e?.message || e));
+      notify((pick({ ar: "❌ خطأ بالحذف: ", en: "❌ Delete error: " })) + (e?.message || e));
     }
   }
 
@@ -431,9 +432,9 @@ export default function HSERiskRegister() {
         const saved = await apiSave(DOC_TYPE, payload, doc.approvedBy || doc.preparedBy || "HSE");
         if (saved?.id) setDocId(saved.id);
       }
-      alert(pick(T.docSaved));
+      notify(pick(T.docSaved));
     } catch (e) {
-      alert((pick({ ar: "❌ خطأ بالحفظ: ", en: "❌ Save error: " })) + (e?.message || e));
+      notify((pick({ ar: "❌ خطأ بالحفظ: ", en: "❌ Save error: " })) + (e?.message || e));
     } finally {
       setSavingDoc(false);
     }
@@ -446,7 +447,7 @@ export default function HSERiskRegister() {
       const url = await apiUploadFile(file);
       setDraft((d) => ({ ...d, attachments: [...(d.attachments || []), { url, name: file.name }] }));
     } catch (e) {
-      alert((pick({ ar: "❌ فشل رفع الملف: ", en: "❌ Upload failed: " })) + (e?.message || e));
+      notify((pick({ ar: "❌ فشل رفع الملف: ", en: "❌ Upload failed: " })) + (e?.message || e));
     } finally {
       setUploading(false);
     }
@@ -462,7 +463,7 @@ export default function HSERiskRegister() {
         { orientation: "l" }
       );
     } catch (e) {
-      alert((pick({ ar: "❌ خطأ بالتصدير: ", en: "❌ Export error: " })) + (e?.message || e));
+      notify((pick({ ar: "❌ خطأ بالتصدير: ", en: "❌ Export error: " })) + (e?.message || e));
     } finally {
       setExporting(false);
     }
@@ -553,9 +554,9 @@ export default function HSERiskRegister() {
       dup += Math.max(0, g.items.length - 1);
       if (g.seed && g.items.some((r) => typeof r.hazard !== "object")) langFix += 1;
     }
-    if (!dup && !langFix) { alert(pick(T.repairNothing)); return; }
+    if (!dup && !langFix) { notify(pick(T.repairNothing)); return; }
     // merging duplicates deletes the extra copies — same right as a delete
-    if (!canDeleteHSE()) { alert(pick(HSE_DELETE_DENIED)); return; }
+    if (!canDeleteHSE()) { notify(pick(HSE_DELETE_DENIED)); return; }
     const msg = pick(T.repairConfirm).replace("{dup}", String(dup)).replace("{lang}", String(langFix));
     if (!window.confirm(msg)) return;
 
@@ -570,9 +571,9 @@ export default function HSERiskRegister() {
       }
       const fresh = await apiList("risk_register");
       setRisks(fresh);
-      alert(pick(T.repairDone) + fresh.length);
+      notify(pick(T.repairDone) + fresh.length);
     } catch (e) {
-      alert((pick({ ar: "❌ خطأ بالإصلاح: ", en: "❌ Repair error: " })) + (e?.message || e));
+      notify((pick({ ar: "❌ خطأ بالإصلاح: ", en: "❌ Repair error: " })) + (e?.message || e));
     } finally {
       setRepairing(false);
     }

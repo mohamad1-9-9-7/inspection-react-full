@@ -66,8 +66,8 @@ export const STORAGE = {
 
 const readCache = () => { try { return JSON.parse(localStorage.getItem(CACHE) || "null") || {}; } catch { return {}; } };
 const writeCache = (map) => {
-  try { localStorage.setItem(CACHE, JSON.stringify(map)); } catch { /* cache only */ }
-  try { window.dispatchEvent(new Event(MEDIA_EVENT)); } catch { /* non-browser */ }
+  try { localStorage.setItem(CACHE, JSON.stringify(map)); } catch (err) { console.warn("productMedia.js: ignored error", err); /* cache only */  }
+  try { window.dispatchEvent(new Event(MEDIA_EVENT)); } catch (err) { console.warn("productMedia.js: ignored error", err); /* non-browser */  }
 };
 
 async function readRecord() {

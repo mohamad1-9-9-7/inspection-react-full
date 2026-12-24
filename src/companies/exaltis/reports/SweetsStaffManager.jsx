@@ -90,7 +90,7 @@ export default function SweetsStaffManager({ open, onClose, inline = false }) {
     if (saved.some((s) => s.photo === url)) {
       setPendingPhotos((p) => (p.includes(url) ? p : [...p, url]));
     } else {
-      deleteImage(url).catch(() => { /* a stray file is harmless */ });
+      deleteImage(url).catch((err) => { console.warn("SweetsStaffManager.jsx: ignored error", err); /* a stray file is harmless */  });
     }
   };
 
@@ -153,7 +153,7 @@ export default function SweetsStaffManager({ open, onClose, inline = false }) {
       setDirty(false);
       const gone = pendingPhotos;
       setPendingPhotos([]);
-      gone.forEach((url) => deleteImage(url).catch(() => { /* a stray file is harmless */ }));
+      gone.forEach((url) => deleteImage(url).catch((err) => { console.warn("SweetsStaffManager.jsx: ignored error", err); /* a stray file is harmless */  }));
       setMsg(`✅ ${bi("Saved", "تم الحفظ")} — ${stored.length} ${bi("people", "موظف")}.`);
     } catch (e) {
       setMsg(`❌ ${bi("Save failed.", "فشل الحفظ.")} ${e.message}`);

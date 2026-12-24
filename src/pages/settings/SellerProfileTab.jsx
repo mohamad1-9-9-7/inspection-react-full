@@ -92,9 +92,9 @@ export default function SellerProfileTab() {
       const clean = { ...form, trn: form.trn.replace(/\s+/g, ""), iban: form.iban.replace(/\s+/g, "").toUpperCase() };
       const next = await saveSeller(clean, lang);
       // The previous logo is no longer referenced by anything — drop the file.
-      if (saved?.logoUrl && saved.logoUrl !== next.logoUrl) deleteImage(saved.logoUrl).catch(() => {});
-      if (saved?.signatureUrl && saved.signatureUrl !== next.signatureUrl) deleteImage(saved.signatureUrl).catch(() => {});
-      if (saved?.stampUrl && saved.stampUrl !== next.stampUrl) deleteImage(saved.stampUrl).catch(() => {});
+      if (saved?.logoUrl && saved.logoUrl !== next.logoUrl) deleteImage(saved.logoUrl).catch((err) => { console.warn("SellerProfileTab.jsx: ignored error", err); });
+      if (saved?.signatureUrl && saved.signatureUrl !== next.signatureUrl) deleteImage(saved.signatureUrl).catch((err) => { console.warn("SellerProfileTab.jsx: ignored error", err); });
+      if (saved?.stampUrl && saved.stampUrl !== next.stampUrl) deleteImage(saved.stampUrl).catch((err) => { console.warn("SellerProfileTab.jsx: ignored error", err); });
       await logSettingsAudit({
         area: "seller_profile",
         action: "update_seller_profile",
@@ -126,14 +126,14 @@ export default function SellerProfileTab() {
       if ((next[key] || "") !== url) {
         throw new Error(L("The server did not keep it — it may still be updating. Try again in a few minutes.", "السيرفر ما حفظه — يمكن لسا عم يتحدّث. جرّب كمان كم دقيقة."));
       }
-      if (saved?.[key] && saved[key] !== url) deleteImage(saved[key]).catch(() => {});
+      if (saved?.[key] && saved[key] !== url) deleteImage(saved[key]).catch((err) => { console.warn("SellerProfileTab.jsx: ignored error", err); });
       setSaved((cur) => ({ ...(cur || next), [key]: next[key] }));
       set({ [key]: url });
       setMsg({ kind: "ok", text: key === "stampUrl"
         ? L("Stamp saved — new quotations and invoices carry it.", "تم حفظ الختم — العروض والفواتير الجديدة بتطلع فيه.")
         : L("Signature saved — new quotations and invoices carry it.", "تم حفظ التوقيع — العروض والفواتير الجديدة بتطلع فيه.") });
     } catch (e) {
-      deleteImage(url).catch(() => {}); // nothing references the upload
+      deleteImage(url).catch((err) => { console.warn("SellerProfileTab.jsx: ignored error", err); }); // nothing references the upload
       throw e;
     }
   }
@@ -181,7 +181,7 @@ export default function SellerProfileTab() {
     try {
       const url = await uploadImage(file, "seller_logo");
       // A logo uploaded but never saved would be orphaned — drop the unsaved one.
-      if (form.logoUrl && form.logoUrl !== saved?.logoUrl) deleteImage(form.logoUrl).catch(() => {});
+      if (form.logoUrl && form.logoUrl !== saved?.logoUrl) deleteImage(form.logoUrl).catch((err) => { console.warn("SellerProfileTab.jsx: ignored error", err); });
       set({ logoUrl: url });
     } catch (e) {
       setMsg({ kind: "err", text: e.message });

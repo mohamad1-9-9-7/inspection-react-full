@@ -168,7 +168,7 @@ function loadPhotoPrefs() {
   try { return JSON.parse(localStorage.getItem(PHOTO_PREFS_KEY) || "{}") || {}; } catch { return {}; }
 }
 function savePhotoPrefs(prefs) {
-  try { localStorage.setItem(PHOTO_PREFS_KEY, JSON.stringify(prefs)); } catch { /* private mode */ }
+  try { localStorage.setItem(PHOTO_PREFS_KEY, JSON.stringify(prefs)); } catch (err) { console.warn("ExcelBackupTab.jsx: ignored error", err); /* private mode */  }
 }
 
 const abortError = () => {
@@ -208,9 +208,9 @@ async function saveBackupLog(entry) {
         payload: { ...entry, by: u.username || "", byName: u.displayName || u.display_name || u.name || "" },
       }),
     });
-  } catch {
+  } catch (err) { console.warn("ExcelBackupTab.jsx: ignored error", err);
     /* A log line must never fail the backup the user already downloaded. */
-  }
+   }
 }
 
 const daysSince = (iso) => {

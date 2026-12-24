@@ -127,7 +127,7 @@ function switchToTab(tabKey) {
   try {
     window.dispatchEvent(new CustomEvent("prd:switch-tab", { detail: tabKey }));
     window.dispatchEvent(new CustomEvent("branch:switch-tab", { detail: tabKey }));
-  } catch (e) { /* noop */ }
+  } catch (e) { console.warn("BranchDashboard.jsx: ignored error", e); /* noop */  }
 }
 
 export default function BranchDashboard({

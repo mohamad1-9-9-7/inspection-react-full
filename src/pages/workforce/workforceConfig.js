@@ -253,7 +253,7 @@ function readCache() {
 }
 
 function writeCache(wf) {
-  try { localStorage.setItem(CACHE_KEY, JSON.stringify(wf)); } catch { /* ignore */ }
+  try { localStorage.setItem(CACHE_KEY, JSON.stringify(wf)); } catch (err) { console.warn("workforceConfig.js: ignored error", err); /* ignore */  }
 }
 
 /** جلب السجل من السيرفر. */
@@ -290,7 +290,7 @@ export async function saveWorkforce(wf, user = "") {
   if (!res.ok) throw new Error(`Server ${res.status}: ${await res.text()}`);
   const saved = mergeWorkforce(payload);
   writeCache(saved);
-  try { window.dispatchEvent(new CustomEvent(EVT, { detail: saved })); } catch { /* ignore */ }
+  try { window.dispatchEvent(new CustomEvent(EVT, { detail: saved })); } catch (err) { console.warn("workforceConfig.js: ignored error", err); /* ignore */  }
   return saved;
 }
 

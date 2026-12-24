@@ -24,7 +24,7 @@ import SellerProfileTab from "../SellerProfileTab";
 import ScaledDoc from "../_shared/ScaledDoc";
 import PaymentProofsPanel from "./PaymentProofsPanel";
 
-const audit = (entry) => { try { Promise.resolve(logSettingsAudit(entry)).catch(() => {}); } catch { /* ignore */ } };
+const audit = (entry) => { try { Promise.resolve(logSettingsAudit(entry)).catch((err) => { console.warn("InvoicesTab.jsx: ignored error", err); }); } catch (err) { console.warn("InvoicesTab.jsx: ignored error", err); /* ignore */  } };
 const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
 
 export default function InvoicesTab() {
@@ -211,7 +211,7 @@ export default function InvoicesTab() {
             // A payment (or its undo) may have moved the company's end date.
             if (action === "mark_paid" || action === "mark_unpaid") {
               fetch(`${API_BASE}/api/companies`).then((r) => r.json())
-                .then((j) => { if (j?.ok) setCompanies(j.companies || []); }).catch(() => {});
+                .then((j) => { if (j?.ok) setCompanies(j.companies || []); }).catch((err) => { console.warn("InvoicesTab.jsx: ignored error", err); });
             }
           }}
         />

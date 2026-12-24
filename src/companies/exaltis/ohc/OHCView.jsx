@@ -11,6 +11,7 @@ import { OhcFilters } from "./view/OhcFilters";
 import { OhcStatCards } from "./view/OhcStatCards";
 import { OhcViewHeader } from "./view/OhcViewHeader";
 import { useOhcRecordActions } from "./view/useOhcRecordActions";
+import { notify } from '../../../utils/notify';
 
 /* ========= Component ========= */
 export default function OHCView() {
@@ -303,7 +304,7 @@ export default function OHCView() {
   // تصدير CSV للسجلات الظاهرة
   function exportCSV() {
     if (!filtered.length) {
-      alert("No certificates to export.");
+      notify("No certificates to export.");
       return;
     }
     const header = [
@@ -349,12 +350,12 @@ export default function OHCView() {
   // طباعة
   function printList() {
     if (!filtered.length) {
-      alert("No certificates to print.");
+      notify("No certificates to print.");
       return;
     }
     const w = window.open("", "_blank");
     if (!w) {
-      alert("Please allow pop-ups to print.");
+      notify("Please allow pop-ups to print.");
       return;
     }
     const styleColor = (key) =>

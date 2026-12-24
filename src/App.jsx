@@ -19,6 +19,7 @@ import { isSubscriptionExpired, refreshSubscriptionCache } from "./utils/subscri
 import { hasSection, branchAllowed, can } from "./utils/perms";
 import { isItemAllowed } from "./utils/sectionItems";
 import { useInventoryOfficer } from "./pages/workforce/workforceAccess";
+import { notify } from './utils/notify';
 
 const SubscriptionExpired = lazy(() => import("./pages/SubscriptionExpired"));
 // Free-trial companies: a bar on every screen that nothing is kept (renders nothing otherwise).
@@ -78,6 +79,7 @@ const QcsCoolerQuick = lazy(() => import("./pages/monitor/branches/qcs/QcsCooler
 const BranchTempQuick = lazy(() => import("./pages/monitor/branches/qcs/BranchTempQuick"));
 const Pos19KitchenQuick = lazy(() => import("./pages/monitor/branches/pos19/Pos19KitchenQuick"));
 const FTR1TastingPhone = lazy(() => import("./pages/monitor/branches/ftr1/FTR1TastingPhone"));
+const FTR1TastingPublic = lazy(() => import("./pages/monitor/branches/ftr1/FTR1TastingPublic"));
 
 // 🆕 Internal Audit – Reports Viewer
 const InternalAuditReportsView = lazy(() =>
@@ -109,22 +111,22 @@ const POS6ReportsView = lazy(() =>
 
 // 🆕 ✅ POS 10 — التبويبات (إدخال)
 const POS10Layout = lazy(() =>
-  import("./pages/monitor/branches/pos 10/POS10Layout")
+  import("./pages/monitor/branches/pos10/POS10Layout")
 );
 
 // 🆕 ✅ POS 10 — عرض التقارير (Viewer)
 const POS10ReportsView = lazy(() =>
-  import("./pages/monitor/branches/pos 10/POS10ReportsView")
+  import("./pages/monitor/branches/pos10/POS10ReportsView")
 );
 
 // 🆕 ✅ POS 11 — إدخال
 const POS11Layout = lazy(() =>
-  import("./pages/monitor/branches/POS 11/POS11Layout")
+  import("./pages/monitor/branches/pos11/POS11Layout")
 );
 
 // 🆕 ✅ POS 11 — عرض (Views Tabs)
 const POS11ReportsViewLayout = lazy(() =>
-  import("./pages/monitor/branches/POS 11/POS11ReportsViewLayout")
+  import("./pages/monitor/branches/pos11/POS11ReportsViewLayout")
 );
 
 // 🆕 ✅ POS 19 — Viewer Hub
@@ -293,198 +295,198 @@ const InventoryDailyBrowse = lazy(() =>
 
 // 🆕 🎓 Training Certificates – BFS / PIC / EFST
 const TrainingCertHub = lazy(() =>
-  import("./pages/BFS PIC EFST/TrainingCertHub")
+  import("./pages/BFSPICEFST/TrainingCertHub")
 );
 const TrainingCertificatesUpload = lazy(() =>
-  import("./pages/BFS PIC EFST/TrainingCertificatesUpload")
+  import("./pages/BFSPICEFST/TrainingCertificatesUpload")
 );
 const TrainingCertificatesView = lazy(() =>
-  import("./pages/BFS PIC EFST/TrainingCertificatesView")
+  import("./pages/BFSPICEFST/TrainingCertificatesView")
 );
 
 // 🆕 📘 ISO 22000 & HACCP Hub
 const HaccpIsoMenu = lazy(() =>
-  import("./pages/haccp and iso/HaccpIsoMenu")
+  import("./pages/haccp-iso/HaccpIsoMenu")
 );
 
 // 🕵️ Audit Trail — admin-only viewer of all edits/deletes across the system
 const AuditTrailView = lazy(() =>
-  import("./pages/haccp and iso/AuditTrail/AuditTrailView")
+  import("./pages/haccp-iso/AuditTrail/AuditTrailView")
 );
 
 // 📕 HACCP Manual — Master Reference Document
 const FSMSManualView = lazy(() =>
-  import("./pages/haccp and iso/FSMSManual/FSMSManualView")
+  import("./pages/haccp-iso/FSMSManual/FSMSManualView")
 );
 
 // 📊 HACCP Linkage Dashboard
 const HaccpDashboard = lazy(() =>
-  import("./pages/haccp and iso/HaccpDashboard/HaccpDashboard")
+  import("./pages/haccp-iso/HaccpDashboard/HaccpDashboard")
 );
 
 // 📋 Management Review Meeting (MRM)
-const MRMInput = lazy(() => import("./pages/haccp and iso/MRM/MRMInput"));
-const MRMView  = lazy(() => import("./pages/haccp and iso/MRM/MRMView"));
+const MRMInput = lazy(() => import("./pages/haccp-iso/MRM/MRMInput"));
+const MRMView  = lazy(() => import("./pages/haccp-iso/MRM/MRMView"));
 
 // 🔍 Internal Audit
-const InternalAuditInput = lazy(() => import("./pages/haccp and iso/InternalAudit/InternalAuditInput"));
-const InternalAuditView  = lazy(() => import("./pages/haccp and iso/InternalAudit/InternalAuditView"));
+const InternalAuditInput = lazy(() => import("./pages/haccp-iso/InternalAudit/InternalAuditInput"));
+const InternalAuditView  = lazy(() => import("./pages/haccp-iso/InternalAudit/InternalAuditView"));
 
 // 🌡️ Calibration Log
-const CalibrationInput = lazy(() => import("./pages/haccp and iso/Calibration/CalibrationInput"));
-const CalibrationView  = lazy(() => import("./pages/haccp and iso/Calibration/CalibrationView"));
+const CalibrationInput = lazy(() => import("./pages/haccp-iso/Calibration/CalibrationInput"));
+const CalibrationView  = lazy(() => import("./pages/haccp-iso/Calibration/CalibrationView"));
 
 // 🌡 Internal Calibration Log (in-house ice-point/boiling/master-probe checks)
-const InternalCalibrationInput = lazy(() => import("./pages/haccp and iso/InternalCalibration/InternalCalibrationInput"));
-const InternalCalibrationView  = lazy(() => import("./pages/haccp and iso/InternalCalibration/InternalCalibrationView"));
+const InternalCalibrationInput = lazy(() => import("./pages/haccp-iso/InternalCalibration/InternalCalibrationInput"));
+const InternalCalibrationView  = lazy(() => import("./pages/haccp-iso/InternalCalibration/InternalCalibrationView"));
 
 // 📞 Customer Complaints (ISO 7.4 + 9.1.2)
-const CustomerComplaintInput = lazy(() => import("./pages/haccp and iso/CustomerComplaints/CustomerComplaintInput"));
-const CustomerComplaintView  = lazy(() => import("./pages/haccp and iso/CustomerComplaints/CustomerComplaintView"));
+const CustomerComplaintInput = lazy(() => import("./pages/haccp-iso/CustomerComplaints/CustomerComplaintInput"));
+const CustomerComplaintView  = lazy(() => import("./pages/haccp-iso/CustomerComplaints/CustomerComplaintView"));
 
 // 📢 FSMS Communication Matrix / Log (ISO 7.4)
-const CommunicationLogInput = lazy(() => import("./pages/haccp and iso/CommunicationLog/CommunicationLogInput"));
-const CommunicationLogView  = lazy(() => import("./pages/haccp and iso/CommunicationLog/CommunicationLogView"));
+const CommunicationLogInput = lazy(() => import("./pages/haccp-iso/CommunicationLog/CommunicationLogInput"));
+const CommunicationLogView  = lazy(() => import("./pages/haccp-iso/CommunicationLog/CommunicationLogView"));
 
 // 🎯 FSMS Objectives (ISO 6.2)
-const ObjectivesInput = lazy(() => import("./pages/haccp and iso/Objectives/ObjectivesInput"));
-const ObjectivesView  = lazy(() => import("./pages/haccp and iso/Objectives/ObjectivesView"));
+const ObjectivesInput = lazy(() => import("./pages/haccp-iso/Objectives/ObjectivesInput"));
+const ObjectivesView  = lazy(() => import("./pages/haccp-iso/Objectives/ObjectivesView"));
 
 // 📚 Document Master Register (ISO 7.5)
-const DocumentRegisterInput = lazy(() => import("./pages/haccp and iso/DocumentRegister/DocumentRegisterInput"));
-const DocumentRegisterView  = lazy(() => import("./pages/haccp and iso/DocumentRegister/DocumentRegisterView"));
+const DocumentRegisterInput = lazy(() => import("./pages/haccp-iso/DocumentRegister/DocumentRegisterInput"));
+const DocumentRegisterView  = lazy(() => import("./pages/haccp-iso/DocumentRegister/DocumentRegisterView"));
 
-const LegalRegisterInput = lazy(() => import("./pages/haccp and iso/LegalRegister/LegalRegisterInput"));
-const LegalRegisterView  = lazy(() => import("./pages/haccp and iso/LegalRegister/LegalRegisterView"));
-const ExternalDocumentsView = lazy(() => import("./pages/haccp and iso/ExternalDocuments/ExternalDocumentsView"));
+const LegalRegisterInput = lazy(() => import("./pages/haccp-iso/LegalRegister/LegalRegisterInput"));
+const LegalRegisterView  = lazy(() => import("./pages/haccp-iso/LegalRegister/LegalRegisterView"));
+const ExternalDocumentsView = lazy(() => import("./pages/haccp-iso/ExternalDocuments/ExternalDocumentsView"));
 
 // 📜 Food Safety Policy (ISO 5.2)
-const FoodSafetyPolicyView = lazy(() => import("./pages/haccp and iso/FoodSafetyPolicy/FoodSafetyPolicyView"));
+const FoodSafetyPolicyView = lazy(() => import("./pages/haccp-iso/FoodSafetyPolicy/FoodSafetyPolicyView"));
 // 📜 Site Certificates (ISO 22000 / HACCP per certified site)
-const SiteCertificates = lazy(() => import("./pages/haccp and iso/SiteCertificates"));
+const SiteCertificates = lazy(() => import("./pages/haccp-iso/SiteCertificates"));
 // 🕌 Halal Assurance (HAMS) — manual, team, meetings, halal records
-const HalalAssuranceView = lazy(() => import("./pages/haccp and iso/HalalAssurance/HalalAssuranceView"));
+const HalalAssuranceView = lazy(() => import("./pages/haccp-iso/HalalAssurance/HalalAssuranceView"));
 
 // 🚨 Real Product Recall (ISO 8.9.5)
-const RealRecallInput = lazy(() => import("./pages/haccp and iso/RealRecall/RealRecallInput"));
-const RealRecallView  = lazy(() => import("./pages/haccp and iso/RealRecall/RealRecallView"));
-const ProductWithdrawalInput = lazy(() => import("./pages/haccp and iso/ProductWithdrawal/ProductWithdrawalInput"));
-const ProductWithdrawalView  = lazy(() => import("./pages/haccp and iso/ProductWithdrawal/ProductWithdrawalView"));
+const RealRecallInput = lazy(() => import("./pages/haccp-iso/RealRecall/RealRecallInput"));
+const RealRecallView  = lazy(() => import("./pages/haccp-iso/RealRecall/RealRecallView"));
+const ProductWithdrawalInput = lazy(() => import("./pages/haccp-iso/ProductWithdrawal/ProductWithdrawalInput"));
+const ProductWithdrawalView  = lazy(() => import("./pages/haccp-iso/ProductWithdrawal/ProductWithdrawalView"));
 
 // 🌱 Continual Improvement Log (ISO 10.2)
-const ContinualImprovementInput = lazy(() => import("./pages/haccp and iso/ContinualImprovement/ContinualImprovementInput"));
-const ContinualImprovementView  = lazy(() => import("./pages/haccp and iso/ContinualImprovement/ContinualImprovementView"));
+const ContinualImprovementInput = lazy(() => import("./pages/haccp-iso/ContinualImprovement/ContinualImprovementInput"));
+const ContinualImprovementView  = lazy(() => import("./pages/haccp-iso/ContinualImprovement/ContinualImprovementView"));
 
 // 🪟 Glass & Brittle Plastic Register (Policy 2 + ISO 8.2 PRP)
-const GlassRegisterInput = lazy(() => import("./pages/haccp and iso/GlassRegister/GlassRegisterInput"));
-const GlassRegisterView  = lazy(() => import("./pages/haccp and iso/GlassRegister/GlassRegisterView"));
+const GlassRegisterInput = lazy(() => import("./pages/haccp-iso/GlassRegister/GlassRegisterInput"));
+const GlassRegisterView  = lazy(() => import("./pages/haccp-iso/GlassRegister/GlassRegisterView"));
 
 // 🚨 Emergency Preparedness (ISO 8.4) — module retired; drills are now recorded
 // only in HSE F-16 Evacuation Drills (/hse/evacuation-drills). Old routes redirect.
 
 // 💧 Potable Water & Ice Testing Log (ISO 8.2.4c)
-const WaterTestingInput = lazy(() => import("./pages/haccp and iso/WaterTesting/WaterTestingInput"));
-const WaterTestingView  = lazy(() => import("./pages/haccp and iso/WaterTesting/WaterTestingView"));
+const WaterTestingInput = lazy(() => import("./pages/haccp-iso/WaterTesting/WaterTestingInput"));
+const WaterTestingView  = lazy(() => import("./pages/haccp-iso/WaterTesting/WaterTestingView"));
 
 // 🎯 FSMS Risk Register (ISO 6.1 — closes SGS Stage 2 Major NC #2)
-const RiskRegisterView = lazy(() => import("./pages/haccp and iso/RiskRegister/RiskRegisterView"));
+const RiskRegisterView = lazy(() => import("./pages/haccp-iso/RiskRegister/RiskRegisterView"));
 
 // 🛡️ Food Defense Plan — TACCP / VACCP (ISO 8.5.1.5.2 + PAS 96 + FSMA 21 CFR 121)
-const FoodDefenseView = lazy(() => import("./pages/haccp and iso/FoodDefense/FoodDefenseView"));
+const FoodDefenseView = lazy(() => import("./pages/haccp-iso/FoodDefense/FoodDefenseView"));
 
 // 💡 FSMS Opportunity Register (ISO 6.1 — actions to address risks AND opportunities)
-const OpportunityRegisterView = lazy(() => import("./pages/haccp and iso/OpportunityRegister/OpportunityRegisterView"));
+const OpportunityRegisterView = lazy(() => import("./pages/haccp-iso/OpportunityRegister/OpportunityRegisterView"));
 
 // 🔄 FSMS Change Management Log (ISO 6.3 — Planning of Changes)
-const ChangeManagementLogView = lazy(() => import("./pages/haccp and iso/ChangeManagementLog/ChangeManagementLogView"));
+const ChangeManagementLogView = lazy(() => import("./pages/haccp-iso/ChangeManagementLog/ChangeManagementLogView"));
 
 // 🆕 📦 Product Details Input
 /* 🍽️ Kitchen (المطبخ) — sub-hub inside HACCP / ISO */
-const KitchenHub = lazy(() => import("./pages/haccp and iso/Kitchen/KitchenHub"));
+const KitchenHub = lazy(() => import("./pages/haccp-iso/Kitchen/KitchenHub"));
 const MenuNutritionHub = lazy(() =>
-  import("./pages/haccp and iso/Kitchen/MenuNutrition/MenuNutritionHub")
+  import("./pages/haccp-iso/Kitchen/MenuNutrition/MenuNutritionHub")
 );
 const MenuNutritionInput = lazy(() =>
-  import("./pages/haccp and iso/Kitchen/MenuNutrition/MenuNutritionInput")
+  import("./pages/haccp-iso/Kitchen/MenuNutrition/MenuNutritionInput")
 );
 const MenuNutritionView = lazy(() =>
-  import("./pages/haccp and iso/Kitchen/MenuNutrition/MenuNutritionView")
+  import("./pages/haccp-iso/Kitchen/MenuNutrition/MenuNutritionView")
 );
 const KitchenHaccpManual = lazy(() =>
-  import("./pages/haccp and iso/Kitchen/HaccpManual/KitchenHaccpManual")
+  import("./pages/haccp-iso/Kitchen/HaccpManual/KitchenHaccpManual")
 );
 const MenuBookletPublic = lazy(() =>
-  import("./pages/haccp and iso/Kitchen/MenuNutrition/MenuBookletPublic")
+  import("./pages/haccp-iso/Kitchen/MenuNutrition/MenuBookletPublic")
 );
 
 const ProductDetailsHub = lazy(() =>
-  import("./pages/haccp and iso/ProductDetailsHub")
+  import("./pages/haccp-iso/ProductDetailsHub")
 );
 
 const ProductDetailsInput = lazy(() =>
-  import("./pages/haccp and iso/ProductDetailsInput")
+  import("./pages/haccp-iso/ProductDetailsInput")
 );
 
 // 🆕 📦 Product Details View (saved products)
 const ProductDetailsView = lazy(() =>
-  import("./pages/haccp and iso/ProductDetailsView")
+  import("./pages/haccp-iso/ProductDetailsView")
 );
 
 // ✅ 🆕 Licenses & Contracts Input
 const LicensesContractsInput = lazy(() =>
-  import("./pages/haccp and iso/Licenses and Contracts/LicensesContractsInput")
+  import("./pages/haccp-iso/LicensesAndContracts/LicensesContractsInput")
 );
 
 // ✅ 🆕 Licenses & Contracts View
 const LicensesContractsView = lazy(() =>
-  import("./pages/haccp and iso/Licenses and Contracts/LicensesContractsView")
+  import("./pages/haccp-iso/LicensesAndContracts/LicensesContractsView")
 );
 
 // ✅ 🆕 Municipality Inspection (Input + View)
 const MunicipalityInspectionInput = lazy(() =>
-  import("./pages/haccp and iso/MunicipalityInspectionInput")
+  import("./pages/haccp-iso/MunicipalityInspectionInput")
 );
 const MunicipalityInspectionView = lazy(() =>
-  import("./pages/haccp and iso/MunicipalityInspectionView")
+  import("./pages/haccp-iso/MunicipalityInspectionView")
 );
 
 // ✅🆕 Supplier Approval / Evaluation (PDF Literal Form)
 const SupplierApproval = lazy(() =>
-  import("./pages/haccp and iso/Supplier Approval/SupplierApproval")
+  import("./pages/haccp-iso/SupplierApproval/SupplierApproval")
 );
 
 // ✅🆕 Supplier Evaluation Hub (PARENT PAGE)
 const SupplierEvaluationHub = lazy(() =>
-  import("./pages/haccp and iso/Supplier Approval/SupplierEvaluationHub")
+  import("./pages/haccp-iso/SupplierApproval/SupplierEvaluationHub")
 );
 
 // ✅🆕 Supplier Evaluation Create (Generate link)
 const SupplierEvaluationCreate = lazy(() =>
-  import("./pages/haccp and iso/Supplier Approval/SupplierEvaluationCreate")
+  import("./pages/haccp-iso/SupplierApproval/SupplierEvaluationCreate")
 );
 
 // ✅🆕 Supplier Evaluation Results (SUBMITTED)
 const SupplierEvaluationResults = lazy(() =>
-  import("./pages/haccp and iso/Supplier Approval/SupplierEvaluationResults")
+  import("./pages/haccp-iso/SupplierApproval/SupplierEvaluationResults")
 );
 
 // ✅🆕 Supplier Sent Links Tracker (sent / submitted / pending)
 const SupplierSentLinks = lazy(() =>
-  import("./pages/haccp and iso/Supplier Approval/SupplierSentLinks")
+  import("./pages/haccp-iso/SupplierApproval/SupplierSentLinks")
 );
 
 // ✅🆕 Supplier Performance (Scorecard + Trend Analysis)
 const SupplierPerformance = lazy(() =>
-  import("./pages/haccp and iso/Supplier Approval/SupplierPerformance")
+  import("./pages/haccp-iso/SupplierApproval/SupplierPerformance")
 );
 
 // ✅🆕 Public Supplier Page (token)
 const SupplierEvaluationPublic = lazy(() =>
-  import("./pages/haccp and iso/Supplier Approval/SupplierEvaluationPublic")
+  import("./pages/haccp-iso/SupplierApproval/SupplierEvaluationPublic")
 );
 // Public: the supplier uploads the documents QA asked for (token link)
 const SupplierDocsUpload = lazy(() =>
-  import("./pages/haccp and iso/Supplier Approval/SupplierDocsUpload")
+  import("./pages/haccp-iso/SupplierApproval/SupplierDocsUpload")
 );
 
 /* ✅🆕 التدريب الداخلي (جلسات تدريب + إنشاء + قائمة) */
@@ -515,7 +517,7 @@ const TrainingAdmin = lazy(() => import("./pages/training/TrainingAdmin"));
 
 // ✅ 🆕 SOP & sSOP Page
 const SopSsopPage = lazy(() =>
-  import("./pages/haccp and iso/SOP/SopSsopPage")
+  import("./pages/haccp-iso/SOP/SopSsopPage")
 );
 
 // ⚙️ Settings (Backup / Restore)
@@ -525,14 +527,14 @@ const SettingsPage = lazy(() => import("./pages/settings/SettingsPage"));
 const ExpiryCenter = lazy(() => import("./pages/admin/ExpiryCenter"));
 
 // 🔄 Mock Recall — تمرين السحب الوهمي (HACCP/ISO 22000)
-const MockRecallInput    = lazy(() => import("./pages/haccp and iso/MockRecall/MockRecallInput"));
-const MockRecallView     = lazy(() => import("./pages/haccp and iso/MockRecall/MockRecallView"));
-const MockRecallSettings = lazy(() => import("./pages/haccp and iso/MockRecall/MockRecallSettings"));
+const MockRecallInput    = lazy(() => import("./pages/haccp-iso/MockRecall/MockRecallInput"));
+const MockRecallView     = lazy(() => import("./pages/haccp-iso/MockRecall/MockRecallView"));
+const MockRecallSettings = lazy(() => import("./pages/haccp-iso/MockRecall/MockRecallSettings"));
 
 // 🎯 CCP Monitoring — مراقبة نقاط التحكم الحرجة
-const CCPInput    = lazy(() => import("./pages/haccp and iso/CCPMonitoring/CCPInput"));
-const CCPView     = lazy(() => import("./pages/haccp and iso/CCPMonitoring/CCPView"));
-const CCPSettings = lazy(() => import("./pages/haccp and iso/CCPMonitoring/CCPSettings"));
+const CCPInput    = lazy(() => import("./pages/haccp-iso/CCPMonitoring/CCPInput"));
+const CCPView     = lazy(() => import("./pages/haccp-iso/CCPMonitoring/CCPView"));
+const CCPSettings = lazy(() => import("./pages/haccp-iso/CCPMonitoring/CCPSettings"));
 
 // 🦺 HSE — Health, Safety & Environment
 const HSEHub                   = lazy(() => import("./pages/hse/HSEHub"));
@@ -588,7 +590,7 @@ function useSecuritySettingsFetch() {
   const location = useLocation();
   useEffect(() => {
     let cached = null;
-    try { cached = localStorage.getItem("appSecuritySettings"); } catch { /* ignore */ }
+    try { cached = localStorage.getItem("appSecuritySettings"); } catch (err) { console.warn("App.jsx: ignored error", err); /* ignore */  }
     if (cached && Date.now() - lastSecurityRefresh < SECURITY_REFRESH_MS) return;
     lastSecurityRefresh = Date.now();
     refreshSecuritySettings();
@@ -640,7 +642,7 @@ function ProtectedRoute({ children, allowExpired = false }) {
   if (!isAuthed) {
     // A QR sticker scanned while signed out: come back to it after the sign-in.
     if (pathname.startsWith("/monitor/qcs/coolers/quick") || pathname.startsWith("/monitor/branch-temp/") || pathname.startsWith("/monitor/pos19-quick") || pathname.startsWith("/monitor/ftr1-tasting/") || pathname.startsWith("/monitor/ftr2-tasting/") || pathname.startsWith("/car/driver/")) {
-      try { sessionStorage.setItem("afterLoginPath", pathname); } catch {}
+      try { sessionStorage.setItem("afterLoginPath", pathname); } catch (err) { console.warn("App.jsx: ignored error", err); }
     }
     return <Navigate to="/" replace />;
   }
@@ -863,7 +865,7 @@ function useSecurityGuard() {
       if (!shouldBlock()) return;
       event.preventDefault();
       event.stopPropagation();
-      alert("Read-only mode is active. Create/edit actions are disabled.");
+      notify("Read-only mode is active. Create/edit actions are disabled.");
     };
 
     const blockWriteClick = (event) => {
@@ -872,7 +874,7 @@ function useSecurityGuard() {
       if (!el) return;
       event.preventDefault();
       event.stopPropagation();
-      alert("Read-only mode is active. Create/edit/delete actions are disabled.");
+      notify("Read-only mode is active. Create/edit/delete actions are disabled.");
     };
 
     document.addEventListener("submit", blockSubmit, true);
@@ -893,7 +895,7 @@ function useSecurityGuard() {
       if (!minutes || minutes <= 0 || location.pathname === "/") return;
       timer = window.setTimeout(() => {
         clearAppSession();
-        try { sessionStorage.setItem("session_expired_reason", "idle_lock"); } catch {}
+        try { sessionStorage.setItem("session_expired_reason", "idle_lock"); } catch (err) { console.warn("App.jsx: ignored error", err); }
         window.location.href = "/";
       }, minutes * 60 * 1000);
     };
@@ -2519,6 +2521,9 @@ export default function App() {
 
         {/* 🍽️ PUBLIC menu nutrition booklet (QR target — NO login) */}
         <Route path="/menu-nutrition" element={<MenuBookletPublic />} />
+
+        {/* 📱 PUBLIC food tasting answer page (QR on the tasting sheet — signed link, NO login; server: routes/tastingPublic.cjs) */}
+        <Route path="/tasting/:site/:date/:k" element={<FTR1TastingPublic />} />
 
         {/* ✅✅✅ PUBLIC SUPPLIER LINK (NO login) */}
         <Route path="/supplier-approval/docs/:token" element={<SupplierDocsUpload />} />

@@ -54,9 +54,9 @@ export default function WorkforceHub() {
       await commit(next, username || "workforce");
       setToast(t({ en: "Saved", ar: "تم الحفظ" }));
       setTimeout(() => setToast(""), 1700);
-    } catch {
+    } catch (err) { console.warn("WorkforceHub.jsx: ignored error", err);
       /* الخطأ يظهر من scope.error */
-    }
+     }
   };
 
   const kpi = useMemo(() => {

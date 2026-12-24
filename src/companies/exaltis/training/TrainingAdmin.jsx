@@ -277,7 +277,7 @@ export default function TrainingAdmin() {
   async function handleBulkDeleteRefs() {
     if (selectedRefs.size === 0) return;
     if (!window.confirm(tt("confirm_bulk_delete_refs", selectedRefs.size))) return;
-    for (const id of selectedRefs) { try { await apiDel(id); } catch {} }
+    for (const id of selectedRefs) { try { await apiDel(id); } catch (err) { console.warn("TrainingAdmin.jsx: ignored error", err); } }
     setReferences((p) => p.filter((r) => !selectedRefs.has(r.id)));
     setSelectedRefs(new Set());
     toast(tt("toast_deleted"));
@@ -307,7 +307,7 @@ export default function TrainingAdmin() {
         const saved = await apiPost("sweets_training_reference", payload);
         setReferences((p) => [{ id: saved?.id, payload, created_at: new Date().toISOString() }, ...p]);
         count++;
-      } catch {}
+      } catch (err) { console.warn("TrainingAdmin.jsx: ignored error", err); }
     }
     logActivity(lang === "ar" ? "استيراد مراجع مدمجة" : "Seeded built-in refs", `${count} modules`);
     toast(tt("seed_refs_done", count));

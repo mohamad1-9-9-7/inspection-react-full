@@ -22,6 +22,7 @@ import {
   reportDateOf,
   payloadOf,
 } from "../_shared/reportApi";
+import { notify } from '../../../../utils/notify';
 
 const TYPE = "pos15_pest_control";
 
@@ -71,7 +72,7 @@ export default function POS15PestControlView() {
       rows.sort((a, b) => String(reportDateOf(b)).localeCompare(String(reportDateOf(a)))); // newest first
       setReports(rows);
       setSelected(null); // nothing open until the user picks a date
-    } catch (e) { console.error(e); alert("⚠️ Failed to fetch data."); }
+    } catch (e) { console.error(e); notify("⚠️ Failed to fetch data."); }
     finally { setLoading(false); }
   }
 
@@ -120,18 +121,18 @@ export default function POS15PestControlView() {
 
   const downloadBase64 = (src, filename = "image.png") => {
     try { downloadImage(src, filename); }
-    catch (e) { console.error(e); alert("❌ Failed to download image."); }
+    catch (e) { console.error(e); notify("❌ Failed to download image."); }
   };
 
   async function handleDelete(report) {
-    if (!askPass("Delete confirmation")) return alert("❌ Wrong password");
+    if (!askPass("Delete confirmation")) return notify("❌ Wrong password");
     if (!window.confirm("⚠️ Delete this record?")) return;
-    const id = getId(report); if (!id) return alert("⚠️ Missing report ID.");
+    const id = getId(report); if (!id) return notify("⚠️ Missing report ID.");
     try {
       const res = await fetch(`${API_BASE}/api/reports/${encodeURIComponent(id)}`, { method: "DELETE" });
       if (!res.ok) throw new Error("delete failed");
-      alert("✅ Deleted."); await fetchReports();
-    } catch (e) { console.error(e); alert("❌ Failed to delete."); }
+      notify("✅ Deleted."); await fetchReports();
+    } catch (e) { console.error(e); notify("❌ Failed to delete."); }
   }
 
   const handleExportJSON = async () => {
@@ -143,7 +144,7 @@ export default function POS15PestControlView() {
       const url = URL.createObjectURL(blob); const a = document.createElement("a");
       const ts = new Date().toISOString().replace(/[:.]/g, "-"); a.href = url;
       a.download = `POS15_PestControl_ALL_${ts}.json`; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
-    } catch (e) { console.error(e); alert("❌ Export failed."); }
+    } catch (e) { console.error(e); notify("❌ Export failed."); }
   };
 
   const triggerImport = () => fileInputRef.current?.click();
@@ -152,15 +153,15 @@ export default function POS15PestControlView() {
     try {
       setLoading(true); const text = await file.text(); const json = JSON.parse(text);
       const items = Array.isArray(json) ? json : Array.isArray(json?.items) ? json.items : Array.isArray(json?.data) ? json.data : [];
-      if (!items.length) { alert("⚠️ ملف JSON لا يحتوي عناصر قابلة للاستيراد."); return; }
+      if (!items.length) { notify("⚠️ ملف JSON لا يحتوي عناصر قابلة للاستيراد."); return; }
       let ok = 0, fail = 0;
       for (const item of items) {
         const payload = item?.payload ?? item; if (!payload || typeof payload !== "object") { fail++; continue; }
         try { const res = await fetch(`${API_BASE}/api/reports`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: TYPE, payload }) }); if (res.ok) ok++; else fail++; }
         catch { fail++; }
       }
-      alert(`✅ Imported: ${ok} ${fail ? `| ❌ Failed: ${fail}` : ""}`); await fetchReports();
-    } catch (e) { console.error(e); alert("❌ Invalid JSON file."); }
+      notify(`✅ Imported: ${ok} ${fail ? `| ❌ Failed: ${fail}` : ""}`); await fetchReports();
+    } catch (e) { console.error(e); notify("❌ Invalid JSON file."); }
     finally { setLoading(false); if (e?.target) e.target.value = ""; }
   };
 

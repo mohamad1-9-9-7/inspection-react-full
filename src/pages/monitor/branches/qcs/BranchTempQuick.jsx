@@ -25,7 +25,7 @@ import { getLatestReport, getReportRowByDate, payloadOf } from "../_shared/repor
 import { BRANCH_READING_KIND, postBranchReading } from "../../../../utils/reportOutbox";
 import { buildPublicUrl } from "../../../../config/publicOrigin";
 import { canReport } from "../../../../utils/reportPerms";
-import { CALIB_LOGS, branchOfLog } from "../../../haccp and iso/Calibration/calibrationLink";
+import { CALIB_LOGS, branchOfLog } from "../../../haccp-iso/Calibration/calibrationLink";
 import { GRID_TIMES as FTR1_TIMES, DEFAULT_UNITS as FTR1_UNITS, UNIT_TYPES as FTR1_TYPES, unitTypeOf as ftr1TypeOf } from "../ftr1/ftr1TempUnits";
 
 export const BRANCH_TEMP_PATH = "/monitor/branch-temp";

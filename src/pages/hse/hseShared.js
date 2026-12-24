@@ -26,7 +26,7 @@ export function useHSELang() {
     try { return localStorage.getItem(LANG_KEY) || "en"; } catch { return "en"; }
   });
   useEffect(() => {
-    try { localStorage.setItem(LANG_KEY, lang); } catch {}
+    try { localStorage.setItem(LANG_KEY, lang); } catch (err) { console.warn("hseShared.js: ignored error", err); }
     // Every HSE page open at once (the hub sidebar + the page inside it)
     // follows one toggle.
     window.dispatchEvent(new CustomEvent("hse-lang", { detail: lang }));

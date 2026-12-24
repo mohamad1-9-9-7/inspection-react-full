@@ -4,6 +4,7 @@ import { getLatestReport } from "../_shared/reportApi";
 import { saveReport } from "../../../../utils/reportOutbox";
 import CncToggle from "../_shared/CncToggle";
 import { useBranchSupervisor, SupervisorBlock } from "../_shared/branchSupervisor";
+import { notify } from '../../../../utils/notify';
 
 /* -------- Fallbacks / Defaults -------- */
 const LOGO_FALLBACK = "/brand/al-mawashi.jpg";
@@ -432,7 +433,7 @@ export default function DailyCleanlinessTab({
       setLoadingLast(true);
       const hit = await getLatestReport(CLEAN_TYPE);
       if (!hit) {
-        alert("ℹ️ No previous Daily Cleanliness report found.");
+        notify("ℹ️ No previous Daily Cleanliness report found.");
         return;
       }
       const p = hit.payload || {};
@@ -445,9 +446,9 @@ export default function DailyCleanlinessTab({
         if (p.headers.dcFooter.checkedByEmpNo) sup.load(p.headers.dcFooter);
       }
       setDate("");
-      alert(`✅ Loaded from ${hit.reportDate}. Now pick the date for today's record.`);
+      notify(`✅ Loaded from ${hit.reportDate}. Now pick the date for today's record.`);
     } catch (e) {
-      alert(`❌ Could not load the last report: ${e.message || e}`);
+      notify(`❌ Could not load the last report: ${e.message || e}`);
     } finally {
       setLoadingLast(false);
     }
@@ -455,10 +456,10 @@ export default function DailyCleanlinessTab({
 
   async function saveDailyCleanliness() {
     if (!date) {
-      alert("⚠️ Pick a report date first.");
+      notify("⚠️ Pick a report date first.");
       return;
     }
-    if (sup.errors.length) { alert("⚠️ " + sup.errors.join(" · ")); return; }
+    if (sup.errors.length) { notify("⚠️ " + sup.errors.join(" · ")); return; }
     if (!sup.confirmOtherBranch()) return;
     const signed = sup.fields();
     const signedFooter = { ...footer, checkedBy: signed.checkedBy, checkedByEmpNo: signed.checkedByEmpNo, verifiedBy: signed.verifiedBy, checkedByNote: signed.checkedByNote };
@@ -484,11 +485,11 @@ export default function DailyCleanlinessTab({
         byDate: { type: CLEAN_TYPE, date, merge: true },
         label: `Daily Cleanliness ${date}`,
       });
-      alert(queued
+      notify(queued
         ? `📴 No connection — Daily Cleanliness for ${date} is kept on this device and will be sent automatically when the connection is back.`
         : `✅ Daily Cleanliness saved for ${date}.`);
     } catch (e) {
-      alert(`❌ Failed to save: ${e.message || e}`);
+      notify(`❌ Failed to save: ${e.message || e}`);
     } finally {
       setSaving(false);
     }

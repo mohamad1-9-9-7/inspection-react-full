@@ -55,7 +55,7 @@ function Gate({ onOk }) {
   const submit = (e) => {
     e.preventDefault();
     if (pw === GATE_PW) {
-      try { sessionStorage.setItem(GATE_KEY, "1"); } catch {}
+      try { sessionStorage.setItem(GATE_KEY, "1"); } catch (err) { console.warn("BrowseMaintenanceRequests.jsx: ignored error", err); }
       onOk();
     } else {
       setErr("كلمة المرور غير صحيحة / Wrong password");

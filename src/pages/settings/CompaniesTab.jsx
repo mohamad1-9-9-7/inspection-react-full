@@ -67,7 +67,7 @@ export default function CompaniesTab() {
     try {
       const c = await fetch(`${API_BASE}/api/companies`).then(r => r.json());
       if (c.ok) setCompanies(c.companies);
-    } catch { }
+    } catch (err) { console.warn("CompaniesTab.jsx: ignored error", err);  }
     setLoading(false);
   }
 
@@ -108,7 +108,7 @@ export default function CompaniesTab() {
       const url = await uploadImage(file, "company_logo");
       // An uploaded-but-unsaved picture would be orphaned — drop the previous draft.
       const savedLogo = editing && editing !== "new" ? editing.logo_url : "";
-      if (form.logo_url && form.logo_url !== savedLogo) deleteImage(form.logo_url).catch(() => {});
+      if (form.logo_url && form.logo_url !== savedLogo) deleteImage(form.logo_url).catch((err) => { console.warn("CompaniesTab.jsx: ignored error", err); });
       setForm((f) => ({ ...f, logo_url: url }));
     } catch (e) {
       setMsg("❌ " + (e?.message || t("failSave")));
@@ -156,7 +156,7 @@ export default function CompaniesTab() {
           reason: isNew ? "Company created" : "Company updated",
         });
         // The old picture is no longer referenced by anything — drop the file.
-        if (!isNew && editing.logo_url && editing.logo_url !== body.logo_url) deleteImage(editing.logo_url).catch(() => {});
+        if (!isNew && editing.logo_url && editing.logo_url !== body.logo_url) deleteImage(editing.logo_url).catch((err) => { console.warn("CompaniesTab.jsx: ignored error", err); });
         setEditing(null); setMsg(`✅ "${body.name}" ${t("companySaved")}`);
         load(); setTimeout(() => setMsg(""), 3000);
       } else setMsg("❌ " + (SAVE_ERRORS[d.error] ? L(SAVE_ERRORS[d.error]) : t("failSave")));

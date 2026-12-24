@@ -20,5 +20,6 @@
   "typescript.disableAutomaticTypeAcquisition": true,
   "javascript.suggest.autoImports": false,
   "editor.minimap.enabled": false,
-  "git.autofetch": false
+  "git.autofetch": false,
+  "python.terminal.useEnvFile": true
 }

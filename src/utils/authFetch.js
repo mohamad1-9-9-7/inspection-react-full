@@ -28,8 +28,8 @@ export function clearAppSession() {
     });
     localStorage.clear();
     Object.entries(preserved).forEach(([k, v]) => localStorage.setItem(k, v));
-  } catch { /* ignore */ }
-  try { sessionStorage.clear(); } catch { /* ignore */ }
+  } catch (err) { console.warn("authFetch.js: ignored error", err); /* ignore */  }
+  try { sessionStorage.clear(); } catch (err) { console.warn("authFetch.js: ignored error", err); /* ignore */  }
 }
 
 function targetsApi(url) {
@@ -297,14 +297,14 @@ window.fetch = function authFetch(input, init = {}) {
     // Unpaid past the grace days: the server refuses writes (utils/billingGate.cjs).
     // Show the read-only bar; the caller still gets the 402 and shows its own error.
     if (res.status === 402) {
-      res.clone().json().then((j) => { if (j && j.error === "subscription_read_only") markReadOnly(); }).catch(() => {});
+      res.clone().json().then((j) => { if (j && j.error === "subscription_read_only") markReadOnly(); }).catch((err) => { console.warn("authFetch.js: ignored error", err); });
       return res;
     }
     // Trim windowed report lists for non-privileged accounts.
     if (isReportRead(url, method)) {
       // 🕒 admins: remember who entered each loaded report (TopTools entry log)
       if (res.ok && isAdminViewer()) {
-        res.clone().json().then(captureReportRows).catch(() => {});
+        res.clone().json().then(captureReportRows).catch((err) => { console.warn("authFetch.js: ignored error", err); });
       }
       return applyReportWindow(url, res);
     }

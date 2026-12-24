@@ -388,7 +388,7 @@ function loadPresets() {
   catch { return []; }
 }
 function savePresetsAll(arr) {
-  try { localStorage.setItem(PRESETS_KEY, JSON.stringify(arr)); } catch {}
+  try { localStorage.setItem(PRESETS_KEY, JSON.stringify(arr)); } catch (err) { console.warn("DestructionBrowse.jsx: ignored error", err); }
 }
 
 /* ============================================================
@@ -2436,7 +2436,7 @@ export default function DestructionBrowse() {
     try { return JSON.parse(localStorage.getItem("dz:reviews:v1") || "{}"); } catch { return {}; }
   });
   function persistReviews(next) {
-    try { localStorage.setItem("dz:reviews:v1", JSON.stringify(next)); } catch {}
+    try { localStorage.setItem("dz:reviews:v1", JSON.stringify(next)); } catch (err) { console.warn("DestructionBrowse.jsx: ignored error", err); }
   }
   function reviewKey(date, row) { return `${date}__${itemKey(row)}`; }
   function addReview(date, row) {
@@ -2553,7 +2553,7 @@ export default function DestructionBrowse() {
          "selected date no longer exists" effect transiently snaps the
          selection to the latest report while data is still loading. */
       if (v("email") === "1" && v("d")) setPendingEmailDate(v("d"));
-    } catch {}
+    } catch (err) { console.warn("DestructionBrowse.jsx: ignored error", err); }
   }, []);
 
   useEffect(() => {
@@ -2577,7 +2577,7 @@ export default function DestructionBrowse() {
       const path = window.location.pathname;
       const hash = window.location.hash || "";
       window.history.replaceState({}, "", qs ? `${path}?${qs}${hash}` : `${path}${hash}`);
-    } catch {}
+    } catch (err) { console.warn("DestructionBrowse.jsx: ignored error", err); }
   }, [filterFrom, filterTo, posSel, originSel, actionSel, qtySel, hasImages, remarksState, search, searchScope, tab, groupBy, selectedDate]);
 
   function copyShareLink() {
@@ -2677,7 +2677,7 @@ export default function DestructionBrowse() {
      Auto-refresh polling — silently fetch every 5min
      ============================================================ */
   useEffect(() => {
-    try { localStorage.setItem("dz:autoRefresh", autoRefresh ? "1" : "0"); } catch {}
+    try { localStorage.setItem("dz:autoRefresh", autoRefresh ? "1" : "0"); } catch (err) { console.warn("DestructionBrowse.jsx: ignored error", err); }
   }, [autoRefresh]);
 
   useEffect(() => {
@@ -2697,7 +2697,7 @@ export default function DestructionBrowse() {
           setNewCount(Math.max(delta, newDates));
           setPendingFetch({ returns: normalized, changes: c });
         }
-      } catch {}
+      } catch (err) { console.warn("DestructionBrowse.jsx: ignored error", err); }
     };
     // بدل poll كل 5 دقائق (يمنع Neon من النوم) — نفحص لحظة فتح/الرجوع للتاب فقط
     const onFocus = () => { if (!document.hidden) tick(); };
@@ -3834,7 +3834,7 @@ export default function DestructionBrowse() {
         doc.saveGraphicsState && doc.saveGraphicsState();
         try {
           doc.setGState && doc.setGState(new doc.GState({ opacity: 0.10 }));
-        } catch {}
+        } catch (err) { console.warn("DestructionBrowse.jsx: ignored error", err); }
         doc.setFont("helvetica", "bold");
         doc.setFontSize(72);
         doc.setTextColor(isRed ? 220 : 180, isRed ? 38 : 120, isRed ? 38 : 30);
@@ -3842,7 +3842,7 @@ export default function DestructionBrowse() {
         const h = doc.internal.pageSize.getHeight();
         doc.text(txt, w / 2, h / 2, { align: "center", angle: -30 });
         doc.setTextColor(0, 0, 0);
-        try { doc.setGState && doc.setGState(new doc.GState({ opacity: 1 })); } catch {}
+        try { doc.setGState && doc.setGState(new doc.GState({ opacity: 1 })); } catch (err) { console.warn("DestructionBrowse.jsx: ignored error", err); }
         doc.restoreGraphicsState && doc.restoreGraphicsState();
       };
       drawHeader();
@@ -4246,7 +4246,7 @@ export default function DestructionBrowse() {
       const contentHeader = (title, sub) => {
         setFill(NAVY); doc.rect(0, 0, PW, 60, "F");
         setFill(RED); doc.rect(0, 60, PW, 3, "F");
-        try { doc.addImage(MAWASHI_LOGO_B64, "PNG", M, 12, 36, 36); } catch {}
+        try { doc.addImage(MAWASHI_LOGO_B64, "PNG", M, 12, 36, 36); } catch (err) { console.warn("DestructionBrowse.jsx: ignored error", err); }
         setText([255, 255, 255]); doc.setFont("helvetica", "bold"); doc.setFontSize(15);
         doc.text(title, M + 46, 28);
         doc.setFont("helvetica", "normal"); doc.setFontSize(9); setText([200, 210, 230]);
@@ -4351,7 +4351,7 @@ export default function DestructionBrowse() {
       setFill(NAVY); doc.rect(0, 0, PW, 300, "F");
       setFill(NAVY2); doc.rect(0, 250, PW, 50, "F");
       setFill(RED); doc.rect(0, 300, PW, 5, "F");
-      try { doc.addImage(MAWASHI_LOGO_B64, "PNG", PW / 2 - 31, 46, 62, 62); } catch {}
+      try { doc.addImage(MAWASHI_LOGO_B64, "PNG", PW / 2 - 31, 46, 62, 62); } catch (err) { console.warn("DestructionBrowse.jsx: ignored error", err); }
       setText([255, 255, 255]); doc.setFont("helvetica", "bold"); doc.setFontSize(13);
       doc.text("AL MAWASHI", PW / 2, 130, { align: "center" });
       doc.setFont("helvetica", "normal"); doc.setFontSize(9); setText([200, 210, 230]);

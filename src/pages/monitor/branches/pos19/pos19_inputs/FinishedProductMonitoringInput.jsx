@@ -7,6 +7,7 @@ import {
   usePos19Day, savePos19Report, DayStatus, todayDubai,
   usePos19CheckedBy, SignOffFooter, ProductCodeInput, LockedName,
 } from "../_shared/pos19EntryKit";
+import { notify } from '../../../../../utils/notify';
 
 /* Who the product is for — internal use, or an outside delivery order. */
 export const CUSTOMER_TYPES = [
@@ -134,12 +135,12 @@ export default function FinishedProductMonitoringInput() {
       .filter((r) => Object.values(r).some((v) => String(v || "").trim() !== ""))
       .map((r) => ({ ...r, productNameCode: r.productCode }));
     const unknown = entries.findIndex((r) => String(r.productCode || "").trim() && !String(r.productName || "").trim());
-    if (unknown >= 0) { alert(`Row ${unknown + 1}: item code "${entries[unknown].productCode}" is not in the product catalog.`); return; }
+    if (unknown >= 0) { notify(`Row ${unknown + 1}: item code "${entries[unknown].productCode}" is not in the product catalog.`); return; }
     if (entries.length === 0 && !correctiveActions.trim() && !verifiedBy.trim()) {
-      alert("لا يوجد بيانات للحفظ.");
+      notify("لا يوجد بيانات للحفظ.");
       return;
     }
-    if (sig.errors.length) { alert("⚠️ " + sig.errors.join("\n")); return; }
+    if (sig.errors.length) { notify("⚠️ " + sig.errors.join("\n")); return; }
     try {
       setSaving(true);
       await savePos19Report({

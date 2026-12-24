@@ -642,7 +642,7 @@ function ShareLinks({ origin, rows, waClicks = {}, quizStats = {} }) {
     catch {
       const ta = document.createElement("textarea");
       ta.value = text; document.body.appendChild(ta); ta.select();
-      try { document.execCommand("copy"); } catch { /* shown on screen anyway */ }
+      try { document.execCommand("copy"); } catch (err) { console.warn("DemoRequestsTab.jsx: ignored error", err); /* shown on screen anyway */  }
       ta.remove();
     }
     setCopied(key);

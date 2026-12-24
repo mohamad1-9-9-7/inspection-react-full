@@ -1,0 +1,687 @@
+// src/pages/monitor/branches/pos11/POS11PestControlView.jsx
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import html2canvas from "../../../../utils/html2canvasPlain";
+import jsPDF from "jspdf";
+import API_BASE from "../../../../config/api";
+import SignatureName from "../../../shared/SignatureName";
+import { canEdit, canDelete } from "../../../../utils/perms";
+import { uploadImage, photoOf } from "../../../../utils/imageUpload";
+import { listReportDates, getReportRowByDate, reportDateOf } from "../_shared/reportApi";
+import { DateTreeSidebar } from "../_shared/branchViewKit";
+import { notify } from '../../../../utils/notify';
+
+
+
+const TYPE   = "pos11_pest_control";
+const BRANCH = "POS 11";
+
+const safe = (v) => (v ?? "");
+const getId = (r) => r?.id || r?._id || r?.payload?.id || r?.payload?._id;
+const btn = (bg) => ({ background: bg, color: "#fff", border: "none", borderRadius: 8, padding: "8px 12px", fontWeight: 700, cursor: "pointer" });
+const formatDMY = (iso) => {
+  if (!iso) return iso;
+  const m = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : iso;
+};
+const isFilledRow = (r={}) => ["location","photoUrl","photoBase64"].some(k => String(r?.[k]||"").trim() !== "");
+
+// صف نموذج
+function emptyRow(){ return { location:"", photoUrl:"" }; }
+
+export default function POS11PestControlView() {
+  const reportRef = useRef(null);
+  const fileInputRef = useRef(null);
+
+  const todayDubai = useMemo(() => {
+    try { return new Date().toLocaleDateString("en-CA", { timeZone:"Asia/Dubai" }); }
+    catch { const d=new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; }
+  }, []);
+
+  const [date, setDate] = useState(todayDubai);
+  const [loading, setLoading] = useState(false);
+  const [err, setErr] = useState("");
+  const [record, setRecord] = useState(null);
+
+  // تعديل
+  const [editing, setEditing] = useState(false);
+  const [editVisitType, setEditVisitType] = useState("Scheduled");
+  const [editServiceProvider, setEditServiceProvider] = useState("");
+  const [editCheckedBy, setEditCheckedBy] = useState("");
+  const [editVerifiedBy, setEditVerifiedBy] = useState("");
+  const [editRows, setEditRows] = useState([emptyRow()]);
+  const [allDates, setAllDates] = useState([]);
+
+  // عرض صورة
+  const [preview, setPreview] = useState({ open:false, src:"" });
+  const openPreview = (src) => setPreview({ open:true, src: src || "" });
+  const closePreview = () => setPreview({ open:false, src:"" });
+  useEffect(() => {
+    const onEsc = (e)=>{ if (e.key==="Escape") closePreview(); };
+    if (preview.open) window.addEventListener("keydown", onEsc);
+    return () => window.removeEventListener("keydown", onEsc);
+  }, [preview.open]);
+
+  // أكورديون التاريخ
+
+  // أنماط عامة
+  const thCell = {
+    border: "1px solid #1f3b70",
+    padding: "8px 6px",
+    textAlign: "center",
+    fontWeight: 700,
+    background: "#2563eb",
+    color: "#fff",
+  };
+  const tdCell = {
+    border: "1px solid #d1d5db",
+    padding: "8px 6px",
+    verticalAlign: "middle",
+  };
+  const inputStyle = { width:"100%", border:"1px solid #c7d2fe", borderRadius:8, padding:"8px 10px" };
+
+  // ====== Header styles (مطابقة للإدخال)
+  const tdHeaderLogo = {
+    border: "1px solid #9aa4ae",
+    width: 120,
+    textAlign: "center",
+    verticalAlign: "middle",
+    background: "#fff",
+  };
+  const tdHeader = {
+    border: "1px solid #9aa4ae",
+    padding: "6px 8px",
+    background: "#f8fbff",
+    verticalAlign: "middle",
+    fontSize: "0.9rem",
+  };
+
+  /* ===== جلب كل التواريخ =====
+     فهرس خفيف (lite=1): تواريخ فقط بدون الـ payloads. الصفحة كانت تنزّل كل
+     السجلات بصورها مرتين عند الفتح ومرة أخرى مع كل نقرة على تاريخ — وهو سبب
+     تجمّد الشاشة. السجل الكامل يُجلب الآن عند الطلب فقط. */
+  async function fetchAllDates() {
+    try {
+      const rows = await listReportDates(TYPE);
+      const uniq = Array.from(new Set(rows.map(r => reportDateOf(r)).filter(Boolean)))
+        .sort((a,b)=>String(b).localeCompare(String(a)));
+      setAllDates(uniq);
+      if (!uniq.includes(date) && uniq.length) setDate(uniq[0]);
+    } catch(e) {
+      console.warn("Failed to fetch dates", e);
+    }
+  }
+
+  /* ===== جلب سجل واحد (استعلام مُوجّه بالتاريخ) ===== */
+  async function fetchRecord(d=date) {
+    setLoading(true); setErr(""); setRecord(null);
+    try {
+      const match = await getReportRowByDate(TYPE, d);
+      setRecord(match);
+
+      const p = match?.payload || {};
+      setEditVisitType(p.visitType || "Scheduled");
+      setEditServiceProvider(p.serviceProvider || "");
+      setEditCheckedBy(p.checkedBy || "");
+      setEditVerifiedBy(p.verifiedBy || "");
+      const rows = Array.from({ length: Math.max(1, p?.sightings?.length || 1) }, (_,i)=> p?.sightings?.[i] || emptyRow());
+      setEditRows(rows);
+      setEditing(false);
+    } catch(e) {
+      console.error(e);
+      setErr("Failed to fetch data.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(()=>{ fetchAllDates(); }, []);
+  useEffect(()=>{ if (date) fetchRecord(date); }, [date]);
+
+  /* ===== تعديل / حفظ / حذف ===== */
+  const askPass = (label="") => (window.prompt(`${label}\nEnter password:`) || "") === "9999";
+
+  function toggleEdit() {
+    if (editing) {
+      const p = record?.payload || {};
+      setEditVisitType(p.visitType || "Scheduled");
+      setEditServiceProvider(p.serviceProvider || "");
+      setEditCheckedBy(p.checkedBy || "");
+      setEditVerifiedBy(p.verifiedBy || "");
+      const rows = Array.from({ length: Math.max(1, p?.sightings?.length || 1) }, (_,i)=> p?.sightings?.[i] || emptyRow());
+      setEditRows(rows);
+      setEditing(false);
+      return;
+    }
+
+    setEditing(true);
+  }
+
+  const setRow = (i,k,v) => setEditRows(prev=>{ const n=[...prev]; n[i]={ ...n[i], [k]: v }; return n; });
+  const addRow = ()=> setEditRows(prev=>[...prev, emptyRow()]);
+  const removeRow = (i)=> setEditRows(prev=> prev.filter((_,idx)=>idx!==i));
+  const setRowImage = async (i, file) => {
+    if (!file) return;
+    try {
+      setRow(i, "photoUrl", await uploadImage(file, `${TYPE}_sighting`));
+    } catch (e) {
+      console.error(e);
+      notify(`❌ فشل رفع الصورة: ${e?.message || e}`);
+    }
+  };
+
+  async function saveEdit() {
+    if (!askPass("Save changes")) return notify("❌ Wrong password");
+    if (!record) return;
+
+    const rid = getId(record);
+    const cleaned = editRows.filter(isFilledRow);
+
+    const payload = {
+      ...(record?.payload || {}),
+      branch: BRANCH,
+      reportDate: record?.payload?.reportDate,
+      serviceProvider: editServiceProvider,
+      visitType: editVisitType,
+      checkedBy: editCheckedBy,
+      verifiedBy: editVerifiedBy,
+      sightings: cleaned.length ? cleaned : [emptyRow()], // احفظ صفًا واحدًا على الأقل
+      savedAt: Date.now(),
+    };
+
+    try {
+      setLoading(true);
+
+      if (rid) {
+        try { await fetch(`${API_BASE}/api/reports/${encodeURIComponent(rid)}`, { method:"DELETE" }); }
+        catch(e){ console.warn("DELETE ignored", e); }
+      }
+
+      const postRes = await fetch(`${API_BASE}/api/reports`, {
+        method:"POST",
+        headers:{ "Content-Type":"application/json" },
+        body: JSON.stringify({ reporter:"pos11", type: TYPE, payload }),
+      });
+      if (!postRes.ok) throw new Error(`HTTP ${postRes.status}`);
+
+      notify("✅ Changes saved");
+      setEditing(false);
+      await fetchRecord(payload.reportDate);
+      await fetchAllDates();
+    } catch(e) {
+      console.error(e);
+      notify("❌ Saving failed.\n" + (e?.message || e));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleDelete() {
+    if (!record) return;
+    if (!askPass("Delete confirmation")) return notify("❌ Wrong password");
+    if (!window.confirm("Are you sure you want to delete this report?")) return;
+
+    const rid = getId(record);
+    if (!rid) return notify("⚠️ Missing record id.");
+
+    try {
+      setLoading(true);
+      const res = await fetch(`${API_BASE}/api/reports/${encodeURIComponent(rid)}`, { method:"DELETE" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      notify("✅ Deleted");
+      await fetchAllDates();
+      const next = allDates.find(d => d !== record?.payload?.reportDate) || todayDubai;
+      setDate(next);
+    } catch(e) {
+      console.error(e);
+      notify("❌ Delete failed.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  /* ===== Export / Import ===== */
+  function exportJSON() {
+    if (!record) return;
+    const out = { type: TYPE, payload: record.payload };
+    const blob = new Blob([JSON.stringify(out, null, 2)], { type:"application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `POS11_PestControl_${record?.payload?.reportDate || date}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  async function loadExcelJS() {
+    try { const m = await import("exceljs/dist/exceljs.min.js"); return m?.default ?? m; }
+    catch(_){ console.warn("POS11PestControlView.jsx: ignored error", _); }
+    try { const m2 = await import("exceljs"); return m2?.default ?? m2; }
+    catch(_){ console.warn("POS11PestControlView.jsx: ignored error", _); }
+    throw new Error("Failed to load ExcelJS");
+  }
+  async function resolveSaveAs() {
+    const mod = await import("file-saver");
+    return mod?.saveAs || mod?.default?.saveAs || mod?.default || mod;
+  }
+
+  function fallbackCSV(p) {
+    const headers = ["#","Location","Photo Attached","Visit Type","Service Provider","Checked by","Verified by"];
+    const rows = (p.sightings||[]).filter(isFilledRow).map((e,idx)=>[
+      String(idx+1),
+      e?.location ?? "",
+      photoOf(e) ? "Yes" : "No",
+      p?.visitType ?? "",
+      p?.serviceProvider ?? "",
+      p?.checkedBy ?? "",
+      p?.verifiedBy ?? "",
+    ]);
+    const csv = [headers, ...rows].map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(",")).join("\r\n");
+    const blob = new Blob([csv], { type:"text/csv;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `POS11_PestControl_${p.reportDate || date}.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
+  async function exportXLSX() {
+    try {
+      const ExcelJS = await loadExcelJS();
+      const saveAs = await resolveSaveAs();
+
+      const p = record?.payload || {};
+      const rows = Array.isArray(p.sightings) ? p.sightings.filter(isFilledRow) : [];
+
+      const wb = new ExcelJS.Workbook();
+      const ws = wb.addWorksheet("PestControl");
+
+      const lightBlue = "D9E2F3";
+      const headBlue  = "DCE6F1";
+      const borderThin = { style:"thin", color:{ argb:"1F3B70" } };
+
+      ws.mergeCells(1,1,1,7);
+      const r1 = ws.getCell(1,1);
+      r1.value = "POS 11 | Pest Control Visit Log";
+      r1.alignment = { horizontal:"center", vertical:"middle" };
+      r1.font = { size:14, bold:true };
+      r1.fill = { type:"pattern", pattern:"solid", fgColor:{ argb: lightBlue } };
+      ws.getRow(1).height = 26;
+
+      const meta = [
+        ["Branch:", p.branch || BRANCH],
+        ["Report Date:", p.reportDate || ""],
+        ["Visit Type:", p.visitType || ""],
+        ["Service Provider:", p.serviceProvider || ""],
+        ["Checked by:", p.checkedBy || ""],
+        ["Verified by:", p.verifiedBy || ""],
+      ];
+      meta.forEach((pair, i) => {
+        const rowIdx = 2+i;
+        ws.mergeCells(rowIdx, 4, rowIdx, 7);
+        const c = ws.getCell(rowIdx, 4);
+        c.value = `${pair[0]} ${pair[1]}`;
+        c.alignment = { horizontal:"right", vertical:"middle" };
+        ws.getRow(rowIdx).height = 18;
+      });
+
+      ws.columns = [{ width:6 }, { width:36 }, { width:16 }, { width:16 }, { width:26 }, { width:18 }, { width:18 }];
+
+      const header = ["#","Location","Photo Attached","Visit Type","Service Provider","Checked by","Verified by"];
+      const hr = ws.getRow(8); hr.values = header;
+      hr.eachCell((cell)=>{
+        cell.font = { bold:true };
+        cell.alignment = { horizontal:"center", vertical:"middle", wrapText:true };
+        cell.fill = { type:"pattern", pattern:"solid", fgColor:{ argb: headBlue } };
+        cell.border = { top:borderThin, left:borderThin, bottom:borderThin, right:borderThin };
+      });
+      hr.height = 24;
+
+      let rowIdx = 9;
+      rows.forEach((e, i) => {
+        ws.getRow(rowIdx).values = [
+          i+1,
+          e?.location || "",
+          photoOf(e) ? "Yes" : "No",
+          p?.visitType || "",
+          p?.serviceProvider || "",
+          p?.checkedBy || "",
+          p?.verifiedBy || "",
+        ];
+        ws.getRow(rowIdx).eachCell((cell)=>{
+          cell.alignment = { horizontal:"center", vertical:"middle", wrapText:true };
+          cell.border = { top:borderThin, left:borderThin, bottom:borderThin, right:borderThin };
+        });
+        ws.getRow(rowIdx).height = 20;
+        rowIdx++;
+      });
+
+      const buf = await wb.xlsx.writeBuffer({ useStyles:true, useSharedStrings:true });
+      saveAs(new Blob([buf], { type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }),
+        `POS11_PestControl_${p.reportDate || date}.xlsx`);
+    } catch(err) {
+      console.error("[XLSX export error]", err);
+      try {
+        const p = record?.payload || {};
+        fallbackCSV(p);
+        notify("⚠️ XLSX export failed, CSV exported instead.\n" + (err?.message || err));
+      } catch(e2) {
+        notify("⚠️ XLSX and CSV export both failed.\n" + (err?.message || err));
+      }
+    }
+  }
+
+  async function importJSON(file){
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      const payload = parsed?.payload || parsed;
+      if (!payload?.reportDate) throw new Error("Invalid payload: missing reportDate");
+
+      setLoading(true);
+      const res = await fetch(`${API_BASE}/api/reports`, {
+        method:"POST",
+        headers:{ "Content-Type":"application/json" },
+        body: JSON.stringify({ reporter:"pos11", type: TYPE, payload }),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+      notify("✅ Imported and saved");
+      setDate(payload.reportDate);
+      await fetchAllDates();
+      await fetchRecord(payload.reportDate);
+    } catch(e) {
+      console.error(e);
+      notify("❌ Invalid JSON or save failed");
+    } finally {
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      setLoading(false);
+    }
+  }
+
+  /* ===== PDF ===== */
+  async function exportPDF() {
+    if (!reportRef.current) return;
+
+    const node = reportRef.current;
+    const canvas = await html2canvas(node, {
+      scale: 2,
+      windowWidth: node.scrollWidth,
+      windowHeight: node.scrollHeight,
+    });
+
+    const pdf = new jsPDF("l", "pt", "a4");
+    const pageW = pdf.internal.pageSize.getWidth();
+    const pageH = pdf.internal.pageSize.getHeight();
+    const margin = 20;
+    const headerH = 50;
+
+    pdf.setFillColor(247,249,252);
+    pdf.rect(0, 0, pageW, headerH, "F");
+    pdf.setFont("helvetica", "bold");
+    pdf.setFontSize(16);
+    pdf.text(`POS 11 | Pest Control Visit Log (${record?.payload?.reportDate || date})`, pageW/2, 28, { align:"center" });
+
+    const usableW = pageW - margin*2;
+    const availableH = pageH - (headerH + 10) - margin;
+    const ratio = usableW / canvas.width;
+    const totalHpx = canvas.height;
+    let ypx = 0;
+
+    while (ypx < totalHpx) {
+      const sliceHpx = Math.min(totalHpx - ypx, availableH / ratio);
+      const partCanvas = document.createElement("canvas");
+      partCanvas.width = canvas.width;
+      partCanvas.height = sliceHpx;
+      const ctx = partCanvas.getContext("2d");
+      ctx.drawImage(canvas, 0, ypx, canvas.width, sliceHpx, 0, 0, canvas.width, sliceHpx);
+      const partData = partCanvas.toDataURL("image/png");
+      const partHpt = sliceHpx * ratio;
+      pdf.addImage(partData, "PNG", margin, headerH + 10, usableW, partHpt);
+
+      ypx += sliceHpx;
+      if (ypx < totalHpx) {
+        pdf.addPage("a4", "l");
+        pdf.setFillColor(247,249,252);
+        pdf.rect(0, 0, pageW, headerH, "F");
+        pdf.setFont("helvetica", "bold");
+        pdf.setFontSize(16);
+        pdf.text(`POS 11 | Pest Control Visit Log (${record?.payload?.reportDate || date})`, pageW/2, 28, { align:"center" });
+      }
+    }
+
+    pdf.save(`POS11_PestControl_${record?.payload?.reportDate || date}.pdf`);
+  }
+
+  /* ===== تجميع التواريخ ===== */
+
+
+  return (
+    <div style={{ background:"#fff", border:"1px solid #e5e7eb", borderRadius:12, padding:16, color:"#0b1f4d", direction:"ltr" }}>
+      {/* Header controls */}
+      <div style={{ display:"flex", alignItems:"center", gap:12, marginBottom:12 }}>
+        <div style={{ fontWeight:800, fontSize:18 }}>Pest Control Visit Log — View ({BRANCH})</div>
+
+        <div style={{ marginInlineStart:"auto", display:"flex", gap:8, alignItems:"center", flexWrap:"wrap" }}>
+          {canEdit("daily") && (
+            <button onClick={toggleEdit} style={btn(editing ? "#6b7280" : "#7c3aed")}>
+              {editing ? "Cancel Edit" : "Edit"}
+            </button>
+          )}
+          {editing && <button onClick={saveEdit} style={btn("#10b981")}>Save Changes</button>}
+          {canDelete("daily") && (
+            <button onClick={handleDelete} style={btn("#dc2626")} data-delete-action="true">Delete (password)</button>
+          )}
+
+          <button onClick={exportXLSX} disabled={!record} style={btn("#0ea5e9")}>Export XLSX</button>
+          <button onClick={exportJSON} disabled={!record} style={btn("#0284c7")}>Export JSON</button>
+          <button onClick={exportPDF} style={btn("#374151")}>Export PDF</button>
+          <label style={{ ...btn("#059669"), display:"inline-block" }}>
+            Import JSON
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="application/json"
+              onChange={(e)=>importJSON(e.target.files?.[0])}
+              style={{ display:"none" }}
+            />
+          </label>
+        </div>
+      </div>
+
+      {/* Layout: date tree + content */}
+      <div style={{ display:"grid", gridTemplateColumns:"240px minmax(0, 1fr)", gap:12 }}>
+        {/* Date tree */}
+        <DateTreeSidebar
+          items={allDates.map((d) => ({ key: d, dateISO: d, label: formatDMY(d) }))}
+          activeKey={date}
+          onPick={(it) => setDate(it.dateISO)}
+          title="📅 Report dates"
+          emptyText="No saved reports yet."
+          maxHeight={520}
+        />
+
+        {/* Content */}
+        <div style={{ minWidth:0 }}>
+          {loading && <p>Loading…</p>}
+          {err && <p style={{ color:"#b91c1c" }}>{err}</p>}
+
+          {!loading && !err && !record && (
+            <div style={{ padding:12, border:"1px dashed #9ca3af", borderRadius:8, textAlign:"center" }}>
+              No report for this date.
+            </div>
+          )}
+
+          {record && (
+            <div style={{ overflowX:"hidden", overflowY:"hidden" }}>
+              <div ref={reportRef} style={{ width:"100%" }}>
+                {/* ===== ترويسة الإدخال الأصلية ===== */}
+                <table style={{ width:"100%", borderCollapse:"collapse", marginBottom:8 }}>
+                  <tbody>
+                    <tr>
+                      <td rowSpan={3} style={tdHeaderLogo}>
+                        <div style={{ fontWeight:900, color:"#a00", lineHeight:1.1 }}>AL<br/>MAWASHI</div>
+                      </td>
+                      <td style={tdHeader}><b>Document Title:</b> Pest Control Visit Log</td>
+                      <td style={tdHeader}><b>Document No:</b> FS-QM/REC/PC</td>
+                    </tr>
+                    <tr>
+                      <td style={tdHeader}><b>Issue Date:</b> 05/02/2020</td>
+                      <td style={tdHeader}><b>Revision No:</b> 0</td>
+                    </tr>
+                    <tr>
+                      <td style={tdHeader}><b>Area:</b> {BRANCH}</td>
+                      <td style={tdHeader}><b>Date:</b> {safe(record.payload?.reportDate)}</td>
+                    </tr>
+                  </tbody>
+                </table>
+
+                <div style={{ textAlign:"center", background:"#dde3e9", fontWeight:800, padding:"6px 4px", border:"1px solid #9aa4ae", marginBottom:12 }}>
+                  PEST CONTROL — {BRANCH}
+                </div>
+
+                {/* Meta band */}
+                <div style={{ display:"grid", gridTemplateColumns:"repeat(3, 1fr)", gap:8, marginBottom:8, fontSize:12 }}>
+                  <div><strong>Visit Type:</strong> {safe(record.payload?.visitType)}</div>
+                  <div><strong>Service Provider:</strong> {safe(record.payload?.serviceProvider)}</div>
+                  <div><strong>Report Date:</strong> {safe(record.payload?.reportDate)}</div>
+                </div>
+
+                {/* Table */}
+                <table style={{ width:"100%", borderCollapse:"collapse" }}>
+                  <thead>
+                    <tr>
+                      <th style={thCell}>#</th>
+                      <th style={thCell}>Location</th>
+                      <th style={thCell}>Photo</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {!editing ? (
+                      (record.payload?.sightings || []).filter(isFilledRow).map((r, idx) => (
+                        <tr key={idx}>
+                          <td style={{ ...tdCell, textAlign:"center", width:60 }}>{idx+1}</td>
+                          <td style={tdCell}>{safe(r.location)}</td>
+                          <td style={{ ...tdCell, textAlign:"center", minWidth:220 }}>
+                            {photoOf(r) ? (
+                              <img
+                                src={photoOf(r)}
+                                alt="sighting"
+                                style={{ width:72, height:72, objectFit:"cover", borderRadius:6, border:"1px solid #e5e7eb", cursor:"zoom-in" }}
+                                onClick={()=>openPreview(photoOf(r))}
+                              />
+                            ) : <span style={{ color:"#6b7280" }}>—</span>}
+                          </td>
+                        </tr>
+                      ))
+                    ) : (
+                      editRows.map((r, idx) => (
+                        <tr key={idx}>
+                          <td style={{ ...tdCell, textAlign:"center", width:60 }}>
+                            <div style={{ display:"flex", gap:6, alignItems:"center", justifyContent:"center" }}>
+                              <span>{idx+1}</span>
+                              <button onClick={()=>removeRow(idx)} style={{ ...btn("#ef4444"), padding:"2px 8px" }}>✖</button>
+                            </div>
+                          </td>
+                          <td style={tdCell}>
+                            <input value={r.location||""} onChange={(e)=>setRow(idx,"location",e.target.value)} style={inputStyle}/>
+                          </td>
+                          <td style={{ ...tdCell, textAlign:"center" }}>
+                            <div style={{ display:"flex", alignItems:"center", gap:8, justifyContent:"center", flexWrap:"wrap" }}>
+                              <input type="file" accept="image/*" onChange={(e)=>setRowImage(idx, e.target.files?.[0] || null)} />
+                              {photoOf(r) ? (
+                                <>
+                                  <img
+                                    src={photoOf(r)}
+                                    alt="preview"
+                                    style={{ width:64, height:64, objectFit:"cover", borderRadius:6, border:"1px solid #e5e7eb", cursor:"zoom-in" }}
+                                    onClick={()=>openPreview(photoOf(r))}
+                                  />
+                                  <button onClick={()=>setRow(idx,"photoUrl","")} style={{ ...btn("#ef4444"), padding:"2px 8px" }}>Clear</button>
+                                </>
+                              ) : <small style={{ color:"#6b7280" }}>No image</small>}
+                            </div>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+
+                {/* توقيعات */}
+                <div style={{ marginTop:12, display:"flex", gap:16, flexWrap:"wrap", alignItems:"center", fontSize:12 }}>
+                  <div style={{ display:"flex", alignItems:"center", gap:8, flex:"1 1 320px", minWidth:300 }}>
+                    <strong>Checked by:</strong>
+                    {!editing ? (
+                      <span style={{ display:"inline-block", minWidth:260, borderBottom:"2px solid #1f3b70", lineHeight:"1.8", textAlign:"left" }}>
+                        <SignatureName name={safe(record.payload?.checkedBy)} underline={false} />
+                      </span>
+                    ) : (
+                      <input value={editCheckedBy} onChange={(e)=>setEditCheckedBy(e.target.value)}
+                        style={{ border:"none", borderBottom:"2px solid #1f3b70", padding:"4px 6px", outline:"none", minWidth:260 }} />
+                    )}
+                  </div>
+
+                  <div style={{ display:"flex", alignItems:"center", gap:8, flex:"1 1 320px", minWidth:300, justifyContent:"flex-end" }}>
+                    <strong>Verified by:</strong>
+                    {!editing ? (
+                      <span style={{ display:"inline-block", minWidth:260, borderBottom:"2px solid #1f3b70", lineHeight:"1.8", textAlign:"left" }}>
+                        <SignatureName name={safe(record.payload?.verifiedBy)} underline={false} />
+                      </span>
+                    ) : (
+                      <input value={editVerifiedBy} onChange={(e)=>setEditVerifiedBy(e.target.value)}
+                        style={{ border:"none", borderBottom:"2px solid #1f3b70", padding:"4px 6px", outline:"none", minWidth:260 }} />
+                    )}
+                  </div>
+                </div>
+
+                {/* حقول عامة عند التعديل */}
+                {editing && (
+                  <div style={{ marginTop:12, display:"grid", gridTemplateColumns:"repeat(3, 1fr)", gap:10 }}>
+                    <label style={{ fontWeight:700, color:"#374151", display:"flex", flexDirection:"column", gap:6 }}>
+                      Visit Type
+                      <select value={editVisitType} onChange={(e)=>setEditVisitType(e.target.value)} style={inputStyle}>
+                        <option>Scheduled</option>
+                        <option>Complaint</option>
+                        <option>Follow-up</option>
+                      </select>
+                    </label>
+                    <label style={{ fontWeight:700, color:"#374151", display:"flex", flexDirection:"column", gap:6 }}>
+                      Service Provider
+                      <input value={editServiceProvider} onChange={(e)=>setEditServiceProvider(e.target.value)} style={inputStyle}/>
+                    </label>
+                    <div style={{ display:"flex", alignItems:"end" }}>
+                      <button onClick={addRow} style={btn("#10b981")}>＋ Add Row</button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Lightbox */}
+      {preview.open && (
+        <div
+          onClick={closePreview}
+          style={{
+            position:"fixed", inset:0, background:"rgba(0,0,0,0.75)",
+            display:"flex", alignItems:"center", justifyContent:"center", zIndex:9999, padding:16
+          }}
+          title="Click to close"
+        >
+          <img
+            src={preview.src}
+            alt="preview"
+            style={{ maxWidth:"92vw", maxHeight:"92vh", borderRadius:10, boxShadow:"0 10px 30px rgba(0,0,0,0.6)" }}
+            onClick={(e)=>e.stopPropagation()}
+          />
+          <button onClick={closePreview} style={{ position:"fixed", top:20, right:20, ...btn("#ef4444"), padding:"8px 12px" }}>
+            Close ✕
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

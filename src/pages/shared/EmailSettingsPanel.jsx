@@ -31,6 +31,7 @@ import EmailTemplateEditor from "./EmailTemplateEditor";
 import { uploadImageToServer } from "../monitor/branches/shipment_recc/qcsRawApi";
 import { sanitizeHtml } from "../../utils/sanitizeHtml";
 import { useSettingsLang, LangToggle } from "../settings/_shared/settingsI18n";
+import { notify } from '../../utils/notify';
 
 const styles = {
   overlay: {
@@ -299,8 +300,8 @@ export default function EmailSettingsPanel({ open, onClose, onSaved, embedded = 
   const dirtyRef = React.useRef(false);
   React.useEffect(() => { dirtyRef.current = dirty; }, [dirty]);
 
-  const reloadContacts = () => listEmailContacts().then(setContacts).catch(() => {});
-  const reloadTemplates = () => listEmailTemplates().then(setTemplates).catch(() => {});
+  const reloadContacts = () => listEmailContacts().then(setContacts).catch((err) => { console.warn("EmailSettingsPanel.jsx: ignored error", err); });
+  const reloadTemplates = () => listEmailTemplates().then(setTemplates).catch((err) => { console.warn("EmailSettingsPanel.jsx: ignored error", err); });
 
   useEffect(() => {
     if (!open) return;
@@ -416,7 +417,7 @@ export default function EmailSettingsPanel({ open, onClose, onSaved, embedded = 
       const url = await uploadImageToServer(file, "qcs_email_signature");
       set("signatureImageUrl", url);
     } catch (err) {
-      alert(t(L.uploadFailed) + (err?.message || err));
+      notify(t(L.uploadFailed) + (err?.message || err));
     } finally {
       setUploading(false);
       e.target.value = "";

@@ -7,6 +7,7 @@ import {
   canonicalInspectionBranch,
 } from "./inspection/inspectionBranches";
 import { useLangState, hideSectionLangToggle } from "../utils/appLang";
+import { notify } from '../utils/notify';
 
 /* ===== Routing ===== */
 const REPORTS_ROUTE = "/monitor/internal-audit";
@@ -84,7 +85,7 @@ export default function Inspection() {
   const toggleLang = () => {
     const next = isAr ? "en" : "ar";
     setLang(next);
-    try { localStorage.setItem("internal_audit_lang", next); } catch {}
+    try { localStorage.setItem("internal_audit_lang", next); } catch (err) { console.warn("Inspection.jsx: ignored error", err); }
   };
 
   /* ===== Load draft if exists ===== */
@@ -147,7 +148,7 @@ export default function Inspection() {
         }));
         setDraftMsg("💾 saved");
         setTimeout(() => setDraftMsg(""), 1200);
-      } catch {}
+      } catch (err) { console.warn("Inspection.jsx: ignored error", err); }
     }, 1500);
     return () => clearTimeout(t);
   }, [branch, date, reportNo, auditBy, supervisor, rows, commentNextAudit, nextAudit, reviewedBy]);
@@ -205,7 +206,7 @@ export default function Inspection() {
     setRows([makeEmptyRow(), makeEmptyRow(), makeEmptyRow()]);
     setReportNo(""); setCommentNextAudit(""); setReviewedBy("");
     setBranch(""); setNextAudit("nil"); setSupervisor("");
-    try { localStorage.removeItem(DRAFT_KEY); } catch {}
+    try { localStorage.removeItem(DRAFT_KEY); } catch (err) { console.warn("Inspection.jsx: ignored error", err); }
   };
 
   /* ✅ رفع الصور على Cloudinary بدل base64 */
@@ -240,7 +241,7 @@ export default function Inspection() {
         ));
       }
       if (failedCount > 0) {
-        alert(`فشل رفع ${failedCount} صورة. تم رفع ${uploadedUrls.length} بنجاح.`);
+        notify(`فشل رفع ${failedCount} صورة. تم رفع ${uploadedUrls.length} بنجاح.`);
       }
     } finally {
       setUploadingCells(m => {
@@ -413,7 +414,7 @@ export default function Inspection() {
           : tt("Saved successfully ✅", "تم الحفظ بنجاح ✅"),
       });
       // Clear draft so the form doesn't reload the same data after a successful save
-      try { localStorage.removeItem(DRAFT_KEY); } catch {}
+      try { localStorage.removeItem(DRAFT_KEY); } catch (err) { console.warn("Inspection.jsx: ignored error", err); }
 
       setRows([makeEmptyRow(), makeEmptyRow(), makeEmptyRow()]);
       setCommentNextAudit("");
@@ -432,12 +433,12 @@ export default function Inspection() {
   const confirmSave = async () => {
     if (isSaving) return; // منع double-submit
     if (!branch || !date) {
-      alert("Please select Branch and Date.");
+      notify("Please select Branch and Date.");
       return;
     }
 
     if (uploadingCell) {
-      alert("يرجى الانتظار حتى تنتهي رفع الصور.");
+      notify("يرجى الانتظار حتى تنتهي رفع الصور.");
       return;
     }
 

@@ -68,7 +68,7 @@ function activeCompanyId() {
   const cu = readUser();
   if (cu.isSuperAdmin) {
     let picked = null;
-    try { picked = Number(JSON.parse(localStorage.getItem("activeCompany") || "null")?.id) || null; } catch { /* none */ }
+    try { picked = Number(JSON.parse(localStorage.getItem("activeCompany") || "null")?.id) || null; } catch (err) { console.warn("appLang.js: ignored error", err); /* none */  }
     return picked || UNIFIED_COMPANY_IDS[0];
   }
   return Number(cu.companyId) || UNIFIED_COMPANY_IDS[0];
@@ -90,14 +90,14 @@ export function getAppLang() {
 
 function writeLegacyKeys(lang) {
   for (const k of LEGACY_LANG_KEYS) {
-    try { localStorage.setItem(k, lang); } catch { /* storage blocked */ }
+    try { localStorage.setItem(k, lang); } catch (err) { console.warn("appLang.js: ignored error", err); /* storage blocked */  }
   }
 }
 
 function broadcast(lang) {
-  try { window.dispatchEvent(new CustomEvent(APP_LANG_EVENT, { detail: lang })); } catch { /* no DOM */ }
+  try { window.dispatchEvent(new CustomEvent(APP_LANG_EVENT, { detail: lang })); } catch (err) { console.warn("appLang.js: ignored error", err); /* no DOM */  }
   for (const name of LEGACY_EVENTS) {
-    try { window.dispatchEvent(new CustomEvent(name, { detail: lang })); } catch { /* no DOM */ }
+    try { window.dispatchEvent(new CustomEvent(name, { detail: lang })); } catch (err) { console.warn("appLang.js: ignored error", err); /* no DOM */  }
   }
 }
 
@@ -107,7 +107,7 @@ export function setAppLang(next) {
   if (!lang) return;
   const cu = readUser();
   if (cu.username) {
-    try { localStorage.setItem("currentUser", JSON.stringify({ ...cu, uiLang: lang })); } catch { /* ignore */ }
+    try { localStorage.setItem("currentUser", JSON.stringify({ ...cu, uiLang: lang })); } catch (err) { console.warn("appLang.js: ignored error", err); /* ignore */  }
   }
   writeLegacyKeys(lang);
   broadcast(lang);
@@ -121,7 +121,7 @@ export function setAppLang(next) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ lang }),
       }))
-      .catch(() => { /* offline: the local choice stands; saved next change */ });
+      .catch((err) => { console.warn("appLang.js: ignored error", err); /* offline: the local choice stands; saved next change */  });
   }
 }
 

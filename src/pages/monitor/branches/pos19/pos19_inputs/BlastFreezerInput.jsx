@@ -6,6 +6,7 @@ import {
   usePos19Day, savePos19Report, DayStatus, todayDubai,
   usePos19CheckedBy, SignOffFooter, ProductCodeInput, LockedName, Time12Input, parseTime12,
 } from "../_shared/pos19EntryKit";
+import { notify } from '../../../../../utils/notify';
 
 const TYPE     = "pos19_blast_freezer_ccp";
 const BRANCH   = "POS 19";
@@ -180,14 +181,14 @@ export default function BlastFreezerInput() {
       .filter((r) => Object.entries(r).some(([k, v]) => !["totalMinutes", "cycleType"].includes(k) && String(v || "").trim() !== ""))
       .map((r) => ({ ...r, productNameCode: r.productCode }));
     if (entries.length === 0) {
-      alert("لا يوجد بيانات للحفظ.");
+      notify("لا يوجد بيانات للحفظ.");
       return;
     }
     const unknown = entries.findIndex((r) => String(r.productCode || "").trim() && !String(r.productName || "").trim());
-    if (unknown >= 0) { alert(`Row ${unknown + 1}: item code "${entries[unknown].productCode}" is not in the product catalog.`); return; }
+    if (unknown >= 0) { notify(`Row ${unknown + 1}: item code "${entries[unknown].productCode}" is not in the product catalog.`); return; }
     const failNoCA = entries.findIndex((r) => r.ccpMet === "No" && !String(r.correctiveAction || "").trim());
-    if (failNoCA >= 0) { alert(`Row ${failNoCA + 1}: the CCP was not met — write the corrective action.`); return; }
-    if (sig.errors.length) { alert("⚠️ " + sig.errors.join("\n")); return; }
+    if (failNoCA >= 0) { notify(`Row ${failNoCA + 1}: the CCP was not met — write the corrective action.`); return; }
+    if (sig.errors.length) { notify("⚠️ " + sig.errors.join("\n")); return; }
     try {
       setSaving(true);
       await savePos19Report({

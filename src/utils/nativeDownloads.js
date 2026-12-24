@@ -7,6 +7,7 @@
 // and open Android's share sheet: Save to Files / Drive / WhatsApp / e-mail.
 // On the website this module does nothing.
 import { Capacitor } from "@capacitor/core";
+import { notify } from './notify';
 
 const isNative = () => {
   try { return Capacitor.isNativePlatform(); } catch { return false; }
@@ -61,7 +62,7 @@ function handle(a) {
   if (!a.hasAttribute("download") || !isLocalFileUrl(href)) return false;
   saveFileNative(href, a.getAttribute("download")).catch((e) => {
     // Share sheet dismissed is not an error worth showing.
-    if (!/cancel/i.test(String(e && e.message))) alert("Could not save the file: " + (e?.message || e));
+    if (!/cancel/i.test(String(e && e.message))) notify("Could not save the file: " + (e?.message || e));
   });
   return true;
 }
@@ -94,7 +95,7 @@ export function installNativeDownloads() {
   const origOpen = window.open;
   window.open = function (url, ...rest) {
     if (isLocalFileUrl(url)) {
-      saveFileNative(url).catch(() => {});
+      saveFileNative(url).catch((err) => { console.warn("nativeDownloads.js: ignored error", err); });
       return null;
     }
     return origOpen.call(window, url, ...rest);

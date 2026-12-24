@@ -41,7 +41,7 @@ export function RowPhotosInput({ value, onChange, ar = false, max = MAX_ROW_PHOT
 
   const remove = (u) => {
     onChange(urls.filter((x) => x !== u));
-    deleteImage(u).catch(() => {});
+    deleteImage(u).catch((err) => { console.warn("rowPhotos.jsx: ignored error", err); });
   };
 
   return (

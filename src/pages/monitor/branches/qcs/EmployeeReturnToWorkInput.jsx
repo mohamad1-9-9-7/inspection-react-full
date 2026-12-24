@@ -6,6 +6,7 @@ import {
   normalizeEmpNo,
   normalizeName,
 } from "../_shared/staffRegistry";
+import { notify } from '../../../../utils/notify';
 
 /* ===== API base ===== */
 
@@ -227,8 +228,8 @@ export default function EmployeeReturnToWorkInput({ type = TYPE, reporter = "qcs
   }
 
   async function handleSave() {
-    if (!meta.name.trim())              return alert("Please enter the employee name.");
-    if (!meta.returnFromLeaveDate)      return alert("Please enter the return from leave date.");
+    if (!meta.name.trim())              return notify("Please enter the employee name.");
+    if (!meta.returnFromLeaveDate)      return notify("Please enter the return from leave date.");
 
     const payload = {
       headerTop: {

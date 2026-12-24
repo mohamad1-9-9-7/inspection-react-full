@@ -13,6 +13,7 @@ import {
   EmptyState,
 } from "../_shared/branchViewKit";
 import { canEdit, canDelete } from "../../../../utils/perms";
+import { notify } from '../../../../utils/notify';
 
 /* "22000 · NAME" — the item code glued to its product name, so one cell
    carries both wherever the row is rendered, printed or exported. */
@@ -268,14 +269,14 @@ export default function PRDTraceabilityLogView() {
   }
 
   async function saveEdit() {
-    if (!askPass("Save changes")) return alert("❌ Wrong password");
+    if (!askPass("Save changes")) return notify("❌ Wrong password");
     if (!record) return;
 
     if (!editRows.some(isFilledRow)) {
-      return alert("⚠️ Please fill at least one row before saving.");
+      return notify("⚠️ Please fill at least one row before saving.");
     }
     if (!editReportDate) {
-      return alert("⚠️ Please select Report Date before saving.");
+      return notify("⚠️ Please select Report Date before saving.");
     }
 
     const rid = getId(record);
@@ -302,13 +303,13 @@ export default function PRDTraceabilityLogView() {
       });
       if (!postRes.ok) throw new Error(`HTTP ${postRes.status}`);
 
-      alert("✅ Changes saved");
+      notify("✅ Changes saved");
       setEditing(false);
       await init();
       setDate(editReportDate);
     } catch (e) {
       console.error(e);
-      alert("❌ Saving failed.\n" + String(e?.message || e));
+      notify("❌ Saving failed.\n" + String(e?.message || e));
     } finally {
       setLoading(false);
     }
@@ -316,22 +317,22 @@ export default function PRDTraceabilityLogView() {
 
   async function handleDelete() {
     if (!record) return;
-    if (!askPass("Delete confirmation")) return alert("❌ Wrong password");
+    if (!askPass("Delete confirmation")) return notify("❌ Wrong password");
     if (!window.confirm("Are you sure you want to delete this report?")) return;
 
     const rid = getId(record);
-    if (!rid) return alert("⚠️ Missing record id.");
+    if (!rid) return notify("⚠️ Missing record id.");
 
     try {
       setLoading(true);
       const res = await fetch(`${API_BASE}/api/reports/${encodeURIComponent(rid)}`, { method: "DELETE" });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      alert("✅ Deleted");
+      notify("✅ Deleted");
       preloadedRef.current.delete(record?.payload?.reportDate);
       await init();
     } catch (e) {
       console.error(e);
-      alert("❌ Delete failed.");
+      notify("❌ Delete failed.");
     } finally {
       setLoading(false);
     }
@@ -390,11 +391,11 @@ export default function PRDTraceabilityLogView() {
         try {
           const m = await import("exceljs/dist/exceljs.min.js");
           return m?.default ?? m;
-        } catch (_) {}
+        } catch (_) { console.warn("PRDTraceabilityLogView.jsx: ignored error", _); }
         try {
           const m2 = await import("exceljs");
           return m2?.default ?? m2;
-        } catch (_) {}
+        } catch (_) { console.warn("PRDTraceabilityLogView.jsx: ignored error", _); }
         throw new Error("Failed to load ExcelJS");
       }
       const ExcelJS = await loadExcelJS();
@@ -489,9 +490,9 @@ export default function PRDTraceabilityLogView() {
       try {
         const p = record?.payload || {};
         fallbackCSV(p);
-        alert("⚠️ XLSX export failed, CSV exported instead.\n" + (err?.message || err));
+        notify("⚠️ XLSX export failed, CSV exported instead.\n" + (err?.message || err));
       } catch (e2) {
-        alert("⚠️ XLSX and CSV export both failed.\n" + (err?.message || err));
+        notify("⚠️ XLSX and CSV export both failed.\n" + (err?.message || err));
       }
     }
   }
@@ -512,12 +513,12 @@ export default function PRDTraceabilityLogView() {
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
 
-      alert("✅ Imported and saved");
+      notify("✅ Imported and saved");
       await init();
       setDate(payload.reportDate);
     } catch (e) {
       console.error(e);
-      alert("❌ Invalid JSON or save failed");
+      notify("❌ Invalid JSON or save failed");
     } finally {
       if (fileInputRef.current) fileInputRef.current.value = "";
       setLoading(false);

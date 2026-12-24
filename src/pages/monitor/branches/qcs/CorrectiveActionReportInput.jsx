@@ -1,6 +1,7 @@
 // src/pages/monitor/branches/qcs/CorrectiveActionReportInput.jsx
 import React, { useState, useMemo } from "react";
 import { queuedMessage, saveReport } from "../../../../utils/reportOutbox";
+import { notify } from '../../../../utils/notify';
 
 
 
@@ -58,9 +59,9 @@ export default function CorrectiveActionReportInput(props) {
 
   async function handleSave(){
     // تحقق أساسي
-    if (!form.reportDate)     return alert("يرجى تعبئة Report Date.");
-    if (!form.ncDetails)      return alert("يرجى تعبئة Details of Non-Conformity.");
-    if (!form.correctiveAction) return alert("يرجى تعبئة Corrective Action.");
+    if (!form.reportDate)     return notify("يرجى تعبئة Report Date.");
+    if (!form.ncDetails)      return notify("يرجى تعبئة Details of Non-Conformity.");
+    if (!form.correctiveAction) return notify("يرجى تعبئة Corrective Action.");
 
     const payload = {
       branch: BRANCH,

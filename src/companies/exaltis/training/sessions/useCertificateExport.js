@@ -4,6 +4,7 @@
 import { safeDate, todayISO, safeBranch, safeModule } from "../TrainingSessionsList.helpers";
 import { certFileName, exportCertificatesPdf, DEFAULT_QA_MANAGER } from "./certificates";
 import { exportNodeToPdf, safeFileName } from "../../../../utils/nodeToPdf";
+import { notify } from '../../../../utils/notify';
 
 export function useCertificateExport({ participants, certSel, setCertSel, setBulkCertBusy, selected, moduleName, setSheetBusy, attendanceRef }) {
   const certEligible = participants
@@ -30,7 +31,7 @@ export function useCertificateExport({ participants, certSel, setCertSel, setBul
 
   const runCertExport = async (list) => {
     if (!list.length) {
-      alert("No passed participants to build certificates for.");
+      notify("No passed participants to build certificates for.");
       return;
     }
     setBulkCertBusy(true);
@@ -53,7 +54,7 @@ export function useCertificateExport({ participants, certSel, setCertSel, setBul
         fileName
       );
     } catch (e) {
-      alert(`Could not build the certificates PDF: ${e?.message || e}`);
+      notify(`Could not build the certificates PDF: ${e?.message || e}`);
     } finally {
       setBulkCertBusy(false);
     }
@@ -73,7 +74,7 @@ export function useCertificateExport({ participants, certSel, setCertSel, setBul
         { orientation: "p" }
       );
     } catch (e) {
-      alert("Attendance sheet error: " + (e?.message || e));
+      notify("Attendance sheet error: " + (e?.message || e));
     } finally {
       setSheetBusy(false);
     }

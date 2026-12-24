@@ -26,8 +26,9 @@ import {
 import { canEdit, getCurrentUser } from "../../../../utils/perms";
 import { Link } from "react-router-dom";
 import { LATE_GRACE_MIN, QUICK_HUB_PATH, dayStatus, fetchDay, localDate, mergeServerDay, quickIdsOf } from "./coolerQuick";
-import { QCS_BRANCH, QCS_COOLERS_LOG } from "../../../haccp and iso/Calibration/calibrationLink";
-import CalibrationExpiryBadge, { useCalibrations } from "../../../haccp and iso/Calibration/CalibrationExpiryBadge";
+import { QCS_BRANCH, QCS_COOLERS_LOG } from "../../../haccp-iso/Calibration/calibrationLink";
+import CalibrationExpiryBadge, { useCalibrations } from "../../../haccp-iso/Calibration/CalibrationExpiryBadge";
+import { notify } from '../../../../utils/notify';
 
 /* ===== Draft (localStorage) ===== */
 const DRAFT_KEY = "qcs_coolers_draft_v1";
@@ -363,7 +364,7 @@ export default function CoolersTab(props) {
       await saveCoolerConfig(nextCoolers, nextLoading, getCurrentUser()?.username || "");
       setSetupOpen(null);
     } catch (e) {
-      alert(`❌ The limits were applied here but could not be saved for next time: ${e.message || e}`);
+      notify(`❌ The limits were applied here but could not be saved for next time: ${e.message || e}`);
     } finally {
       setSavingSetup(false);
     }
@@ -397,13 +398,13 @@ export default function CoolersTab(props) {
           updateCoolers(m.coolers);
           setLoadingArea(m.loadingArea);
         }
-        if (!quiet) alert(m.changed ? `📱 ${m.changed} phone reading(s) pulled into the sheet.` : "📱 The sheet already has every phone reading.");
+        if (!quiet) notify(m.changed ? `📱 ${m.changed} phone reading(s) pulled into the sheet.` : "📱 The sheet already has every phone reading.");
       } else if (!quiet) {
-        alert("📱 No phone readings for this date yet.");
+        notify("📱 No phone readings for this date yet.");
       }
       return day;
     } catch (e) {
-      if (!quiet) alert(`❌ Could not load phone readings: ${e.message || e}`);
+      if (!quiet) notify(`❌ Could not load phone readings: ${e.message || e}`);
       return null;
     } finally {
       setPulling(false);
@@ -459,7 +460,7 @@ export default function CoolersTab(props) {
       setProductVerifications(nextChecks);
       savedSnapRef.current = sheetSnap(nextCoolers, nextLoading, nextChecks);
     } catch (e) {
-      if (seq === loadSeqRef.current) alert(`❌ Could not load the sheet for ${d}: ${e.message || e}`);
+      if (seq === loadSeqRef.current) notify(`❌ Could not load the sheet for ${d}: ${e.message || e}`);
     } finally {
       if (seq === loadSeqRef.current) {
         setPulling(false);
@@ -527,7 +528,7 @@ export default function CoolersTab(props) {
           ts: Date.now(),
         })
       );
-    } catch {}
+    } catch (err) { console.warn("CoolersTab.js: ignored error", err); }
   }, [date, verifiedByManager, localCoolers, loadingArea, productVerifications, dataCoolers, useExternalCoolers]);
 
   const handleCoolerChange = (index, time, value) => {
@@ -644,7 +645,7 @@ export default function CoolersTab(props) {
       setLoadingLast(true);
       const hit = await getLatestReport(COOLERS_TYPE);
       if (!hit) {
-        alert("ℹ️ No previous Coolers report found.");
+        notify("ℹ️ No previous Coolers report found.");
         return;
       }
       const p = hit.payload || {};
@@ -678,11 +679,11 @@ export default function CoolersTab(props) {
       if (p.verifiedByManager) setVerifiedByManager(p.verifiedByManager);
 
       setDate("");
-      alert(
+      notify(
         `✅ Loaded the layout from ${hit.reportDate}. Temperatures were left blank — pick today's date and record the readings.`
       );
     } catch (e) {
-      alert(`❌ Could not load the last report: ${e.message || e}`);
+      notify(`❌ Could not load the last report: ${e.message || e}`);
     } finally {
       setLoadingLast(false);
     }
@@ -691,13 +692,13 @@ export default function CoolersTab(props) {
   async function saveCoolersToServer() {
     const matchCount = countValidMatches(productVerifications);
     if (matchCount < MIN_MATCHES) {
-      alert(`⚠️ At least ${MIN_MATCHES} product matches (product + temperature) are required before saving. You currently have ${matchCount}.`);
+      notify(`⚠️ At least ${MIN_MATCHES} product matches (product + temperature) are required before saving. You currently have ${matchCount}.`);
       return;
     }
     try {
       setSaving(true);
       if (!date) {
-        alert("⚠️ Pick a report date first.");
+        notify("⚠️ Pick a report date first.");
         return;
       }
       // Readings saved from phones since this sheet was opened: fill them in
@@ -744,16 +745,16 @@ export default function CoolersTab(props) {
       // sent later the same way, so a save that did land never duplicates.
       const { queued } = await saveReport({ body, byDate: { type: COOLERS_TYPE, date }, label: `Coolers ${date}` });
       if (queued) {
-        try { localStorage.removeItem(DRAFT_KEY); } catch {}
-        alert(`📴 No connection — the Coolers sheet for ${date} is kept on this device and will be sent automatically when the connection is back.`);
+        try { localStorage.removeItem(DRAFT_KEY); } catch (err) { console.warn("CoolersTab.js: ignored error", err); }
+        notify(`📴 No connection — the Coolers sheet for ${date} is kept on this device and will be sent automatically when the connection is back.`);
         return;
       }
 
-      try { localStorage.removeItem(DRAFT_KEY); } catch {}
+      try { localStorage.removeItem(DRAFT_KEY); } catch (err) { console.warn("CoolersTab.js: ignored error", err); }
       savedSnapRef.current = sheetSnap(sheetCoolers, sheetLoading, productVerifications);
-      alert(`✅ Coolers saved for ${date}.`);
+      notify(`✅ Coolers saved for ${date}.`);
     } catch (e) {
-      alert(`❌ Failed to save: ${e.message || e}`);
+      notify(`❌ Failed to save: ${e.message || e}`);
     } finally {
       setSaving(false);
     }

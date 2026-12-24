@@ -7,6 +7,7 @@ import { QRCodeCanvas } from "qrcode.react";
 import { getModuleName } from "../TrainingSessionsList.helpers";
 import { useState } from "react";
 import { getPublicOrigin } from "../../../../config/publicOrigin";
+import { notify } from '../../../../utils/notify';
 
 // Default QA signatory (same as the training record's "Approved By" in TrainingSessionCreate)
 export const DEFAULT_QA_MANAGER = "Hussam O.Sarhan";
@@ -555,7 +556,7 @@ export function CertificateModal({ open, onClose, participant, session, moduleNa
         `Training_Certificate_${certFileName(name)}.pdf`
       );
     } catch (e) {
-      alert(`Could not build the PDF: ${e?.message || e}`);
+      notify(`Could not build the PDF: ${e?.message || e}`);
     } finally {
       setPdfBusy(false);
     }

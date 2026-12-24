@@ -6,6 +6,7 @@ import {
   normalizeEmpNo,
   normalizeName,
 } from "../_shared/staffRegistry";
+import { notify } from '../../../../utils/notify';
 
 /* ===== API base ===== */
 
@@ -160,9 +161,9 @@ export default function StaffSicknessInput({ type = TYPE, reporter = "qcs" } = {
   }
 
   async function handleSave() {
-    if (!headerDate) return alert("Please select the header date.");
+    if (!headerDate) return notify("Please select the header date.");
     const filledRows = rows.filter((r) => (r.staffName || r.details || r.action || r.dateFrom || r.dateReturned || r.comments));
-    if (filledRows.length === 0) return alert("Please fill at least one row.");
+    if (filledRows.length === 0) return notify("Please fill at least one row.");
 
     const payload = {
       headerTop: {

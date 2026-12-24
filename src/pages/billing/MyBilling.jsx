@@ -215,7 +215,7 @@ export default function MyBilling() {
                         <button type="button" style={sx.btn()} onClick={async () => {
                           try {
                             const r = await apiWithdrawProof(p.id, lang);
-                            if (r.image_url) deleteImage(r.image_url).catch(() => {});
+                            if (r.image_url) deleteImage(r.image_url).catch((err) => { console.warn("MyBilling.jsx: ignored error", err); });
                             load();
                           } catch (e) { setErr(e.message); }
                         }}>{L("Withdraw", "سحب")}</button>
@@ -237,7 +237,7 @@ export default function MyBilling() {
             setPayFor(null);
             setMsg(L("Receipt sent. INSPECT PRO will confirm it — your subscription is extended as soon as it is confirmed.",
               "تم إرسال الإيصال. INSPECT PRO رح تأكده — والاشتراك بيتمدد أول ما يتأكد."));
-            try { localStorage.setItem(`billing_proof_sent_${currentCompanyKey()}`, company?.end_date || ""); } catch { /* convenience only */ }
+            try { localStorage.setItem(`billing_proof_sent_${currentCompanyKey()}`, company?.end_date || ""); } catch (err) { console.warn("MyBilling.jsx: ignored error", err); /* convenience only */  }
             load();
           }} />
       )}
@@ -264,7 +264,7 @@ function BankCard({ bank, L }) {
     );
   }
   const copy = async (k, v) => {
-    try { await navigator.clipboard.writeText(v); setCopied(k); setTimeout(() => setCopied(""), 1500); } catch { /* clipboard blocked */ }
+    try { await navigator.clipboard.writeText(v); setCopied(k); setTimeout(() => setCopied(""), 1500); } catch (err) { console.warn("MyBilling.jsx: ignored error", err); /* clipboard blocked */  }
   };
   const rows = [
     ["payee", L("Beneficiary", "المستفيد"), bank.account_name || bank.payee],
@@ -298,7 +298,7 @@ function BankCard({ bank, L }) {
 function InvoiceViewer({ inv, L, onClose, onPay }) {
   const html = useMemo(() => buildInvoiceHtml(inv), [inv]);
   const [busy, setBusy] = useState("");
-  const run = async (k, fn) => { setBusy(k); try { await fn(); } catch { /* the document helpers report their own failures */ } setBusy(""); };
+  const run = async (k, fn) => { setBusy(k); try { await fn(); } catch (err) { console.warn("MyBilling.jsx: ignored error", err); /* the document helpers report their own failures */  } setBusy(""); };
   return (
     <Modal title={`🧾 ${inv.invoice_number}`} onClose={onClose}>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
@@ -372,7 +372,7 @@ function ProofModal({ invoice: first, invoices, L, lang, onClose, onSent }) {
       }, lang);
       onSent();
     } catch (e) {
-      if (url) deleteImage(url).catch(() => {});
+      if (url) deleteImage(url).catch((err) => { console.warn("MyBilling.jsx: ignored error", err); });
       setErr(e.message);
     } finally {
       setBusy(false);

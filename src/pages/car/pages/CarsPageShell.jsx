@@ -15,7 +15,7 @@ export default function CarsPageShell({ title, subtitle, accent = "#2563eb", onB
   const toggleLang = () => {
     const next = lang === "ar" ? "en" : "ar";
     setLang(next);
-    try { localStorage.setItem("cars_hub_lang", next); } catch {}
+    try { localStorage.setItem("cars_hub_lang", next); } catch (err) { console.warn("CarsPageShell.jsx: ignored error", err); }
   };
 
   return (

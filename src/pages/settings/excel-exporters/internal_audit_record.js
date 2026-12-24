@@ -1,6 +1,6 @@
 // src/pages/settings/excel-exporters/internal_audit_record.js
 // Internal Audit Report (ISO 22000:2018 §9.2).
-// Mirrors src/pages/haccp and iso/InternalAudit/InternalAuditView.jsx —
+// Mirrors src/pages/haccp-iso/InternalAudit/InternalAuditView.jsx —
 // audit header, findings table (OBS / Minor / Major NC), and conclusion.
 
 import {

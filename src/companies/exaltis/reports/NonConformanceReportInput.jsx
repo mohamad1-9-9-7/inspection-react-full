@@ -35,6 +35,7 @@ import { NcrQaVerificationCard } from "./ncr/NcrQaVerificationCard";
 import { NcrEvidenceCard } from "./ncr/NcrEvidenceCard";
 import { NcrCorrectiveActionCard } from "./ncr/NcrCorrectiveActionCard";
 import { NcrIdentificationCard } from "./ncr/NcrIdentificationCard";
+import { notify } from '../../../utils/notify';
 
 /* =========================
    Component
@@ -259,7 +260,7 @@ export default function NonConformanceReportInput(props) {
     if (!files.length) return;
 
     const remaining = MAX_EVIDENCE_IMAGES - evidenceImages.length;
-    if (remaining <= 0) return alert(`Maximum ${MAX_EVIDENCE_IMAGES} images. · الحد الأقصى ${MAX_EVIDENCE_IMAGES} صور.`);
+    if (remaining <= 0) return notify(`Maximum ${MAX_EVIDENCE_IMAGES} images. · الحد الأقصى ${MAX_EVIDENCE_IMAGES} صور.`);
 
     const toUpload = files.slice(0, remaining);
 
@@ -381,7 +382,7 @@ export default function NonConformanceReportInput(props) {
         finalQaDate: "Closing an NCR needs the closure date. · الإغلاق يتطلب تاريخ الإغلاق.",
         finalQaApproved: "Closing an NCR needs the QA approval ticked. · الإغلاق يتطلب اعتماد الجودة.",
       }[keys[0]];
-      alert(first);
+      notify(first);
       return;
     }
 

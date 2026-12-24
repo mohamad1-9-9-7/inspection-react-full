@@ -53,8 +53,8 @@ export function isDeleteAllowedForBranch(branchId) {
 
 /* Cache only — what the screens read. */
 function writeSecurityCache(settings) {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(settings)); } catch { /* ignore */ }
-  try { window.dispatchEvent(new CustomEvent("app:security-settings-changed", { detail: settings })); } catch { /* ignore */ }
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(settings)); } catch (err) { console.warn("SecurityControlsTab.jsx: ignored error", err); /* ignore */  }
+  try { window.dispatchEvent(new CustomEvent("app:security-settings-changed", { detail: settings })); } catch (err) { console.warn("SecurityControlsTab.jsx: ignored error", err); /* ignore */  }
 }
 
 /** Pull the platform's settings from the server into the cache.
@@ -146,10 +146,10 @@ export default function SecurityControlsTab() {
       if (!alive) return;
       if (server) { setS(server); return; }
       let hadLocal = false;
-      try { hadLocal = !!localStorage.getItem(STORAGE_KEY); } catch { /* ignore */ }
+      try { hadLocal = !!localStorage.getItem(STORAGE_KEY); } catch (err) { console.warn("SecurityControlsTab.jsx: ignored error", err); /* ignore */  }
       if (hadLocal) {
         try { const stored = await saveSecuritySettings(getSecuritySettings()); if (alive) setS(stored); }
-        catch { /* not signed in as super-admin / offline — keep showing the cache */ }
+        catch (err) { console.warn("SecurityControlsTab.jsx: ignored error", err); /* not signed in as super-admin / offline — keep showing the cache */  }
       }
     })();
     return () => { alive = false; };

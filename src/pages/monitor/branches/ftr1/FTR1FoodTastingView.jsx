@@ -19,13 +19,14 @@ import {
   RECEIVED_DAYS, SENSES, senseName, senseOptions, senseLabel, tastingResult, avgScore, scoreColor,
   productKey, dmy, t,
 } from "./ftr1Tasting";
+import { notify } from '../../../../utils/notify';
 
 const getId = (r) => r?.id || r?._id || r?.payload?.id || r?.payload?._id;
 
 const requirePassword = (ar, actionLabel) => {
   const pwd = window.prompt(ar ? "أدخل كلمة السر:" : `Enter password to ${actionLabel}:`);
   if (pwd === null) return false;
-  if (pwd.trim() !== "9999") { alert(ar ? "❌ كلمة السر خاطئة." : "❌ Wrong password."); return false; }
+  if (pwd.trim() !== "9999") { notify(ar ? "❌ كلمة السر خاطئة." : "❌ Wrong password."); return false; }
   return true;
 };
 
@@ -64,7 +65,7 @@ export default function FTR1FoodTastingView({ site = "ftr1" }) {
       setDraft(null);
     } catch (e) {
       console.error(e);
-      alert(ar ? "⚠️ تعذّر جلب البيانات من السيرفر." : "⚠️ Failed to fetch data from server.");
+      notify(ar ? "⚠️ تعذّر جلب البيانات من السيرفر." : "⚠️ Failed to fetch data from server.");
     } finally {
       setLoading(false);
     }
@@ -154,7 +155,7 @@ export default function FTR1FoodTastingView({ site = "ftr1" }) {
       if (res.key === "reject" && !String(e.correctiveAction || "").trim())
         bad.push(ar ? `${row}: مرفوض — اكتب الإجراء التصحيحي.` : `${row}: rejected — write the corrective action.`);
     });
-    if (bad.length) return alert((ar ? "⚠️ يرجى التصحيح:\n\n- " : "⚠️ Please fix:\n\n- ") + bad.join("\n- "));
+    if (bad.length) return notify((ar ? "⚠️ يرجى التصحيح:\n\n- " : "⚠️ Please fix:\n\n- ") + bad.join("\n- "));
     const payload = { ...draft, entries: draft.entries.map((e) => ({ ...e, result: tastingResult(e).key })), savedAt: Date.now() };
     try {
       setBusy(true);
@@ -167,10 +168,10 @@ export default function FTR1FoodTastingView({ site = "ftr1" }) {
       setSelected((s) => ({ ...s, payload }));
       setEditMode(false);
       setDraft(null);
-      alert(ar ? "✅ تم حفظ التعديلات." : "✅ Changes saved.");
+      notify(ar ? "✅ تم حفظ التعديلات." : "✅ Changes saved.");
     } catch (e) {
       console.error(e);
-      alert((ar ? "❌ فشل حفظ التعديلات.\n" : "❌ Failed to save changes.\n") + (e?.message || ""));
+      notify((ar ? "❌ فشل حفظ التعديلات.\n" : "❌ Failed to save changes.\n") + (e?.message || ""));
     } finally {
       setBusy(false);
     }
@@ -182,13 +183,13 @@ export default function FTR1FoodTastingView({ site = "ftr1" }) {
     try {
       const res = await fetch(`${API_BASE}/api/reports/${encodeURIComponent(getId(selected))}`, { method: "DELETE" });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      alert(ar ? "✅ تم حذف التقرير." : "✅ Report deleted.");
+      notify(ar ? "✅ تم حذف التقرير." : "✅ Report deleted.");
       setSelected(null);
       autoOpenedRef.current = false;
       fetchReports();
     } catch (e) {
       console.error(e);
-      alert(ar ? "⚠️ فشل حذف التقرير." : "⚠️ Failed to delete report.");
+      notify(ar ? "⚠️ فشل حذف التقرير." : "⚠️ Failed to delete report.");
     }
   }
 

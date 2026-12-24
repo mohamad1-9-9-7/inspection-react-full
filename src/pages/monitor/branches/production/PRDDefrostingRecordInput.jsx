@@ -2,6 +2,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import PRDReportHeader from "./_shared/PRDReportHeader";
 import { useLang } from "./_shared/i18n";
+import { notify } from '../../../../utils/notify';
 
 const API_BASE =
   (typeof import.meta !== "undefined" && import.meta.env?.VITE_API_URL) ||
@@ -173,7 +174,7 @@ export default function PRDDefrostingRecordInput() {
     const cleanEntries = entries.filter(rowHasData);
 
     if (cleanEntries.length === 0) {
-      alert("يرجى إدخال صف واحد على الأقل قبل الحفظ.");
+      notify("يرجى إدخال صف واحد على الأقل قبل الحفظ.");
       return;
     }
 
@@ -217,7 +218,7 @@ export default function PRDDefrostingRecordInput() {
               `${base}/api/reports?type=${encodeURIComponent(TYPE)}&reportDate=${encodeURIComponent(reportDate)}`,
               { method: "DELETE" }
             );
-          } catch {}
+          } catch (err) { console.warn("PRDDefrostingRecordInput.jsx: ignored error", err); }
         }
       }
 
@@ -238,7 +239,7 @@ export default function PRDDefrostingRecordInput() {
       setLoadMsg(`✅ ${existingReport?.id ? t("status_updated") : t("status_saved")}`);
       setTimeout(() => setLoadMsg(""), 2500);
     } catch (e) {
-      alert("Error saving: " + (e?.message || String(e)));
+      notify("Error saving: " + (e?.message || String(e)));
     } finally {
       setSaving(false);
     }

@@ -29,7 +29,7 @@ export function useLookupOptions(col) {
         }));
         if (!ctl.signal.aborted) setOpts(out);
       })
-      .catch(() => { /* suggestions are optional */ });
+      .catch((err) => { console.warn("hooks.js: ignored error", err); /* suggestions are optional */  });
     return () => ctl.abort();
   }, [col]);
   return opts;

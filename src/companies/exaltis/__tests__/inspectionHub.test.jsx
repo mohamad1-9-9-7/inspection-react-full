@@ -51,7 +51,6 @@ beforeEach(() => {
     },
   });
   window.scrollTo = () => {};
-  window.alert = () => {};
   window.matchMedia =
     window.matchMedia ||
     (() => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} }));

@@ -21,7 +21,7 @@ function writePref(key, value) {
   try {
     if (value) localStorage.setItem(key, value);
     else localStorage.removeItem(key);
-  } catch { /* storage blocked - fine */ }
+  } catch (err) { console.warn("Login.jsx: ignored error", err); /* storage blocked - fine */  }
 }
 
 // The approved "Scan ring" mark (same paths as public/brand/inspect-pro/mark*.svg).
@@ -213,7 +213,7 @@ function qrReturnOr(target) {
     const back = sessionStorage.getItem("afterLoginPath") || "";
     sessionStorage.removeItem("afterLoginPath");
     if ((target === "/named-dashboard" || target === "/select-company") && QR_RETURN_PATHS.some((p) => back.startsWith(p))) return back;
-  } catch {}
+  } catch (err) { console.warn("Login.jsx: ignored error", err); }
   return target;
 }
 

@@ -17,6 +17,7 @@ import {
   usePos19Day, savePos19Report, DayStatus, todayDubai,
   usePos19CheckedBy, SignOffFooter, Time12Input, nowTime12,
 } from "../_shared/pos19EntryKit";
+import { notify } from '../../../../../utils/notify';
 
 const TYPE = "pos19_daily_cleaning";
 const BRANCH = "POS 19";
@@ -164,14 +165,14 @@ export default function DailyCleaningChecklistInput() {
   const markAllC = () => setEntries((prev) => prev.map((e) => (!e.isSection && !e.status ? { ...e, status: "C" } : e)));
 
   async function handleSave() {
-    if (!date) { alert(ar ? "الرجاء تحديد التاريخ" : "Please choose the date."); return; }
-    if (!doneCount) { alert(ar ? "قيّم بنداً واحداً على الأقل (C / NC)." : "Mark at least one item C / NC."); return; }
+    if (!date) { notify(ar ? "الرجاء تحديد التاريخ" : "Please choose the date."); return; }
+    if (!doneCount) { notify(ar ? "قيّم بنداً واحداً على الأقل (C / NC)." : "Mark at least one item C / NC."); return; }
     const ncNoNote = itemRows.find((e) => e.status === "NC" && !String(e.remarks || e.observation || "").trim());
     if (ncNoNote) {
-      alert(ar ? `«${ncNoNote.itemAr}»: غير مطابق — اكتب الملاحظة أو الإجراء التصحيحي.` : `"${ncNoNote.item}" is NC — write the observation or corrective action.`);
+      notify(ar ? `«${ncNoNote.itemAr}»: غير مطابق — اكتب الملاحظة أو الإجراء التصحيحي.` : `"${ncNoNote.item}" is NC — write the observation or corrective action.`);
       return;
     }
-    if (sig.errors.length) { alert("⚠️ " + sig.errors.join("\n")); return; }
+    if (sig.errors.length) { notify("⚠️ " + sig.errors.join("\n")); return; }
     setSaving(true);
     try {
       await savePos19Report({

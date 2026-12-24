@@ -85,8 +85,8 @@ export function lineKg(line) {
 
 const readCache = () => { try { return JSON.parse(localStorage.getItem(CACHE) || "null") || []; } catch { return []; } };
 const writeCache = (list) => {
-  try { localStorage.setItem(CACHE, JSON.stringify(list)); } catch { /* cache only */ }
-  try { window.dispatchEvent(new Event(RECIPES_EVENT)); } catch { /* non-browser */ }
+  try { localStorage.setItem(CACHE, JSON.stringify(list)); } catch (err) { console.warn("recipesApi.js: ignored error", err); /* cache only */  }
+  try { window.dispatchEvent(new Event(RECIPES_EVENT)); } catch (err) { console.warn("recipesApi.js: ignored error", err); /* non-browser */  }
 };
 
 async function readRecord() {
@@ -259,7 +259,7 @@ export async function saveRecipes(changed = [], { user = "", removeIds = [], app
   list = list.sort((a, b) => a.name.localeCompare(b.name));
   const saved = await writeList(list, user);
   /* history is a safety net — a failure there must not undo the save */
-  try { await appendHistory(old, user); } catch { /* recipe saved; history skipped */ }
+  try { await appendHistory(old, user); } catch (err) { console.warn("recipesApi.js: ignored error", err); /* recipe saved; history skipped */  }
   return saved;
 }
 

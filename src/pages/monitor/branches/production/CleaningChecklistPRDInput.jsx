@@ -5,6 +5,7 @@ import PRDReportHeader from "./_shared/PRDReportHeader";
 import { useLang } from "./_shared/i18n";
 import CncToggle from "../_shared/CncToggle";
 import { useBranchSupervisor, SupervisorBlock } from "../_shared/branchSupervisor";
+import { notify } from '../../../../utils/notify';
 
 /* ===== API base ===== */
 const API_BASE =
@@ -150,7 +151,7 @@ export default function CleaningChecklistPRDInput() {
   }, [rowsState]);
 
   async function saveToServer() {
-    if (sup.errors.length) { alert("⚠️ " + sup.errors.join("\n")); return; }
+    if (sup.errors.length) { notify("⚠️ " + sup.errors.join("\n")); return; }
     if (!sup.confirmOtherBranch()) return;
     const signed = sup.fields();
     // the viewer reads the signatures from payload.footer

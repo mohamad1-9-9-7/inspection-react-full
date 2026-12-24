@@ -99,7 +99,7 @@ export default function TrainingGapAnalysis() {
     setLoading(true);
     fetchJson(`${REPORTS_URL}?type=${encodeURIComponent(TYPE)}`)
       .then(data => setRows(normalizeToArray(data)))
-      .catch(() => {})
+      .catch((err) => { console.warn("TrainingGapAnalysis.jsx: ignored error", err); })
       .finally(() => setLoading(false));
   }, []);
 

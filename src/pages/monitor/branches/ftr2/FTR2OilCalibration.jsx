@@ -1,5 +1,6 @@
 // src/pages/monitor/branches/ftr2/FTR2OilCalibration.jsx
 import React, { useEffect, useState } from "react";
+import { notify } from '../../../../utils/notify';
 
 const API_BASE =
   process.env.REACT_APP_API_URL || "https://inspection-server-4nvj.onrender.com";
@@ -109,12 +110,12 @@ export default function FTR2OilCalibration() {
       Object.values(e).some((v) => String(v || "").trim() !== "")
     );
     if (!hasData) {
-      alert("⚠️ لا يوجد بيانات للحفظ.\n⚠️ No data to save.");
+      notify("⚠️ لا يوجد بيانات للحفظ.\n⚠️ No data to save.");
       return;
     }
 
     if (!reportDate) {
-      alert(
+      notify(
         "⚠️ يرجى اختيار تاريخ التقرير.\n⚠️ Please select report date."
       );
       return;
@@ -122,7 +123,7 @@ export default function FTR2OilCalibration() {
 
     // منع حفظ تقريرين لنفس اليوم لنفس الفرع
     if (dateTaken) {
-      alert(
+      notify(
         "⛔ غير مسموح بحفظ أكثر من تقرير لنفس التاريخ ولنفس الفرع.\n" +
         "Not allowed to save more than one report for the same date and branch.\n\n" +
         "اختر تاريخًا آخر أو عدّل التقرير السابق من شاشة التقارير.\n" +

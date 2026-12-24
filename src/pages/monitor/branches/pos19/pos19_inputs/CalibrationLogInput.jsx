@@ -6,6 +6,7 @@ import { getReportByDate, reportId, invalidateReportDates } from "../_shared/rep
 import useReportDateStatus from "../_shared/useReportDateStatus";
 import { readDayFresh, mergeEntries, withRowIds } from "../_shared/pos19Quick";
 import { usePos19CheckedBy, CheckedByField, usePos19EmployeeFinder, EmpNoCell, resolveEmpNames, unknownEmpErrors, CopyLastButton } from "../_shared/pos19EntryKit";
+import { notify } from '../../../../../utils/notify';
 
 /* This page's id for new records (see the save below). */
 const SHEET_ID = newOutboxId();
@@ -121,9 +122,9 @@ export default function CalibrationLogInput() {
 
   async function save() {
     const cleanEntries = resolveEmpNames(entries.filter(rowHasReal), "calibratedBy", staff);
-    if (!cleanEntries.length) { alert("Please fill at least one row before saving."); return; }
+    if (!cleanEntries.length) { notify("Please fill at least one row before saving."); return; }
     const errs = [...sig.errors, ...unknownEmpErrors(cleanEntries, "calibratedBy", staff, "Calibrated by")];
-    if (errs.length) { alert("⚠️ " + errs.join("\n")); return; }
+    if (errs.length) { notify("⚠️ " + errs.join("\n")); return; }
     setSaving(true);
     try {
       // thermometers checked on a phone (QR) since this sheet was opened are kept
@@ -136,7 +137,7 @@ export default function CalibrationLogInput() {
             mergedEntries = mergeEntries(cleanEntries, fresh.payload?.entries, PHONE_SLOTS);
             targetId = targetId || reportId(fresh);
           }
-        } catch { /* offline-ish: save what is on screen */ }
+        } catch (err) { console.warn("CalibrationLogInput.jsx: ignored error", err); /* offline-ish: save what is on screen */  }
       }
       const payload = { branch: BRANCH, formRef: FORM_REF, reportDate, entries: mergedEntries, ...sig.fields(), verifiedBy, savedAt: Date.now() };
       // PUT on the existing id (never DELETE+POST: a failed POST would lose the report)
@@ -153,7 +154,7 @@ export default function CalibrationLogInput() {
         if (r.queued) { setLoadMsg(queuedMessage("ar")); setTimeout(() => setLoadMsg(""), 6000); return; }
         saved = r.report;
       } catch (err) {
-        if (err?.status === 409) { alert("⚠️ يوجد تقرير محفوظ لنفس التاريخ. عدّله من شاشة العرض (View)."); dateStatus.refresh(); return; }
+        if (err?.status === 409) { notify("⚠️ يوجد تقرير محفوظ لنفس التاريخ. عدّله من شاشة العرض (View)."); dateStatus.refresh(); return; }
         throw err;
       }
       const savedId = reportId(saved) ?? targetId ?? null;
@@ -164,7 +165,7 @@ export default function CalibrationLogInput() {
       setLoadMsg(targetId ? "✅ Updated" : "✅ Saved");
       setTimeout(() => setLoadMsg(""), 2500);
     } catch (e) {
-      alert("❌ Save failed: " + (e?.message || String(e)));
+      notify("❌ Save failed: " + (e?.message || String(e)));
     } finally { setSaving(false); }
   }
 

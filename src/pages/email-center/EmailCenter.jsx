@@ -111,7 +111,7 @@ function HistoryTab() {
       const r = await fetch(`${API_BASE}/api/email-history?${params}`);
       const d = await r.json();
       if (d.ok) setLogs(d.logs || []);
-    } catch { /* ignore */ }
+    } catch (err) { console.warn("EmailCenter.jsx: ignored error", err); /* ignore */  }
     setLoading(false);
   }, [filter]);
 
@@ -364,7 +364,7 @@ function AnalyticsTab() {
       const r = await fetch(`${API_BASE}/api/email-history/stats?days=${days}`);
       const d = await r.json();
       if (d.ok) setData(d);
-    } catch { /* ignore */ }
+    } catch (err) { console.warn("EmailCenter.jsx: ignored error", err); /* ignore */  }
     setLoading(false);
   }, [days]);
 

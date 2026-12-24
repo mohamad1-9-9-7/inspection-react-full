@@ -24,6 +24,7 @@ import { useSessionQuiz } from "./sessions/useSessionQuiz";
 import { useCertificateExport } from "./sessions/useCertificateExport";
 import { useSessionLink } from "./sessions/useSessionLink";
 import { useSessionPhotos } from "./sessions/useSessionPhotos";
+import { notify } from '../../../utils/notify';
 
 /* ===================== Component ===================== */
 export default function TrainingSessionsList() {
@@ -188,7 +189,7 @@ export default function TrainingSessionsList() {
     } catch (e) {
       console.error(e);
       setInfo(`ERROR: ${String(e?.message || e)}`);
-      alert(String(e?.message || e));
+      notify(String(e?.message || e));
     } finally {
       setLoading(false);
     }
@@ -420,7 +421,7 @@ export default function TrainingSessionsList() {
       (p) => p.name || p.designation || p.employeeId || p.result || p.score
     );
     if (!hasAny) {
-      alert("Please add at least one participant before saving.");
+      notify("Please add at least one participant before saving.");
       return;
     }
 
@@ -428,7 +429,7 @@ export default function TrainingSessionsList() {
       const rowHasData =
         p.name || p.designation || p.employeeId || p.result || p.score;
       if (rowHasData && !p.name) {
-        alert(
+        notify(
           "A row contains data but participant name is empty. Please fill the name."
         );
         return;
@@ -449,11 +450,11 @@ export default function TrainingSessionsList() {
       };
 
       await updateReportOnServer(id, updated);
-      alert("Participants saved successfully ✅");
+      notify("Participants saved successfully ✅");
       await load();
     } catch (e) {
       console.error(e);
-      alert(`Save failed: ${String(e?.message || e)}`);
+      notify(`Save failed: ${String(e?.message || e)}`);
     } finally {
       setSavingParticipants(false);
     }
@@ -465,7 +466,7 @@ export default function TrainingSessionsList() {
     if (!selected) return;
     const id = getId(selected);
     if (!id) {
-      alert("Missing report id");
+      notify("Missing report id");
       return;
     }
 
@@ -481,12 +482,12 @@ export default function TrainingSessionsList() {
     setDeletingSession(true);
     try {
       await deleteReportOnServer(id);
-      alert("Training session deleted ✅");
+      notify("Training session deleted ✅");
       closeSession();
       await load();
     } catch (e) {
       console.error(e);
-      alert(`Delete failed: ${String(e?.message || e)}`);
+      notify(`Delete failed: ${String(e?.message || e)}`);
     } finally {
       setDeletingSession(false);
     }

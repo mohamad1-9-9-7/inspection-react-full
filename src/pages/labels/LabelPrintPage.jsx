@@ -31,7 +31,7 @@ import {
 
 const PREFS_KEY = "label_print_prefs_v1"; // per-viewer: size, symbol, toggles, site
 const readPrefs = () => { try { return JSON.parse(localStorage.getItem(PREFS_KEY) || "null") || {}; } catch { return {}; } };
-const writePrefs = (p) => { try { localStorage.setItem(PREFS_KEY, JSON.stringify(p)); } catch { /* convenience only */ } };
+const writePrefs = (p) => { try { localStorage.setItem(PREFS_KEY, JSON.stringify(p)); } catch (err) { console.warn("LabelPrintPage.jsx: ignored error", err); /* convenience only */  } };
 
 const userName = () => {
   const u = getCurrentUser() || {};

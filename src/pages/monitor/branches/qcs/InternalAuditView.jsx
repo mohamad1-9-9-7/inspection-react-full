@@ -9,6 +9,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import API_BASE from "../../../../config/api";
 import SignatureName from "../../../shared/SignatureName";
 import { canDelete } from "../../../../utils/perms";
+import { notify } from '../../../../utils/notify';
 
 const TYPE = "qcs_internal_audit";
 
@@ -170,7 +171,7 @@ export default function InternalAuditView() {
       setRecords((p) => p.filter((r) => r._id !== id));
       if (selected?._id === id) setSelected(null);
     } catch {
-      alert("Delete failed.");
+      notify("Delete failed.");
     } finally {
       setDeleting(null);
     }

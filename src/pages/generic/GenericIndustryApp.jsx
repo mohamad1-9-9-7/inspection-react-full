@@ -91,7 +91,7 @@ function SideNav({ card, twin, activeType, onPick, onSwitch, onHome }) {
   const [open, setOpen] = useState(false); // phones: list folded under the active report
 
   const toggleRail = () => setRail((v) => {
-    try { localStorage.setItem(RAIL_KEY, v ? "0" : "1"); } catch { /* per-viewer nicety only */ }
+    try { localStorage.setItem(RAIL_KEY, v ? "0" : "1"); } catch (err) { console.warn("GenericIndustryApp.jsx: ignored error", err); /* per-viewer nicety only */  }
     return !v;
   });
 
@@ -304,7 +304,7 @@ export default function GenericIndustryApp() {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ username: currentUser.username }),
       });
-    } catch {}
+    } catch (err) { console.warn("GenericIndustryApp.jsx: ignored error", err); }
     clearAppSession();
     navigate("/", { replace: true });
   };

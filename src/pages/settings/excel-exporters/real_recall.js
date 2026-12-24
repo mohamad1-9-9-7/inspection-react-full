@@ -1,6 +1,6 @@
 // src/pages/settings/excel-exporters/real_recall.js
 // Real Product Recall record (ISO 22000:2018 §8.9.5).
-// Mirrors src/pages/haccp and iso/RealRecall/RealRecallView.jsx — identification,
+// Mirrors src/pages/haccp-iso/RealRecall/RealRecallView.jsx — identification,
 // affected product, quantities/recovery, authority-notification matrix (with SLA
 // timestamps), public communication, disposition, cost, root-cause & closure.
 

@@ -63,7 +63,7 @@ function readCacheSnapshot() {
 }
 
 function notify() {
-  listeners.forEach((fn) => { try { fn(); } catch { /* ignore */ } });
+  listeners.forEach((fn) => { try { fn(); } catch (err) { console.warn("workforceAccess.js: ignored error", err); /* ignore */  } });
 }
 
 /** اللقطة الحالية — من الذاكرة، فالكاش، وإلا «لسّا ما وصلت». */
@@ -104,9 +104,9 @@ async function refresh() {
     if (!payload) return;
     snap = buildSnapshot(payload.people);
     notify();
-  } catch {
+  } catch (err) { console.warn("workforceAccess.js: ignored error", err);
     /* بلا شبكة = منضل على الكاش. الحرمان بيبان بالواجهة، ما منكسر الصفحة. */
-  }
+   }
 }
 
 /* أي حفظ بالقوى العاملة بيبطّل اللقطة — الدور ممكن يكون تغيّر. */

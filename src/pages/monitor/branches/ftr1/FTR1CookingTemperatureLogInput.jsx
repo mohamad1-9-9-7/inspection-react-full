@@ -5,6 +5,7 @@ import { useStaffDirectory } from "../_shared/staffRegistry";
 import useDayTaken, { DayTakenNote } from "../_shared/useDayTaken";
 import { useFtrSignatures, FtrSignatureBlock } from "./ftr1Signatures";
 import { ItemCodeInput, ItemNameInput } from "../_shared/CodedProductField";
+import { notify } from '../../../../utils/notify';
 
 /* ===== Draft (localStorage) ===== */
 const DRAFT_KEY = "ftr1_cooking_temp_log_draft_v2";
@@ -93,7 +94,7 @@ export default function FTR1CookingTemperatureLogInput() {
         DRAFT_KEY,
         JSON.stringify({ reportDate, rows, ts: Date.now() })
       );
-    } catch {}
+    } catch (err) { console.warn("FTR1CookingTemperatureLogInput.jsx: ignored error", err); }
   }, [reportDate, rows]);
 
   /* ===== ستايلات ===== */
@@ -164,7 +165,7 @@ export default function FTR1CookingTemperatureLogInput() {
     const entries = rows.filter((r) =>
       Object.values(r).some((v) => String(v || "").trim() !== "")
     );
-    if (!entries.length) return alert("لا يوجد بيانات للحفظ.");
+    if (!entries.length) return notify("لا يوجد بيانات للحفظ.");
     const rowErrors = [];
     entries.forEach((r) => {
       const i = rows.indexOf(r) + 1;
@@ -177,9 +178,9 @@ export default function FTR1CookingTemperatureLogInput() {
         rowErrors.push(`Row ${i}: limit not reached — write the corrective action (continue cooking and re-check).`);
     });
     if (saving) return;
-    if (day.errors.length) return alert("⚠️ " + day.errors.join("\n"));
-    if (rowErrors.length) return alert("⚠️ Please fix:\n\n- " + rowErrors.join("\n- "));
-    if (sig.errors.length) return alert("⚠️ Please fix:\n\n- " + sig.errors.join("\n- "));
+    if (day.errors.length) return notify("⚠️ " + day.errors.join("\n"));
+    if (rowErrors.length) return notify("⚠️ Please fix:\n\n- " + rowErrors.join("\n- "));
+    if (sig.errors.length) return notify("⚠️ Please fix:\n\n- " + sig.errors.join("\n- "));
     const signed = sig.fields();
 
     const payload = {
@@ -214,11 +215,11 @@ export default function FTR1CookingTemperatureLogInput() {
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       day.markTaken(); // a second press must not file the same day again
-      try { localStorage.removeItem(DRAFT_KEY); } catch {}
-      alert("✅ تم الحفظ بنجاح!");
+      try { localStorage.removeItem(DRAFT_KEY); } catch (err) { console.warn("FTR1CookingTemperatureLogInput.jsx: ignored error", err); }
+      notify("✅ تم الحفظ بنجاح!");
     } catch (e) {
       console.error(e);
-      alert("❌ فشل الحفظ. تحقق من السيرفر أو الشبكة.");
+      notify("❌ فشل الحفظ. تحقق من السيرفر أو الشبكة.");
     } finally {
       setSaving(false);
     }

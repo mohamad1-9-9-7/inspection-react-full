@@ -155,7 +155,7 @@ export default function SignaturePad({
     if (!drawingRef.current) return;
     drawingRef.current = false;
     lastPointRef.current = null;
-    try { canvasRef.current.releasePointerCapture?.(e.pointerId); } catch {}
+    try { canvasRef.current.releasePointerCapture?.(e.pointerId); } catch (err) { console.warn("SignaturePad.jsx: ignored error", err); }
     // إخراج Base64 وتمريره للأب
     if (typeof onChange === "function" && (strokeRef.current || hasContent)) {
       const dataUrl = canvasRef.current.toDataURL("image/png");

@@ -1,5 +1,5 @@
 // src/pages/settings/excel-exporters/ccp_monitoring_record.js
-// Mirrors src/pages/haccp and iso/CCPMonitoring/CCPView.jsx
+// Mirrors src/pages/haccp-iso/CCPMonitoring/CCPView.jsx
 
 import {
   COLORS, BORDER_BLACK, fillSolid, center, left,

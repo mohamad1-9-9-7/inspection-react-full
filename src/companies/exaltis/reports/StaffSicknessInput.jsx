@@ -6,6 +6,7 @@ import { getReportRowByDate, payloadOf, reportId } from "../../../pages/monitor/
 import { useSweetsStaff, normalizeEmpNo, normalizeName } from "./sweetsStaff";
 import SweetsStaffManager from "./SweetsStaffManager";
 import { Bi } from "./bilingual";
+import { notify } from '../../../utils/notify';
 
 const blankRows = () => [
   { employeeNo: "", staffName: "", details: "", action: "", dateFrom: "", dateReturned: "", comments: "" },
@@ -206,9 +207,9 @@ export default function StaffSicknessInput({ type = TYPE, reporter = "sweets" } 
   }
 
   async function handleSave() {
-    if (!headerDate) return alert("Please select the header date. · اختر التاريخ.");
+    if (!headerDate) return notify("Please select the header date. · اختر التاريخ.");
     const filledRows = rows.filter((r) => (r.staffName || r.details || r.action || r.dateFrom || r.dateReturned || r.comments));
-    if (filledRows.length === 0) return alert("Please fill at least one row. · عبّئ سطراً واحداً على الأقل.");
+    if (filledRows.length === 0) return notify("Please fill at least one row. · عبّئ سطراً واحداً على الأقل.");
 
     const payload = {
       headerTop: {

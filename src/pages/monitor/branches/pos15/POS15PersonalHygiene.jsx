@@ -15,6 +15,7 @@ import {
   normalizeEmpNo,
   useStaffDirectory,
 } from "../_shared/staffRegistry";
+import { notify } from '../../../../utils/notify';
 
 /** The registry entry this sheet reads (staffRegistry.STAFF_FORMS). */
 const PH_FORM_KEY = "pos15_personal_hygiene";
@@ -102,17 +103,17 @@ export default function POS15PersonalHygiene() {
 
   const handleSave = async () => {
     if (!date) {
-      alert("⚠️ Please select a date");
+      notify("⚠️ Please select a date");
       return;
     }
     if (!checkedBy.trim() || !verifiedBy.trim()) {
-      alert("⚠️ Checked By and Verified By are required");
+      notify("⚠️ Checked By and Verified By are required");
       return;
     }
     // Only rows carrying an employee number are saved.
     const activeEntries = entries.filter((r) => String(r.empNo || "").trim());
     if (!activeEntries.length) {
-      alert("⚠️ Enter at least one Employee No");
+      notify("⚠️ Enter at least one Employee No");
       return;
     }
     try {

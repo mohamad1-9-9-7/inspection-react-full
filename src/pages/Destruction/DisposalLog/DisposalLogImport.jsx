@@ -174,9 +174,9 @@ export default function DisposalLogImport() {
       setSavedLogs(
         safeArr(list).sort((a, b) => String(recordPeriod(b)).localeCompare(String(recordPeriod(a))))
       );
-    } catch {
+    } catch (err) { console.warn("DisposalLogImport.jsx: ignored error", err);
       /* the list is a convenience; a failure here must not block an import */
-    }
+     }
   }, []);
 
   useEffect(() => {

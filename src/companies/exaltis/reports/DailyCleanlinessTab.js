@@ -8,6 +8,7 @@ import {
   reportId,
 } from "../../../pages/monitor/branches/_shared/reportApi";
 import API_BASE from "../../../config/api";
+import { notify } from '../../../utils/notify';
 
 /* =========================
    API base → src/config/api.js (one source of truth)
@@ -472,7 +473,7 @@ export default function DailyCleanlinessTab({
       setLoadingLast(true);
       const hit = await getLatestReport(CLEAN_TYPE);
       if (!hit) {
-        alert("ℹ️ No previous Daily Cleanliness report found. · لا يوجد تقرير سابق.");
+        notify("ℹ️ No previous Daily Cleanliness report found. · لا يوجد تقرير سابق.");
         return;
       }
       const p = hit.payload || {};
@@ -482,9 +483,9 @@ export default function DailyCleanlinessTab({
       if (p.headers?.dcHeader) setHeader({ ...defaultDCHeader, ...p.headers.dcHeader });
       if (p.headers?.dcFooter) setFooter({ ...defaultDCFooter, ...p.headers.dcFooter });
       setDate("");
-      alert(`✅ Loaded from ${hit.reportDate}. Now pick the date for today's record. · تم التحميل — اختر تاريخ سجل اليوم.`);
+      notify(`✅ Loaded from ${hit.reportDate}. Now pick the date for today's record. · تم التحميل — اختر تاريخ سجل اليوم.`);
     } catch (e) {
-      alert(`❌ Could not load the last report · تعذّر تحميل آخر تقرير: ${e.message || e}`);
+      notify(`❌ Could not load the last report · تعذّر تحميل آخر تقرير: ${e.message || e}`);
     } finally {
       setLoadingLast(false);
     }
@@ -492,7 +493,7 @@ export default function DailyCleanlinessTab({
 
   async function saveDailyCleanliness() {
     if (!date) {
-      alert("⚠️ Pick a report date first. · اختر تاريخ التقرير أولاً.");
+      notify("⚠️ Pick a report date first. · اختر تاريخ التقرير أولاً.");
       return;
     }
     try {
@@ -535,9 +536,9 @@ export default function DailyCleanlinessTab({
         if (!res.ok) throw new Error((await res.text().catch(() => "")) || "Failed to create report");
       }
 
-      alert(`✅ Daily Cleanliness saved for ${date}. · تم حفظ النظافة اليومية.`);
+      notify(`✅ Daily Cleanliness saved for ${date}. · تم حفظ النظافة اليومية.`);
     } catch (e) {
-      alert(`❌ Failed to save · فشل الحفظ: ${e.message || e}`);
+      notify(`❌ Failed to save · فشل الحفظ: ${e.message || e}`);
     } finally {
       setSaving(false);
     }

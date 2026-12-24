@@ -26,6 +26,7 @@ import { seedQuestions, seedContent, SEED_MODULES, moduleListFor, invalidateTrai
 import { hideSectionLangToggle } from "../../utils/appLang";
 import { uploadImage, deleteImage, thumbUrl } from "../../utils/imageUpload";
 import { parseRefSections, addSectionImage, removeSectionImage, imgSrcFor } from "./TrainingReferenceModal";
+import { notify } from '../../utils/notify';
 
 const REPORTS_URL = `${API_BASE}/api/reports`;
 
@@ -480,7 +481,7 @@ export default function TrainingAdmin() {
     if (isDirty() && !window.confirm(tt("cClose"))) return;
     // Pictures uploaded in this editor that were never saved: drop the files.
     const kept = new Set(imgUrlsOf(startRef.current?.content || ""));
-    for (const u of draft?.uploaded || []) if (!kept.has(u)) deleteImage(u).catch(() => {});
+    for (const u of draft?.uploaded || []) if (!kept.has(u)) deleteImage(u).catch((err) => { console.warn("TrainingAdmin.jsx: ignored error", err); });
     setDraft(null);
   }
 
@@ -540,7 +541,7 @@ export default function TrainingAdmin() {
         // Hosted pictures no longer in the text: delete the stored files.
         const now = new Set(imgUrlsOf(content));
         const had = new Set([...imgUrlsOf(start.content), ...(d.uploaded || [])]);
-        for (const u of had) if (!now.has(u) && isHostedUrl(u)) deleteImage(u).catch(() => {});
+        for (const u of had) if (!now.has(u) && isHostedUrl(u)) deleteImage(u).catch((err) => { console.warn("TrainingAdmin.jsx: ignored error", err); });
       }
 
       // 4 · links
@@ -898,7 +899,7 @@ function SectionPhotos({ content, onChange, onUploaded, tt, L, busy }) {
       onUploaded(url);
       onChange(addSectionImage(content, letter, url));
     } catch (e) {
-      window.alert(tt("eUpload", e?.message || e));
+      notify(tt("eUpload", e?.message || e));
     } finally {
       setUpAt(null);
     }

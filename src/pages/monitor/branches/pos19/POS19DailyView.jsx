@@ -6,51 +6,51 @@ import { lazyRejectionView } from "../_shared/receivingRejectionTabs";
 import BranchDashboard from "../_shared/BranchDashboard";
 
 // ✅ Personal Hygiene View
-const PHView   = lazy(() => import("./view pos 19/PersonalHygieneChecklistView"));
+const PHView   = lazy(() => import("./view/PersonalHygieneChecklistView"));
 // ✅ Daily Cleaning (Butchery) View
-const DCView   = lazy(() => import("./view pos 19/DailyCleaningChecklistView"));
+const DCView   = lazy(() => import("./view/DailyCleaningChecklistView"));
 // ✅ Equipment Inspection & Sanitizing Log View
-const EIView   = lazy(() => import("./view pos 19/EquipmentInspectionSanitizingLogView"));
+const EIView   = lazy(() => import("./view/EquipmentInspectionSanitizingLogView"));
 // ✅ Glass Items Condition Monitoring Checklist View
-const GlassView = lazy(() => import("./view pos 19/GlassItemsConditionChecklistView"));
+const GlassView = lazy(() => import("./view/GlassItemsConditionChecklistView"));
 // ✅ Receiving Log (Butchery) View
-const RLView   = lazy(() => import("./view pos 19/ReceivingLogView"));
+const RLView   = lazy(() => import("./view/ReceivingLogView"));
 // ✅ Oil Quality Monitoring View
-const OilView  = lazy(() => import("./view pos 19/OilQualityMonitoringView"));
+const OilView  = lazy(() => import("./view/OilQualityMonitoringView"));
 // ✅ Food Temperature Verification Log View
-const FTView   = lazy(() => import("./view pos 19/FoodTemperatureVerificationView"));
+const FTView   = lazy(() => import("./view/FoodTemperatureVerificationView"));
 // ✅ Cleaning Programme Schedule View
-const CPSView  = lazy(() => import("./view pos 19/CleaningProgrammeScheduleView"));
+const CPSView  = lazy(() => import("./view/CleaningProgrammeScheduleView"));
 // ✅ Hot Holding Temperature Log View
-const HHTView  = lazy(() => import("./view pos 19/HotHoldingTemperatureLogView"));
+const HHTView  = lazy(() => import("./view/HotHoldingTemperatureLogView"));
 // ✅ Sanitizer Concentration Verification View
-const SCVView  = lazy(() => import("./view pos 19/SanitizerConcentrationVerificationView"));
+const SCVView  = lazy(() => import("./view/SanitizerConcentrationVerificationView"));
 // ✅ Temperature Monitoring Log View
-const TMLView  = lazy(() => import("./view pos 19/TemperatureMonitoringLogView"));
+const TMLView  = lazy(() => import("./view/TemperatureMonitoringLogView"));
 // ✅ Traceability Log View
-const TRLView  = lazy(() => import("./view pos 19/TraceabilityLogView"));
+const TRLView  = lazy(() => import("./view/TraceabilityLogView"));
 // ✅ Wooden Items Condition Checklist View
-const WICView  = lazy(() => import("./view pos 19/WoodenItemsConditionChecklistView"));
+const WICView  = lazy(() => import("./view/WoodenItemsConditionChecklistView"));
 // ✅ Cooking Temperature Monitoring Record View
-const CTMView  = lazy(() => import("./view pos 19/CookingTemperatureMonitoringView"));
+const CTMView  = lazy(() => import("./view/CookingTemperatureMonitoringView"));
 // ✅ Defrosting Record View
-const DFView   = lazy(() => import("./view pos 19/DefrostingRecordView"));
+const DFView   = lazy(() => import("./view/DefrostingRecordView"));
 // ✅ Cooling Log View
-const CoolView = lazy(() => import("./view pos 19/CoolingLogView"));
+const CoolView = lazy(() => import("./view/CoolingLogView"));
 // ✅ Reheating Log View
-const RHView   = lazy(() => import("./view pos 19/ReheatingLogView"));
+const RHView   = lazy(() => import("./view/ReheatingLogView"));
 // ✅ Calibration Log View
-const CalView  = lazy(() => import("./view pos 19/CalibrationLogView"));
+const CalView  = lazy(() => import("./view/CalibrationLogView"));
 // ✅ Non-Conformance Report View
-const NCView   = lazy(() => import("./view pos 19/NonConformanceReportsView"));
+const NCView   = lazy(() => import("./view/NonConformanceReportsView"));
 // ✅ Finished Product Monitoring Checklist View
-const FPView   = lazy(() => import("./view pos 19/FinishedProductMonitoringView"));
+const FPView   = lazy(() => import("./view/FinishedProductMonitoringView"));
 // ✅ Sanitation Record (CCP) – Veg/Fruits View
-const VSView   = lazy(() => import("./view pos 19/VegSanitationView"));
+const VSView   = lazy(() => import("./view/VegSanitationView"));
 // ✅ Blast Freezer / Chiller Log (CCP) View
-const BFView   = lazy(() => import("./view pos 19/BlastFreezerView"));
+const BFView   = lazy(() => import("./view/BlastFreezerView"));
 // ✅ Dry Store Temp & Humidity View
-const DSView   = lazy(() => import("./view pos 19/DryStoreTempHumidityView"));
+const DSView   = lazy(() => import("./view/DryStoreTempHumidityView"));
 // ✅ Staff Sickness / Occupational Injury View (نفس نموذج QCS)
 const SSView   = lazy(() => import("../qcs/StaffSicknessView"));
 // ✅ Employee Return to Work View (نفس نموذج QCS)

@@ -18,6 +18,7 @@ import { STATUSES, apiDeleteComplaint, apiListComplaints, apiUpdateComplaint, ca
 import {
   buildEmailHtml, buildComplaintText, complaintEmailSubject, generateComplaintPdf,
 } from "./complaintsEmail";
+import { notify } from '../../utils/notify';
 
 /* Small popover to change status right on the card. */
 function StatusMenu({ current, onPick, onClose }) {
@@ -148,11 +149,11 @@ export default function ComplaintsListPage() {
     try {
       await apiDeleteComplaint(row.id);
       for (const url of row.images || []) {
-        try { await deleteImage(url); } catch { /* ignore */ }
+        try { await deleteImage(url); } catch (err) { console.warn("ComplaintsListPage.jsx: ignored error", err); /* ignore */  }
       }
       await load();
     } catch (e) {
-      alert(`Delete failed: ${e?.message || e}`);
+      notify(`Delete failed: ${e?.message || e}`);
     }
   };
 
@@ -163,7 +164,7 @@ export default function ComplaintsListPage() {
       await apiUpdateComplaint(row.id, { ...row, status });
       await load();
     } catch (e) {
-      alert(`Failed to update status: ${e?.message || e}`);
+      notify(`Failed to update status: ${e?.message || e}`);
     }
   };
 
@@ -183,7 +184,7 @@ export default function ComplaintsListPage() {
           items: row.items,
         })
       );
-    } catch {}
+    } catch (err) { console.warn("ComplaintsListPage.jsx: ignored error", err); }
     navigate(`/returns/complaints/new/${row.target}?repeat=1`);
   };
 
@@ -228,7 +229,7 @@ export default function ComplaintsListPage() {
         };
         if (cur.id) await apiUpdateComplaint(cur.id, patched);
         await load();
-      } catch { /* keep the success toast even if the follow-up fails */ }
+      } catch (err) { console.warn("ComplaintsListPage.jsx: ignored error", err); /* keep the success toast even if the follow-up fails */  }
     },
   };
 

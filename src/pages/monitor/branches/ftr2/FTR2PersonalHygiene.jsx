@@ -1,5 +1,6 @@
 // src/pages/monitor/branches/ftr2/FTR2PersonalHygiene.jsx
 import React, { useEffect, useMemo, useState } from "react";
+import { notify } from '../../../../utils/notify';
 
 const API_BASE =
   process.env.REACT_APP_API_URL || "https://inspection-server-4nvj.onrender.com";
@@ -175,10 +176,10 @@ export default function FTR2PersonalHygiene() {
   const handleSave = async () => {
     if (saving) return;
     // fail closed: a failed or unfinished day check must not let a second report through
-    if (dateBusy) return alert("⏳ Checking whether this day already has a report…");
-    if (dateError) return alert(dateError);
+    if (dateBusy) return notify("⏳ Checking whether this day already has a report…");
+    if (dateError) return notify(dateError);
     if (validationErrors.length) {
-      alert("⚠️ Please fix:\n\n- " + validationErrors.join("\n- "));
+      notify("⚠️ Please fix:\n\n- " + validationErrors.join("\n- "));
       return;
     }
 

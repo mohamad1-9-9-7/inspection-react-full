@@ -127,7 +127,7 @@ export default function Approvals() {
 
   // the company's license kinds (managed on the view page)
   useEffect(() => {
-    loadApprovals().then((d) => setKinds(d.kinds)).catch(() => {});
+    loadApprovals().then((d) => setKinds(d.kinds)).catch((err) => { console.warn("Approvals.jsx: ignored error", err); });
   }, []);
 
   const setKind = (i, id) => setRows((p) => p.map((r, idx) => {
@@ -142,7 +142,7 @@ export default function Approvals() {
   const delRow = async (idx) => {
     const urls = rows?.[idx]?.imageUrls || [];
     for (const url of urls) {
-      try { await deleteImage(url); } catch {}
+      try { await deleteImage(url); } catch (err) { console.warn("Approvals.jsx: ignored error", err); }
     }
     setRows((p) => p.filter((_, i) => i !== idx));
   };
@@ -182,7 +182,7 @@ export default function Approvals() {
     if (!url) return;
     try {
       setMsg("⏳ Removing image…");
-      try { await deleteImage(url); } catch {}
+      try { await deleteImage(url); } catch (err) { console.warn("Approvals.jsx: ignored error", err); }
       setRows((p) =>
         p.map((r, idx) =>
           idx === rowIdx

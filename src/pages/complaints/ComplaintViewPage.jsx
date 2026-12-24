@@ -22,6 +22,7 @@ import {
 import {
   buildEmailHtml, buildComplaintText, complaintEmailSubject, generateComplaintPdf,
 } from "./complaintsEmail";
+import { notify } from '../../utils/notify';
 
 export default function ComplaintViewPage() {
   const { id } = useParams();
@@ -54,7 +55,7 @@ export default function ComplaintViewPage() {
       await apiUpdateComplaint(complaint.id, { ...complaint, status });
       await load();
     } catch (e) {
-      alert(`Failed to update status: ${e?.message || e}`);
+      notify(`Failed to update status: ${e?.message || e}`);
     }
   };
 
@@ -64,11 +65,11 @@ export default function ComplaintViewPage() {
     try {
       await apiDeleteComplaint(complaint.id);
       for (const url of complaint.images || []) {
-        try { await deleteImage(url); } catch { /* ignore */ }
+        try { await deleteImage(url); } catch (err) { console.warn("ComplaintViewPage.jsx: ignored error", err); /* ignore */  }
       }
       navigate(`/returns/complaints/list/${complaint.target}`);
     } catch (e) {
-      alert(`Delete failed: ${e?.message || e}`);
+      notify(`Delete failed: ${e?.message || e}`);
     }
   };
 
@@ -87,7 +88,7 @@ export default function ComplaintViewPage() {
           items: complaint.items,
         })
       );
-    } catch {}
+    } catch (err) { console.warn("ComplaintViewPage.jsx: ignored error", err); }
     navigate(`/returns/complaints/new/${complaint.target}?repeat=1`);
   };
 
@@ -132,7 +133,7 @@ export default function ComplaintViewPage() {
         if (cur.id) await apiUpdateComplaint(cur.id, patched);
         await load();
         setRefreshLog((k) => k + 1);
-      } catch { /* keep success */ }
+      } catch (err) { console.warn("ComplaintViewPage.jsx: ignored error", err); /* keep success */  }
     },
   }), [sending, load]);
 

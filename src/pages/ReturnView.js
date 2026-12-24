@@ -282,7 +282,7 @@ async function moveChangeLog(fromDate, toDate) {
       `${API_BASE}/api/reports?type=returns_changes&reportDate=${encodeURIComponent(fromDate)}`,
       { method: "DELETE" }
     );
-  } catch { }
+  } catch (err) { console.warn("ReturnView.js: ignored error", err);  }
 }
 
 /* ========= ✅ Confirm Modal (replaces window.confirm) ========= */
@@ -685,7 +685,7 @@ export default function ReturnView() {
           const json = await r.json();
           const list = Array.isArray(json) ? json : (json?.items || json?.data || []);
           if (alive && Array.isArray(list) && list.length) { setFileItems(list); return; }
-        } catch { /* try next */ }
+        } catch (err) { console.warn("ReturnView.js: ignored error", err); /* try next */  }
       }
     })();
     // 2) the server catalog — this is where codes added via "Add item" live, so
@@ -694,7 +694,7 @@ export default function ReturnView() {
       try {
         const s = await fetchServerItems();
         if (alive && Array.isArray(s)) setServerItems(s);
-      } catch { /* file catalog is enough */ }
+      } catch (err) { console.warn("ReturnView.js: ignored error", err); /* file catalog is enough */  }
     })();
     return () => { alive = false; };
   }, []);
@@ -870,7 +870,7 @@ export default function ReturnView() {
 
   /* ========== Date tree folding ========== */
   useEffect(() => {
-    try { localStorage.setItem(TREE_HIDDEN_KEY, treeHidden ? "1" : "0"); } catch {}
+    try { localStorage.setItem(TREE_HIDDEN_KEY, treeHidden ? "1" : "0"); } catch (err) { console.warn("ReturnView.js: ignored error", err); }
   }, [treeHidden]);
 
   const allTreeOpen = useMemo(() => {

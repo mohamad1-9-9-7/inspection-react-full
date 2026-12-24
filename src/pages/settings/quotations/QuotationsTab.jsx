@@ -56,7 +56,7 @@ const logoOf = (seller, config) =>
 const effStatus = (q) => (isExpired(q) && q.status !== "expired" ? "expired" : q.status);
 
 /* logSettingsAudit is async; never let an audit hiccup break a save. */
-const audit = (entry) => { try { Promise.resolve(logSettingsAudit(entry)).catch(() => {}); } catch { /* ignore */ } };
+const audit = (entry) => { try { Promise.resolve(logSettingsAudit(entry)).catch((err) => { console.warn("QuotationsTab.jsx: ignored error", err); }); } catch (err) { console.warn("QuotationsTab.jsx: ignored error", err); /* ignore */  } };
 
 export default function QuotationsTab() {
   const { t, dir } = useSettingsLang();

@@ -27,6 +27,7 @@ import {
   rangeOf,
   warnBandOf,
 } from "./coolerDefs";
+import { notify } from '../../../utils/notify';
 
 const TYPE_COOLERS = "sweets-coolers";
 
@@ -182,7 +183,7 @@ export default function CoolersView() {
     } catch (e) {
       console.error(e);
       setAllRows([]);
-      alert("Failed to list coolers reports.");
+      notify("Failed to list coolers reports.");
     } finally {
       setLoadingList(false);
     }
@@ -204,7 +205,7 @@ export default function CoolersView() {
       } catch (e) {
         console.error(e);
         setReport(null);
-        alert("Failed to load coolers report.");
+        notify("Failed to load coolers report.");
       }
     })();
     return () => { cancelled = true; };
@@ -268,12 +269,12 @@ export default function CoolersView() {
   const saveEditing = async () => {
     const matchCount = countValidMatches(editPV);
     if (matchCount < MIN_MATCHES) {
-      alert(`⚠️ At least ${MIN_MATCHES} product matches (product + temperature) are required before saving. You currently have ${matchCount}.`);
+      notify(`⚠️ At least ${MIN_MATCHES} product matches (product + temperature) are required before saving. You currently have ${matchCount}.`);
       return;
     }
     try {
       const dateToSave = selectedDate || toYMD(report?.reportDate) || toYMD(report?.date);
-      if (!dateToSave) { alert("⚠️ No date to save with this report."); return; }
+      if (!dateToSave) { notify("⚠️ No date to save with this report."); return; }
       setSaving(true);
       const payloadToSave = {
         ...(report || {}),
@@ -289,11 +290,11 @@ export default function CoolersView() {
       setReport(rep);
       hydrateEdit(rep);
       setEditing(false);
-      alert("✅ Saved coolers temperatures.");
+      notify("✅ Saved coolers temperatures.");
       await refreshList();
     } catch (e) {
       console.error(e);
-      alert("❌ Failed to save coolers.");
+      notify("❌ Failed to save coolers.");
     } finally {
       setSaving(false);
     }
@@ -305,11 +306,11 @@ export default function CoolersView() {
     if (!window.confirm(`⚠️ Delete coolers report dated ${selectedDate}?`)) return;
     try {
       await deleteReportByDate(TYPE_COOLERS, selectedDate);
-      alert("✅ Report deleted.");
+      notify("✅ Report deleted.");
       await refreshList();
     } catch (e) {
       console.error(e);
-      alert("❌ Failed to delete.");
+      notify("❌ Failed to delete.");
     }
   };
   const treeItems = useMemo(() => {

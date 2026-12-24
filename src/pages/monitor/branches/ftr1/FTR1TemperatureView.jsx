@@ -16,6 +16,7 @@ import {
 } from "../_shared/branchViewKit";
 import { listReportDates, listReports, getReportById, getReportRowByDate, reportDateOf, payloadOf } from "../_shared/reportApi";
 import { canDelete } from "../../../../utils/perms";
+import { notify } from '../../../../utils/notify';
 
 const TYPE = "ftr1_temperature";
 
@@ -50,7 +51,7 @@ export default function FTR1TemperatureView() {
       setSelectedReport(null); // nothing open until the user picks a date
     } catch (err) {
       console.error(err);
-      alert("Failed to fetch data from server.");
+      notify("Failed to fetch data from server.");
     } finally {
       setLoading(false);
     }
@@ -164,23 +165,23 @@ export default function FTR1TemperatureView() {
     const pwd = window.prompt("Enter password to delete this report:");
     if (pwd === null) return;
     if (pwd.trim() !== "9999") {
-      alert("Wrong password.");
+      notify("Wrong password.");
       return;
     }
     if (!window.confirm("Are you sure you want to delete this report?")) return;
 
     const rid = getId(report);
-    if (!rid) return alert("Missing report ID.");
+    if (!rid) return notify("Missing report ID.");
     try {
       const res = await fetch(`${API_BASE}/api/reports/${encodeURIComponent(rid)}`, {
         method: "DELETE",
       });
       if (!res.ok) throw new Error("Failed to delete");
-      alert("Report deleted successfully.");
+      notify("Report deleted successfully.");
       fetchReports();
     } catch (err) {
       console.error(err);
-      alert("Failed to delete report.");
+      notify("Failed to delete report.");
     }
   };
 
@@ -209,7 +210,7 @@ export default function FTR1TemperatureView() {
       URL.revokeObjectURL(url);
     } catch (err) {
       console.error(err);
-      alert("Failed to export JSON.");
+      notify("Failed to export JSON.");
     }
   };
 
@@ -227,7 +228,7 @@ export default function FTR1TemperatureView() {
         Array.isArray(json?.items) ? json.items :
         Array.isArray(json?.data) ? json.data : [];
       if (!itemsRaw.length) {
-        alert("JSON file has no importable items.");
+        notify("JSON file has no importable items.");
         return;
       }
       let ok = 0, fail = 0;
@@ -245,11 +246,11 @@ export default function FTR1TemperatureView() {
           fail++;
         }
       }
-      alert(`Imported: ${ok} ${fail ? `| Failed: ${fail}` : ""}`);
+      notify(`Imported: ${ok} ${fail ? `| Failed: ${fail}` : ""}`);
       await fetchReports();
     } catch (err) {
       console.error(err);
-      alert("Invalid JSON file.");
+      notify("Invalid JSON file.");
     } finally {
       setLoading(false);
       if (e?.target) e.target.value = "";

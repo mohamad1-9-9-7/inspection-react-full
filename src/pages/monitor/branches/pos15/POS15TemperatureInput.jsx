@@ -4,8 +4,9 @@ import { Link } from "react-router-dom";
 import { queuedMessage } from "../../../../utils/reportOutbox";
 import { loadDay, quickIdsOf, saveBranchDay, stripSavedRows, stripSavedValue, stripSavedList, isSheetFiled } from "../_shared/branchTempDay";
 import TemperatureMatchingReport, { makePV, countValidMatches, MIN_MATCHES } from "../_shared/TemperatureMatchingReport";
-import CalibrationExpiryBadge, { useCalibrations } from "../../../haccp and iso/Calibration/CalibrationExpiryBadge";
-import { CALIB_LOGS } from "../../../haccp and iso/Calibration/calibrationLink";
+import CalibrationExpiryBadge, { useCalibrations } from "../../../haccp-iso/Calibration/CalibrationExpiryBadge";
+import { CALIB_LOGS } from "../../../haccp-iso/Calibration/calibrationLink";
+import { notify } from '../../../../utils/notify';
 
 const CALIB_BRANCH = "Al Barsha Butchery";
 
@@ -131,7 +132,7 @@ export default function POS15TemperatureInput() {
           ts: Date.now(),
         })
       );
-    } catch {}
+    } catch (err) { console.warn("POS15TemperatureInput.jsx: ignored error", err); }
   }, [coolers, productVerifications, reportDate, checkedBy, verifiedBy]);
 
   const setTemp = (rowIdx, time, value) => {
@@ -227,11 +228,11 @@ export default function POS15TemperatureInput() {
   }, [reportDate]);
 
   const handleSave = async () => {
-    if (!reportDate) return alert("⚠️ Please choose the report date first.");
-    if (!checkedBy.trim() || !verifiedBy.trim()) return alert("⚠️ Checked By and Verified By are required");
+    if (!reportDate) return notify("⚠️ Please choose the report date first.");
+    if (!checkedBy.trim() || !verifiedBy.trim()) return notify("⚠️ Checked By and Verified By are required");
     const matchCount = countValidMatches(productVerifications);
     if (matchCount < MIN_MATCHES)
-      return alert(`⚠️ At least ${MIN_MATCHES} product matches (product + temperature) are required before saving. You currently have ${matchCount}.`);
+      return notify(`⚠️ At least ${MIN_MATCHES} product matches (product + temperature) are required before saving. You currently have ${matchCount}.`);
     try {
       setOpMsg("⏳ Saving...");
       const payload = {
@@ -257,7 +258,7 @@ export default function POS15TemperatureInput() {
       if (Array.isArray(r.rows)) setCoolers(r.rows);
       setEditingDay(true);
       setPhoneOnly(false);
-      try { localStorage.removeItem(DRAFT_KEY); } catch {}
+      try { localStorage.removeItem(DRAFT_KEY); } catch (err) { console.warn("POS15TemperatureInput.jsx: ignored error", err); }
       setOpMsg(r.queued ? queuedMessage("en") : r.updated ? "✅ Saved — the day's report was updated." : "✅ Saved successfully!");
     } catch (e) {
       console.error(e);

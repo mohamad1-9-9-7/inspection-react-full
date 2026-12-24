@@ -195,7 +195,7 @@ export default function InternalAuditInput() {
   const setRec = (i, k, v) => setRecs((p) => p.map((r, j) => (j === i ? { ...r, [k]: v } : r)));
   const delRec = (i) => setRecs((p) => p.filter((_, j) => j !== i));
 
-  const goto = (s) => { setStep(s); try { document.querySelector(".ia-anchor")?.scrollIntoView({ behavior: "smooth", block: "start" }); } catch { /* old browsers */ } };
+  const goto = (s) => { setStep(s); try { document.querySelector(".ia-anchor")?.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (err) { console.warn("InternalAuditInput.jsx: ignored error", err); /* old browsers */  } };
   const sectionCount = AUDIT_GROUPS.length;
   const stepIndex = typeof step === "number" ? step : step === STEP_FINDINGS ? sectionCount : sectionCount + 1;
   const stepOrder = [...AUDIT_GROUPS.map((_, i) => i), STEP_FINDINGS, STEP_SIGN];

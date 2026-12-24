@@ -29,7 +29,7 @@ export function getFontStep() {
 export function applyFontStep(step = getFontStep()) {
   try {
     document.documentElement.style.setProperty("--app-fs", String(FONT_STEPS[clampStep(step)]));
-  } catch { /* no DOM */ }
+  } catch (err) { console.warn("fontScale.js: ignored error", err); /* no DOM */  }
 }
 
 export function setFontStep(step) {
@@ -37,7 +37,7 @@ export function setFontStep(step) {
   try {
     if (i === DEFAULT_STEP) localStorage.removeItem(FONT_SCALE_KEY);
     else localStorage.setItem(FONT_SCALE_KEY, String(FONT_STEPS[i]));
-  } catch { /* storage blocked — still applies for this visit */ }
+  } catch (err) { console.warn("fontScale.js: ignored error", err); /* storage blocked — still applies for this visit */  }
   applyFontStep(i);
-  try { window.dispatchEvent(new CustomEvent("app:font-scale-changed", { detail: i })); } catch { /* ignore */ }
+  try { window.dispatchEvent(new CustomEvent("app:font-scale-changed", { detail: i })); } catch (err) { console.warn("fontScale.js: ignored error", err); /* ignore */  }
 }

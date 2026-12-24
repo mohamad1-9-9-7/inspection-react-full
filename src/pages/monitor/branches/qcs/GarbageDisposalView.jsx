@@ -8,6 +8,7 @@ import { addFullPageImage, pdfSafeText } from "../../../../utils/pdfImageUtils";
 import { GlassShell, KpiGrid, ReportActions, ResponsiveTableWrap } from "../_shared/branchViewKit";
 import { deleteReport, downloadReportsJson, listReports, reportId, REPORTS_MAX_LIMIT } from "../_shared/reportApi";
 import { canDelete } from "../../../../utils/perms";
+import { notify } from '../../../../utils/notify';
 
 const TYPE = "qcs_garbage_disposal";
 
@@ -266,7 +267,7 @@ export default function GarbageDisposalView() {
     try {
       await deleteReport(id);
       load();
-    } catch (e) { alert("Delete failed: " + (e?.message || e)); }
+    } catch (e) { notify("Delete failed: " + (e?.message || e)); }
   }
 
   const wasteTypes = useMemo(() => {
@@ -310,7 +311,7 @@ export default function GarbageDisposalView() {
   const rangeReady = exportModal.rangeMode === "all" || (exportModal.from && exportModal.to && exportModal.from <= exportModal.to);
 
   async function doExport() {
-    if (!rangeReady) { alert("Choose both dates (From must be before To)."); return; }
+    if (!rangeReady) { notify("Choose both dates (From must be before To)."); return; }
     setExporting(true);
     try {
       let recs = filtered;
@@ -319,12 +320,12 @@ export default function GarbageDisposalView() {
         recs = await listReports(TYPE, { from: exportModal.from, to: exportModal.to, limit: REPORTS_MAX_LIMIT });
         recs.sort(byDateDesc);
       }
-      if (recs.length === 0) { alert("No records found for the selected export range."); return; }
+      if (recs.length === 0) { notify("No records found for the selected export range."); return; }
       const doc = await buildGarbagePDF(recs, exportModal.includeImages);
       doc.save(`Garbage_Disposal_${new Date().toISOString().slice(0, 10)}.pdf`);
       setExportModal(m => ({ ...m, open: false }));
     } catch (e) {
-      alert("Export failed: " + (e?.message || e));
+      notify("Export failed: " + (e?.message || e));
     } finally {
       setExporting(false);
     }

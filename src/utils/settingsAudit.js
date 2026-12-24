@@ -41,9 +41,9 @@ function readLocalAudit() {
 function writeLocalAudit(entries) {
   try {
     localStorage.setItem(AUDIT_KEY, JSON.stringify(entries.slice(0, MAX_LOCAL_ENTRIES)));
-  } catch {
+  } catch (err) { console.warn("settingsAudit.js: ignored error", err);
     /* ignore local quota errors */
-  }
+   }
 }
 
 export function getSettingsAuditLog() {
@@ -92,9 +92,9 @@ export async function logSettingsAudit({
         payload: entry,
       }),
     });
-  } catch {
+  } catch (err) { console.warn("settingsAudit.js: ignored error", err);
     /* Local audit entry is the fallback when the server is unavailable. */
-  }
+   }
 
   return entry;
 }

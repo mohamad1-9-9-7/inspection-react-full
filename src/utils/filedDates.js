@@ -46,9 +46,9 @@ function readCache(type) {
 function writeCache(type, dates) {
   try {
     localStorage.setItem(cacheKey(type), JSON.stringify({ at: Date.now(), dates }));
-  } catch {
+  } catch (err) { console.warn("filedDates.js: ignored error", err);
     /* quota full - running without the cache is fine */
-  }
+   }
 }
 
 /**

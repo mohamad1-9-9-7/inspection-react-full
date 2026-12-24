@@ -16,6 +16,7 @@ import {
   usePos19Day, savePos19Report, DayStatus, todayDubai,
   usePos19CheckedBy, SignOffFooter, ProductCodeInput, LockedName, Time12Input, nowTime12,
 } from "../_shared/pos19EntryKit";
+import { notify } from '../../../../../utils/notify';
 
 const TYPE     = "pos19_cooking_temperature";
 const BRANCH   = "POS 19";
@@ -102,19 +103,19 @@ export default function CookingTemperatureMonitoringInput() {
   const update = (i, patch) => setRows((prev) => prev.map((r, k) => (k === i ? { ...r, ...patch } : r)));
 
   async function handleSave() {
-    if (!reportDate) { alert("الرجاء تحديد التاريخ"); return; }
+    if (!reportDate) { notify("الرجاء تحديد التاريخ"); return; }
     const entries = rows.filter((r) => String(r.productCode || "").trim() || String(r.productName || "").trim() || String(r.coreTemp || "").trim());
-    if (!entries.length) { alert("أضف منتجاً واحداً على الأقل."); return; }
+    if (!entries.length) { notify("أضف منتجاً واحداً على الأقل."); return; }
     for (let i = 0; i < entries.length; i++) {
       const r = entries[i];
-      if (!String(r.productName || "").trim()) { alert(`Row ${i + 1}: type a valid item code.`); return; }
-      if (!String(r.coreTemp || "").trim()) { alert(`Row ${i + 1}: enter the core temperature.`); return; }
+      if (!String(r.productName || "").trim()) { notify(`Row ${i + 1}: type a valid item code.`); return; }
+      if (!String(r.coreTemp || "").trim()) { notify(`Row ${i + 1}: enter the core temperature.`); return; }
       if (resultOf(r) === "FAIL" && !String(r.correctiveAction || "").trim()) {
-        alert(`Row ${i + 1} (${r.productName}): below ${limitOf(r.category)}°C — re-cook and record the re-check, or write the corrective action.`);
+        notify(`Row ${i + 1} (${r.productName}): below ${limitOf(r.category)}°C — re-cook and record the re-check, or write the corrective action.`);
         return;
       }
     }
-    if (sig.errors.length) { alert("⚠️ " + sig.errors.join("\n")); return; }
+    if (sig.errors.length) { notify("⚠️ " + sig.errors.join("\n")); return; }
     const signed = sig.fields();
     setSaving(true);
     try {

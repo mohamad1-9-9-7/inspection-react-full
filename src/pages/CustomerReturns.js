@@ -213,9 +213,9 @@ export default function CustomerReturns() {
       const raw = localStorage.getItem(DRAFT_KEY);
       const parsed = raw ? JSON.parse(raw) : null;
       if (Array.isArray(parsed) && parsed.length) return parsed;
-    } catch {
+    } catch (err) { console.warn("CustomerReturns.js: ignored error", err);
       // ignore
-    }
+     }
     return [makeEmptyRow()];
   });
 
@@ -261,9 +261,9 @@ export default function CustomerReturns() {
         }).sort((a, b) => a.localeCompare(b));
         if (!cancelled) setExistingCustomers(mergeCustomerOptions(canonical));
         if (!cancelled) setOriginOptions(buildOriginOptions(arr.flatMap((rec) => rec?.payload?.items || [])));
-      } catch {
+      } catch (err) { console.warn("CustomerReturns.js: ignored error", err);
         // ignore - autocomplete is optional
-      }
+       }
     }
     loadCustomers();
     return () => { cancelled = true; };
@@ -274,9 +274,9 @@ export default function CustomerReturns() {
     try {
       localStorage.setItem(DRAFT_KEY, JSON.stringify(rows));
       localStorage.setItem(DRAFT_DATE_KEY, reportDate);
-    } catch {
+    } catch (err) { console.warn("CustomerReturns.js: ignored error", err);
       // ignore
-    }
+     }
     if (savedRowsRef.current !== null) {
       setIsDirty(JSON.stringify(rows) !== JSON.stringify(savedRowsRef.current));
     } else {
@@ -315,7 +315,7 @@ export default function CustomerReturns() {
     try {
       localStorage.removeItem(DRAFT_KEY);
       localStorage.removeItem(DRAFT_DATE_KEY);
-    } catch { /* ignore */ }
+    } catch (err) { console.warn("CustomerReturns.js: ignored error", err); /* ignore */  }
     setRows([makeEmptyRow()]);
     setReportDate(getToday());
     savedRowsRef.current = null;
@@ -426,7 +426,7 @@ export default function CustomerReturns() {
     if (imageRowIndex < 0) return;
     try {
       const url = rows?.[imageRowIndex]?.images?.[imgIndex];
-      if (url) { try { await deleteImage(url); } catch { /* ignore */ } }
+      if (url) { try { await deleteImage(url); } catch (err) { console.warn("CustomerReturns.js: ignored error", err); /* ignore */  } }
       setRows((prev) => prev.map((r, i) => {
         if (i !== imageRowIndex) return r;
         const next = Array.isArray(r.images) ? [...r.images] : [];
@@ -499,7 +499,7 @@ export default function CustomerReturns() {
       try {
         localStorage.removeItem(DRAFT_KEY);
         localStorage.removeItem(DRAFT_DATE_KEY);
-      } catch { /* ignore */ }
+      } catch (err) { console.warn("CustomerReturns.js: ignored error", err); /* ignore */  }
 
       setSaveMsg("Saved successfully.");
     } catch (err) {

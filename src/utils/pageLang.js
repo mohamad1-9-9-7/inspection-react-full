@@ -39,9 +39,9 @@ function readStored(key) {
 function writeStored(key, lang) {
   try {
     localStorage.setItem(STORAGE_PREFIX + key, lang);
-  } catch {
+  } catch (err) { console.warn("pageLang.js: ignored error", err);
     /* storage blocked: the switch lasts for this page view only */
-  }
+   }
 }
 
 /** Language of the page on screen: "en" or "ar". */

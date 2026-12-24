@@ -2,7 +2,7 @@
 //
 // One shipment, followed downstream — the two rules of the Product
 // Traceability screen as plain functions, so the trace page and the Mock
-// Recall drill (haccp and iso/MockRecall) count exactly the same rows:
+// Recall drill (haccp-iso/MockRecall) count exactly the same rows:
 //
 //   RULE 1 — the window: from the day the shipment was received to its
 //            expiry (+ grace). Rows before the receipt are separated out.

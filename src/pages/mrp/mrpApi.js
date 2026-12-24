@@ -172,7 +172,7 @@ function readCache() {
   }
 }
 function writeCache(cfg) {
-  try { localStorage.setItem(CACHE_KEY, JSON.stringify(cfg)); } catch { /* ignore */ }
+  try { localStorage.setItem(CACHE_KEY, JSON.stringify(cfg)); } catch (err) { console.warn("mrpApi.js: ignored error", err); /* ignore */  }
 }
 
 export async function fetchConfig() {
@@ -215,9 +215,9 @@ export async function saveConfig(cfg, opts = {}) {
   if (!res.ok) throw new Error(`Server ${res.status}: ${await res.text()}`);
   const saved = mergeConfig(payload);
   writeCache(saved);
-  try { window.dispatchEvent(new CustomEvent(EVT, { detail: saved })); } catch { /* ignore */ }
+  try { window.dispatchEvent(new CustomEvent(EVT, { detail: saved })); } catch (err) { console.warn("mrpApi.js: ignored error", err); /* ignore */  }
   // بلا await: سطر السجل ما بيأخّر تأكيد الحفظ للمستخدم، وفشله ما بيكسره
-  if (before) recordConfigChange(before, saved).catch(() => { /* السجل مساعد */ });
+  if (before) recordConfigChange(before, saved).catch((err) => { console.warn("mrpApi.js: ignored error", err); /* السجل مساعد */  });
   return saved;
 }
 

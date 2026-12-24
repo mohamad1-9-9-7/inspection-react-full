@@ -24,14 +24,14 @@ export function getStoredLang() {
     const v = localStorage.getItem(LANG_STORAGE_KEY);
     if (v === "ar" || v === "AR") return "ar";
     if (v === "en" || v === "EN") return "en";
-  } catch {}
+  } catch (err) { console.warn("TrainingSessionsList.helpers.js: ignored error", err); }
   return "en";
 }
 
 export function setStoredLang(lang) {
   try {
     localStorage.setItem(LANG_STORAGE_KEY, lang === "ar" || lang === "AR" ? "ar" : "en");
-  } catch {}
+  } catch (err) { console.warn("TrainingSessionsList.helpers.js: ignored error", err); }
 }
 
 export function useGlobalLang() {
@@ -54,7 +54,7 @@ export function useGlobalLang() {
     // notify other tabs/components
     try {
       window.dispatchEvent(new StorageEvent("storage", { key: LANG_STORAGE_KEY, newValue: norm }));
-    } catch {}
+    } catch (err) { console.warn("TrainingSessionsList.helpers.js: ignored error", err); }
   }, []);
 
   return [lang, setLang];
@@ -177,7 +177,7 @@ export function readUrduPref() {
   try { return window.localStorage.getItem(URDU_PREF_KEY) === "1"; } catch { return false; }
 }
 export function writeUrduPref(on) {
-  try { window.localStorage.setItem(URDU_PREF_KEY, on ? "1" : "0"); } catch { /* private mode */ }
+  try { window.localStorage.setItem(URDU_PREF_KEY, on ? "1" : "0"); } catch (err) { console.warn("TrainingSessionsList.helpers.js: ignored error", err); /* private mode */  }
 }
 /** { text, options, rtl } of question q in "EN" | "AR" | "UR". */
 export function quizView(q, lang) {

@@ -180,7 +180,7 @@ function readCache() {
 }
 
 function writeCache(cfg) {
-  try { localStorage.setItem(CACHE_KEY, JSON.stringify(cfg)); } catch { /* ignore */ }
+  try { localStorage.setItem(CACHE_KEY, JSON.stringify(cfg)); } catch (err) { console.warn("butcherConfig.js: ignored error", err); /* ignore */  }
 }
 
 /** جلب الإعدادات من السيرفر. */
@@ -217,7 +217,7 @@ export async function saveConfig(cfg, user = "") {
   if (!res.ok) throw new Error(`Server ${res.status}: ${await res.text()}`);
   const saved = mergeConfig(payload);
   writeCache(saved);
-  try { window.dispatchEvent(new CustomEvent(EVT, { detail: saved })); } catch { /* ignore */ }
+  try { window.dispatchEvent(new CustomEvent(EVT, { detail: saved })); } catch (err) { console.warn("butcherConfig.js: ignored error", err); /* ignore */  }
   return saved;
 }
 
@@ -233,7 +233,7 @@ export function useButcherConfig() {
     let alive = true;
     fetchConfig()
       .then((c) => { if (alive) setCfg(c); })
-      .catch(() => { /* الافتراضي/الكاش كافٍ */ })
+      .catch((err) => { console.warn("butcherConfig.js: ignored error", err); /* الافتراضي/الكاش كافٍ */  })
       .finally(() => { if (alive) setLoading(false); });
 
     const onChange = (e) => { if (e?.detail) setCfg(e.detail); };

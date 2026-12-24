@@ -12,6 +12,7 @@ import EmailSendModal from "../../../pages/shared/EmailSendModal";
 import EmailSendHistory from "../../../pages/shared/EmailSendHistory";
 import { makeNcrEmailConfig } from "./ncrEmailConfig";
 import API_BASE from "../../../config/api";
+import { notify } from '../../../utils/notify';
 
 /* The NC number is allocated by the server as `payload.refNo` ("NCR-000042").
    Reports written before that still only carry the hand-typed headRow.ncNo, so
@@ -190,14 +191,14 @@ export default function NonConformanceReportsView(props) {
     if (!window.confirm("حذف التقرير نهائيًا؟")) return;
     setBusy(true);
     const ok = await deleteReport(safeRouteId);
-    if (!ok) alert("فشل الحذف");
+    if (!ok) notify("فشل الحذف");
     await refresh();
     setActiveId("");
     setBusy(false);
   }
 
   function onEdit() {
-    if (!view?.headRow?.reportDate) return alert("ما في تاريخ للتقرير.");
+    if (!view?.headRow?.reportDate) return notify("ما في تاريخ للتقرير.");
     const date = String(view.headRow.reportDate);
     navigate(buildEditPath(INPUT_PATH, date, INPUT_CARD, TYPE, safeRouteId));
   }

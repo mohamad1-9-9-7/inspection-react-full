@@ -14,6 +14,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import API_BASE from "../../../../../config/api";
 import { saveReport } from "../../_shared/reportApi";
+import { notify } from '../../../../../utils/notify';
 
 /* Same read as the staff directory: one small listing, the "config" row wins. */
 async function fetchLayout() {
@@ -36,7 +37,7 @@ const readCache = () => {
   try { return JSON.parse(localStorage.getItem(CACHE_KEY) || "null"); } catch { return null; }
 };
 const writeCache = (v) => {
-  try { localStorage.setItem(CACHE_KEY, JSON.stringify(v)); } catch { /* private mode */ }
+  try { localStorage.setItem(CACHE_KEY, JSON.stringify(v)); } catch (err) { console.warn("navLayout.jsx: ignored error", err); /* private mode */  }
 };
 
 /** Resolve the stored layout against the current reports. */
@@ -68,7 +69,7 @@ export function useNavLayout(tabs, defaultGroups) {
         setStored(p);
         writeCache(p);
       })
-      .catch(() => {})
+      .catch((err) => { console.warn("navLayout.jsx: ignored error", err); })
       .finally(() => { if (!stop) setLoaded(true); });
     return () => { stop = true; };
   }, []);
@@ -130,13 +131,13 @@ export function NavLayoutSettings({ tabs, layout, defaultGroups = [], onSave, on
   });
 
   async function save() {
-    if (sections.some((s) => !String(s.label || "").trim())) { alert("Every section needs a name."); return; }
+    if (sections.some((s) => !String(s.label || "").trim())) { notify("Every section needs a name."); return; }
     setSaving(true);
     try {
       await onSave({ sections, assign, order });
       onClose();
     } catch (e) {
-      alert("❌ Save failed: " + (e?.message || String(e)));
+      notify("❌ Save failed: " + (e?.message || String(e)));
     } finally {
       setSaving(false);
     }

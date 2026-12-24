@@ -1,5 +1,6 @@
 // src/pages/car/pages/CleaningReports.jsx
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { notify } from '../../../utils/notify';
 
 /* ================= API base (CRA + Vite + window override) ================= */
 const API_ROOT_DEFAULT = "https://inspection-server-4nvj.onrender.com";
@@ -324,7 +325,7 @@ canvas.toDataURL("image/png");      const pdf = new jsPDF({ orientation: "landsc
       }
       pdf.save(`truck-daily-cleaning_${dayData?.ymd || ""}.pdf`);
     } catch (e) {
-      alert(`PDF export failed: ${String(e.message || e)}`);
+      notify(`PDF export failed: ${String(e.message || e)}`);
     }
   }
 
@@ -366,16 +367,16 @@ canvas.toDataURL("image/png");      const pdf = new jsPDF({ orientation: "landsc
         }
       }
       await load();
-      alert(`Import finished. OK: ${ok}, Failed: ${fail}`);
+      notify(`Import finished. OK: ${ok}, Failed: ${fail}`);
     } catch (e2) {
-      alert(`Import failed: ${String(e2.message || e2)}`);
+      notify(`Import failed: ${String(e2.message || e2)}`);
     } finally {
       if (fileRef.current) fileRef.current.value = "";
     }
   }
 
   async function handleDelete() {
-    if (!activeRecord?.id) { alert("Select a record to delete from the dropdown."); return; }
+    if (!activeRecord?.id) { notify("Select a record to delete from the dropdown."); return; }
     if (!window.confirm(`Confirm delete report: ${activeRecord.id}?`)) return;
     try {
       await call(`/api/reports/${encodeURIComponent(activeRecord.id)}`, { method:"DELETE" });
@@ -384,7 +385,7 @@ canvas.toDataURL("image/png");      const pdf = new jsPDF({ orientation: "landsc
     }
     await load();
     setActiveRecId(null);
-    alert("Deleted.");
+    notify("Deleted.");
   }
 
   /* ===== render ===== */

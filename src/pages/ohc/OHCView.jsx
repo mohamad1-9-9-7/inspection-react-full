@@ -12,10 +12,11 @@ import {
   TransferModal,
   RenewModal,
   renewPayload,
-} from "../BFS PIC EFST/certHistoryKit";
-import { RowMenu } from "../BFS PIC EFST/certRowMenu";
+} from "../BFSPICEFST/certHistoryKit";
+import { RowMenu } from "../BFSPICEFST/certRowMenu";
 import { CertPdfExportModal, certStatusText } from "../../components/CertPdfExportModal";
 import { exportOhcExcel } from "./exportOhcExcel";
+import { notify } from '../../utils/notify';
 
 /* ========= API ========= */
 
@@ -554,7 +555,7 @@ export default function OHCView() {
   // تصدير Excel (منسق) للسجلات الظاهرة
   async function exportExcel() {
     if (!filtered.length) {
-      alert("No certificates to export.");
+      notify("No certificates to export.");
       return;
     }
     const parts = [];
@@ -569,7 +570,7 @@ export default function OHCView() {
       await exportOhcExcel(filtered, { filtersText: parts.join("  ·  ") });
     } catch (e) {
       console.error("OHC Excel export failed:", e);
-      alert("Excel export failed. Please try again.");
+      notify("Excel export failed. Please try again.");
     } finally {
       setXlsxBusy(false);
     }
@@ -578,12 +579,12 @@ export default function OHCView() {
   // طباعة
   function printList() {
     if (!filtered.length) {
-      alert("No certificates to print.");
+      notify("No certificates to print.");
       return;
     }
     const w = window.open("", "_blank");
     if (!w) {
-      alert("Please allow pop-ups to print.");
+      notify("Please allow pop-ups to print.");
       return;
     }
     const styleColor = (key) =>

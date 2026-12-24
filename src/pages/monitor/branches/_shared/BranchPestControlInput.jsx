@@ -12,6 +12,7 @@ import React, { useState } from "react";
 import { queuedMessage, saveReport } from "../../../../utils/reportOutbox";
 import { uploadImage as uploadImageNow, imageSrc } from "../../../../utils/imageUpload";
 import { keepPhotoOrUpload } from "../../../../utils/offlineOutbox";
+import { notify } from '../../../../utils/notify';
 
 /* Without a connection a photo is kept on the device (blob: URL) and
    uploaded when the report is sent. */
@@ -69,7 +70,7 @@ export default function BranchPestControlInput({ config }) {
       setRow(i, "photoUrl", url);
     } catch (e) {
       console.error(e);
-      alert(`❌ فشل رفع الصورة: ${e?.message || e}`);
+      notify(`❌ فشل رفع الصورة: ${e?.message || e}`);
     } finally {
       setUploading(-1);
     }
@@ -78,7 +79,7 @@ export default function BranchPestControlInput({ config }) {
 
   async function handleSave() {
     try {
-      if (!form.reportDate) return alert("⚠️ Please select a date.");
+      if (!form.reportDate) return notify("⚠️ Please select a date.");
 
       setSaving(true);
       openModal("⏳ جاري الحفظ…", "info");

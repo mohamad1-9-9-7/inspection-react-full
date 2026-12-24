@@ -254,7 +254,7 @@ export default function ProductFormModal({ open, mode = "add", initial, codeLock
     setF((p) => ({ ...p, images: p.images.filter((u) => u !== url) }));
     if (fresh.current.includes(url)) {
       fresh.current = fresh.current.filter((u) => u !== url);
-      deleteImage(url).catch(() => {});
+      deleteImage(url).catch((err) => { console.warn("ProductFormModal.jsx: ignored error", err); });
     }
   };
   const pickMode = (m) => setF((p) => (p.mode === m
@@ -272,7 +272,7 @@ export default function ProductFormModal({ open, mode = "add", initial, codeLock
 
   const cancel = () => {
     if (busy) return;
-    fresh.current.forEach((u) => deleteImage(u).catch(() => {}));
+    fresh.current.forEach((u) => deleteImage(u).catch((err) => { console.warn("ProductFormModal.jsx: ignored error", err); }));
     fresh.current = [];
     onClose?.();
   };
@@ -317,7 +317,7 @@ export default function ProductFormModal({ open, mode = "add", initial, codeLock
     try {
       await onSave({ code, name, nameAr: f.nameAr.replace(/\s+/g, " ").trim(), barcodes: bcs, shelfDays: sd, images: f.images, storage, allergens: f.allergens, active: f.active, ptype: f.ptype || null });
       // the photos taken out in this window are deleted from the store now that the save is done
-      (initial?.images || []).filter((u) => !f.images.includes(u)).forEach((u) => deleteImage(u).catch(() => {}));
+      (initial?.images || []).filter((u) => !f.images.includes(u)).forEach((u) => deleteImage(u).catch((err) => { console.warn("ProductFormModal.jsx: ignored error", err); }));
       fresh.current = [];
       onClose?.();
     } catch (e) {

@@ -540,7 +540,7 @@ export default function InspectionEvidencePublic() {
         /* Best-effort read receipt so QA can see the branch opened the link.
            Never blocks or fails the page. */
         fetch(`${API_BASE}/api/reports/public/${encodeURIComponent(token || "")}/opened`, { method: "POST" })
-          .catch(() => {});
+          .catch((err) => { console.warn("InspectionEvidencePublic.jsx: ignored error", err); });
       } catch (e) {
         if (!alive) return;
         if (LINK_MESSAGES[e?.code]) setDeadLink(LINK_MESSAGES[e.code]);

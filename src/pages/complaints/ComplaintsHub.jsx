@@ -29,9 +29,9 @@ export default function ComplaintsHub({ action = "browse" }) {
           branch: rows.filter((r) => r.target === "branch").length,
           supplier: rows.filter((r) => r.target === "supplier").length,
         });
-      } catch {
+      } catch (err) { console.warn("ComplaintsHub.jsx: ignored error", err);
         /* silent — the hub is still usable without counts */
-      } finally { if (alive) setLoading(false); }
+       } finally { if (alive) setLoading(false); }
     })();
     return () => { alive = false; };
   }, []);

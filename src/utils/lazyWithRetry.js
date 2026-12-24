@@ -36,7 +36,7 @@ export default function lazyWithRetry(factory, key, retries = 2) {
     try {
       const mod = await factory();
       // Success — clear any prior reload guard so future deploys can reload again.
-      try { window.sessionStorage.removeItem(guardKey); } catch { /* ignore */ }
+      try { window.sessionStorage.removeItem(guardKey); } catch (err) { console.warn("lazyWithRetry.js: ignored error", err); /* ignore */  }
       return mod;
     } catch (err) {
       if (!isChunkLoadError(err)) throw err;
@@ -54,10 +54,10 @@ export default function lazyWithRetry(factory, key, retries = 2) {
       // Still failing. If we haven't already reloaded for this chunk, do it
       // once — this recovers from a stale manifest after a deploy.
       let alreadyReloaded = false;
-      try { alreadyReloaded = window.sessionStorage.getItem(guardKey) === "1"; } catch { /* ignore */ }
+      try { alreadyReloaded = window.sessionStorage.getItem(guardKey) === "1"; } catch (err) { console.warn("lazyWithRetry.js: ignored error", err); /* ignore */  }
 
       if (!alreadyReloaded) {
-        try { window.sessionStorage.setItem(guardKey, "1"); } catch { /* ignore */ }
+        try { window.sessionStorage.setItem(guardKey, "1"); } catch (err) { console.warn("lazyWithRetry.js: ignored error", err); /* ignore */  }
         window.location.reload();
         // Return a never-resolving promise so React shows the fallback
         // during the (imminent) reload instead of throwing.

@@ -13,7 +13,7 @@ export default function OHCPageShell({ title, subtitle, accent = "#2563eb", onBa
   const toggleLang = () => {
     const next = lang === "ar" ? "en" : "ar";
     setLang(next);
-    try { localStorage.setItem("ohc_hub_lang", next); } catch {}
+    try { localStorage.setItem("ohc_hub_lang", next); } catch (err) { console.warn("OHCPageShell.jsx: ignored error", err); }
   };
 
   return (

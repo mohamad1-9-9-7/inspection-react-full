@@ -7,6 +7,7 @@ import {
   usePos19Day, savePos19Report, DayStatus, todayDubai,
   usePos19CheckedBy, SignOffFooter, TwoChoice, tickAll, AllTickButton, TICK_OK, TICK_BAD, CopyLastButton,
 } from "../_shared/pos19EntryKit";
+import { notify } from '../../../../../utils/notify';
 
 
 const TYPE     = "pos19_equipment_inspection";
@@ -159,18 +160,18 @@ export default function EquipmentInspectionSanitizingLogInput() {
   const removeRow = (i) => setRows(prev => prev.length === 1 ? prev : prev.filter((_, idx) => idx !== i));
 
   async function handleSave() {
-    if (!date) { alert(L("Please choose the date.", "الرجاء تحديد التاريخ")); return; }
+    if (!date) { notify(L("Please choose the date.", "الرجاء تحديد التاريخ")); return; }
     for (const r of rows) {
       const hasRisk =
         r.freeFromDamage === "No" ||
         r.freeFromBrokenPieces === "No" ||
         EQUIP_SLOTS.some(s => r[s.key] === "✗");
       if (hasRisk && !r.correctiveAction.trim()) {
-        alert(L("A row has ✗ or No without a corrective action — please fill it in.", "يوجد صف فيه ✗ أو «لا» بدون إجراء تصحيحي — الرجاء تعبئته."));
+        notify(L("A row has ✗ or No without a corrective action — please fill it in.", "يوجد صف فيه ✗ أو «لا» بدون إجراء تصحيحي — الرجاء تعبئته."));
         return;
       }
     }
-    if (sig.errors.length) { alert("⚠️ " + sig.errors.join("\n")); return; }
+    if (sig.errors.length) { notify("⚠️ " + sig.errors.join("\n")); return; }
     const signed = sig.fields();
     try {
       setSaving(true);

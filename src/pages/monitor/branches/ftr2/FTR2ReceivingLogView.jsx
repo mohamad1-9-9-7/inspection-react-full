@@ -15,6 +15,7 @@ import { canDelete } from "../../../../utils/perms";
 import { DateTreeSidebar, useLightbox } from "../_shared/branchViewKit";
 import RemarkPhotos from "../_shared/RemarkPhotos";
 import "./FTR2ReceivingLogView.css";
+import { notify } from '../../../../utils/notify';
 
 const TYPE = "ftr2_receiving_log_butchery";
 const BRANCH = "FTR 2";
@@ -24,7 +25,7 @@ const ADMIN_PIN = "9999";
 function checkPin() {
   const pin = window.prompt("Enter PIN to proceed:");
   if (pin === ADMIN_PIN) return true;
-  alert("❌ Wrong PIN.");
+  notify("❌ Wrong PIN.");
   return false;
 }
 
@@ -302,7 +303,7 @@ export default function FTR2ReceivingLogView() {
       pdf.save(`FTR2_Receiving_Log_${isoDate(selectedReport?.payload?.reportDate) || "report"}.pdf`);
     } catch (e) {
       console.error(e);
-      alert("❌ PDF export failed.");
+      notify("❌ PDF export failed.");
     } finally {
       setExporting(false);
     }
@@ -313,14 +314,14 @@ export default function FTR2ReceivingLogView() {
     if (busy || !checkPin()) return;
     if (!window.confirm("Are you sure you want to delete this report?")) return;
     const rid = getId(selectedReport);
-    if (!rid) return alert("⚠️ Missing ID.");
+    if (!rid) return notify("⚠️ Missing ID.");
     try {
       setBusy(true);
       const res = await fetch(`${API_BASE}/api/reports/${encodeURIComponent(rid)}`, { method: "DELETE" });
       if (!res.ok) throw new Error(await res.text().catch(() => ""));
       setSelectedReport(null);
       await fetchList();
-    } catch (err) { console.error(err); alert("⚠️ Delete failed."); }
+    } catch (err) { console.error(err); notify("⚠️ Delete failed."); }
     finally { setBusy(false); }
   };
 
@@ -353,7 +354,7 @@ export default function FTR2ReceivingLogView() {
   const saveEdit = async () => {
     if (busy || !draft) return;
     const rid = getId(selectedReport);
-    if (!rid) return alert("⚠️ Missing report ID.");
+    if (!rid) return notify("⚠️ Missing report ID.");
 
     const lines = (draft.entries || [])
       .filter((r) => r && typeof r === "object" && Object.values(r).some((v) => v !== "" && v != null))
@@ -390,7 +391,7 @@ export default function FTR2ReceivingLogView() {
       await fetchList(rid);
     } catch (e) {
       console.error(e);
-      alert("❌ Save failed.\n" + (e?.message || ""));
+      notify("❌ Save failed.\n" + (e?.message || ""));
     } finally {
       setBusy(false);
     }
@@ -408,7 +409,7 @@ export default function FTR2ReceivingLogView() {
       a.href = url;
       a.download = `FTR2_Receiving_Log_ALL_${new Date().toISOString().replace(/[:.]/g, "-")}.json`;
       document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
-    } catch (err) { console.error(err); alert("❌ Export failed."); }
+    } catch (err) { console.error(err); notify("❌ Export failed."); }
   };
 
   const handleImportJSON = async (e) => {
@@ -418,7 +419,7 @@ export default function FTR2ReceivingLogView() {
       setLoadingList(true);
       const json = JSON.parse(await file.text());
       const items = Array.isArray(json) ? json : Array.isArray(json?.items) ? json.items : Array.isArray(json?.data) ? json.data : [];
-      if (!items.length) { alert("⚠️ No items."); return; }
+      if (!items.length) { notify("⚠️ No items."); return; }
       let ok = 0, fail = 0;
       for (const item of items) {
         const p = item?.payload ?? item;
@@ -428,9 +429,9 @@ export default function FTR2ReceivingLogView() {
           if (r.ok) ok++; else fail++;
         } catch { fail++; }
       }
-      alert(`✅ Imported: ${ok}${fail ? ` | ❌ Failed: ${fail}` : ""}`);
+      notify(`✅ Imported: ${ok}${fail ? ` | ❌ Failed: ${fail}` : ""}`);
       await fetchList();
-    } catch (err) { console.error(err); alert("❌ Invalid JSON."); }
+    } catch (err) { console.error(err); notify("❌ Invalid JSON."); }
     finally { setLoadingList(false); if (e?.target) e.target.value = ""; }
   };
 

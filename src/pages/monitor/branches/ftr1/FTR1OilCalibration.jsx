@@ -17,6 +17,7 @@ import { useFtrSignatures, FtrSignatureBlock } from "./ftr1Signatures";
 import {
   OIL_TYPE, TPM_LIMITS, OIL_TEMP_RANGE, FRYERS, ACTIONS, tpmStatus, legacyText,
 } from "./ftr1Oil";
+import { notify } from '../../../../utils/notify';
 
 const todayDubai = () => {
   try { return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Dubai" }); }
@@ -109,7 +110,7 @@ export default function FTR1OilCalibration() {
 
   const handleSave = async () => {
     if (allErrors.length) {
-      alert("⚠️ Please fix:\n\n- " + allErrors.join("\n- "));
+      notify("⚠️ Please fix:\n\n- " + allErrors.join("\n- "));
       return;
     }
     const signed = sig.fields();

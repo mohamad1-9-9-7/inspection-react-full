@@ -425,7 +425,7 @@ export default function NamedDashboard() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ username: currentUser.username, operator: name }),
       });
-    } catch { /* the session works without the log line */ }
+    } catch (err) { console.warn("NamedDashboard.jsx: ignored error", err); /* the session works without the log line */  }
   };
 
   const handleLogout = async () => {
@@ -436,7 +436,7 @@ export default function NamedDashboard() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ username: currentUser.username, operator }),
       });
-    } catch { /* signing out locally is what matters */ }
+    } catch (err) { console.warn("NamedDashboard.jsx: ignored error", err); /* signing out locally is what matters */  }
     clearAppSession();
     navigate("/", { replace: true });
   };

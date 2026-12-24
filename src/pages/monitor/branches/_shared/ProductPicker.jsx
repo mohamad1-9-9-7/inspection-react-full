@@ -53,8 +53,8 @@ export function loadCustomItems() {
 
 export function saveCustomItems(arr) {
   const list = Array.isArray(arr) ? arr : [];
-  try { localStorage.setItem(CUSTOM_ITEMS_KEY, JSON.stringify(list)); } catch { /* ignore */ }
-  try { window.dispatchEvent(new CustomEvent(CATALOG_EVENT)); } catch { /* ignore */ }
+  try { localStorage.setItem(CUSTOM_ITEMS_KEY, JSON.stringify(list)); } catch (err) { console.warn("ProductPicker.jsx: ignored error", err); /* ignore */  }
+  try { window.dispatchEvent(new CustomEvent(CATALOG_EVENT)); } catch (err) { console.warn("ProductPicker.jsx: ignored error", err); /* ignore */  }
 }
 
 /* ===== Base catalog loader (/public/data/items.json) ===== */
@@ -66,9 +66,9 @@ export async function fetchBaseItems() {
         const j = await r.json();
         if (Array.isArray(j)) return j;
       }
-    } catch {
+    } catch (err) { console.warn("ProductPicker.jsx: ignored error", err);
       /* ignore */
-    }
+     }
     return null;
   };
   let base = await tryUrl("/data/items.json");
@@ -123,7 +123,7 @@ export function refreshServerItems({ maxAgeMs = 0 } = {}) {
     if (Array.isArray(list)) {
       serverCache = list;
       serverAt = Date.now();
-      serverSubs.forEach((fn) => { try { fn(list); } catch { /* ignore */ } });
+      serverSubs.forEach((fn) => { try { fn(list); } catch (err) { console.warn("ProductPicker.jsx: ignored error", err); /* ignore */  } });
     }
     return serverCache;
   });

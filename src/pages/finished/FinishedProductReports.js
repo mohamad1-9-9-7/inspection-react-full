@@ -300,9 +300,9 @@ function DateTree({ nav, activeDate, onPick }) {
   useEffect(() => {
     try {
       localStorage.setItem(TREE_COLLAPSE_KEY, JSON.stringify(Array.from(collapsed)));
-    } catch {
+    } catch (err) { console.warn("FinishedProductReports.js: ignored error", err);
       /* ignore */
-    }
+     }
   }, [collapsed]);
 
   /* First paint with data: if the user has no saved preference, show the newest

@@ -17,6 +17,7 @@ import { lotsOf, shipmentNoOf, formatLotNo } from "../../traceability/shipmentLo
 import { isPendingRef } from "../../../utils/reportRef";
 import { qcsEmailConfig } from "../../monitor/branches/shipment_recc/qcsEmailConfig";
 import { isDeleteAllowedForBranch } from "../../settings/SecurityControlsTab";
+import { notify } from '../../../utils/notify';
 
 /* ── Security settings helper ── */
 function getSecSetting(key) {
@@ -87,7 +88,7 @@ function ensureDeleteAuth() {
   try {
     const cu = JSON.parse(localStorage.getItem("currentUser") || "{}");
     if (!cu?.isAdmin) {
-      alert("❌ Only admins can delete records.");
+      notify("❌ Only admins can delete records.");
       return false;
     }
     const needConfirm = getSecSetting("requireDeleteConfirm") !== false; // default ON
@@ -657,7 +658,7 @@ export default function ReportDetails({
 
     try {
       await commitToServer(next, updateSelectedReport);
-    } catch {}
+    } catch (err) { console.warn("ReportDetails.jsx: ignored error", err); }
   };
 
   // ====== تبديل تحديد صورة ======
@@ -685,7 +686,7 @@ export default function ReportDetails({
     for (const idx of indices) {
       const url = nextImages[idx];
       if (isUrl(url)) {
-        try { await deleteImageUrl(url); } catch {}
+        try { await deleteImageUrl(url); } catch (err) { console.warn("ReportDetails.jsx: ignored error", err); }
       }
       nextImages.splice(idx, 1);
     }
@@ -697,7 +698,7 @@ export default function ReportDetails({
     try {
       await commitToServer(nextReport, updateSelectedReport);
     } catch {
-      alert("⚠️ Images removed locally, but saving to server failed.");
+      notify("⚠️ Images removed locally, but saving to server failed.");
     }
   };
 
@@ -744,7 +745,7 @@ export default function ReportDetails({
         if (wasUrl && isUrl(wasUrl)) {
           try {
             await deleteImageUrl(wasUrl);
-          } catch {}
+          } catch (err) { console.warn("ReportDetails.jsx: ignored error", err); }
         }
         const nextReport = {
           ...selectedReport,
@@ -756,7 +757,7 @@ export default function ReportDetails({
         setShowAttachments(true);
         await commitToServer(nextReport, updateSelectedReport);
       } catch {
-        alert("❌ Failed to upload certificate image.");
+        notify("❌ Failed to upload certificate image.");
       }
       return;
     }
@@ -765,7 +766,7 @@ export default function ReportDetails({
       try {
         const newUrl = await uploadImageViaServer(file, "qcs_certificate");
         if (wasUrl && isUrl(wasUrl)) {
-          try { await deleteImageUrl(wasUrl); } catch {}
+          try { await deleteImageUrl(wasUrl); } catch (err) { console.warn("ReportDetails.jsx: ignored error", err); }
         }
         const nextReport = {
           ...selectedReport,
@@ -777,12 +778,12 @@ export default function ReportDetails({
         setShowAttachments(true);
         await commitToServer(nextReport, updateSelectedReport);
       } catch {
-        alert("❌ Failed to upload certificate PDF to server.");
+        notify("❌ Failed to upload certificate PDF to server.");
       }
       return;
     }
 
-    alert("Unsupported certificate file type. Please upload an image or PDF.");
+    notify("Unsupported certificate file type. Please upload an image or PDF.");
   };
 
   const handleDeleteCertificate = async () => {
@@ -793,14 +794,14 @@ export default function ReportDetails({
     try {
       try {
         await deleteImageUrl(url);
-      } catch {}
+      } catch (err) { console.warn("ReportDetails.jsx: ignored error", err); }
       const nextReport = { ...selectedReport, certificateUrl: "", certificateName: "" };
       updateSelectedReport(() => nextReport);
       try {
         await commitToServer(nextReport, updateSelectedReport);
-      } catch {}
+      } catch (err) { console.warn("ReportDetails.jsx: ignored error", err); }
     } catch {
-      alert("❌ Failed to delete certificate.");
+      notify("❌ Failed to delete certificate.");
     }
   };
 

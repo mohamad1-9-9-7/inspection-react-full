@@ -14,6 +14,7 @@ import { GUIDANCE } from "./pos6Guidance";
 // The accepted ranges are shared with the viewer and the Excel backup, so all
 // three agree on what a failing reading is.
 import { RANGES, isOutOfRange } from "./pos6CoolerRanges";
+import { notify } from '../../../../utils/notify';
 
 /** Document control for this sheet — shared with the viewer (pos6Api.DOCS). */
 const DOC = DOCS[TYPES.coolers];
@@ -40,11 +41,11 @@ function readDraft() {
 }
 
 function writeDraft(draft) {
-  try { localStorage.setItem(DRAFT_KEY, JSON.stringify(draft)); } catch { /* quota — the server save still works */ }
+  try { localStorage.setItem(DRAFT_KEY, JSON.stringify(draft)); } catch (err) { console.warn("POS6CoolersTemperatureInput.jsx: ignored error", err); /* quota — the server save still works */  }
 }
 
 function dropDraft() {
-  try { localStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
+  try { localStorage.removeItem(DRAFT_KEY); } catch (err) { console.warn("POS6CoolersTemperatureInput.jsx: ignored error", err); /* ignore */  }
 }
 
 let unitSeq = 0;
@@ -139,7 +140,7 @@ export default function POS6CoolersTemperatureInput() {
     const from = slots[idx];
     if (value === from) return;
     if (value && slots.some((s, i) => i !== idx && s === value)) {
-      alert("⚠️ " + t("cl_slot_duplicate"));
+      notify("⚠️ " + t("cl_slot_duplicate"));
       return;
     }
     setSlots((prev) => prev.map((s, i) => (i === idx ? value : s)));
@@ -186,10 +187,10 @@ export default function POS6CoolersTemperatureInput() {
   }, [units, slots]);
 
   const handleSave = async () => {
-    if (!date) return alert("⚠️ " + t("hdr_report_date"));
-    if (stats.readings === 0) return alert("⚠️ " + t("cl_req_unit"));
+    if (!date) return notify("⚠️ " + t("hdr_report_date"));
+    if (stats.readings === 0) return notify("⚠️ " + t("cl_req_unit"));
     if (!checkedBy.trim() || !verifiedBy.trim())
-      return alert("⚠️ " + t("sig_checked_by") + " / " + t("sig_verified_by"));
+      return notify("⚠️ " + t("sig_checked_by") + " / " + t("sig_verified_by"));
 
     const ok = await save(TYPES.coolers, {
       branch: BRANCH,

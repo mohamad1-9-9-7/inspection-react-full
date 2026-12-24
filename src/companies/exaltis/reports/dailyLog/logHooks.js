@@ -32,7 +32,7 @@ export function useLotSuggestions(type, active) {
             out.push({ label, material: x.material || "", lot: x.lot, unit });
           }));
         setLots(out);
-      } catch { /* suggestions are optional */ }
+      } catch (err) { console.warn("logHooks.js: ignored error", err); /* suggestions are optional */  }
     })();
     return () => ctl.abort();
   }, [type, active]);
@@ -65,7 +65,7 @@ export function useLookupOptions(col) {
             out.push(o);
           }));
         if (!ctl.signal.aborted) setOpts(out);
-      } catch { /* suggestions are optional */ }
+      } catch (err) { console.warn("logHooks.js: ignored error", err); /* suggestions are optional */  }
     })();
     return () => ctl.abort();
   }, [col]);

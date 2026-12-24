@@ -16,6 +16,7 @@ import {
   consequenceOf, warningSubject, buildWarningHtml, buildWarningText, generateWarningPdf, printWarning,
 } from "./employeeWarningCore";
 import { hideSectionLangToggle } from "../../../../utils/appLang";
+import { notify } from '../../../../utils/notify';
 
 const panel = { background: "#fff", borderRadius: 14, border: "1px solid #e2e8f0", boxShadow: "0 8px 18px rgba(2,6,23,.06)", padding: 14 };
 const input = { width: "100%", boxSizing: "border-box", border: "1px solid #e2e8f0", borderRadius: 10, padding: "8px 10px", fontSize: 13 };
@@ -151,7 +152,7 @@ export default function EmployeeWarningView({ type = TYPE, reporter = "qcs" } = 
       a.href = url; a.download = filename; a.click();
       setTimeout(() => URL.revokeObjectURL(url), 5000);
     } catch (e) {
-      alert(T("pdfFailed") + (e?.message || e));
+      notify(T("pdfFailed") + (e?.message || e));
     } finally {
       setPdfBusy(false);
     }
@@ -164,11 +165,11 @@ export default function EmployeeWarningView({ type = TYPE, reporter = "qcs" } = 
       setDeleting(true);
       const res = await fetch(`${API_BASE}/api/reports/${id}`, { method: "DELETE" });
       if (!res.ok) throw new Error();
-      (p.photos || []).forEach((u) => deleteImage(u).catch(() => {}));
+      (p.photos || []).forEach((u) => deleteImage(u).catch((err) => { console.warn("EmployeeWarningView.jsx: ignored error", err); }));
       setRecords((list) => list.filter((r) => recId(r) !== id));
       setSelectedId(null);
     } catch {
-      alert(T("delFailed"));
+      notify(T("delFailed"));
     } finally {
       setDeleting(false);
     }

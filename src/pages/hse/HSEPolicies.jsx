@@ -10,6 +10,7 @@ import {
 } from "./hseShared";
 import { POLICIES } from "./hsePolicyData";
 import { findSop, sopsForPolicy } from "./hseSopData";
+import { notify } from '../../utils/notify';
 
 const T = {
   pageTitle:    { ar: "📜 السياسات الأساسية — HSE Policies", en: "📜 Core Policies — HSE Policies" },
@@ -145,7 +146,7 @@ export default function HSEPolicies() {
       await reload();
       setEditingId(null);
     } catch (e) {
-      alert((lang === "ar" ? "❌ خطأ بالحفظ: " : "❌ Save error: ") + (e?.message || e));
+      notify((lang === "ar" ? "❌ خطأ بالحفظ: " : "❌ Save error: ") + (e?.message || e));
     } finally {
       setSaving(false);
     }

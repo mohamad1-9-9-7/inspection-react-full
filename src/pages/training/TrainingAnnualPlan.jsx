@@ -362,7 +362,7 @@ export default function TrainingAnnualPlan() {
       const [items, sess] = await Promise.all([
         listPlans(y),
         listSessions(y).catch(() => []),
-        loadTrainingCatalog().then(() => setModules(catalogModules())).catch(() => {}),
+        loadTrainingCatalog().then(() => setModules(catalogModules())).catch((err) => { console.warn("TrainingAnnualPlan.jsx: ignored error", err); }),
       ]);
       setSessions(Array.isArray(sess) ? sess : []);
 

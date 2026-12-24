@@ -5,6 +5,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { pageStyle, containerStyle, headerBar, buttonGhost, buttonPrimary, HSE_COLORS, todayISO, nowHHMM, apiList, apiSave, apiUpdate, apiDelete, SITE_LOCATIONS, tableStyle, thStyle, tdStyle, useHSELang, HSELangToggle, canDeleteHSE, HSE_DELETE_DENIED } from "./hseShared";
 import { HSEReportForm, HSEPanel, HSEField, useHSEValidation } from "./hseFormKit";
+import { notify } from '../../utils/notify';
 
 const TYPE = "forklift_inspections";
 
@@ -328,22 +329,22 @@ export default function HSEForkliftInspection() {
         await apiSave(TYPE, draft, draft.operatorName || "HSE");
       }
       await reload();
-      alert(pick(T.saved));
+      notify(pick(T.saved));
       setDraft(blank()); setEditingId(null); validation.reset(); setTab("list");
     } catch (e) {
-      alert((pick({ ar: "❌ خطأ بالحفظ: ", en: "❌ Save error: " })) + (e?.message || e));
+      notify((pick({ ar: "❌ خطأ بالحفظ: ", en: "❌ Save error: " })) + (e?.message || e));
     } finally {
       setSaving(false);
     }
   }
   async function remove(id) {
-    if (!canDeleteHSE()) { alert(pick(HSE_DELETE_DENIED)); return; }
+    if (!canDeleteHSE()) { notify(pick(HSE_DELETE_DENIED)); return; }
     if (!window.confirm(pick(T.confirmDel))) return;
     try {
       await apiDelete(id);
       await reload();
     } catch (e) {
-      alert((pick({ ar: "❌ خطأ بالحذف: ", en: "❌ Delete error: " })) + (e?.message || e));
+      notify((pick({ ar: "❌ خطأ بالحذف: ", en: "❌ Delete error: " })) + (e?.message || e));
     }
   }
 

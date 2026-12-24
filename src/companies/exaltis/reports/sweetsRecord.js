@@ -42,6 +42,6 @@ export function enLabel(v) {
  *  previous company's cached names, units or settings. */
 export function companyScopedKey(base) {
   let id = "";
-  try { id = getActiveCompany()?.id ?? ""; } catch { /* no company picked */ }
+  try { id = getActiveCompany()?.id ?? ""; } catch (err) { console.warn("sweetsRecord.js: ignored error", err); /* no company picked */  }
   return `${base}:${id || "own"}`;
 }

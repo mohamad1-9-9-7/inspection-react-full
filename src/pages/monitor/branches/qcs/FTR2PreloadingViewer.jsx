@@ -4,6 +4,7 @@ import PreloadingKPIBar from "../_shared/PreloadingKPIBar";
 import CollapsibleDateTree from "../_shared/CollapsibleDateTree";
 import { getReportById, listReportDates } from "../_shared/reportApi";
 import API_BASE from "../../../../config/api";
+import { notify } from '../../../../utils/notify';
 
 /* ===== API base ===== */
 
@@ -400,7 +401,7 @@ export default function FTR2PreloadingViewer() {
   async function saveEdit() {
     if (!report) return;
     const id = report.id || report._id;
-    if (!id) return alert("Can't save: this record has no id.");
+    if (!id) return notify("Can't save: this record has no id.");
     try {
       const norm = normalizeTable(report?.payload);
       const newPayload = {
@@ -419,28 +420,28 @@ export default function FTR2PreloadingViewer() {
         body: JSON.stringify({ payload: newPayload }),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      alert("✅ Saved changes.");
+      notify("✅ Saved changes.");
       setReport((r) => ({ ...(r || {}), payload: newPayload }));
       setEditMode(false);
     } catch (e) {
       console.error(e);
-      alert("❌ Save failed. Please try again.");
+      notify("❌ Save failed. Please try again.");
     }
   }
 
   async function deleteReport() {
     if (!report) return;
     const id = report.id || report._id;
-    if (!id) return alert("Can't delete: this record has no id.");
+    if (!id) return notify("Can't delete: this record has no id.");
     if (!window.confirm("Delete this report permanently?")) return;
     try {
       const res = await fetch(`${API_BASE}/api/reports/${encodeURIComponent(id)}`, { method: "DELETE" });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      alert("🗑️ Deleted.");
+      notify("🗑️ Deleted.");
       await buildDaysTree();
     } catch (e) {
       console.error(e);
-      alert("❌ Delete failed. Please try again.");
+      notify("❌ Delete failed. Please try again.");
     }
   }
 

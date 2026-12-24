@@ -87,7 +87,7 @@ export default function SweetsCarsHub() {
   const toggleLang = () => {
     const next = lang === "ar" ? "en" : "ar";
     setLang(next);
-    try { localStorage.setItem("sweets_cars_hub_lang", next); } catch { /* per-viewer only */ }
+    try { localStorage.setItem("sweets_cars_hub_lang", next); } catch (err) { console.warn("SweetsCarsHub.jsx: ignored error", err); /* per-viewer only */  }
   };
   const langBtn = (
     <button type="button" onClick={toggleLang} style={s.langBtn} title="Toggle language">

@@ -8,6 +8,7 @@ import { GlassShell, KpiGrid, ReportActions, ResponsiveTableWrap } from "../_sha
 import { deleteReport, downloadReportsJson, listReports, reportId, REPORTS_MAX_LIMIT } from "../_shared/reportApi";
 import { pdfSafeText } from "../../../../utils/pdfImageUtils";
 import { canDelete } from "../../../../utils/perms";
+import { notify } from '../../../../utils/notify';
 
 const TYPE = "qcs_pest_control";
 
@@ -110,7 +111,7 @@ export default function PestControlView() {
       await deleteReport(id);
       await load();
     } catch (e) {
-      alert("فشل الحذف: " + (e?.message || e));
+      notify("فشل الحذف: " + (e?.message || e));
     }
   }
 
@@ -161,7 +162,7 @@ export default function PestControlView() {
       const doc = buildPestPDF(filtered);
       doc.save(`Pest_Control_${new Date().toISOString().slice(0, 10)}.pdf`);
     } catch (e) {
-      alert("PDF export failed: " + (e?.message || e));
+      notify("PDF export failed: " + (e?.message || e));
     } finally {
       setExportingPDF(false);
     }

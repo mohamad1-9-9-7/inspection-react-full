@@ -11,6 +11,7 @@ import API_BASE from "../../../../config/api";
 import { thumbUrl } from "../../../../utils/imageUpload";
 import { normalizeEmpNo, normalizeName } from "../_shared/staffRegistry";
 import { getSettingsLang } from "../../../settings/_shared/settingsI18n";
+import { notify } from '../../../../utils/notify';
 
 export const TYPE = "qcs_employee_warning";
 
@@ -437,6 +438,6 @@ ${photos ? `<div class="box"><div class="bt">${esc(tr(lang, "photos"))}</div><di
 <script>window.onload=function(){var imgs=[].slice.call(document.images);Promise.all(imgs.map(function(i){return i.complete?0:new Promise(function(r){i.onload=i.onerror=r})})).then(function(){setTimeout(function(){window.print()},150)})}</script>
 </body></html>`;
   const w = window.open("", "_blank");
-  if (!w) { alert(tr(lang, "popup")); return; }
+  if (!w) { notify(tr(lang, "popup")); return; }
   w.document.open(); w.document.write(html); w.document.close();
 }

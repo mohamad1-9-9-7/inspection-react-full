@@ -5,6 +5,7 @@ import PRDReportHeader from "./_shared/PRDReportHeader";
 import { useLang } from "./_shared/i18n";
 import API_BASE from "../../../../config/api";
 import { ItemCodeInput, ItemNameInput } from "../_shared/CodedProductField";
+import { notify } from '../../../../utils/notify';
 
 /* ===== API base ===== */
 
@@ -477,10 +478,10 @@ export default function PRDTraceabilityLogInput() {
 
   /* ===== حفظ ===== */
   async function handleSave() {
-    if (!date) { alert("الرجاء تحديد التاريخ."); return; }
+    if (!date) { notify("الرجاء تحديد التاريخ."); return; }
 
     if (hasExistingForDate) {
-      alert(
+      notify(
         "⚠️ يوجد تقرير محفوظ لنفس التاريخ لهذا الفرع.\n" +
         "A report is already saved for this date for this branch.\n" +
         "لا يمكن حفظ تقرير جديد لنفس اليوم. غيّر التاريخ أو راجع التقرير من شاشة التقارير."
@@ -493,12 +494,12 @@ export default function PRDTraceabilityLogInput() {
       (b.outputs ?? []).some(out => Object.values(out).some(v => String(v||"").trim() !== ""))
     );
     if (!hasAnyData) {
-      alert("الرجاء تعبئة دفعة واحدة على الأقل قبل الحفظ.");
+      notify("الرجاء تعبئة دفعة واحدة على الأقل قبل الحفظ.");
       return;
     }
 
-    if (!checkedBy.trim())  { alert("حقل Checked by إلزامي.");  return; }
-    if (!verifiedBy.trim()) { alert("حقل Verified by إلزامي."); return; }
+    if (!checkedBy.trim())  { notify("حقل Checked by إلزامي.");  return; }
+    if (!verifiedBy.trim()) { notify("حقل Verified by إلزامي."); return; }
 
     setSaving(true);
 
@@ -528,7 +529,7 @@ export default function PRDTraceabilityLogInput() {
         const inp = inputs[i];
         if (inp.origProdDate && inp.origExpDate && inp.origExpDate <= inp.origProdDate) {
           setSaving(false);
-          alert(`⚠️ الدفعة "${batchId}" - المادة الخام ${i + 1}: تاريخ الصلاحية يجب أن يكون أكبر من تاريخ الإنتاج.`);
+          notify(`⚠️ الدفعة "${batchId}" - المادة الخام ${i + 1}: تاريخ الصلاحية يجب أن يكون أكبر من تاريخ الإنتاج.`);
           return;
         }
       }
@@ -536,7 +537,7 @@ export default function PRDTraceabilityLogInput() {
         const out = outputs[i];
         if (out.finalProdDate && out.finalExpDate && out.finalExpDate <= out.finalProdDate) {
           setSaving(false);
-          alert(`⚠️ الدفعة "${batchId}" - المنتج النهائي ${i + 1}: تاريخ الصلاحية يجب أن يكون أكبر من تاريخ الإنتاج.`);
+          notify(`⚠️ الدفعة "${batchId}" - المنتج النهائي ${i + 1}: تاريخ الصلاحية يجب أن يكون أكبر من تاريخ الإنتاج.`);
           return;
         }
       }
@@ -590,10 +591,10 @@ export default function PRDTraceabilityLogInput() {
         body: JSON.stringify({ reporter: "production", type: TYPE, payload }),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      alert("✅ تم الحفظ بنجاح");
+      notify("✅ تم الحفظ بنجاح");
     } catch (e) {
       console.error(e);
-      alert("❌ فشل الحفظ. تحقق من السيرفر أو الشبكة.");
+      notify("❌ فشل الحفظ. تحقق من السيرفر أو الشبكة.");
     } finally {
       setSaving(false);
     }

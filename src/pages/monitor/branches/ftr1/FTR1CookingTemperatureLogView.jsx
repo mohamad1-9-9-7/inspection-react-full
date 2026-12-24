@@ -8,6 +8,7 @@ import CreatorBadge from "./CreatorBadge";
 import { canDelete } from "../../../../utils/perms";
 import { listReportDates, listReports, getReportById, getReportRowByDate, reportDateOf, payloadOf } from "../_shared/reportApi";
 import { DateTreeSidebar } from "../_shared/branchViewKit";
+import { notify } from '../../../../utils/notify';
 
 
 
@@ -23,7 +24,7 @@ const requirePassword = (actionLabel = "proceed") => {
   const pwd = window.prompt(`Enter password to ${actionLabel}:`);
   if (pwd === null) return false;
   if (pwd.trim() !== "9999") {
-    alert("❌ Wrong password.");
+    notify("❌ Wrong password.");
     return false;
   }
   return true;
@@ -117,7 +118,7 @@ export default function FTR1CookingTemperatureLogView() {
       setSelectedReport(null); // nothing open until the user picks a date
     } catch (e) {
       console.error(e);
-      alert("⚠️ Failed to fetch data from server.");
+      notify("⚠️ Failed to fetch data from server.");
     } finally {
       setLoading(false);
     }
@@ -184,7 +185,7 @@ export default function FTR1CookingTemperatureLogView() {
       const ts = new Date().toISOString().replace(/[:.]/g, "-");
       a.href = url; a.download = `FTR1_CookingTemp_ALL_${ts}.json`;
       document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
-    } catch (e) { console.error(e); alert("❌ Failed to export JSON."); }
+    } catch (e) { console.error(e); notify("❌ Failed to export JSON."); }
   };
 
   /* ===== Import ===== */
@@ -198,7 +199,7 @@ export default function FTR1CookingTemperatureLogView() {
       const itemsRaw = Array.isArray(json) ? json :
         Array.isArray(json?.items) ? json.items :
         Array.isArray(json?.data) ? json.data : [];
-      if (!itemsRaw.length) { alert("⚠️ ملف JSON لا يحتوي عناصر."); return; }
+      if (!itemsRaw.length) { notify("⚠️ ملف JSON لا يحتوي عناصر."); return; }
       let ok=0, fail=0;
       for (const item of itemsRaw) {
         const payload = item?.payload ?? item;
@@ -212,10 +213,10 @@ export default function FTR1CookingTemperatureLogView() {
           res.ok ? ok++ : fail++;
         } catch { fail++; }
       }
-      alert(`✅ Imported: ${ok} ${fail ? `| ❌ Failed: ${fail}` : ""}`);
+      notify(`✅ Imported: ${ok} ${fail ? `| ❌ Failed: ${fail}` : ""}`);
       await fetchReports();
     } catch (err) {
-      console.error(err); alert("❌ Invalid JSON file.");
+      console.error(err); notify("❌ Invalid JSON file.");
     } finally {
       setLoading(false); if (e?.target) e.target.value = "";
     }
@@ -225,12 +226,12 @@ export default function FTR1CookingTemperatureLogView() {
   const handleDelete = async (report) => {
     if (!requirePassword("delete this report")) return;
     if (!window.confirm("Are you sure you want to delete this report?")) return;
-    const rid = getId(report); if (!rid) return alert("⚠️ Missing report ID.");
+    const rid = getId(report); if (!rid) return notify("⚠️ Missing report ID.");
     try {
       const res = await fetch(`${API_BASE}/api/reports/${encodeURIComponent(rid)}`, { method: "DELETE" });
       if (!res.ok) throw new Error("Failed to delete");
-      alert("✅ Report deleted successfully."); fetchReports();
-    } catch (e) { console.error(e); alert("⚠️ Failed to delete report."); }
+      notify("✅ Report deleted successfully."); fetchReports();
+    } catch (e) { console.error(e); notify("⚠️ Failed to delete report."); }
   };
 
   /* ===== Edit Mode (password) ===== */
@@ -294,15 +295,15 @@ export default function FTR1CookingTemperatureLogView() {
       // اختيارياً: محاولة معرفة الـID الجديد
       try {
         await postRes.json();
-      } catch {}
+      } catch (err) { console.warn("FTR1CookingTemperatureLogView.jsx: ignored error", err); }
 
       setEditMode(false);
       setDraft(null);
       await fetchReports(); // سنجلب الأحدث بعد الحفظ
-      alert("✅ Changes saved (deleted old and uploaded new).");
+      notify("✅ Changes saved (deleted old and uploaded new).");
     } catch (e) {
       console.error(e);
-      alert(`❌ Failed to save changes.\n${e?.message || ""}`);
+      notify(`❌ Failed to save changes.\n${e?.message || ""}`);
     }
   };
 

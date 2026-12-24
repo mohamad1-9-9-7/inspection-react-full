@@ -17,7 +17,7 @@ const rawQty = (r) => {
 };
 const kg = (v) => (String(v ?? "").trim() ? `${v} kg` : "");
 
-/* Same columns as the branch view (pos19/view pos 19/TraceabilityLogView),
+/* Same columns as the branch view (pos19/view/TraceabilityLogView),
    plus where the raw lot came from (receiving lot / older "supplier"). */
 const columns = [
   { key: "batchId",        label: "Batch / Lot ID",          width: 18 },

@@ -5,6 +5,7 @@ import { REPORTS_URL } from "../shipment_recc/qcsRawApi";
 import API_BASE from "../../../../config/api";
 import { RAW_RECIPES, classifyRaw, ALL_FINALS } from "../_shared/traceabilityRecipes";
 import { ItemCodeInput, ItemNameInput } from "../_shared/CodedProductField";
+import { notify } from '../../../../utils/notify';
 
 /* ===== API base ===== */
 
@@ -691,10 +692,10 @@ export default function POS15TraceabilityLogInput() {
 
   /* ===== حفظ ===== */
   async function handleSave() {
-    if (!date) { alert("الرجاء تحديد التاريخ."); return; }
+    if (!date) { notify("الرجاء تحديد التاريخ."); return; }
 
     if (hasExistingForDate) {
-      alert(
+      notify(
         "⚠️ يوجد تقرير محفوظ لنفس التاريخ لهذا الفرع.\n" +
         "A report is already saved for this date for this branch.\n" +
         "لا يمكن حفظ تقرير جديد لنفس اليوم. غيّر التاريخ أو راجع التقرير من شاشة التقارير."
@@ -707,12 +708,12 @@ export default function POS15TraceabilityLogInput() {
       (b.outputs ?? []).some(out => Object.values(out).some(v => String(v||"").trim() !== ""))
     );
     if (!hasAnyData) {
-      alert("الرجاء تعبئة دفعة واحدة على الأقل بمادة أولية أو منتج نهائي قبل الحفظ.");
+      notify("الرجاء تعبئة دفعة واحدة على الأقل بمادة أولية أو منتج نهائي قبل الحفظ.");
       return;
     }
 
-    if (!checkedBy.trim()) { alert("حقل Checked by إلزامي."); return; }
-    if (!verifiedBy.trim()) { alert("حقل Verified by إلزامي."); return; }
+    if (!checkedBy.trim()) { notify("حقل Checked by إلزامي."); return; }
+    if (!verifiedBy.trim()) { notify("حقل Verified by إلزامي."); return; }
 
     setSaving(true);
 
@@ -742,7 +743,7 @@ export default function POS15TraceabilityLogInput() {
         const inp = inputs[i];
         if (inp.origProdDate && inp.origExpDate && inp.origExpDate <= inp.origProdDate) {
           setSaving(false);
-          alert(`⚠️ الدفعة "${batchId}" - المادة الخام ${i + 1}: تاريخ الصلاحية يجب أن يكون أكبر من تاريخ الإنتاج.`);
+          notify(`⚠️ الدفعة "${batchId}" - المادة الخام ${i + 1}: تاريخ الصلاحية يجب أن يكون أكبر من تاريخ الإنتاج.`);
           return;
         }
       }
@@ -750,7 +751,7 @@ export default function POS15TraceabilityLogInput() {
         const out = outputs[i];
         if (out.finalProdDate && out.finalExpDate && out.finalExpDate <= out.finalProdDate) {
           setSaving(false);
-          alert(`⚠️ الدفعة "${batchId}" - المنتج النهائي ${i + 1}: تاريخ الصلاحية يجب أن يكون أكبر من تاريخ الإنتاج.`);
+          notify(`⚠️ الدفعة "${batchId}" - المنتج النهائي ${i + 1}: تاريخ الصلاحية يجب أن يكون أكبر من تاريخ الإنتاج.`);
           return;
         }
       }
@@ -804,10 +805,10 @@ export default function POS15TraceabilityLogInput() {
         body: { reporter: "pos15", type: TYPE, payload },
         label: `POS 15 Traceability ${date}`,
       });
-      alert(queued ? queuedMessage("ar") : "تم الحفظ بنجاح");
+      notify(queued ? queuedMessage("ar") : "تم الحفظ بنجاح");
     } catch (e) {
       console.error(e);
-      alert("فشل الحفظ. تحقق من السيرفر أو الشبكة.");
+      notify("فشل الحفظ. تحقق من السيرفر أو الشبكة.");
     } finally {
       setSaving(false);
     }

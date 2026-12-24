@@ -8,6 +8,7 @@ import {
   usePos19CheckedBy, SignOffFooter, ProductCodeInput, LockedName, Time12Input, nowTime12,
 } from "../_shared/pos19EntryKit";
 import { HH_MAX, HH_MERGE_SLOTS, filledCount } from "../_shared/hotHoldingSlots";
+import { notify } from '../../../../../utils/notify';
 
 /* ===== Draft (localStorage) ===== */
 const DRAFT_KEY = "pos19_hot_holding_temp_draft_v1";
@@ -92,7 +93,7 @@ export default function HotHoldingTemperatureLogInput() {
         DRAFT_KEY,
         JSON.stringify({ reportDate, rows, verifiedBy, ts: Date.now() })
       );
-    } catch {}
+    } catch (err) { console.warn("HotHoldingTemperatureLogInput.jsx: ignored error", err); }
   }, [reportDate, rows, verifiedBy]);
 
   const thCell = {
@@ -155,12 +156,12 @@ export default function HotHoldingTemperatureLogInput() {
   }, []);
 
   async function handleSave() {
-    if (!reportDate) { alert("الرجاء تحديد التاريخ"); return; }
+    if (!reportDate) { notify("الرجاء تحديد التاريخ"); return; }
     const entries = rows.filter(r => String(r.foodItem || "").trim() !== "" || String(r.foodItemCode || "").trim() !== "");
     const bad = entries.findIndex((r) => !String(r.foodItem || "").trim());
-    if (bad >= 0) { alert(`Row ${bad + 1}: item code "${entries[bad].foodItemCode}" is not in the product catalog.`); return; }
-    if (!entries.length) { alert("أضف على الأقل صفًا واحدًا"); return; }
-    if (sig.errors.length) { alert("⚠️ " + sig.errors.join("\n")); return; }
+    if (bad >= 0) { notify(`Row ${bad + 1}: item code "${entries[bad].foodItemCode}" is not in the product catalog.`); return; }
+    if (!entries.length) { notify("أضف على الأقل صفًا واحدًا"); return; }
+    if (sig.errors.length) { notify("⚠️ " + sig.errors.join("\n")); return; }
     const signed = sig.fields();
     setSaving(true);
     try {
@@ -182,7 +183,7 @@ export default function HotHoldingTemperatureLogInput() {
           ...signed, verifiedBy,
         },
       });
-      if (ok) { try { localStorage.removeItem(DRAFT_KEY); } catch {} }
+      if (ok) { try { localStorage.removeItem(DRAFT_KEY); } catch (err) { console.warn("HotHoldingTemperatureLogInput.jsx: ignored error", err); } }
     } finally { setSaving(false); }
   }
 

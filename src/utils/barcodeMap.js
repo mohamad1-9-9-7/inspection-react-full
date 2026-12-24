@@ -46,7 +46,7 @@ const KEY = "map";
 const CACHE = "barcode_map_cache_v1";
 
 const readCache = () => { try { return JSON.parse(localStorage.getItem(CACHE) || "null") || {}; } catch { return {}; } };
-const writeCache = (map) => { try { localStorage.setItem(CACHE, JSON.stringify(map)); } catch { /* cache only */ } };
+const writeCache = (map) => { try { localStorage.setItem(CACHE, JSON.stringify(map)); } catch (err) { console.warn("barcodeMap.js: ignored error", err); /* cache only */  } };
 
 async function readRecord(signal) {
   const res = await fetch(`${API_BASE}/api/reports?type=${encodeURIComponent(BARCODE_TYPE)}&limit=5`, {

@@ -92,8 +92,8 @@ export function applyEmployees(list, nextMeta) {
     EMPLOYEES[e.empNo] = { name: e.name, branch: e.branch, job: e.job, active: e.active };
   });
 
-  listeners.forEach((fn) => { try { fn(rows); } catch { /* a bad reader must not stop the rest */ } });
-  try { window.dispatchEvent(new CustomEvent(EMP_EVENT)); } catch { /* ignore */ }
+  listeners.forEach((fn) => { try { fn(rows); } catch (err) { console.warn("companyEmployees.js: ignored error", err); /* a bad reader must not stop the rest */  } });
+  try { window.dispatchEvent(new CustomEvent(EMP_EVENT)); } catch (err) { console.warn("companyEmployees.js: ignored error", err); /* ignore */  }
   return rows;
 }
 
@@ -106,12 +106,12 @@ try {
     Object.keys(EMPLOYEES).forEach((k) => { delete EMPLOYEES[k]; });
     current.forEach((e) => { EMPLOYEES[e.empNo] = { name: e.name, branch: e.branch, job: e.job, active: e.active }; });
   }
-} catch { /* no cache — the hardcoded list stays */ }
+} catch (err) { console.warn("companyEmployees.js: ignored error", err); /* no cache — the hardcoded list stays */  }
 
 function writeCache(rows, m) {
   try {
     localStorage.setItem(CACHE_KEY, JSON.stringify({ employees: rows, updatedAt: m.updatedAt, updatedBy: m.updatedBy }));
-  } catch { /* quota — the server copy stays authoritative */ }
+  } catch (err) { console.warn("companyEmployees.js: ignored error", err); /* quota — the server copy stays authoritative */  }
 }
 
 /* ══════════════════════════════════════ server */

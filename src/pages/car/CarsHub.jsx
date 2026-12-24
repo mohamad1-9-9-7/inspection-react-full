@@ -109,7 +109,7 @@ export default function CarsHub() {
   const toggleLang = () => {
     const next = lang === "ar" ? "en" : "ar";
     setLang(next);
-    try { localStorage.setItem("cars_hub_lang", next); } catch {}
+    try { localStorage.setItem("cars_hub_lang", next); } catch (err) { console.warn("CarsHub.jsx: ignored error", err); }
   };
 
   return (

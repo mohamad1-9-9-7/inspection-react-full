@@ -3,10 +3,11 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import { canDelete } from "../../../../utils/perms";
+import { notify } from '../../../../utils/notify';
 
 const API_BASE_DEFAULT = "https://inspection-server-4nvj.onrender.com";
 const CRA = (typeof process !== "undefined" && process.env?.REACT_APP_API_URL) || undefined;
-let VITE; try { VITE = import.meta.env?.VITE_API_URL; } catch {}
+let VITE; try { VITE = import.meta.env?.VITE_API_URL; } catch (err) { console.warn("ProductRejectionView.jsx: ignored error", err); }
 const API_BASE = String(VITE || CRA || API_BASE_DEFAULT).replace(/\/$/, "");
 const IS_SAME_ORIGIN = (() => { try { return new URL(API_BASE).origin === window.location.origin; } catch { return false; } })();
 
@@ -76,7 +77,7 @@ export default function ProductRejectionView() {
       const res = await fetch(`${API_BASE}/api/reports/${encodeURIComponent(id)}`, { method: "DELETE", credentials: IS_SAME_ORIGIN ? "include" : "omit" });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       load();
-    } catch (e) { alert("فشل الحذف: " + (e?.message || e)); }
+    } catch (e) { notify("فشل الحذف: " + (e?.message || e)); }
   }
 
   const categories = useMemo(() => {

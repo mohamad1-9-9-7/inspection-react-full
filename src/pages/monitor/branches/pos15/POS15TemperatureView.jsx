@@ -22,6 +22,7 @@ import {
   payloadOf,
 } from "../_shared/reportApi";
 import { escapeHtml } from "../../../../utils/escapeHtml";
+import { notify } from '../../../../utils/notify';
 
 const TYPE = "pos15_temperature";
 
@@ -155,7 +156,7 @@ export default function POS15TemperatureView() {
       const text = await file.text();
       const parsed = JSON.parse(text);
       const items = Array.isArray(parsed) ? parsed : parsed.items ?? parsed.data ?? parsed.reports ?? [];
-      if (!Array.isArray(items) || items.length === 0) { alert("The file has no valid items."); return; }
+      if (!Array.isArray(items) || items.length === 0) { notify("The file has no valid items."); return; }
       let ok = 0, fail = 0;
       for (const raw of items) {
         const payload = raw?.payload ?? raw;
@@ -166,9 +167,9 @@ export default function POS15TemperatureView() {
         } catch { fail++; }
       }
       await load();
-      alert(`Imported: ${ok} succeeded / ${fail} failed`);
+      notify(`Imported: ${ok} succeeded / ${fail} failed`);
     } catch (err) {
-      alert("Invalid JSON file: " + (err?.message || String(err)));
+      notify("Invalid JSON file: " + (err?.message || String(err)));
     } finally {
       setImporting(false);
       e.target.value = "";
@@ -178,7 +179,7 @@ export default function POS15TemperatureView() {
   async function handleDelete() {
     if (!selected) return;
     const rid = reportId(selected);
-    if (!rid) return alert("⚠️ Missing report ID.");
+    if (!rid) return notify("⚠️ Missing report ID.");
     if (!window.confirm("Delete this report permanently?")) return;
     setLoading(true);
     try {
@@ -188,9 +189,9 @@ export default function POS15TemperatureView() {
       setIndex(nextIndex);
       const newest = nextIndex[nextIndex.length - 1] || null;
       if (newest) await openRow(newest); else setSelected(null);
-      alert("Deleted successfully ✓");
+      notify("Deleted successfully ✓");
     } catch (e) {
-      alert("Failed to delete: " + (e?.message || String(e)));
+      notify("Failed to delete: " + (e?.message || String(e)));
     } finally {
       setLoading(false);
     }

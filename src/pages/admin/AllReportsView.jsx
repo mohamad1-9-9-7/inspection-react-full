@@ -451,7 +451,7 @@ export default function AllReportsView() {
       { wch: 18 }, // Expiry
     ];
     // Freeze أول صف + AutoFilter
-    try { ws["!freeze"] = { xSplit: 0, ySplit: 1 }; } catch {}
+    try { ws["!freeze"] = { xSplit: 0, ySplit: 1 }; } catch (err) { console.warn("AllReportsView.jsx: ignored error", err); }
     if (ws["!ref"]) ws["!autofilter"] = { ref: ws["!ref"] };
 
     const wb = XLSX.utils.book_new();

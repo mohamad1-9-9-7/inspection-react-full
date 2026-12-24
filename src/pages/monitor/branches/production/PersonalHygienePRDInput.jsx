@@ -16,6 +16,7 @@ import {
   normalizeName,
 } from "../_shared/staffRegistry";
 import { useEmployeeFinder, unknownEmpErrors, LockedName } from "../_shared/hygieneEntryKit";
+import { notify } from '../../../../utils/notify';
 
 const API_BASE =
   process.env.REACT_APP_API_URL || "https://inspection-server-4nvj.onrender.com";
@@ -154,9 +155,9 @@ export default function PersonalHygienePRDInput() {
   };
 
   const handleSave = async () => {
-    if (!date) return alert("⚠️ Please select a date");
+    if (!date) return notify("⚠️ Please select a date");
     if (!checkedBy.trim() || !verifiedBy.trim())
-      return alert("⚠️ Checked By and Verified By are required");
+      return notify("⚠️ Checked By and Verified By are required");
 
     const cleaned = entries.filter(
       (e) =>
@@ -164,9 +165,9 @@ export default function PersonalHygienePRDInput() {
         COLUMNS.some((c) => String(e[c] || "").trim() !== "") ||
         String(e.remarks || "").trim() !== ""
     );
-    if (cleaned.length === 0) return alert("⚠️ أدخل اسمًا أو بيانات واحدة على الأقل.");
+    if (cleaned.length === 0) return notify("⚠️ أدخل اسمًا أو بيانات واحدة على الأقل.");
     const unknown = unknownMsg(unknownEmpErrors(entries, findEmp, staffLoading));
-    if (unknown.length) return alert("⚠️ " + unknown.join("\n"));
+    if (unknown.length) return notify("⚠️ " + unknown.join("\n"));
 
     try {
       setSaving(true);

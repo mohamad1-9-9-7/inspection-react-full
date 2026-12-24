@@ -18,6 +18,7 @@ import {
   reportId,
   REPORTS_MAX_LIMIT,
 } from "../_shared/reportApi";
+import { notify } from '../../../../utils/notify';
 
 const REPORT_TYPE_KEY = "pos_al_qusais_fresh_chicken_receiving";
 
@@ -210,7 +211,7 @@ export default function FreshChickenReportsView() {
       if (days.length) setSelectedDate((prev) => prev || days[0]);
     } catch (e) {
       console.error(e);
-      alert("Failed to fetch Fresh Chicken reports.");
+      notify("Failed to fetch Fresh Chicken reports.");
     } finally {
       setLoading(false);
     }
@@ -300,7 +301,7 @@ export default function FreshChickenReportsView() {
       pdf.save(fileName);
     } catch (e) {
       console.error(e);
-      alert("Failed to export PDF.");
+      notify("Failed to export PDF.");
     } finally {
       setExportingPDF(false);
     }
@@ -320,10 +321,10 @@ export default function FreshChickenReportsView() {
         const nextDates = uniqueDates(next);
         setSelectedDate(nextDates[0] || "");
       }
-      alert("Deleted.");
+      notify("Deleted.");
     } catch (e) {
       console.error(e);
-      alert("Failed to delete report.");
+      notify("Failed to delete report.");
     }
   };
 

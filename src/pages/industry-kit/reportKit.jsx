@@ -20,6 +20,7 @@
 
 import React from "react";
 import { escapeHtml } from "../../utils/escapeHtml";
+import { notify } from '../../utils/notify';
 
 /* ========= Toolbar ========= */
 const BTN = {
@@ -171,7 +172,7 @@ export async function excelFromNode(node, filename = "report", sheetName = "Repo
   const XLSX = await import("xlsx-js-style");
   const aoa = aoaOverride || (node ? nodeToAoa(node) : []);
   if (!aoa.length) {
-    alert("Nothing to export.");
+    notify("Nothing to export.");
     return;
   }
   const wb = XLSX.utils.book_new();

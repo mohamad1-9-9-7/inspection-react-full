@@ -277,8 +277,8 @@ function loadCache() {
   try { return cleanList(JSON.parse(localStorage.getItem(cacheKey()) || "[]")); } catch { return []; }
 }
 function saveCache(list) {
-  try { localStorage.setItem(cacheKey(), JSON.stringify(list)); } catch { /* optional */ }
-  try { window.dispatchEvent(new CustomEvent(STAFF_EVENT)); } catch { /* ignore */ }
+  try { localStorage.setItem(cacheKey(), JSON.stringify(list)); } catch (err) { console.warn("sweetsStaff.js: ignored error", err); /* optional */  }
+  try { window.dispatchEvent(new CustomEvent(STAFF_EVENT)); } catch (err) { console.warn("sweetsStaff.js: ignored error", err); /* ignore */  }
 }
 
 /* ───────── server ───────── */

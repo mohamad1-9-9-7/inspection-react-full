@@ -96,7 +96,7 @@ export async function loadApprovals() {
         if (!kinds && Array.isArray(p.licenseKinds) && p.licenseKinds.length) kinds = p.licenseKinds;
       });
       return { items, kinds: normalizeKinds(kinds) };
-    } catch {}
+    } catch (err) { console.warn("approvalsStore.js: ignored error", err); }
   }
   if (!anyOk) throw new Error("Could not reach the server");
   return { items: [], kinds: normalizeKinds(null) };

@@ -240,7 +240,7 @@ export default function ComplaintFormPage({ mode = "new" }) {
           cc: cc.join(", "),
         };
         if (cur.id) await apiUpdateComplaint(cur.id, patched);
-      } catch { /* keep the modal success alive */ }
+      } catch (err) { console.warn("ComplaintFormPage.jsx: ignored error", err); /* keep the modal success alive */  }
       /* After a successful send we drop back onto the list. */
       navigate(`/returns/complaints/list/${cur.target}`);
     },

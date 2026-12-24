@@ -29,6 +29,7 @@ import { uploadImage } from "../../../../utils/imageUpload";
 import { getCurrentUser } from "../../../../utils/perms";
 import useShipmentLotIndex from "../../../traceability/useShipmentLotIndex";
 import { resolveLot } from "../../../traceability/shipmentLots";
+import { notify } from '../../../../utils/notify';
 
 /* Columns judged C / NC on arrival. */
 const TICK_COLS = [
@@ -414,7 +415,7 @@ export default function ReceivingLogForm({
         return { ...d, images };
       }));
     } catch (e) {
-      alert(L(isAr, "Photo upload failed: ", "فشل رفع الصورة: ") + (e?.message || e));
+      notify(L(isAr, "Photo upload failed: ", "فشل رفع الصورة: ") + (e?.message || e));
     } finally {
       setUploading("");
     }
@@ -426,7 +427,7 @@ export default function ReceivingLogForm({
       const url = await uploadImage(file, `${type}_line_photo`);
       updateRow(di, ri, "photo", url);
     } catch (e) {
-      alert(L(isAr, "Photo upload failed: ", "فشل رفع الصورة: ") + (e?.message || e));
+      notify(L(isAr, "Photo upload failed: ", "فشل رفع الصورة: ") + (e?.message || e));
     } finally {
       setUploading("");
     }
@@ -447,7 +448,7 @@ export default function ReceivingLogForm({
         })));
       }
     } catch (e) {
-      alert(L(isAr, "Photo upload failed: ", "فشل رفع الصورة: ") + (e?.message || e));
+      notify(L(isAr, "Photo upload failed: ", "فشل رفع الصورة: ") + (e?.message || e));
     } finally {
       setUploading("");
     }

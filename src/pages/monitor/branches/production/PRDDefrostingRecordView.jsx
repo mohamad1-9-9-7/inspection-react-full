@@ -12,6 +12,7 @@ import {
 } from "../_shared/branchViewKit";
 import { canDelete } from "../../../../utils/perms";
 import { escapeHtml } from "../../../../utils/escapeHtml";
+import { notify } from '../../../../utils/notify';
 
 const TYPE = "prod_defrosting_record";
 
@@ -173,7 +174,7 @@ useMemo(() => groupByYMD(reports), [reports]);  const selectedKey = getKey(selec
         Array.isArray(parsed) ? parsed :
         parsed.items ?? parsed.data ?? parsed.reports ?? [];
       if (!Array.isArray(items) || items.length === 0) {
-        alert("الملف لا يحتوي عناصر صالحة.");
+        notify("الملف لا يحتوي عناصر صالحة.");
         return;
       }
       const base = String(API_BASE).replace(/\/$/, "");
@@ -194,9 +195,9 @@ useMemo(() => groupByYMD(reports), [reports]);  const selectedKey = getKey(selec
         }
       }
       await load();
-      alert(`تم الاستيراد: ${ok} ناجحة / ${fail} فاشلة`);
+      notify(`تم الاستيراد: ${ok} ناجحة / ${fail} فاشلة`);
     } catch (err) {
-      alert("ملف JSON غير صالح: " + (err?.message || String(err)));
+      notify("ملف JSON غير صالح: " + (err?.message || String(err)));
     } finally {
       setImporting(false);
       e.target.value = "";
@@ -212,7 +213,7 @@ useMemo(() => groupByYMD(reports), [reports]);  const selectedKey = getKey(selec
     const iso = n?.iso;
 
     if (!iso) {
-      alert("لا يوجد reportDate صالح للحذف.");
+      notify("لا يوجد reportDate صالح للحذف.");
       return;
     }
     if (!window.confirm("هل تريد حذف هذا التقرير نهائيًا؟")) return;
@@ -244,7 +245,7 @@ useMemo(() => groupByYMD(reports), [reports]);  const selectedKey = getKey(selec
 
     if (!ok) {
       setLoading(false);
-      alert("تعذّر الحذف من الخادم. الرجاء التأكد أن reportDate محفوظ بصيغة يوم/شهر/سنة.\n\n" + lastErr);
+      notify("تعذّر الحذف من الخادم. الرجاء التأكد أن reportDate محفوظ بصيغة يوم/شهر/سنة.\n\n" + lastErr);
       return;
     }
 
@@ -254,7 +255,7 @@ useMemo(() => groupByYMD(reports), [reports]);  const selectedKey = getKey(selec
     await load();
 
     setLoading(false);
-    alert("تم الحذف بنجاح ✓");
+    notify("تم الحذف بنجاح ✓");
   }
 
   /* ===================== UI ===================== */

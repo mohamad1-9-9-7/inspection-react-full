@@ -100,14 +100,14 @@ function loadCache() {
 function saveCache(cfg) {
   try {
     localStorage.setItem(SHELF_CACHE_KEY, JSON.stringify(cfg));
-  } catch {
+  } catch (err) { console.warn("shelfLife.js: ignored error", err);
     /* quota / private mode — the server copy is the real one */
-  }
+   }
   try {
     window.dispatchEvent(new Event(SHELF_EVENT));
-  } catch {
+  } catch (err) { console.warn("shelfLife.js: ignored error", err);
     /* non-browser */
-  }
+   }
 }
 
 /* ══════════════════════════════════════ Server layer */

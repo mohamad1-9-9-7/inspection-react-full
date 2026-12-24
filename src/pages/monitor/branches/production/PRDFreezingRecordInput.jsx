@@ -15,6 +15,7 @@ import {
   TYPE, DOC_NO, LIMITS, METHODS, EMPTY_ROW, GUIDANCE,
   isFilled, rowIssues, rowStatus, STATUS_LABEL,
 } from "./prdFreezing";
+import { notify } from '../../../../utils/notify';
 
 const ACCENT = "#0284c7";
 const todayISO = () => {
@@ -114,27 +115,27 @@ export default function PRDFreezingRecordInput() {
   const removeRow = (i) => setRows((p) => (p.length > 1 ? p.filter((_, ix) => ix !== i) : p));
 
   async function handleSave() {
-    if (!date) return alert("⚠️ " + t("hdr_report_date"));
+    if (!date) return notify("⚠️ " + t("hdr_report_date"));
     const entries = rows.filter(isFilled);
-    if (!entries.length) return alert("⚠️ " + t("fz_req_row"));
+    if (!entries.length) return notify("⚠️ " + t("fz_req_row"));
 
     for (let i = 0; i < entries.length; i++) {
       const r = entries[i];
       const n = `${t("ph_col_no")}${i + 1}`;
       if (!String(r.productName || r.itemCode).trim() || !String(r.quantity).trim()
         || !r.chilledExpiry || !r.freezeDate || !String(r.startTemp).trim()) {
-        return alert(`⚠️ ${n}: ${t("fz_req_fields")}`);
+        return notify(`⚠️ ${n}: ${t("fz_req_fields")}`);
       }
       const { block, ca } = rowIssues(r);
-      if (block.length) return alert(`⛔ ${n}: ${L(block[0])}`);
+      if (block.length) return notify(`⛔ ${n}: ${L(block[0])}`);
       if (ca.length && !String(r.remarks || "").trim()) {
-        return alert(`⚠️ ${n}: ${L(ca[0])} — ${t("fz_req_action")}`);
+        return notify(`⚠️ ${n}: ${L(ca[0])} — ${t("fz_req_action")}`);
       }
       if (String(r.endTemp).trim() && !r.frozenExpiry) {
-        return alert(`⚠️ ${n}: ${t("fz_req_frozen_exp")}`);
+        return notify(`⚠️ ${n}: ${t("fz_req_frozen_exp")}`);
       }
     }
-    if (!checkedBy.trim() || !verifiedBy.trim()) return alert("⚠️ " + t("fz_req_sigs"));
+    if (!checkedBy.trim() || !verifiedBy.trim()) return notify("⚠️ " + t("fz_req_sigs"));
 
     const payload = {
       branch: "PRODUCTION",

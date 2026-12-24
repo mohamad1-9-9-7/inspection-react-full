@@ -69,7 +69,7 @@ async function deleteImage(url) {
   if (!url) return;
   await fetch(`${API_BASE}/api/images?url=${encodeURIComponent(url)}`, {
     method: "DELETE",
-  }).catch(() => {});
+  }).catch((err) => { console.warn("DestructionInput.jsx: ignored error", err); });
 }
 
 function getId(r) {
@@ -474,9 +474,9 @@ export default function DestructionInput() {
           );
         }
       }
-    } catch {
+    } catch (err) { console.warn("DestructionInput.jsx: ignored error", err);
       /* ignore */
-    } finally {
+     } finally {
       hydratedRef.current = true;
     }
   }, []);
@@ -489,9 +489,9 @@ export default function DestructionInput() {
           DRAFT_KEY,
           JSON.stringify({ reportDate, header, rows, ts: Date.now() })
         );
-      } catch {
+      } catch (err) { console.warn("DestructionInput.jsx: ignored error", err);
         /* ignore */
-      }
+       }
     }, 250);
     return () => clearTimeout(t);
   }, [reportDate, header, rows]);
@@ -499,9 +499,9 @@ export default function DestructionInput() {
   const clearDraft = () => {
     try {
       localStorage.removeItem(DRAFT_KEY);
-    } catch {
+    } catch (err) { console.warn("DestructionInput.jsx: ignored error", err);
       /* ignore */
-    }
+     }
     setHeader(blankHeader());
     setRows([blankItem()]);
     setRowErrors({});
@@ -961,9 +961,9 @@ export default function DestructionInput() {
 
       try {
         localStorage.removeItem(DRAFT_KEY);
-      } catch {
+      } catch (err) { console.warn("DestructionInput.jsx: ignored error", err);
         /* ignore */
-      }
+       }
       /* A filed event takes its photos and its note with it. They used to be
          left in the form, so the next record opened carrying the previous
          day's pictures and re-attached them on save — and removing the draft

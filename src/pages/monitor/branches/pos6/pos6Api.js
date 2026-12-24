@@ -4,6 +4,7 @@
 import { useCallback, useState } from "react";
 import API_BASE from "../../../../config/api";
 import { invalidateReportIndex } from "../_shared/useReportIndex";
+import { notify } from '../../../../utils/notify';
 
 export const BRANCH = "POS 6";
 export const REPORTER = "pos6";
@@ -117,7 +118,7 @@ export function useSaveReport() {
     if (String(body.reportDate).slice(0, 10) > todayISO()) {
       const msg = `⚠️ ${body.reportDate} is in the future — check the report date.\nالتاريخ ${body.reportDate} بالمستقبل — تأكد من تاريخ التقرير.`;
       setOpMsg("❌ future date");
-      try { window.alert(msg); } catch {}
+      try { notify(msg); } catch (err) { console.warn("pos6Api.js: ignored error", err); }
       return false;
     }
     setSaving(true);

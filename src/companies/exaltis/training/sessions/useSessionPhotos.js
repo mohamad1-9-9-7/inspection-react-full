@@ -5,6 +5,7 @@ import { useState } from "react";
 import { getId, updateReportOnServer, safeTitle, safeModule } from "../TrainingSessionsList.helpers";
 import { MAX_PARTICIPANT_IMAGES, compressToFile } from "./participants";
 import { uploadImage as uploadImageToServer } from "../../../../utils/imageUpload";
+import { notify } from '../../../../utils/notify';
 
 export function useSessionPhotos({ selected, setSelected }) {
   const [sessionImages, setSessionImages] = useState([]); // [{url, name}]
@@ -27,7 +28,7 @@ export function useSessionPhotos({ selected, setSelected }) {
       setSessionImages(nextImages);
     } catch (e) {
       console.error(e);
-      alert(`Failed to save photos: ${String(e?.message || e)}`);
+      notify(`Failed to save photos: ${String(e?.message || e)}`);
     } finally {
       setSavingSessionPhotos(false);
     }
@@ -39,7 +40,7 @@ export function useSessionPhotos({ selected, setSelected }) {
     if (!selected) return;
     const room = MAX_PARTICIPANT_IMAGES - sessionImages.length;
     if (room <= 0) {
-      alert(`Maximum ${MAX_PARTICIPANT_IMAGES} photos per session.`);
+      notify(`Maximum ${MAX_PARTICIPANT_IMAGES} photos per session.`);
       return;
     }
     const toUpload = files.slice(0, room);
@@ -57,7 +58,7 @@ export function useSessionPhotos({ selected, setSelected }) {
       }
     } catch (e) {
       console.error(e);
-      alert(`Failed to upload photo: ${String(e?.message || e)}`);
+      notify(`Failed to upload photo: ${String(e?.message || e)}`);
     } finally {
       setUploadingSessionPhoto(false);
     }

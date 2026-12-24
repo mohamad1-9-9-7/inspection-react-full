@@ -5,7 +5,7 @@
 
 import { makeRegisterExporter, txtEN } from "./_register";
 import { formatDMY } from "./_lib";
-import { FD_AREAS, THREAT_CATEGORIES, FD_STATUS } from "../../haccp and iso/FoodDefense/foodDefenseData";
+import { FD_AREAS, THREAT_CATEGORIES, FD_STATUS } from "../../haccp-iso/FoodDefense/foodDefenseData";
 
 const score = (it) => (Number(it.likelihood) || 0) * (Number(it.severity) || 0);
 const level = (s) => (s >= 20 ? "Critical" : s >= 13 ? "High" : s >= 6 ? "Medium" : "Low");

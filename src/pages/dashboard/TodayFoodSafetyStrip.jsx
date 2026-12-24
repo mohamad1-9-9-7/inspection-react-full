@@ -151,9 +151,9 @@ export default function TodayFoodSafetyStrip({ lang = "en" }) {
           max: Math.round(j?.daily?.temperature_2m_max?.[0]),
         };
         if (!Number.isFinite(next.max)) return;
-        try { localStorage.setItem(CACHE_KEY, JSON.stringify(next)); } catch { /* private mode */ }
+        try { localStorage.setItem(CACHE_KEY, JSON.stringify(next)); } catch (err) { console.warn("TodayFoodSafetyStrip.jsx: ignored error", err); /* private mode */  }
         setWx(next);
-      } catch { /* offline / blocked — the tip still shows */ }
+      } catch (err) { console.warn("TodayFoodSafetyStrip.jsx: ignored error", err); /* offline / blocked — the tip still shows */  }
     })();
     return () => ctrl.abort();
   }, [wx]);

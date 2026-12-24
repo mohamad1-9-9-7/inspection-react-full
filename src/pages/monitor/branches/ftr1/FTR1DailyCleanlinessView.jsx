@@ -14,6 +14,7 @@ import {
 } from "../_shared/branchViewKit";
 import { listReportDates, listReports, getReportById, getReportRowByDate, reportDateOf, payloadOf } from "../_shared/reportApi";
 import { canDelete } from "../../../../utils/perms";
+import { notify } from '../../../../utils/notify';
 
 const TYPE = "ftr1_daily_cleanliness";
 
@@ -46,7 +47,7 @@ export default function FTR1DailyCleanlinessView() {
       setSelectedReport(null); // nothing open until the user picks a date
     } catch (err) {
       console.error(err);
-      alert("Failed to fetch data.");
+      notify("Failed to fetch data.");
     } finally {
       setLoading(false);
     }
@@ -107,19 +108,19 @@ export default function FTR1DailyCleanlinessView() {
     if (!report) return;
     const pwd = window.prompt("Enter password to delete this report:");
     if (pwd === null) return;
-    if (pwd.trim() !== "9999") { alert("Wrong password."); return; }
+    if (pwd.trim() !== "9999") { notify("Wrong password."); return; }
     if (!window.confirm("Delete this report? This action cannot be undone.")) return;
 
     const rid = getId(report);
-    if (!rid) return alert("Missing report ID.");
+    if (!rid) return notify("Missing report ID.");
     try {
       const res = await fetch(`${API_BASE}/api/reports/${encodeURIComponent(rid)}`, { method: "DELETE" });
       if (!res.ok) throw new Error("Failed to delete");
-      alert("Report deleted.");
+      notify("Report deleted.");
       await fetchReports();
     } catch (err) {
       console.error(err);
-      alert("Failed to delete.");
+      notify("Failed to delete.");
     }
   };
 
@@ -141,7 +142,7 @@ export default function FTR1DailyCleanlinessView() {
       URL.revokeObjectURL(url);
     } catch (err) {
       console.error(err);
-      alert("Failed to export JSON.");
+      notify("Failed to export JSON.");
     }
   };
 
@@ -158,7 +159,7 @@ export default function FTR1DailyCleanlinessView() {
         Array.isArray(json) ? json :
         Array.isArray(json?.items) ? json.items :
         Array.isArray(json?.data) ? json.data : [];
-      if (!itemsRaw.length) { alert("JSON file has no importable items."); return; }
+      if (!itemsRaw.length) { notify("JSON file has no importable items."); return; }
 
       let ok = 0, fail = 0;
       for (const item of itemsRaw) {
@@ -173,11 +174,11 @@ export default function FTR1DailyCleanlinessView() {
           if (res.ok) ok++; else fail++;
         } catch { fail++; }
       }
-      alert(`Imported: ${ok} ${fail ? `| Failed: ${fail}` : ""}`);
+      notify(`Imported: ${ok} ${fail ? `| Failed: ${fail}` : ""}`);
       await fetchReports();
     } catch (err) {
       console.error(err);
-      alert("Invalid JSON file.");
+      notify("Invalid JSON file.");
     } finally {
       setLoading(false);
       if (e?.target) e.target.value = "";

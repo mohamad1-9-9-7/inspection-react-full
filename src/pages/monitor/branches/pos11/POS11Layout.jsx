@@ -1,0 +1,40 @@
+// src/pages/monitor/branches/pos11/POS11Layout.jsx
+// POS 11 — Input Tabs (FTR1-style). يستخدم المكوّن المشترك BranchInputLayout.
+import React, { lazy } from "react";
+import BranchInputLayout from "../_shared/BranchInputLayout";
+import { lazyRejectionInput } from "../_shared/receivingRejectionTabs";
+
+const ReceivingRejectionInput = lazyRejectionInput("POS 11", "pos11");
+
+const POS11PersonalHygiene      = lazy(() => import("./POS11PersonalHygiene"));
+const POS11DailyCleaning        = lazy(() => import("./POS11DailyCleaning"));
+const POS11TemperatureInput     = lazy(() => import("./POS11TemperatureInput"));
+const POS11TraceabilityLogInput = lazy(() => import("./TraceabilityLogInput"));
+const POS11ReceivingLogInput    = lazy(() => import("./POS11ReceivingLogInput"));
+const POS11PestControlInput     = lazy(() => import("./POS11PestControlInput"));
+const POS11SanitizerInput       = lazy(() => import("./POS11SanitizerConcentrationInput"));
+const EquipmentInspectionInput = lazy(() => import("../pos15/POS15EquipmentInspectionSanitizingLogInput"));
+
+const config = {
+  branch: "POS 11",
+  source: "pos11-tabs",
+  title: "📋 POS 11 — Operations Inputs (Al Ain Butchery)",
+  description:
+    "All input tabs (Personal Hygiene, Daily Cleaning, Temperature, Traceability Log, Receiving Log, and Pest Control) in one place.",
+  defaultTab: "personal",
+  tabs: [
+    { key: "personal",     label: "🧑‍🔬 Personal Hygiene", Component: POS11PersonalHygiene,        loadingText: "Loading Personal Hygiene…" },
+    { key: "daily",        label: "🧹 Daily Cleaning",     Component: POS11DailyCleaning,          loadingText: "Loading Daily Cleaning…" },
+    { key: "temperature",  label: "🌡️ Temperature",        Component: POS11TemperatureInput,       loadingText: "Loading Temperature…" },
+    { key: "traceability", label: "🧬 Traceability Log",   Component: POS11TraceabilityLogInput,   loadingText: "Loading Traceability Log…" },
+    { key: "receiving",    label: "📥 Receiving Log",      Component: POS11ReceivingLogInput,      loadingText: "Loading Receiving Log…" },
+    { key: "rejection", label: "🚫 Receiving Rejection", Component: ReceivingRejectionInput, loadingText: "Loading Receiving Rejection…" },
+    { key: "pest",         label: "🪲 Pest Control",       Component: POS11PestControlInput,       loadingText: "Loading Pest Control…" },
+    { key: "sanitizer",    label: "🧴 Sanitizer Concentration", Component: POS11SanitizerInput,     loadingText: "Loading Sanitizer Concentration…" },
+    { key: "equipment", label: "🧪 Equipment Inspection & Sanitizing", Component: () => <EquipmentInspectionInput reportType="pos11_equipment_inspection" branch="POS 11" reporter="pos11" />, loadingText: "Loading Equipment Inspection…" },
+  ],
+};
+
+export default function POS11Layout() {
+  return <BranchInputLayout config={config} />;
+}

@@ -23,8 +23,9 @@ import TemperatureMatchingReport, { makePV, countValidMatches, MIN_MATCHES } fro
 import ReportHeader from "../_shared/AlMawashiHeader";
 import useReportDateStatus from "../_shared/useReportDateStatus";
 import { todayDubai, usePos19CheckedBy, SignOffFooter } from "../_shared/pos19EntryKit";
-import CalibrationExpiryBadge, { useCalibrations } from "../../../../haccp and iso/Calibration/CalibrationExpiryBadge";
-import { CALIB_LOGS } from "../../../../haccp and iso/Calibration/calibrationLink";
+import CalibrationExpiryBadge, { useCalibrations } from "../../../../haccp-iso/Calibration/CalibrationExpiryBadge";
+import { CALIB_LOGS } from "../../../../haccp-iso/Calibration/calibrationLink";
+import { notify } from '../../../../../utils/notify';
 
 // Calibration records name this site "Al Warqa Kitchen" (old ones "Motor City", mapped in calibrationLink.js).
 const CALIB_BRANCH = "Al Warqa Kitchen";
@@ -141,7 +142,7 @@ export default function TemperatureMonitoringLogInput() {
         setEditingDay(true);
         setPhoneOnly(!isSheetFiled(p));
       })
-      .catch(() => {});
+      .catch((err) => { console.warn("TemperatureMonitoringLogInput.jsx: ignored error", err); });
     return () => { stop = true; };
   }, [reportDate]);
 
@@ -158,7 +159,7 @@ export default function TemperatureMonitoringLogInput() {
           ts: Date.now(),
         })
       );
-    } catch {}
+    } catch (err) { console.warn("TemperatureMonitoringLogInput.jsx: ignored error", err); }
   }, [reportDate, coolers, productVerifications, verifiedBy]);
 
   const setTemp = (rowIdx, time, value) => {
@@ -188,7 +189,7 @@ export default function TemperatureMonitoringLogInput() {
   const removePV = (idx) => setProductVerifications((prev) => prev.filter((_, i) => i !== idx));
 
   async function handleSave() {
-    if (!reportDate) { alert("⚠️ Please choose the report date first."); return; }
+    if (!reportDate) { notify("⚠️ Please choose the report date first."); return; }
     // An out-of-range reading needs the corrective action in that unit's remarks.
     for (const c of coolers) {
       const fz = isFreezer(c.name);
@@ -199,16 +200,16 @@ export default function TemperatureMonitoringLogInput() {
         return Number.isFinite(n) && (fz ? n < -25 || n > -12 : n < 0 || n > 5);
       });
       if (bad && !String(c.remarks || "").trim()) {
-        alert(`⚠️ ${c.name}: a reading is out of range — write the corrective action in its remarks.`);
+        notify(`⚠️ ${c.name}: a reading is out of range — write the corrective action in its remarks.`);
         return;
       }
     }
     const matchCount = countValidMatches(productVerifications);
     if (matchCount < MIN_MATCHES) {
-      alert(`⚠️ At least ${MIN_MATCHES} product matches (product + temperature) are required before saving. You currently have ${matchCount}.`);
+      notify(`⚠️ At least ${MIN_MATCHES} product matches (product + temperature) are required before saving. You currently have ${matchCount}.`);
       return;
     }
-    if (sig.errors.length) { alert("⚠️ " + sig.errors.join("\n")); return; }
+    if (sig.errors.length) { notify("⚠️ " + sig.errors.join("\n")); return; }
     setSaving(true);
     try {
       setOpMsg("⏳ Saving...");
@@ -235,7 +236,7 @@ export default function TemperatureMonitoringLogInput() {
       if (Array.isArray(r.rows)) setCoolers(r.rows);
       setEditingDay(true);
       setPhoneOnly(false);
-      try { localStorage.removeItem(DRAFT_KEY); } catch {}
+      try { localStorage.removeItem(DRAFT_KEY); } catch (err) { console.warn("TemperatureMonitoringLogInput.jsx: ignored error", err); }
       setOpMsg(r.queued ? queuedMessage("en") : r.updated ? "✅ Saved — the day's report was updated." : "✅ Saved successfully!");
       dateStatus.refresh();
     } catch (e) {

@@ -12,6 +12,7 @@ import { CertFilters } from "./view/CertFilters";
 import { CertStatCards } from "./view/CertStatCards";
 import { CertViewHeader } from "./view/CertViewHeader";
 import { useCertEditing } from "./view/useCertEditing";
+import { notify } from '../../../utils/notify';
 
 export default function TrainingCertificatesView() {
   const navigate = useNavigate();
@@ -278,7 +279,7 @@ export default function TrainingCertificatesView() {
   // تصدير CSV للسجلات الظاهرة حالياً
   function exportCSV() {
     if (!rows.length) {
-      alert("No certificates to export.");
+      notify("No certificates to export.");
       return;
     }
     const header = [
@@ -318,12 +319,12 @@ export default function TrainingCertificatesView() {
   // طباعة الجدول الحالي
   function printList() {
     if (!rows.length) {
-      alert("No certificates to print.");
+      notify("No certificates to print.");
       return;
     }
     const w = window.open("", "_blank");
     if (!w) {
-      alert("Please allow pop-ups to print.");
+      notify("Please allow pop-ups to print.");
       return;
     }
     const styleColor = (key) =>

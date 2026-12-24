@@ -365,7 +365,7 @@ export function useLang() {
   });
 
   useEffect(() => {
-    try { localStorage.setItem(STORAGE_KEY, lang); } catch {}
+    try { localStorage.setItem(STORAGE_KEY, lang); } catch (err) { console.warn("i18n.js: ignored error", err); }
   }, [lang]);
 
   // Listen for language change events from other tabs/components
@@ -390,10 +390,10 @@ export function useLang() {
   const setLanguage = useCallback((v) => {
     const next = v === "ar" ? "ar" : "en";
     setLang(next);
-    try { localStorage.setItem(STORAGE_KEY, next); } catch {}
+    try { localStorage.setItem(STORAGE_KEY, next); } catch (err) { console.warn("i18n.js: ignored error", err); }
     try {
       window.dispatchEvent(new CustomEvent("prd:lang-change", { detail: next }));
-    } catch {}
+    } catch (err) { console.warn("i18n.js: ignored error", err); }
   }, []);
 
   const toggle = useCallback(() => {

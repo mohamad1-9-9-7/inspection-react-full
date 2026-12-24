@@ -17,6 +17,7 @@ import { vehicleTempSummary, vehicleTempValue, applyVehicleTemp } from "../_shar
 import VehicleTempBox from "../_shared/VehicleTempBox";
 import RemarkPhotos from "../_shared/RemarkPhotos";
 import EntryDetailsPanel from "../../../../components/EntryDetailsPanel";
+import { notify } from '../../../../utils/notify';
 
 /* Defaults = POS 15. Production reuses this viewer with its own type/branch. */
 const DEFAULT_TYPE   = "pos15_receiving_log_butchery";
@@ -353,7 +354,7 @@ export default function POS15ReceivingLogView({
   }
 
   async function saveEdit() {
-    if (!askPass("Save changes")) return alert("❌ Wrong password");
+    if (!askPass("Save changes")) return notify("❌ Wrong password");
     if (!record) return;
     const rid = getId(record);
     const cleaned = editRows.filter(isFilledRow);
@@ -378,26 +379,26 @@ export default function POS15ReceivingLogView({
             body: JSON.stringify({ reporter, type: TYPE, payload }),
           });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      alert("✅ Changes saved"); setEditing(false);
+      notify("✅ Changes saved"); setEditing(false);
       await fetchRecord(payload.reportDate, rid ? String(rid) : ""); await fetchAllDates();
-    } catch (e) { console.error(e); alert("❌ Saving failed.\n" + String(e?.message || e)); }
+    } catch (e) { console.error(e); notify("❌ Saving failed.\n" + String(e?.message || e)); }
     finally { setLoading(false); }
   }
 
   async function handleDelete() {
     if (!record) return;
-    if (!askPass("Delete confirmation")) return alert("❌ Wrong password");
+    if (!askPass("Delete confirmation")) return notify("❌ Wrong password");
     if (!window.confirm("Are you sure you want to delete this report?")) return;
     const rid = getId(record);
-    if (!rid) return alert("⚠️ Missing record id.");
+    if (!rid) return notify("⚠️ Missing record id.");
     try {
       setLoading(true);
       const res = await fetch(`${API_BASE}/api/reports/${encodeURIComponent(rid)}`, { method: "DELETE" });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      alert("✅ Deleted"); await fetchAllDates();
+      notify("✅ Deleted"); await fetchAllDates();
       const next = allDates.find((d) => d !== record?.payload?.reportDate) || todayDubai;
       setPickedId(""); setDate(next);
-    } catch (e) { console.error(e); alert("❌ Delete failed."); }
+    } catch (e) { console.error(e); notify("❌ Delete failed."); }
     finally { setLoading(false); }
   }
 
@@ -410,8 +411,8 @@ export default function POS15ReceivingLogView({
   }
 
   async function loadExcelJS() {
-    try { const m = await import("exceljs/dist/exceljs.min.js"); const E = m?.default ?? m; if (E?.Workbook) return E; } catch (_) {}
-    try { const m2 = await import("exceljs/dist/exceljs.min"); const E2 = m2?.default ?? m2; if (E2?.Workbook) return E2; } catch (_) {}
+    try { const m = await import("exceljs/dist/exceljs.min.js"); const E = m?.default ?? m; if (E?.Workbook) return E; } catch (_) { console.warn("POS15ReceivingLogView.jsx: ignored error", _); }
+    try { const m2 = await import("exceljs/dist/exceljs.min"); const E2 = m2?.default ?? m2; if (E2?.Workbook) return E2; } catch (_) { console.warn("POS15ReceivingLogView.jsx: ignored error", _); }
     const m3 = await import("exceljs"); const E3 = m3?.default ?? m3; if (E3?.Workbook) return E3;
     throw new Error("Failed to load ExcelJS");
   }
@@ -472,8 +473,8 @@ export default function POS15ReceivingLogView({
       saveAs(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), `${filePrefix}_ReceivingLog_${p.reportDate || date}.xlsx`);
     } catch (err) {
       console.error("[XLSX export error]", err);
-      try { fallbackCSV(record?.payload || {}); alert("⚠️ تعذر تصدير XLSX، تم تصدير CSV بدلاً منه.\n" + (err?.message || err)); }
-      catch (e2) { alert("⚠️ فشل تصدير XLSX وCSV.\n" + (err?.message || err)); }
+      try { fallbackCSV(record?.payload || {}); notify("⚠️ تعذر تصدير XLSX، تم تصدير CSV بدلاً منه.\n" + (err?.message || err)); }
+      catch (e2) { notify("⚠️ فشل تصدير XLSX وCSV.\n" + (err?.message || err)); }
     }
   }
 
@@ -486,8 +487,8 @@ export default function POS15ReceivingLogView({
       setLoading(true);
       const res = await fetch(`${API_BASE}/api/reports`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reporter, type: TYPE, payload }) });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      alert("✅ Imported and saved"); setPickedId(""); setDate(payload.reportDate); await fetchAllDates(); await fetchRecord(payload.reportDate, "");
-    } catch (e) { console.error(e); alert("❌ Invalid JSON or save failed"); }
+      notify("✅ Imported and saved"); setPickedId(""); setDate(payload.reportDate); await fetchAllDates(); await fetchRecord(payload.reportDate, "");
+    } catch (e) { console.error(e); notify("❌ Invalid JSON or save failed"); }
     finally { if (fileInputRef.current) fileInputRef.current.value = ""; setLoading(false); }
   }
 

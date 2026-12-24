@@ -180,9 +180,9 @@ export async function getReportRowByDate(type, date, params = {}) {
       // backstop and guarantees this never misses an existing record.
       if (hit) return hit;
     }
-  } catch {
+  } catch (err) { console.warn("reportApi.js: ignored error", err);
     /* fall through to the full-list scan */
-  }
+   }
 
   const rows = await listReports(type, params);
   return rows.find((row) => String(reportDateOf(row)).trim() === want) || null;

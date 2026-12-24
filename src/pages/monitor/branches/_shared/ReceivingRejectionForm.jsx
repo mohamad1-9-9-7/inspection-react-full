@@ -25,6 +25,7 @@ import { uploadImage } from "../../../../utils/imageUpload";
 import {
   REJECTION_REASONS, REJECTION_ACTIONS, REJECTION_UNITS, REJECTION_GUIDANCE,
 } from "./receivingRejection";
+import { notify } from '../../../../utils/notify';
 
 const MAX_PHOTOS = 6;
 const L = (isAr, en, ar) => (isAr ? ar : en);
@@ -177,7 +178,7 @@ export default function ReceivingRejectionForm({ branch, type, reporter, documen
         setRows((prev) => prev.map((r, j) => (j !== i ? r : { ...r, photos: [...r.photos, url].slice(0, MAX_PHOTOS) })));
       }
     } catch (e) {
-      alert(L(isAr, "Photo upload failed: ", "فشل رفع الصورة: ") + (e?.message || e));
+      notify(L(isAr, "Photo upload failed: ", "فشل رفع الصورة: ") + (e?.message || e));
     } finally {
       setUploading(-1);
     }

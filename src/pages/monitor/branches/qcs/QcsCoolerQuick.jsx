@@ -35,7 +35,7 @@ import {
   unitDef,
 } from "./coolerQuick";
 import { canReport } from "../../../../utils/reportPerms";
-import { QCS_BRANCH, QCS_COOLERS_LOG } from "../../../haccp and iso/Calibration/calibrationLink";
+import { QCS_BRANCH, QCS_COOLERS_LOG } from "../../../haccp-iso/Calibration/calibrationLink";
 
 const QCS_ADAPTER = {
   label: "QCS",

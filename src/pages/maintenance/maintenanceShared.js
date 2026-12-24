@@ -3,6 +3,7 @@
 
 import { jsPDF } from "jspdf";
 import html2canvas from "../../utils/html2canvasPlain";
+import { notify } from '../../utils/notify';
 
 export const API_BASE =
   process.env.REACT_APP_API_URL || "https://inspection-server-4nvj.onrender.com";
@@ -138,7 +139,7 @@ export async function nextRequestNo(afterNo) {
       const m = String(r.requestNo || "").match(/^MR-(\d{4})-(\d+)$/);
       if (m && Number(m[1]) === year) max = Math.max(max, Number(m[2]));
     }
-  } catch { /* offline → keep floor from afterNo (or start at 1) */ }
+  } catch (err) { console.warn("maintenanceShared.js: ignored error", err); /* offline → keep floor from afterNo (or start at 1) */  }
   return `MR-${year}-${String(max + 1).padStart(3, "0")}`;
 }
 
@@ -345,11 +346,11 @@ export function buildMaintenanceFormHtml(rec) {
 
 export function printMaintenanceForm(rec) {
   const w = window.open("", "_blank", "width=900,height=1000");
-  if (!w) { alert("المتصفح منع فتح نافذة الطباعة."); return; }
+  if (!w) { notify("المتصفح منع فتح نافذة الطباعة."); return; }
   w.document.write(buildMaintenanceFormHtml(rec));
   w.document.close();
   w.focus();
-  setTimeout(() => { try { w.print(); } catch {} }, 400);
+  setTimeout(() => { try { w.print(); } catch (err) { console.warn("maintenanceShared.js: ignored error", err); } }, 400);
 }
 
 export async function downloadMaintenancePdf(rec) {

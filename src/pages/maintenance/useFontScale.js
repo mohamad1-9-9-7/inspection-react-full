@@ -28,7 +28,7 @@ export function useFontScale() {
   useEffect(() => {
     try {
       localStorage.setItem(KEY, String(scale));
-    } catch {}
+    } catch (err) { console.warn("useFontScale.js: ignored error", err); }
   }, [scale]);
 
   const inc = useCallback(() => setScale((s) => clamp(s + STEP)), []);

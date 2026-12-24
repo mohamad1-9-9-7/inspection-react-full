@@ -16,6 +16,7 @@ import {
   usePos19Day, savePos19Report, DayStatus, todayDubai, TwoChoice,
   usePos19CheckedBy, SignOffFooter, usePos19EmployeeFinder, EmpNoCell, resolveEmpNames, unknownEmpErrors,
 } from "../_shared/pos19EntryKit";
+import { notify } from '../../../../../utils/notify';
 
 const TYPE     = "pos19_dry_store_temp_humidity";
 const BRANCH   = "POS 19";
@@ -134,17 +135,17 @@ export default function DryStoreTempHumidityInput() {
   async function handleSave() {
     const entries = resolveEmpNames(rows.filter(isFilled), "monitoredBy", staff);
     if (entries.length === 0) {
-      alert(ar ? "لا يوجد بيانات للحفظ." : "Nothing to save yet.");
+      notify(ar ? "لا يوجد بيانات للحفظ." : "Nothing to save yet.");
       return;
     }
     const missingCa = rows.findIndex((r) => isFilled(r) && rowProblem(r) && !String(r.correctiveAction || "").trim());
     if (missingCa >= 0) {
-      alert(`⚠️ ${ar ? "سطر" : "Row"} ${missingCa + 1}: ${rowProblem(rows[missingCa])} — ${ar ? "اكتب الإجراء التصحيحي." : "enter the corrective action."}`);
+      notify(`⚠️ ${ar ? "سطر" : "Row"} ${missingCa + 1}: ${rowProblem(rows[missingCa])} — ${ar ? "اكتب الإجراء التصحيحي." : "enter the corrective action."}`);
       return;
     }
     const errs = [...sig.errors, ...unknownEmpErrors(entries, "monitoredBy", staff, "Monitored by")];
     if (errs.length) {
-      alert("⚠️ " + errs.join("\n"));
+      notify("⚠️ " + errs.join("\n"));
       return;
     }
     try {

@@ -14,6 +14,7 @@ import { applyTheme } from './utils/theme';
 import { startGlassSurfaces } from './utils/glassSurfaces';
 import { applyFontStep } from './utils/fontScale';
 import { installNativeDownloads } from './utils/nativeDownloads';
+import { Toaster } from 'react-hot-toast';
 
 // Android app: blob/data downloads (Excel, PDF, ZIP) → share sheet.
 installNativeDownloads();
@@ -37,6 +38,7 @@ root.render(
   <React.StrictMode>
     <Router future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
       <App />
+      <Toaster position="top-center" containerStyle={{ zIndex: 100000 }} />
     </Router>
   </React.StrictMode>
 );

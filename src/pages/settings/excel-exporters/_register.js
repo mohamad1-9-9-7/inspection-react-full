@@ -124,7 +124,7 @@ export function makeRegisterExporter(spec) {
         // Row height grows with the tallest wrapped cell (rough estimate)
         const maxLines = cols.reduce((m, col) => {
           let v = "";
-          try { v = display(col.get(item)); } catch { /* noop */ }
+          try { v = display(col.get(item)); } catch (err) { console.warn("_register.js: ignored error", err); /* noop */  }
           const lines = typeof v === "string" ? v.split("\n").length : 1;
           return Math.max(m, lines);
         }, 1);

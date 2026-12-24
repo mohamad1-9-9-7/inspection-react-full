@@ -313,9 +313,9 @@ export function printBlankForm(spec, opts = {}) {
     setTimeout(() => {
       try {
         document.body.removeChild(frame);
-      } catch {
+      } catch (err) { console.warn("blankFormPrint.jsx: ignored error", err);
         /* already gone */
-      }
+       }
     }, 800);
   };
 

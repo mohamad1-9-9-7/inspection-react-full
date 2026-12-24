@@ -27,6 +27,7 @@ import {
 } from "../inspection/inspectionBranches";
 import { useLangState, hideSectionLangToggle } from "../../utils/appLang";
 import { getImageUrl, getBranchEvidenceUpdates, getBranchEvidenceForRow, getRowClosedEvidenceImages, getBranchEvidenceNoteForRow } from "./internalAuditEvidence";
+import { notify } from '../../utils/notify';
 
 const REPORTS_URL = `${API_BASE}/api/reports`;
 const TYPE_KEY = "internal_multi_audit";
@@ -347,7 +348,7 @@ export default function InternalAuditReportsView() {
   const togglePageLang = () => {
     const next = isAr ? "en" : "ar";
     setPageLang(next);
-    try { localStorage.setItem("internal_audit_lang", next); } catch {}
+    try { localStorage.setItem("internal_audit_lang", next); } catch (err) { console.warn("InternalAuditReportsView.jsx: ignored error", err); }
   };
 
   /* ===== KPIs computed from the live data ===== */
@@ -402,7 +403,7 @@ export default function InternalAuditReportsView() {
   });
   const toggleCmp = () => {
     setCmpOpen((v) => {
-      try { localStorage.setItem("ia_cmp_open", v ? "0" : "1"); } catch {}
+      try { localStorage.setItem("ia_cmp_open", v ? "0" : "1"); } catch (err) { console.warn("InternalAuditReportsView.jsx: ignored error", err); }
       return !v;
     });
   };
@@ -456,9 +457,9 @@ export default function InternalAuditReportsView() {
       const json = await res.json();
       const arr = Array.isArray(json) ? json : json?.data ?? [];
       setData(arr);
-    } catch {
+    } catch (err) { console.warn("InternalAuditReportsView.jsx: ignored error", err);
       /* ignore */
-    }
+     }
   };
 
   const handleDelete = async (r) => {
@@ -472,7 +473,7 @@ export default function InternalAuditReportsView() {
       if (!res.ok) throw new Error("Delete failed");
       await refresh();
     } catch {
-      alert("Failed to delete.");
+      notify("Failed to delete.");
     }
   };
 
@@ -532,13 +533,13 @@ export default function InternalAuditReportsView() {
       const warn = isShareableEvidenceUrl(url) ? "" : `\n\n${localOriginWarning()}`;
       try {
         await navigator.clipboard.writeText(url);
-        alert(`Branch evidence link copied.${days != null ? `\nValid for ${days} more day(s).` : ""}${warn}`);
+        notify(`Branch evidence link copied.${days != null ? `\nValid for ${days} more day(s).` : ""}${warn}`);
       } catch {
         window.prompt("Copy branch evidence link:", url);
       }
     } catch (e) {
       console.error(e);
-      alert("Failed to create/copy evidence link.");
+      notify("Failed to create/copy evidence link.");
     }
   };
 
@@ -547,14 +548,14 @@ export default function InternalAuditReportsView() {
     try {
       const raw = JSON.parse(JSON.stringify(r._raw || {}));
       raw.payload = raw.payload || {};
-      if (!raw.payload.public?.token) { alert("No link has been created for this report yet."); return; }
+      if (!raw.payload.public?.token) { notify("No link has been created for this report yet."); return; }
       raw.payload.public = revokeInspectionEvidencePublic(raw.payload.public);
       await saveRawReport(raw);
       await refresh();
-      alert("Branch link cancelled.");
+      notify("Branch link cancelled.");
     } catch (e) {
       console.error(e);
-      alert("Failed to cancel the link.");
+      notify("Failed to cancel the link.");
     }
   };
 
@@ -595,7 +596,7 @@ export default function InternalAuditReportsView() {
       await refresh();
     } catch (e) {
       console.error(e);
-      alert("Failed to save the verification result.");
+      notify("Failed to save the verification result.");
     } finally {
       setVerifyBusy(false);
     }
@@ -611,7 +612,7 @@ export default function InternalAuditReportsView() {
     );
     if (reason === null) return;
     if (!String(reason).trim()) {
-      alert("A reason is required so the branch knows what to fix.");
+      notify("A reason is required so the branch knows what to fix.");
       return;
     }
     return applyVerdicts(
@@ -655,11 +656,11 @@ export default function InternalAuditReportsView() {
       });
       setEmailOpen(true);
       if (!shareable) {
-        alert(`The evidence link was left out of this e-mail.\n\n${localOriginWarning()}`);
+        notify(`The evidence link was left out of this e-mail.\n\n${localOriginWarning()}`);
       }
     } catch (e) {
       console.error(e);
-      alert("Failed to prepare the e-mail.");
+      notify("Failed to prepare the e-mail.");
     }
   };
 
@@ -706,7 +707,7 @@ export default function InternalAuditReportsView() {
         });
         if (!postRes.ok) throw new Error("POST fallback failed");
         await fetch(`${REPORTS_URL}/${id}`, { method: "DELETE" }).catch(
-          () => {}
+          (err) => { console.warn("InternalAuditReportsView.jsx: ignored error", err); }
         );
         setEditId(null);
         setDraft(null);
@@ -716,7 +717,7 @@ export default function InternalAuditReportsView() {
       throw new Error(`PUT failed with status ${putRes.status}`);
     } catch (e) {
       console.error(e);
-      alert("Failed to update report.");
+      notify("Failed to update report.");
     }
   };
 
@@ -787,7 +788,7 @@ export default function InternalAuditReportsView() {
       row[field] = [...current, ...urls];
       setDraft({ ...draft });
     }
-    if (failed > 0) alert(`Failed to upload ${failed} image(s). Uploaded ${urls.length} successfully.`);
+    if (failed > 0) notify(`Failed to upload ${failed} image(s). Uploaded ${urls.length} successfully.`);
   };
   const removeImage = (idx, field, imgIdx) => {
     const t = getTable();
@@ -881,7 +882,7 @@ export default function InternalAuditReportsView() {
       XLSX.writeFile(wb, name);
     } catch (e) {
       console.error(e);
-      alert("XLSX export requires the 'xlsx' package.");
+      notify("XLSX export requires the 'xlsx' package.");
     }
   };
 
@@ -892,7 +893,7 @@ export default function InternalAuditReportsView() {
       );
 
       const el = cardRefs.current[view.id];
-      if (!el) { alert("Select the report first, then export."); return; }
+      if (!el) { notify("Select the report first, then export."); return; }
 
       const A4_W    = 841.89;
       const A4_H    = 595.28;
@@ -1068,7 +1069,7 @@ export default function InternalAuditReportsView() {
       pdf.save(`Internal-Audit_${safeBranch}_${safeDate}.pdf`);
     } catch (e) {
       console.error(e);
-      alert("PDF export failed. See console for details.");
+      notify("PDF export failed. See console for details.");
     }
   };
 

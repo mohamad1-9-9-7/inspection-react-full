@@ -15,7 +15,7 @@
 // first-paint cache only.
 
 import API_BASE from "../../config/api";
-import { CALIB_LOGS, QCS_BRANCH } from "../haccp and iso/Calibration/calibrationLink";
+import { CALIB_LOGS, QCS_BRANCH } from "../haccp-iso/Calibration/calibrationLink";
 
 export const COLD_ROOMS_TYPE = "cold_rooms_config";
 const CONFIG_KEY = "config";
@@ -93,7 +93,7 @@ export function loadCache() {
   }
 }
 function saveCache(rooms) {
-  try { localStorage.setItem(CACHE_KEY, JSON.stringify(rooms)); } catch { /* cache only */ }
+  try { localStorage.setItem(CACHE_KEY, JSON.stringify(rooms)); } catch (err) { console.warn("coldRoomsConfig.js: ignored error", err); /* cache only */  }
 }
 
 /** { rooms, meta } from the server, or null when none saved / unreachable. */

@@ -30,7 +30,7 @@ export function mountFrame(html, visible = false) {
    get 3 s at most, so a slow or offline network never blocks the PDF. */
 export const waitFor = (iframe) => new Promise((resolve) => {
   const w = iframe.contentWindow;
-  const fonts = () => Promise.race([w.document.fonts?.ready, new Promise((r) => setTimeout(r, 3000))]).catch(() => {});
+  const fonts = () => Promise.race([w.document.fonts?.ready, new Promise((r) => setTimeout(r, 3000))]).catch((err) => { console.warn("docRender.js: ignored error", err); });
   const done = () => fonts().then(() => setTimeout(resolve, 150));
   if (w.document.readyState === "complete") done();
   else w.addEventListener("load", done, { once: true });

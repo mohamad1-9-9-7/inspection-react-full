@@ -7,6 +7,7 @@ import SignatureName from "../../../shared/SignatureName";
 import { DateTreeSidebar } from "../_shared/branchViewKit";
 import useReportIndex from "../_shared/useReportIndex";
 import { canDelete } from "../../../../utils/perms";
+import { notify } from '../../../../utils/notify';
 
 /* ===== API base (أسلوب موحّد) ===== */
 
@@ -89,11 +90,11 @@ export default function PersonalHygieneVIEW() {
     try {
       const res = await fetch(`${API_BASE}/api/reports/${getId(report)}`, { method: "DELETE" });
       if (!res.ok) throw new Error("Delete failed");
-      alert("✅ Report deleted.");
+      notify("✅ Report deleted.");
       await fetchReports();
     } catch (e) {
       console.error(e);
-      alert("❌ Failed to delete.");
+      notify("❌ Failed to delete.");
     }
   };
 
@@ -119,7 +120,7 @@ export default function PersonalHygieneVIEW() {
       URL.revokeObjectURL(url);
     } catch (e) {
       console.error(e);
-      alert("❌ Failed to export JSON.");
+      notify("❌ Failed to export JSON.");
     } finally {
       setBusy(false);
     }
@@ -137,7 +138,7 @@ export default function PersonalHygieneVIEW() {
         Array.isArray(data) ? data :
         Array.isArray(data?.items) ? data.items :
         Array.isArray(data?.data) ? data.data : [];
-      if (!items.length) { alert("⚠️ JSON file has no items."); return; }
+      if (!items.length) { notify("⚠️ JSON file has no items."); return; }
       let ok = 0, fail = 0;
       for (const it of items) {
         const payload = it?.payload ?? it;
@@ -151,11 +152,11 @@ export default function PersonalHygieneVIEW() {
           if (res.ok) ok++; else fail++;
         } catch { fail++; }
       }
-      alert(`✅ Imported: ${ok}${fail ? ` | ❌ Failed: ${fail}` : ""}`);
+      notify(`✅ Imported: ${ok}${fail ? ` | ❌ Failed: ${fail}` : ""}`);
       await fetchReports();
     } catch (e2) {
       console.error(e2);
-      alert("❌ Invalid JSON file.");
+      notify("❌ Invalid JSON file.");
     } finally {
       setBusy(false);
       if (e?.target) e.target.value = "";

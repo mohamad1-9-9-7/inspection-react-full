@@ -1,5 +1,5 @@
 // src/pages/settings/excel-exporters/customer_complaint.js
-// Mirrors src/pages/haccp and iso/CustomerComplaints/CustomerComplaintView.jsx
+// Mirrors src/pages/haccp-iso/CustomerComplaints/CustomerComplaintView.jsx
 
 import {
   COLORS, BORDER_BLACK, fillSolid, center, left,

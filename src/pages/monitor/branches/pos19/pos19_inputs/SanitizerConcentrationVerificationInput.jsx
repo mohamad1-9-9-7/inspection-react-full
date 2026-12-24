@@ -8,6 +8,7 @@ import {
   usePos19Day, savePos19Report, DayStatus, todayDubai,
   usePos19CheckedBy, CheckedByField,
 } from "../_shared/pos19EntryKit";
+import { notify } from '../../../../../utils/notify';
 
 
 const DEFAULT_TYPE     = "pos19_sanitizer_concentration";
@@ -110,21 +111,21 @@ export default function SanitizerConcentrationVerificationInput({
   ]), [isPos19]);
 
   async function handleSave() {
-    if (!reportDate) { alert("الرجاء تحديد التاريخ"); return; }
+    if (!reportDate) { notify("الرجاء تحديد التاريخ"); return; }
     const entries = rows.filter(r => [r.location, r.actualConc, r.result, r.correctiveAction, r.checkedBy]
       .some(value => String(value || "").trim() !== ""));
-    if (!entries.length) { alert("أضف على الأقل صفًا واحدًا"); return; }
+    if (!entries.length) { notify("أضف على الأقل صفًا واحدًا"); return; }
 
     // تحقق: Fail يستلزم corrective action
     for (const r of entries) {
       if (r.result === "Fail" && !r.correctiveAction.trim()) {
-        alert("يوجد صف نتيجته Fail بدون Corrective Action. الرجاء التعبئة.");
+        notify("يوجد صف نتيجته Fail بدون Corrective Action. الرجاء التعبئة.");
         return;
       }
     }
 
     if (isPos19) {
-      if (sig.errors.length) { alert("⚠️ " + sig.errors.join("\n")); return; }
+      if (sig.errors.length) { notify("⚠️ " + sig.errors.join("\n")); return; }
       const signed = sig.fields();
       setSaving(true);
       try {
@@ -160,14 +161,14 @@ export default function SanitizerConcentrationVerificationInput({
       try {
         ({ queued } = await saveReport({ body: { reporter, type: TYPE, payload }, label: `${BRANCH} Sanitizer ${reportDate}` }));
       } catch (err) {
-        if (err?.status === 409) { alert("⚠️ يوجد تقرير محفوظ لنفس التاريخ. عدّله من شاشة العرض (View)."); dateStatus.refresh(); return; }
+        if (err?.status === 409) { notify("⚠️ يوجد تقرير محفوظ لنفس التاريخ. عدّله من شاشة العرض (View)."); dateStatus.refresh(); return; }
         throw err;
       }
-      alert(queued ? queuedMessage("ar") : "✅ تم الحفظ بنجاح!");
+      notify(queued ? queuedMessage("ar") : "✅ تم الحفظ بنجاح!");
       dateStatus.refresh();
     } catch (e) {
       console.error(e);
-      alert("❌ فشل الحفظ. تحقق من السيرفر أو الشبكة.");
+      notify("❌ فشل الحفظ. تحقق من السيرفر أو الشبكة.");
     } finally { setSaving(false); }
   }
 

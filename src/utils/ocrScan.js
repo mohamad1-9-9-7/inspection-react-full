@@ -1280,9 +1280,9 @@ export async function ocrImages(files, onProgress, opts = {}) {
                 shear,
                 shearCx
               );
-            } catch {
+            } catch (err) { console.warn("ocrScan.js: ignored error", err);
               /* the zoom pass is an improvement, never a requirement */
-            }
+             }
           }
           if (deep) {
             finished += 0.5;
@@ -1379,11 +1379,11 @@ export async function ocrImages(files, onProgress, opts = {}) {
           finished += 0.5;
           report(0);
         }
-      } catch {
+      } catch (err) { console.warn("ocrScan.js: ignored error", err);
         /* One unreadable page must not throw away the pages already read, nor
            the ones still queued behind it. Whatever this page did produce
            before it failed is kept; the scanner reports it as an empty page. */
-      } finally {
+       } finally {
         release();
       }
       out.push(page);

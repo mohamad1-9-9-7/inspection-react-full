@@ -235,7 +235,7 @@ export const SECTION_ITEMS = {
  */
 export function isItemAllowed(section, itemId) {
   let user = {};
-  try { user = JSON.parse(localStorage.getItem("currentUser") || "{}"); } catch { /* ignore */ }
+  try { user = JSON.parse(localStorage.getItem("currentUser") || "{}"); } catch (err) { console.warn("sectionItems.js: ignored error", err); /* ignore */  }
   if (user.isAdmin || user.isSuperAdmin) return true;  // الأدمن الشامل متل الأدمن
   if (Array.isArray(user.permissions) && user.permissions.includes("*")) return true;
 

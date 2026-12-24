@@ -63,7 +63,7 @@ async function billingStatusFor(user) {
   const hit = readJson(key, sessionStorage);
   if (hit.at && Date.now() - hit.at < STATUS_TTL) return hit.data || null;
   const data = await apiBillingStatus("en").catch(() => null);
-  try { sessionStorage.setItem(key, JSON.stringify({ at: Date.now(), data })); } catch { /* ignore */ }
+  try { sessionStorage.setItem(key, JSON.stringify({ at: Date.now(), data })); } catch (err) { console.warn("BillingDueBanner.jsx: ignored error", err); /* ignore */  }
   return data;
 }
 
@@ -149,7 +149,7 @@ export default function BillingDueBanner() {
       )}
       {state.kind !== "readonly" && (
         <button type="button" aria-label={ar ? "إخفاء لليوم" : "Hide for today"} title={ar ? "إخفاء لليوم" : "Hide for today"}
-          onClick={() => { try { localStorage.setItem(`billing_due_dismissed_${key}`, todayISO()); } catch { /* ignore */ } setTick((n) => n + 1); }}
+          onClick={() => { try { localStorage.setItem(`billing_due_dismissed_${key}`, todayISO()); } catch (err) { console.warn("BillingDueBanner.jsx: ignored error", err); /* ignore */  } setTick((n) => n + 1); }}
           style={{ background: "transparent", color: "#fff", border: "1px solid rgba(255,255,255,.5)", borderRadius: 999, padding: "3px 10px", cursor: "pointer", fontWeight: 900 }}>
           ✕
         </button>

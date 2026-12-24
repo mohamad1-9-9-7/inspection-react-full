@@ -87,7 +87,7 @@ export const splitEmails = (s) =>
   String(s || "").split(/[,;\s]+/).map((x) => x.trim()).filter(Boolean);
 
 export const rememberRecipients = (key, list) => {
-  try { localStorage.setItem(RECIPIENTS_KEY_PREFIX + key, JSON.stringify(list)); } catch {}
+  try { localStorage.setItem(RECIPIENTS_KEY_PREFIX + key, JSON.stringify(list)); } catch (err) { console.warn("complaintsCore.js: ignored error", err); }
 };
 
 export const recallRecipients = (key) => {
@@ -278,7 +278,7 @@ export async function fetchSuppliers() {
       } else if (t === "qcs_supplier") {
         rows.forEach((rec) => add(rec?.payload?.name));
       }
-    } catch { /* ignore */ }
+    } catch (err) { console.warn("complaintsCore.js: ignored error", err); /* ignore */  }
   }));
   return Array.from(names.values()).sort((a, b) => a.localeCompare(b, "ar"));
 }
@@ -293,7 +293,7 @@ export function useSuppliers() {
         const { at, items } = JSON.parse(raw);
         if (Date.now() - at < SUPPLIERS_TTL_MS && Array.isArray(items)) return items;
       }
-    } catch {}
+    } catch (err) { console.warn("complaintsCore.js: ignored error", err); }
     return [];
   });
 
@@ -305,7 +305,7 @@ export function useSuppliers() {
       setList(items);
       try {
         sessionStorage.setItem(SUPPLIERS_CACHE_KEY, JSON.stringify({ at: Date.now(), items }));
-      } catch {}
+      } catch (err) { console.warn("complaintsCore.js: ignored error", err); }
     })();
     return () => { alive = false; };
   }, []);
@@ -371,7 +371,7 @@ export function useComplaintCategories() {
 
   useEffect(() => {
     let alive = true;
-    apiLoadComplaintConfig().then((list) => { if (alive) setExtra(list); }).catch(() => {});
+    apiLoadComplaintConfig().then((list) => { if (alive) setExtra(list); }).catch((err) => { console.warn("complaintsCore.js: ignored error", err); });
     return () => { alive = false; };
   }, []);
 

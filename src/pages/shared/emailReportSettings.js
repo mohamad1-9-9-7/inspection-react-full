@@ -103,7 +103,7 @@ export function loadEmailSettings() {
 }
 
 function cacheSettings(s) {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...defaultSettings(), ...s })); } catch {}
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...defaultSettings(), ...s })); } catch (err) { console.warn("emailReportSettings.js: ignored error", err); }
 }
 function getSettingsRowId() {
   try { return localStorage.getItem(SETTINGS_ID_KEY) || null; } catch { return null; }
@@ -112,7 +112,7 @@ function setSettingsRowId(id) {
   try {
     if (id) localStorage.setItem(SETTINGS_ID_KEY, String(id));
     else localStorage.removeItem(SETTINGS_ID_KEY);
-  } catch {}
+  } catch (err) { console.warn("emailReportSettings.js: ignored error", err); }
 }
 
 /** Pull the shared settings from the server and refresh the cache.
@@ -234,7 +234,7 @@ function getLocalContacts() {
 }
 
 function setLocalContacts(arr) {
-  try { localStorage.setItem(CONTACTS_LS_KEY, JSON.stringify(arr)); } catch {}
+  try { localStorage.setItem(CONTACTS_LS_KEY, JSON.stringify(arr)); } catch (err) { console.warn("emailReportSettings.js: ignored error", err); }
 }
 
 /** Dedupe by email (case-insensitive). The FIRST entry for an email wins its
@@ -413,7 +413,7 @@ export async function rememberRecipients(emails) {
     (e) => EMAIL_RE_LOCAL.test(String(e).trim()) && !known.has(String(e).trim().toLowerCase())
   );
   for (const e of fresh) {
-    try { await addEmailContact(e); } catch { /* best-effort, never blocks a send */ }
+    try { await addEmailContact(e); } catch (err) { console.warn("emailReportSettings.js: ignored error", err); /* best-effort, never blocks a send */  }
   }
   return fresh;
 }
@@ -441,9 +441,9 @@ export async function deleteEmailContact(email) {
       if (!id) continue;
       await fetch(`${REPORTS_URL}/${encodeURIComponent(id)}`, { method: "DELETE" });
     }
-  } catch {
+  } catch (err) { console.warn("emailReportSettings.js: ignored error", err);
     /* Offline — the row stays server-side and reappears on the next merge. */
-  }
+   }
 }
 
 /* ===== Template variables =====
@@ -469,7 +469,7 @@ export function toDMY(d) {
 /** Build the values every placeholder resolves to for one specific send. */
 export function buildTemplateVars({ reportDate, reportTitle, itemsCount, settings } = {}) {
   let user = "";
-  try { user = JSON.parse(localStorage.getItem("currentUser") || "{}").username || ""; } catch {}
+  try { user = JSON.parse(localStorage.getItem("currentUser") || "{}").username || ""; } catch (err) { console.warn("emailReportSettings.js: ignored error", err); }
   const s = settings || loadEmailSettings();
   return {
     "{date}":    toDMY(reportDate) || toDMY(new Date().toISOString().slice(0, 10)),
@@ -519,7 +519,7 @@ export function loadTemplates() {
 }
 
 export function saveTemplates(arr) {
-  try { localStorage.setItem(TEMPLATES_LS_KEY, JSON.stringify(arr || [])); } catch {}
+  try { localStorage.setItem(TEMPLATES_LS_KEY, JSON.stringify(arr || [])); } catch (err) { console.warn("emailReportSettings.js: ignored error", err); }
 }
 
 /* Note: there is deliberately no local-only `saveTemplate` — `normalizeTemplate`
@@ -625,9 +625,9 @@ export async function saveTemplateRemote(t) {
         saveTemplates(list);
       }
     }
-  } catch {
+  } catch (err) { console.warn("emailReportSettings.js: ignored error", err);
     /* Kept locally; re-syncs on the next save. */
-  }
+   }
   return safe;
 }
 
@@ -638,9 +638,9 @@ export async function deleteTemplateRemote(id) {
   if (found?.serverId) {
     try {
       await fetch(`${REPORTS_URL}/${encodeURIComponent(found.serverId)}`, { method: "DELETE" });
-    } catch {
+    } catch (err) { console.warn("emailReportSettings.js: ignored error", err);
       /* Row stays server-side; it would reappear on the next merge. */
-    }
+     }
   }
 }
 

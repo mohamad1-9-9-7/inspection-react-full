@@ -41,7 +41,7 @@ export default function AppearanceAndLanguage() {
       try {
         localStorage.setItem(key, lang);
         out[key] = lang;
-      } catch {}
+      } catch (err) { console.warn("AppearanceAndLanguage.jsx: ignored error", err); }
     }
     setStatuses(out);
     flash(`✅ Set language to "${lang}" everywhere. Refresh pages to see the change.`);
@@ -61,7 +61,7 @@ export default function AppearanceAndLanguage() {
   function applyResetAllLang() {
     const out = {};
     for (const { key } of LANG_KEYS) {
-      try { localStorage.removeItem(key); out[key] = ""; } catch {}
+      try { localStorage.removeItem(key); out[key] = ""; } catch (err) { console.warn("AppearanceAndLanguage.jsx: ignored error", err); }
     }
     setStatuses(out);
     flash("✅ All language preferences cleared.");
@@ -83,7 +83,7 @@ export default function AppearanceAndLanguage() {
       if (!lang) localStorage.removeItem(key);
       else localStorage.setItem(key, lang);
       setStatuses((s) => ({ ...s, [key]: lang }));
-    } catch {}
+    } catch (err) { console.warn("AppearanceAndLanguage.jsx: ignored error", err); }
   }
 
   return (

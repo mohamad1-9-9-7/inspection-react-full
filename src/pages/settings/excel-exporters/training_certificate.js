@@ -1,6 +1,6 @@
 // src/pages/settings/excel-exporters/training_certificate.js
 // External training certificates register (BFS / PIC / EFST) — one sheet, all certs.
-// Mirrors src/pages/BFS PIC EFST/TrainingCertificatesView.jsx (each record = one cert).
+// Mirrors src/pages/BFSPICEFST/TrainingCertificatesView.jsx (each record = one cert).
 
 import { makeRegisterExporter } from "./_register";
 import { formatDMY, prettifyKey } from "./_lib";

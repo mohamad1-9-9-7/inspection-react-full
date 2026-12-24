@@ -46,7 +46,6 @@ const ReceivingLogForm = require("./ReceivingLogForm").default;
 
 test("old flat sheet opens as deliveries and saves as an update of the same record", async () => {
   window.confirm = () => true;
-  window.alert = () => {};
   const host = document.createElement("div");
   document.body.appendChild(host);
   const root = createRoot(host);

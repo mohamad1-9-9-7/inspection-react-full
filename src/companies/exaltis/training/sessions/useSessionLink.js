@@ -3,6 +3,7 @@
 // (Extracted from TrainingSessionsList.jsx — the code is unchanged.)
 import { PUBLIC_ORIGIN, getId, PASS_MARK, updateReportOnServer } from "../TrainingSessionsList.helpers";
 import { lookupBank, hasQuiz, makeToken, buildQuizFromBank } from "./quiz";
+import { notify } from '../../../../utils/notify';
 
 export function useSessionLink({ selected, setLinkBusy, liveQuizBank, moduleName, questions, sessionLevel, load }) {
   const getSessionToken = () => String(selected?.payload?.quizToken || "").trim();
@@ -41,7 +42,7 @@ export function useSessionLink({ selected, setLinkBusy, liveQuizBank, moduleName
           const hint = available.length
             ? `\n\nModules with questions in DB: ${available.join(", ")}\nSession module: "${moduleName}"`
             : "\n\n(No question records found in DB — add questions in Training Admin first.)";
-          alert(`No question bank for this module yet.\nCannot generate trainee link.${hint}`);
+          notify(`No question bank for this module yet.\nCannot generate trainee link.${hint}`);
           return null; // ← null = already alerted, callers should NOT add another alert
         }
         nextPayload.quiz = buildQuizFromBank(moduleName, questions, PASS_MARK, sessionLevel);
@@ -61,7 +62,7 @@ export function useSessionLink({ selected, setLinkBusy, liveQuizBank, moduleName
       return buildSessionLink(finalToken);
     } catch (e) {
       console.error(e);
-      alert(`Failed to generate link: ${String(e?.message || e)}`);
+      notify(`Failed to generate link: ${String(e?.message || e)}`);
       return null; // already alerted
     } finally {
       setLinkBusy(false);
@@ -71,11 +72,11 @@ export function useSessionLink({ selected, setLinkBusy, liveQuizBank, moduleName
   const copySessionLink = async () => {
     const url = await ensureTokenAndGetLink();
     if (url === null) return; // already showed its own error
-    if (!url) return alert("Cannot generate link — missing session ID or origin.");
+    if (!url) return notify("Cannot generate link — missing session ID or origin.");
     try {
       if (navigator?.clipboard?.writeText) {
         await navigator.clipboard.writeText(url);
-        alert(`✅ Session link copied:\n${url}`);
+        notify(`✅ Session link copied:\n${url}`);
       } else {
         window.prompt("Copy this link:", url);
       }
@@ -88,7 +89,7 @@ export function useSessionLink({ selected, setLinkBusy, liveQuizBank, moduleName
   const openSessionLink = async () => {
     const url = await ensureTokenAndGetLink();
     if (url === null) return; // already showed its own error
-    if (!url) return alert("Cannot open link — missing session ID or origin.");
+    if (!url) return notify("Cannot open link — missing session ID or origin.");
     window.open(url, "_blank", "noopener,noreferrer");
   };
   return { getSessionToken, buildSessionLink, copySessionLink, openSessionLink };

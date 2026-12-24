@@ -42,7 +42,6 @@ beforeAll(() => {
   global.fetch = emptyServer();
   window.fetch = global.fetch;
   window.scrollTo = () => {};
-  window.alert = () => {};
   window.confirm = () => true;
   window.matchMedia = window.matchMedia || (() => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} }));
   global.ResizeObserver = global.ResizeObserver || class { observe() {} unobserve() {} disconnect() {} };

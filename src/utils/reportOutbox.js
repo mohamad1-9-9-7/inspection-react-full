@@ -50,7 +50,7 @@ async function resolveKeptPhotos(value) {
     if (!rec) return undefined; // gone from this device (cleared): the report goes without it
     if (rec.uploadedUrl) return rec.uploadedUrl;
     const url = await uploadImage(rec.blob);
-    await markKeptPhotoUploaded(value, url).catch(() => {});
+    await markKeptPhotoUploaded(value, url).catch((err) => { console.warn("reportOutbox.js: ignored error", err); });
     return url;
   }
   if (Array.isArray(value)) {
@@ -84,7 +84,7 @@ async function request(url, method, body, signal) {
   if (!res.ok) {
     const text = await res.text().catch(() => "");
     let msg = text;
-    try { const j = JSON.parse(text); msg = j.message || j.error || text; } catch { /* plain text */ }
+    try { const j = JSON.parse(text); msg = j.message || j.error || text; } catch (err) { console.warn("reportOutbox.js: ignored error", err); /* plain text */  }
     const err = new Error(msg || `HTTP ${res.status}`);
     err.status = res.status;
     throw err;

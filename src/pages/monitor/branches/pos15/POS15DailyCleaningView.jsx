@@ -20,6 +20,7 @@ import {
   payloadOf,
 } from "../_shared/reportApi";
 import { escapeHtml } from "../../../../utils/escapeHtml";
+import { notify } from '../../../../utils/notify';
 
 const TYPE = "pos15_daily_cleanliness";
 
@@ -134,7 +135,7 @@ export default function POS15DailyCleaningView() {
       const text = await file.text();
       const parsed = JSON.parse(text);
       const items = Array.isArray(parsed) ? parsed : parsed.items ?? parsed.data ?? parsed.reports ?? [];
-      if (!Array.isArray(items) || items.length === 0) { alert("الملف لا يحتوي عناصر صالحة."); return; }
+      if (!Array.isArray(items) || items.length === 0) { notify("الملف لا يحتوي عناصر صالحة."); return; }
       let ok = 0, fail = 0;
       for (const raw of items) {
         const payload = raw?.payload ?? raw;
@@ -145,9 +146,9 @@ export default function POS15DailyCleaningView() {
         } catch { fail++; }
       }
       await load();
-      alert(`تم الاستيراد: ${ok} ناجحة / ${fail} فاشلة`);
+      notify(`تم الاستيراد: ${ok} ناجحة / ${fail} فاشلة`);
     } catch (err) {
-      alert("ملف JSON غير صالح: " + (err?.message || String(err)));
+      notify("ملف JSON غير صالح: " + (err?.message || String(err)));
     } finally {
       setImporting(false);
       e.target.value = "";
@@ -157,7 +158,7 @@ export default function POS15DailyCleaningView() {
   async function handleDelete() {
     if (!selected) return;
     const reportDateIso = normYMD(reportDateOf(selected))?.iso;
-    if (!reportDateIso) return alert("لا يوجد تاريخ صالح للحذف.");
+    if (!reportDateIso) return notify("لا يوجد تاريخ صالح للحذف.");
     if (!window.confirm("هل تريد حذف هذا التقرير نهائيًا؟")) return;
     setLoading(true);
     let ok = false, errText = "";
@@ -173,12 +174,12 @@ export default function POS15DailyCleaningView() {
       } catch (e) { errText = e.message || String(e); }
     }
     setLoading(false);
-    if (!ok) return alert("تعذّر الحذف: " + (errText || "Unknown error"));
+    if (!ok) return notify("تعذّر الحذف: " + (errText || "Unknown error"));
     const nextIndex = index.filter((r) => normYMD(reportDateOf(r))?.iso !== reportDateIso);
     setIndex(nextIndex);
     const newest = nextIndex[nextIndex.length - 1] || null;
     if (newest) await openRow(newest); else setSelected(null);
-    alert("تم الحذف بنجاح ✓");
+    notify("تم الحذف بنجاح ✓");
   }
 
   return (

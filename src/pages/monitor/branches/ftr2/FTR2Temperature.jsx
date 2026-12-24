@@ -2,6 +2,7 @@
 import React, { useState, useMemo, useEffect, useRef } from "react";
 import { findDayRow } from "../_shared/useDayTaken";
 import { getReportById, payloadOf, reportId } from "../_shared/reportApi";
+import { notify } from '../../../../utils/notify';
 
 const API_BASE =
   process.env.REACT_APP_API_URL || "https://inspection-server-4nvj.onrender.com";
@@ -133,7 +134,7 @@ export default function FTR2Temperature() {
         DRAFT_KEY,
         JSON.stringify({ coolers, reportDate, checkedBy, verifiedBy, ts: Date.now() })
       );
-    } catch {}
+    } catch (err) { console.warn("FTR2Temperature.jsx: ignored error", err); }
   }, [coolers, reportDate, checkedBy, verifiedBy]);
 
   const baseInput = {
@@ -178,9 +179,9 @@ export default function FTR2Temperature() {
   };
 
   const handleSave = async () => {
-    if (!reportDate) return alert("⚠️ الرجاء اختيار تاريخ التقرير أولًا");
+    if (!reportDate) return notify("⚠️ الرجاء اختيار تاريخ التقرير أولًا");
     if (saving || dayBusy) return;
-    if (dayError) return alert(dayError);
+    if (dayError) return notify(dayError);
     try {
       setSaving(true);
       setOpMsg("⏳ Saving...");
@@ -213,7 +214,7 @@ export default function FTR2Temperature() {
         const row = newId ? null : await findDayRow("ftr2_temperature", String(reportDate).slice(0, 10)).catch(() => null);
         setRecordId(newId || (row && (reportId(row) || row.id)) || null);
       }
-      try { localStorage.removeItem(DRAFT_KEY); } catch {}
+      try { localStorage.removeItem(DRAFT_KEY); } catch (err) { console.warn("FTR2Temperature.jsx: ignored error", err); }
       setOpMsg(recordId ? "✅ Saved — the day's report was updated." : "✅ Saved successfully!");
     } catch (e) {
       console.error(e);

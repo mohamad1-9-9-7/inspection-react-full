@@ -104,7 +104,7 @@ async function fillDemo(industry, companyId, token, onTick) {
           headers: { "Content-Type": "application/json", Accept: "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
           body: JSON.stringify({ reporter: industry, type: item.type, payload: item.payload }),
         });
-      } catch { /* one missing sample sheet is not worth stopping for */ }
+      } catch (err) { console.warn("TrialSignup.jsx: ignored error", err); /* one missing sample sheet is not worth stopping for */  }
       done += 1;
       onTick(done, plan.length);
     }

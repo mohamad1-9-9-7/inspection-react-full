@@ -76,7 +76,7 @@ function readAllLocalStorage() {
       const k = localStorage.key(i);
       if (k != null) out[k] = localStorage.getItem(k);
     }
-  } catch {}
+  } catch (err) { console.warn("BackupTab.jsx: ignored error", err); }
   return out;
 }
 
@@ -357,7 +357,7 @@ export default function BackupTab() {
           ? JSON.parse(localData.currentUser)
           : JSON.parse(localStorage.getItem("currentUser") || "null");
         exportedBy = u?.username || u?.email || "anonymous";
-      } catch {}
+      } catch (err) { console.warn("BackupTab.jsx: ignored error", err); }
 
       const backup = {
         version: 2,
@@ -478,7 +478,7 @@ export default function BackupTab() {
             skippedProtected++;
             return;
           }
-          try { localStorage.setItem(k, String(v)); } catch {}
+          try { localStorage.setItem(k, String(v)); } catch (err) { console.warn("BackupTab.jsx: ignored error", err); }
           restoredLocal++;
         });
       }

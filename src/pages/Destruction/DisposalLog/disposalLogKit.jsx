@@ -31,9 +31,9 @@ export function useLocalPref(key, initial) {
   useEffect(() => {
     try {
       localStorage.setItem(key, JSON.stringify(v));
-    } catch {
+    } catch (err) { console.warn("disposalLogKit.jsx: ignored error", err);
       /* private window — the preference just does not persist */
-    }
+     }
   }, [key, v]);
   return [v, setV];
 }

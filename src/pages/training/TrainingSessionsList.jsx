@@ -35,6 +35,7 @@ import {
 import { getPublicOrigin } from "../../config/publicOrigin";
 import { loadTrainingCatalog, catalogBankMap, catalogContent, catalogLinks, catalogModules } from "./trainingCatalog";
 import { uploadImageToServer } from "../monitor/branches/shipment_recc/qcsRawApi";
+import { notify } from '../../utils/notify';
 
 /* ===================== ✅ Participant images (Cloudinary, max 2/each) ===================== */
 const MAX_PARTICIPANT_IMAGES = 2;
@@ -895,7 +896,7 @@ function CertificateModal({ open, onClose, participant, session, moduleName, bra
         `Training_Certificate_${certFileName(name)}.pdf`
       );
     } catch (e) {
-      alert(`Could not build the PDF: ${e?.message || e}`);
+      notify(`Could not build the PDF: ${e?.message || e}`);
     } finally {
       setPdfBusy(false);
     }
@@ -1103,7 +1104,7 @@ export default function TrainingSessionsList() {
     } catch (e) {
       console.error(e);
       setInfo(`ERROR: ${String(e?.message || e)}`);
-      alert(String(e?.message || e));
+      notify(String(e?.message || e));
     } finally {
       setLoading(false);
     }
@@ -1327,7 +1328,7 @@ export default function TrainingSessionsList() {
       setSessionImages(nextImages);
     } catch (e) {
       console.error(e);
-      alert(`Failed to save photos: ${String(e?.message || e)}`);
+      notify(`Failed to save photos: ${String(e?.message || e)}`);
     } finally {
       setSavingSessionPhotos(false);
     }
@@ -1339,7 +1340,7 @@ export default function TrainingSessionsList() {
     if (!selected) return;
     const room = MAX_PARTICIPANT_IMAGES - sessionImages.length;
     if (room <= 0) {
-      alert(`Maximum ${MAX_PARTICIPANT_IMAGES} photos per session.`);
+      notify(`Maximum ${MAX_PARTICIPANT_IMAGES} photos per session.`);
       return;
     }
     const toUpload = files.slice(0, room);
@@ -1357,7 +1358,7 @@ export default function TrainingSessionsList() {
       }
     } catch (e) {
       console.error(e);
-      alert(`Failed to upload photo: ${String(e?.message || e)}`);
+      notify(`Failed to upload photo: ${String(e?.message || e)}`);
     } finally {
       setUploadingSessionPhoto(false);
     }
@@ -1413,7 +1414,7 @@ export default function TrainingSessionsList() {
           const hint = available.length
             ? `\n\nModules with questions in DB: ${available.join(", ")}\nSession module: "${moduleName}"`
             : "\n\n(No question records found in DB — add questions in Training Admin first.)";
-          alert(`No question bank for this module yet.\nCannot generate trainee link.${hint}`);
+          notify(`No question bank for this module yet.\nCannot generate trainee link.${hint}`);
           return null; // ← null = already alerted, callers should NOT add another alert
         }
         nextPayload.quiz = buildQuizFromBank(moduleName, questions, passMark, sessionLevel);
@@ -1433,7 +1434,7 @@ export default function TrainingSessionsList() {
       return buildSessionLink(finalToken);
     } catch (e) {
       console.error(e);
-      alert(`Failed to generate link: ${String(e?.message || e)}`);
+      notify(`Failed to generate link: ${String(e?.message || e)}`);
       return null; // already alerted
     } finally {
       setLinkBusy(false);
@@ -1443,11 +1444,11 @@ export default function TrainingSessionsList() {
   const copySessionLink = async () => {
     const url = await ensureTokenAndGetLink();
     if (url === null) return; // already showed its own error
-    if (!url) return alert("Cannot generate link — missing session ID or origin.");
+    if (!url) return notify("Cannot generate link — missing session ID or origin.");
     try {
       if (navigator?.clipboard?.writeText) {
         await navigator.clipboard.writeText(url);
-        alert(`✅ Session link copied:\n${url}`);
+        notify(`✅ Session link copied:\n${url}`);
       } else {
         window.prompt("Copy this link:", url);
       }
@@ -1460,7 +1461,7 @@ export default function TrainingSessionsList() {
   const openSessionLink = async () => {
     const url = await ensureTokenAndGetLink();
     if (url === null) return; // already showed its own error
-    if (!url) return alert("Cannot open link — missing session ID or origin.");
+    if (!url) return notify("Cannot open link — missing session ID or origin.");
     window.open(url, "_blank", "noopener,noreferrer");
   };
 
@@ -1489,7 +1490,7 @@ export default function TrainingSessionsList() {
 
   const runCertExport = async (list) => {
     if (!list.length) {
-      alert("No passed participants to build certificates for.");
+      notify("No passed participants to build certificates for.");
       return;
     }
     setBulkCertBusy(true);
@@ -1512,7 +1513,7 @@ export default function TrainingSessionsList() {
         fileName
       );
     } catch (e) {
-      alert(`Could not build the certificates PDF: ${e?.message || e}`);
+      notify(`Could not build the certificates PDF: ${e?.message || e}`);
     } finally {
       setBulkCertBusy(false);
     }
@@ -1532,7 +1533,7 @@ export default function TrainingSessionsList() {
         { orientation: "p" }
       );
     } catch (e) {
-      alert("Attendance sheet error: " + (e?.message || e));
+      notify("Attendance sheet error: " + (e?.message || e));
     } finally {
       setSheetBusy(false);
     }
@@ -1558,7 +1559,7 @@ export default function TrainingSessionsList() {
       (p) => p.name || p.designation || p.employeeId || p.result || p.score
     );
     if (!hasAny) {
-      alert("Please add at least one participant before saving.");
+      notify("Please add at least one participant before saving.");
       return;
     }
 
@@ -1566,7 +1567,7 @@ export default function TrainingSessionsList() {
       const rowHasData =
         p.name || p.designation || p.employeeId || p.result || p.score;
       if (rowHasData && !p.name) {
-        alert(
+        notify(
           "A row contains data but participant name is empty. Please fill the name."
         );
         return;
@@ -1587,11 +1588,11 @@ export default function TrainingSessionsList() {
       };
 
       await updateReportOnServer(id, updated);
-      alert("Participants saved successfully ✅");
+      notify("Participants saved successfully ✅");
       await load();
     } catch (e) {
       console.error(e);
-      alert(`Save failed: ${String(e?.message || e)}`);
+      notify(`Save failed: ${String(e?.message || e)}`);
     } finally {
       setSavingParticipants(false);
     }
@@ -1601,11 +1602,11 @@ export default function TrainingSessionsList() {
     if (!selected) return;
     const p = participants[pIdx];
     if (!p || !String(p.name || "").trim()) {
-      alert("Please enter the participant name before starting the quiz.");
+      notify("Please enter the participant name before starting the quiz.");
       return;
     }
     if (!moduleName || questions.length === 0) {
-      alert("No question bank for this module yet.");
+      notify("No question bank for this module yet.");
       return;
     }
     setQuizIndex(pIdx);
@@ -1623,7 +1624,7 @@ export default function TrainingSessionsList() {
   const openAnswers = (pIdx) => {
     const p = participants[pIdx];
     if (!p?.quizAttempt?.answers?.length) {
-      alert("No saved answers for this participant yet.");
+      notify("No saved answers for this participant yet.");
       return;
     }
     setViewIndex(pIdx);
@@ -1641,7 +1642,7 @@ export default function TrainingSessionsList() {
 
     for (let i = 0; i < questions.length; i++) {
       if (typeof quizAnswers[i] !== "number") {
-        alert(`Please answer question #${i + 1} before submitting.`);
+        notify(`Please answer question #${i + 1} before submitting.`);
         return;
       }
     }
@@ -1709,7 +1710,7 @@ export default function TrainingSessionsList() {
 
       await updateReportOnServer(id, updated);
 
-      alert(
+      notify(
         `Saved ✅\n${participants[quizIndex]?.name}\nScore: ${score}% — ${result}`
       );
 
@@ -1718,7 +1719,7 @@ export default function TrainingSessionsList() {
       await load();
     } catch (e) {
       console.error(e);
-      alert(`Quiz save failed: ${String(e?.message || e)}`);
+      notify(`Quiz save failed: ${String(e?.message || e)}`);
     } finally {
       setQuizSaving(false);
     }
@@ -1728,7 +1729,7 @@ export default function TrainingSessionsList() {
     if (!selected) return;
     const id = getId(selected);
     if (!id) {
-      alert("Missing report id");
+      notify("Missing report id");
       return;
     }
 
@@ -1744,12 +1745,12 @@ export default function TrainingSessionsList() {
     setDeletingSession(true);
     try {
       await deleteReportOnServer(id);
-      alert("Training session deleted ✅");
+      notify("Training session deleted ✅");
       closeSession();
       await load();
     } catch (e) {
       console.error(e);
-      alert(`Delete failed: ${String(e?.message || e)}`);
+      notify(`Delete failed: ${String(e?.message || e)}`);
     } finally {
       setDeletingSession(false);
     }

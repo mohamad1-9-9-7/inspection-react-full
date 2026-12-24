@@ -125,7 +125,7 @@ export async function generateInternalAuditPdf(payload) {
     pdf.setLineWidth(1.5);
     pdf.line(0, HEAD_H - 1, W, HEAD_H - 1);
     if (logo) {
-      try { pdf.addImage(logo, "JPEG", 10, 7, 80, 48); } catch { /* logo is cosmetic */ }
+      try { pdf.addImage(logo, "JPEG", 10, 7, 80, 48); } catch (err) { console.warn("internalAuditEmailConfig.js: ignored error", err); /* logo is cosmetic */  }
     }
     pdf.setFont("helvetica", "bold");
     pdf.setFontSize(13);

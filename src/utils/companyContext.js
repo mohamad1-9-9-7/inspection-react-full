@@ -30,10 +30,10 @@ export function setActiveCompany(company) {
     } else {
       localStorage.removeItem(KEY);
     }
-  } catch { /* ignore */ }
+  } catch (err) { console.warn("companyContext.js: ignored error", err); /* ignore */  }
   try {
     window.dispatchEvent(new CustomEvent("app:active-company-changed", { detail: getActiveCompany() }));
-  } catch { /* ignore */ }
+  } catch (err) { console.warn("companyContext.js: ignored error", err); /* ignore */  }
 }
 
 export function clearActiveCompany() {

@@ -8,7 +8,7 @@ import { dropKeptPhoto, isKeptPhoto, keepPhotoOrUpload } from "../../../../utils
 /* ===== API base ===== */
 const API_BASE_DEFAULT = "https://inspection-server-4nvj.onrender.com";
 const CRA = (typeof process !== "undefined" && process.env?.REACT_APP_API_URL) || undefined;
-let VITE; try { VITE = import.meta.env?.VITE_API_URL; } catch {}
+let VITE; try { VITE = import.meta.env?.VITE_API_URL; } catch (err) { console.warn("GarbageDisposalInput.jsx: ignored error", err); }
 const API_BASE = String(VITE || CRA || API_BASE_DEFAULT).replace(/\/$/, "");
 const IS_SAME_ORIGIN = (() => { try { return new URL(API_BASE).origin === window.location.origin; } catch { return false; } })();
 
@@ -71,7 +71,7 @@ async function deleteImage(url) {
       method: "DELETE",
       credentials: IS_SAME_ORIGIN ? "include" : "omit",
     });
-  } catch {}
+  } catch (err) { console.warn("GarbageDisposalInput.jsx: ignored error", err); }
 }
 
 /* ===== Styles ===== */
@@ -166,7 +166,7 @@ export default function GarbageDisposalInput() {
       setBusy(true);
       const urls = [];
       for (const f of files.slice(0, remaining)) {
-        try { const u = await uploadImage(f); if (u) urls.push(u); } catch {}
+        try { const u = await uploadImage(f); if (u) urls.push(u); } catch (err) { console.warn("GarbageDisposalInput.jsx: ignored error", err); }
       }
       if (urls.length) {
         setExtraImages((prev) => [...prev, ...urls].slice(0, MAX_EXTRA_IMAGES));

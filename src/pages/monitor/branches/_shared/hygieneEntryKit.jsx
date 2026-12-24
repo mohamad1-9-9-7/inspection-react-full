@@ -18,6 +18,7 @@ import React from "react";
 import { saveReport as outboxSave, newOutboxId, queuedMessage } from "../../../../utils/reportOutbox";
 import { getReportRowByDate, payloadOf, reportId } from "./reportApi";
 import { makeEmployeeFinder } from "../ftr1/ftr1Signatures";
+import { notify } from '../../../../utils/notify';
 
 const clean = (s) => String(s ?? "").trim();
 
@@ -110,7 +111,7 @@ export function useDayReport({ type, reporter, date, onLoad, onBlank }) {
         return true;
       } catch (err) {
         if (err?.status === 409) {
-          alert("⚠️ A report already exists for this date — reopen the page to edit it.\nيوجد تقرير محفوظ لنفس التاريخ — أعد فتح الصفحة لتعديله.");
+          notify("⚠️ A report already exists for this date — reopen the page to edit it.\nيوجد تقرير محفوظ لنفس التاريخ — أعد فتح الصفحة لتعديله.");
           return false;
         }
         flash("❌ Failed to save: " + (err?.message || String(err)), 6000);

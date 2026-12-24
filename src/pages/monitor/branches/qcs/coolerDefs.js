@@ -246,9 +246,9 @@ export function saveDefsCache(coolerDefs, loadingDef) {
         loadingDef: normalizeLoadingDef(loadingDef),
       })
     );
-  } catch {
+  } catch (err) { console.warn("coolerDefs.js: ignored error", err);
     /* quota / private mode — the server copy stays authoritative */
-  }
+   }
 }
 
 /* ══════════════════════════════════════ Server layer */

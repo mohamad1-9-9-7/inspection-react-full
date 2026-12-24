@@ -9,6 +9,7 @@ import FormShell, { GuidanceNote, SaveBar } from "../_shared/BranchFormShell";
 import CncToggle from "../_shared/CncToggle";
 import { useBranchSupervisor, SupervisorBlock } from "../_shared/branchSupervisor";
 import { GUIDANCE } from "./pos6Guidance";
+import { notify } from '../../../../utils/notify';
 
 /** Document control for this sheet — shared with the viewer (pos6Api.DOCS). */
 const DOC = DOCS[TYPES.cleaningChecklist];
@@ -116,10 +117,10 @@ export default function POS6CleaningChecklistInput() {
   }, [rows]);
 
   const handleSave = () => {
-    if (!date) return alert("⚠️ " + t("hdr_report_date"));
-    if (sup.errors.length) return alert("⚠️ " + sup.errors.join("\n"));
+    if (!date) return notify("⚠️ " + t("hdr_report_date"));
+    if (sup.errors.length) return notify("⚠️ " + sup.errors.join("\n"));
     if (!sup.confirmOtherBranch()) return;
-    if (stats.filled === 0) return alert("⚠️ " + t("ph_req_nc"));
+    if (stats.filled === 0) return notify("⚠️ " + t("ph_req_nc"));
 
     save(TYPES.cleaningChecklist, {
       branch: BRANCH,

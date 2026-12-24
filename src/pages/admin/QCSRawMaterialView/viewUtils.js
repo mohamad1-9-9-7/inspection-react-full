@@ -105,7 +105,7 @@ function getAuthHeaders() {
     const u = JSON.parse(localStorage.getItem("currentUser") || "{}");
     if (u?.token) return { Authorization: `Bearer ${u.token}` };
     if (u?.apiKey) return { "x-api-key": u.apiKey };
-  } catch {}
+  } catch (err) { console.warn("viewUtils.js: ignored error", err); }
   return {};
 }
 
@@ -192,14 +192,14 @@ export const saveToLocal = (list) => {
   try {
     localStorage.setItem(LS_KEY_REPORTS, JSON.stringify(stripped));
     return; // success
-  } catch (_e1) {}
+  } catch (_e1) { console.warn("viewUtils.js: ignored error", _e1); }
 
   // Pass 2: still too big → drop images arrays, keep everything else
   const noImages = stripped.map((r) => ({ ...r, images: [] }));
   try {
     localStorage.setItem(LS_KEY_REPORTS, JSON.stringify(noImages));
     return;
-  } catch (_e2) {}
+  } catch (_e2) { console.warn("viewUtils.js: ignored error", _e2); }
 
   // Pass 3: last resort — keep only the 200 most-recent records (no images)
   try {
@@ -212,7 +212,7 @@ export const saveToLocal = (list) => {
       )
       .slice(0, 200);
     localStorage.setItem(LS_KEY_REPORTS, JSON.stringify(recent));
-  } catch {}
+  } catch (err) { console.warn("viewUtils.js: ignored error", err); }
 };
 
 /* ====== sessionStorage cache (survives tab-refresh, cleared when tab closes) ====== */
@@ -221,7 +221,7 @@ const SS_KEY = "qcs_session_cache";
 export const saveToSession = (list) => {
   try {
     sessionStorage.setItem(SS_KEY, JSON.stringify(list.map(_stripBlobs)));
-  } catch {}
+  } catch (err) { console.warn("viewUtils.js: ignored error", err); }
 };
 
 export const loadFromSession = () => {
@@ -584,7 +584,7 @@ async function _deleteImageCore(url) {
     // حاول قراءة JSON إن وُجد
     const data = await res.json().catch(() => ({}));
     if (data?.ok) return true;
-  } catch {}
+  } catch (err) { console.warn("viewUtils.js: ignored error", err); }
 
   // B) POST /api/images/delete  { url }
   try {
@@ -599,7 +599,7 @@ async function _deleteImageCore(url) {
     if (res2.ok || res2.status === 404) return true;
     const data2 = await res2.json().catch(() => ({}));
     if (data2?.ok) return true;
-  } catch {}
+  } catch (err) { console.warn("viewUtils.js: ignored error", err); }
 
   return false;
 }

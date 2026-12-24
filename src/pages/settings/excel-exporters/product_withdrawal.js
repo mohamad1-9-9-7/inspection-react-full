@@ -1,6 +1,6 @@
 // src/pages/settings/excel-exporters/product_withdrawal.js
 // Product Withdrawal record (ISO 22000:2018 §8.9.5 "Withdrawal").
-// Mirrors src/pages/haccp and iso/ProductWithdrawal/ProductWithdrawalView.jsx —
+// Mirrors src/pages/haccp-iso/ProductWithdrawal/ProductWithdrawalView.jsx —
 // identification, distribution scope, trigger & reason, affected product,
 // per-location stock-hold matrix with totals, hold/quarantine, notifications,
 // disposition, cost, effectiveness verification, CAPA and closure.

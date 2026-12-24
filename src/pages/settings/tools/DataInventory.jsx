@@ -58,7 +58,7 @@ async function fetchType(type) {
     // Estimate JSON size + base64 inside
     let totalSize = 0, base64Count = 0, base64Bytes = 0;
     for (const r of filtered) {
-      try { totalSize += JSON.stringify(r).length; } catch {}
+      try { totalSize += JSON.stringify(r).length; } catch (err) { console.warn("DataInventory.jsx: ignored error", err); }
       const b = countBase64(r?.payload || {});
       base64Count += b.count;
       base64Bytes += b.bytes;

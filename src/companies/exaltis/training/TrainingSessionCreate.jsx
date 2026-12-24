@@ -8,6 +8,7 @@ import { SWEETS_AREAS } from "../reports/sweetsAreas";
 import TrainingReferenceModal, { MODULE_DETAILS_BI } from './TrainingReferenceModal';
 import { QUIZ_BANK } from './TrainingSessionsList.helpers';
 import API_BASE from "../../../config/api";
+import { notify } from '../../../utils/notify';
 
 /* ===================== API base → src/config/api.js ===================== */
 
@@ -354,7 +355,7 @@ export default function TrainingSessionCreate() {
 
   const onSave = async () => {
     const err = validate();
-    if (err) return alert(err);
+    if (err) return notify(err);
     setSaving(true);
     try {
       const existing = await listReportsByType(TYPE);
@@ -362,7 +363,7 @@ export default function TrainingSessionCreate() {
         ? existing.find((r) => (r?.payload?.uniqueKey || "").toLowerCase() === uniqueKey)
         : null;
       if (found) {
-        alert("Duplicate session found for the same Branch + Date + Module ✅\nPlease change date/branch/module.");
+        notify("Duplicate session found for the same Branch + Date + Module ✅\nPlease change date/branch/module.");
         setSaving(false);
         return;
       }
@@ -378,11 +379,11 @@ export default function TrainingSessionCreate() {
         questionsBank: questionsPack,
       };
       await createReport({ type: TYPE, title, branch, payload });
-      alert("Saved successfully ✅");
+      notify("Saved successfully ✅");
       nav("/training");
     } catch (e) {
       console.error(e);
-      alert(String(e?.message || e));
+      notify(String(e?.message || e));
     } finally {
       setSaving(false);
     }

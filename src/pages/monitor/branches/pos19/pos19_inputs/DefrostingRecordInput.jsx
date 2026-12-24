@@ -7,6 +7,7 @@ import { getReportByDate, reportId, invalidateReportDates } from "../_shared/rep
 import useReportDateStatus from "../_shared/useReportDateStatus";
 import { readDayFresh, mergeEntries, withRowIds } from "../_shared/pos19Quick";
 import { usePos19CheckedBy, SignOffFooter, ProductCodeInput, LockedName, Time12Input } from "../_shared/pos19EntryKit";
+import { notify } from '../../../../../utils/notify';
 
 /* Fields the phone screen (Pos19QuickForms) writes — kept on a desk save. */
 const PHONE_SLOTS = ["rawMaterialCode","rawMaterial","quantity","defrostTemp","startTemp","defStartDate","defStartTime","endTemp","defEndDate","defEndTime","remarks"];
@@ -104,9 +105,9 @@ export default function DefrostingRecordInput() {
   async function save() {
     const cleanEntries = entries.filter(rowHasData);
     const unknownCode = cleanEntries.findIndex((r) => String(r.rawMaterialCode || "").trim() && !String(r.rawMaterial || "").trim());
-    if (unknownCode >= 0) { alert(`Row ${unknownCode + 1}: item code "${cleanEntries[unknownCode].rawMaterialCode}" is not in the product catalog.`); return; }
-    if (!cleanEntries.length) { alert("Please fill at least one row before saving."); return; }
-    if (sig.errors.length) { alert("⚠️ " + sig.errors.join("\n")); return; }
+    if (unknownCode >= 0) { notify(`Row ${unknownCode + 1}: item code "${cleanEntries[unknownCode].rawMaterialCode}" is not in the product catalog.`); return; }
+    if (!cleanEntries.length) { notify("Please fill at least one row before saving."); return; }
+    if (sig.errors.length) { notify("⚠️ " + sig.errors.join("\n")); return; }
     setSaving(true);
     try {
       // phone (QR) rows / readings saved since this sheet was opened are kept
@@ -115,7 +116,7 @@ export default function DefrostingRecordInput() {
       try {
         const fresh = await readDayFresh(TYPE, reportDate);
         if (fresh) { freshId = reportId(fresh); merged = mergeEntries(cleanEntries, fresh.payload?.entries, PHONE_SLOTS); }
-      } catch { /* offline: save what is on screen */ }
+      } catch (err) { console.warn("DefrostingRecordInput.jsx: ignored error", err); /* offline: save what is on screen */  }
       const recId = existingReport?.id || freshId || null;
       const payload = {
         branch: BRANCH, formRef: FORM_REF, reportDate, section: "Kitchen",
@@ -136,7 +137,7 @@ export default function DefrostingRecordInput() {
         if (r.queued) { setLoadMsg(queuedMessage("ar")); setTimeout(() => setLoadMsg(""), 6000); return; }
         saved = r.report;
       } catch (err) {
-        if (err?.status === 409) { alert("⚠️ يوجد تقرير محفوظ لنفس التاريخ. عدّله من شاشة العرض (View)."); dateStatus.refresh(); return; }
+        if (err?.status === 409) { notify("⚠️ يوجد تقرير محفوظ لنفس التاريخ. عدّله من شاشة العرض (View)."); dateStatus.refresh(); return; }
         throw err;
       }
       const savedId = reportId(saved) ?? recId;
@@ -147,7 +148,7 @@ export default function DefrostingRecordInput() {
       setLoadMsg(recId ? "✅ Updated" : "✅ Saved");
       setTimeout(() => setLoadMsg(""), 2500);
     } catch (e) {
-      alert("❌ Save failed: " + (e?.message || String(e)));
+      notify("❌ Save failed: " + (e?.message || String(e)));
     } finally { setSaving(false); }
   }
 

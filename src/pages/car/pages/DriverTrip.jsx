@@ -30,6 +30,7 @@ import {
 import {
   currentUserName, listTrips, locateMe, normPlate, nowHHMM, saveTrip, todayISO, uid,
 } from "../driverTripApi";
+import { notify } from '../../../utils/notify';
 
 const T = {
   ar: {
@@ -105,7 +106,7 @@ function PhotoStrip({ photos, onChange, t }) {
       for (const f of files) urls.push(await keepPhotoOrUpload(f, (x) => uploadImage(x, "driver_trip")));
       onChange([...(photos || []), ...urls]);
     } catch (err) {
-      alert(err?.message || "Upload failed");
+      notify(err?.message || "Upload failed");
     } finally {
       setBusy(false);
     }
@@ -647,7 +648,7 @@ export default function DriverTrip() {
               <button type="button" style={st.headBtn} onClick={() => {
                 const n = lang === "ar" ? "en" : "ar";
                 setLang(n);
-                try { localStorage.setItem("cars_hub_lang", n); } catch {}
+                try { localStorage.setItem("cars_hub_lang", n); } catch (err) { console.warn("DriverTrip.jsx: ignored error", err); }
               }}>
                 {lang === "ar" ? "EN" : "ع"}
               </button>

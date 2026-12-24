@@ -31,12 +31,12 @@ export function useRecipePrefs() {
   const update = useCallback((patch) => {
     setPrefs((p) => {
       const next = typeof patch === "function" ? patch(p) : { ...p, ...patch };
-      try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* preference only */ }
+      try { localStorage.setItem(KEY, JSON.stringify(next)); } catch (err) { console.warn("recipesPrefs.js: ignored error", err); /* preference only */  }
       return next;
     });
   }, []);
   const reset = useCallback(() => {
-    try { localStorage.removeItem(KEY); } catch { /* preference only */ }
+    try { localStorage.removeItem(KEY); } catch (err) { console.warn("recipesPrefs.js: ignored error", err); /* preference only */  }
     setPrefs(DEFAULT_PREFS);
   }, []);
   return [prefs, update, reset];

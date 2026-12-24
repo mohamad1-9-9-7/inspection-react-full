@@ -26,7 +26,7 @@ async function uploadViaServer(file) {
 }
 async function deleteImage(url) {
   if (!url) return;
-  try { await fetch(`${API_BASE}/api/images?url=${encodeURIComponent(url)}`, { method: "DELETE" }); } catch {}
+  try { await fetch(`${API_BASE}/api/images?url=${encodeURIComponent(url)}`, { method: "DELETE" }); } catch (err) { console.warn("ApprovalsView.jsx: ignored error", err); }
 }
 async function downloadImage(url, filename) {
   try {
@@ -596,7 +596,7 @@ export default function ApprovalsView() {
     w.document.close();
     const imgs = Array.from(w.document.images);
     let left = imgs.length;
-    const go = () => { try { w.focus(); w.print(); } catch {} };
+    const go = () => { try { w.focus(); w.print(); } catch (err) { console.warn("ApprovalsView.jsx: ignored error", err); } };
     if (!left) { setTimeout(go, 200); return; }
     const done = () => { left--; if (left <= 0) go(); };
     imgs.forEach((im) => { if (im.complete) done(); else { im.onload = done; im.onerror = done; } });

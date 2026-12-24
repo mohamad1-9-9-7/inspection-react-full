@@ -28,7 +28,7 @@ function enabled() {
     if (flag === "1") localStorage.setItem(OPT_OUT_KEY, "1");
     if (flag === "0") localStorage.removeItem(OPT_OUT_KEY);
     if (localStorage.getItem(OPT_OUT_KEY) === "1") on = false;
-  } catch { /* storage blocked — still count */ }
+  } catch (err) { console.warn("siteStats.js: ignored error", err); /* storage blocked — still count */  }
   if (navigator.webdriver) on = false;
   if (getCurrentUser()?.username) on = false;
   if (!isShareableOrigin(window.location.origin)) on = false;
@@ -43,7 +43,7 @@ function sourceOf() {
   try {
     const kept = sessionStorage.getItem(SOURCE_KEY);
     if (kept) return kept;
-  } catch { /* ignore */ }
+  } catch (err) { console.warn("siteStats.js: ignored error", err); /* ignore */  }
   const q = new URLSearchParams(window.location.search);
   let src = q.get("src") || q.get("utm_source") || "";
   if (!src) {
@@ -62,7 +62,7 @@ function sourceOf() {
     } catch { src = "direct"; }
   }
   src = String(src).slice(0, 40);
-  try { sessionStorage.setItem(SOURCE_KEY, src); } catch { /* ignore */ }
+  try { sessionStorage.setItem(SOURCE_KEY, src); } catch (err) { console.warn("siteStats.js: ignored error", err); /* ignore */  }
   return src;
 }
 
@@ -87,8 +87,8 @@ function flush() {
   const events = queue.splice(0, 25);
   const body = JSON.stringify({ page: ctx.page, lang: ctx.lang, source: sourceOf(), country: countryOf(), device: deviceOf(), events });
   try {
-    fetch(`${API_BASE}/api/site-stats`, { method: "POST", headers: { "Content-Type": "application/json" }, body, keepalive: true }).catch(() => {});
-  } catch { /* stats never block the page */ }
+    fetch(`${API_BASE}/api/site-stats`, { method: "POST", headers: { "Content-Type": "application/json" }, body, keepalive: true }).catch((err) => { console.warn("siteStats.js: ignored error", err); });
+  } catch (err) { console.warn("siteStats.js: ignored error", err); /* stats never block the page */  }
   if (queue.length) flush();
 }
 

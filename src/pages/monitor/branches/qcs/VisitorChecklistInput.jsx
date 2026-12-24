@@ -2,6 +2,7 @@
 import React, { useMemo, useState } from "react";
 import { queuedMessage, saveReport } from "../../../../utils/reportOutbox";
 import { getLatestReport } from "../_shared/reportApi";
+import { notify } from '../../../../utils/notify';
 
 /* ===== API base ===== */
 
@@ -214,9 +215,9 @@ export default function VisitorChecklistInput() {
   }
 
   async function handleSave() {
-    if (!meta.visitorName.trim()) return alert("Please enter the visitor name.");
-    if (!meta.visitDate)            return alert("Please pick the visit date.");
-    if (!decision)                  return alert("Please choose Allowed / Not Allowed.");
+    if (!meta.visitorName.trim()) return notify("Please enter the visitor name.");
+    if (!meta.visitDate)            return notify("Please pick the visit date.");
+    if (!decision)                  return notify("Please choose Allowed / Not Allowed.");
 
     const payload = {
       headerTop: {

@@ -44,7 +44,7 @@ import { getCurrentUser } from "../../../../utils/perms";
 import { uploadImage } from "../../../../utils/imageUpload";
 import MonthlyTempReport from "./MonthlyTempReport";
 import QuickGoodsPanel from "./QuickGoodsPanel";
-import CalibrationExpiryBadge, { useCalibrations } from "../../../haccp and iso/Calibration/CalibrationExpiryBadge";
+import CalibrationExpiryBadge, { useCalibrations } from "../../../haccp-iso/Calibration/CalibrationExpiryBadge";
 import { useLangState, hideSectionLangToggle } from "../../../../utils/appLang";
 
 /* ══════════════════════════════════════ Language (one per screen) */
@@ -165,7 +165,7 @@ function useLang() {
   const toggle = () => {
     const next = lang === "ar" ? "en" : "ar";
     setLang(next);
-    try { localStorage.setItem(LANG_KEY, next); } catch {}
+    try { localStorage.setItem(LANG_KEY, next); } catch (err) { console.warn("QuickTempPage.jsx: ignored error", err); }
   };
   return [lang, toggle, T[lang]];
 }
@@ -618,7 +618,7 @@ function UnitEntry({ A, unit, t, lang, toggleLang }) {
       if (out) parts.push(t.recheckAsk(timeLabel(recheckDue)));
       setMsg({ kind: out ? "warn" : "ok", text: parts.join(" ") });
       setDone(true);
-      try { navigator.vibrate?.(out ? [120, 80, 120] : 60); } catch {}
+      try { navigator.vibrate?.(out ? [120, 80, 120] : 60); } catch (err) { console.warn("QuickTempPage.jsx: ignored error", err); }
       window.scrollTo({ top: 0, behavior: "smooth" });
       if (!queued) reload();
     } catch (e) {

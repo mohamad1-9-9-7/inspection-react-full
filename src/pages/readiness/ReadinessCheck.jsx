@@ -161,15 +161,15 @@ export default function ReadinessCheck() {
       })
         .then((r) => r.json())
         .then((j) => { if (j && j.runId) runId.current = j.runId; })
-        .catch(() => {});
-    } catch { /* counting is best-effort */ }
+        .catch((err) => { console.warn("ReadinessCheck.jsx: ignored error", err); });
+    } catch (err) { console.warn("ReadinessCheck.jsx: ignored error", err); /* counting is best-effort */  }
   };
   const runMeta = () => {
     let device = "desktop";
     try {
       const w = window.innerWidth || 1024;
       device = w < 768 ? "mobile" : w < 1100 && navigator.maxTouchPoints > 0 ? "tablet" : "desktop";
-    } catch { /* default */ }
+    } catch (err) { console.warn("ReadinessCheck.jsx: ignored error", err); /* default */  }
     const country = document.querySelector('meta[name="x-country"]')?.getAttribute("content") || "";
     return { lang, device, country };
   };
@@ -240,7 +240,7 @@ export default function ReadinessCheck() {
       if (navigator.share) { await navigator.share({ title: t.introTitle, url: shareLink }); return; }
       await navigator.clipboard.writeText(shareLink);
       setCopied(true); setTimeout(() => setCopied(false), 1800);
-    } catch { /* dismissed */ }
+    } catch (err) { console.warn("ReadinessCheck.jsx: ignored error", err); /* dismissed */  }
   };
 
   const waHref = waNumber
@@ -254,8 +254,8 @@ export default function ReadinessCheck() {
       fetch(`${API_BASE}/api/demo-requests/wa-click`, {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ source: source || "readiness" }), keepalive: true,
-      }).catch(() => {});
-    } catch { /* best-effort */ }
+      }).catch((err) => { console.warn("ReadinessCheck.jsx: ignored error", err); });
+    } catch (err) { console.warn("ReadinessCheck.jsx: ignored error", err); /* best-effort */  }
   };
   const demoParams = new URLSearchParams();
   if (source) demoParams.set("src", source);

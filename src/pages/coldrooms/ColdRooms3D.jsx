@@ -29,8 +29,8 @@ import {
   expiryStatus,
   fmtDay,
   loadLogUnits,
-} from "../haccp and iso/Calibration/calibrationLink";
-import CalibrationExpiryBadge, { useCalibrations } from "../haccp and iso/Calibration/CalibrationExpiryBadge";
+} from "../haccp-iso/Calibration/calibrationLink";
+import CalibrationExpiryBadge, { useCalibrations } from "../haccp-iso/Calibration/CalibrationExpiryBadge";
 import {
   ROOM_KINDS,
   fetchRooms,
@@ -291,7 +291,7 @@ const firstView = (gl) => {
     const v = localStorage.getItem(VIEW_KEY);
     if (v === "3d" && gl) return "3d";
     if (v === "simple") return "simple";
-  } catch { /* no saved choice */ }
+  } catch (err) { console.warn("ColdRooms3D.jsx: ignored error", err); /* no saved choice */  }
   return gl && window.innerWidth >= 700 ? "3d" : "simple";
 };
 
@@ -306,7 +306,7 @@ export default function ColdRooms3D() {
     try { return localStorage.getItem(COLD_ROOMS_LANG_KEY) === "en" ? "en" : "ar"; } catch { return "ar"; }
   });
   const setLang = (v) => {
-    try { localStorage.setItem(COLD_ROOMS_LANG_KEY, v); } catch { /* storage blocked */ }
+    try { localStorage.setItem(COLD_ROOMS_LANG_KEY, v); } catch (err) { console.warn("ColdRooms3D.jsx: ignored error", err); /* storage blocked */  }
     setLangRaw(v);
   };
   const ar = lang === "ar";
@@ -316,7 +316,7 @@ export default function ColdRooms3D() {
   const [view, setViewRaw] = useState(() => firstView(hasWebGL()));
   const setView = (v) => {
     setViewRaw(v);
-    try { localStorage.setItem(VIEW_KEY, v); } catch { /* convenience only */ }
+    try { localStorage.setItem(VIEW_KEY, v); } catch (err) { console.warn("ColdRooms3D.jsx: ignored error", err); /* convenience only */  }
   };
 
   const [rooms, setRooms] = useState(() => loadCache());

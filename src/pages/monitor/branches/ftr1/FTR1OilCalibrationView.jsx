@@ -7,6 +7,7 @@ import CreatorBadge from "./CreatorBadge";
 import { TPM_LIMITS, tpmStatus, actionLabel } from "./ftr1Oil";
 import { listReportDates, getReportById, getReportRowByDate, reportDateOf } from "../_shared/reportApi";
 import { DateTreeSidebar } from "../_shared/branchViewKit";
+import { notify } from '../../../../utils/notify';
 
 const API_BASE =
   process.env.REACT_APP_API_URL || "https://inspection-server-4nvj.onrender.com";
@@ -170,14 +171,14 @@ export default function FTR1OilCalibrationView() {
     const pwd = window.prompt("Enter password to delete this report:");
     if (pwd === null) return;
     if (pwd.trim() !== "9999") {
-      alert("❌ Wrong password.");
+      notify("❌ Wrong password.");
       return;
     }
     if (!window.confirm("⚠️ Delete this report? This action cannot be undone.")) return;
 
     const rid = getId(report);
     if (!rid) {
-      alert("⚠️ Missing report ID.");
+      notify("⚠️ Missing report ID.");
       return;
     }
 
@@ -193,10 +194,10 @@ export default function FTR1OilCalibrationView() {
         return next;
       });
 
-      alert("✅ Report deleted successfully.");
+      notify("✅ Report deleted successfully.");
     } catch (err) {
       console.error(err);
-      alert("⚠️ Failed to delete report.");
+      notify("⚠️ Failed to delete report.");
     }
   };
 
@@ -222,7 +223,7 @@ export default function FTR1OilCalibrationView() {
       URL.revokeObjectURL(url);
     } catch (err) {
       console.error(err);
-      alert("❌ Failed to export JSON.");
+      notify("❌ Failed to export JSON.");
     }
   };
 
@@ -242,7 +243,7 @@ export default function FTR1OilCalibrationView() {
         Array.isArray(json?.data) ? json.data : [];
 
       if (!itemsRaw.length) {
-        alert("⚠️ ملف JSON لا يحتوي عناصر قابلة للاستيراد.");
+        notify("⚠️ ملف JSON لا يحتوي عناصر قابلة للاستيراد.");
         return;
       }
 
@@ -267,11 +268,11 @@ export default function FTR1OilCalibrationView() {
         }
       }
 
-      alert(`✅ Imported: ${ok} ${fail ? `| ❌ Failed: ${fail}` : ""}`);
+      notify(`✅ Imported: ${ok} ${fail ? `| ❌ Failed: ${fail}` : ""}`);
       await load();
     } catch (err) {
       console.error(err);
-      alert("❌ Invalid JSON file.");
+      notify("❌ Invalid JSON file.");
     } finally {
       setLoading(false);
       if (e?.target) e.target.value = "";

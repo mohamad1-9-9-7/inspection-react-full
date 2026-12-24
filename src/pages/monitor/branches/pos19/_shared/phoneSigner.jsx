@@ -43,7 +43,7 @@ export function usePhoneSigner() {
     try { return localStorage.getItem(accountKey()) || ""; } catch { return ""; }
   });
   useEffect(() => {
-    try { if (norm(empNo)) localStorage.setItem(accountKey(), norm(empNo)); } catch { /* cache only */ }
+    try { if (norm(empNo)) localStorage.setItem(accountKey(), norm(empNo)); } catch (err) { console.warn("phoneSigner.jsx: ignored error", err); /* cache only */  }
   }, [empNo]);
   const setEmpNo = (v) => setEmpNoState(String(v ?? "").replace(/[^\dA-Za-z-]/g, "").slice(0, 20));
 

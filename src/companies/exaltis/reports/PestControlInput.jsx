@@ -52,7 +52,7 @@ export const TREATMENT_METHODS = [
 
 const uploadImage = (file) => uploadImageRaw(file, TYPE);
 async function deleteImage(url) {
-  try { await deleteImageRaw(url); } catch { /* already gone */ }
+  try { await deleteImageRaw(url); } catch (err) { console.warn("PestControlInput.jsx: ignored error", err); /* already gone */  }
 }
 
 /* ===== Styles ===== */
@@ -190,7 +190,7 @@ export default function PestControlInput() {
       setBusy(true);
       const urls = [];
       for (const f of files.slice(0, remaining)) {
-        try { const u = await uploadImage(f); if (u) urls.push(u); } catch {}
+        try { const u = await uploadImage(f); if (u) urls.push(u); } catch (err) { console.warn("PestControlInput.jsx: ignored error", err); }
       }
       if (urls.length) {
         setExtraImages((prev) => [...prev, ...urls].slice(0, MAX_EXTRA_IMAGES));

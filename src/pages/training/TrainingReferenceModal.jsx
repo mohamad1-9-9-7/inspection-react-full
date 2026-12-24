@@ -1558,15 +1558,15 @@ export default function TrainingReferenceModal({
     if (!open || !moduleName) return undefined;
     let alive = true;
     Promise.all([
-      import('../haccp and iso/SOP/sopRegistry'),
-      import('../haccp and iso/SOP/sopTrainingLinks'),
+      import('../haccp-iso/SOP/sopRegistry'),
+      import('../haccp-iso/SOP/sopTrainingLinks'),
     ]).then(([reg, links]) => {
       if (!alive) return;
       setLinkedDocs({
         sops: links.sopIdsForTraining(moduleName).map((id) => reg.findDoc(id)).filter(Boolean),
         hse: links.hseSopsForTraining(moduleName),
       });
-    }).catch(() => {});
+    }).catch((err) => { console.warn("TrainingReferenceModal.jsx: ignored error", err); });
     return () => { alive = false; };
   }, [open, moduleName]);
 

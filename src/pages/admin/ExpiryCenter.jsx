@@ -10,7 +10,7 @@ import {
   clearScanCache,
   DEFAULT_THRESHOLDS,
 } from "../../utils/expiryTracker";
-import CCPKPIWidget from "../haccp and iso/CCPMonitoring/CCPKPIWidget";
+import CCPKPIWidget from "../haccp-iso/CCPMonitoring/CCPKPIWidget";
 
 /* ============ Excel export helper (نفس التعامل في كل الصفحات) ============ */
 function downloadCSV(filename, rows) {

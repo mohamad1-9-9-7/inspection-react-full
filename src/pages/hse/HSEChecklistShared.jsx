@@ -5,6 +5,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { pageStyle, containerStyle, headerBar, buttonGhost, buttonPrimary, HSE_COLORS, todayISO, apiList, apiSave, apiUpdate, apiDelete, SITE_LOCATIONS, tableStyle, thStyle, tdStyle, useHSELang, HSELangToggle, canDeleteHSE, HSE_DELETE_DENIED } from "./hseShared";
 import { HSEReportForm, HSEPanel, HSEField, useHSEValidation } from "./hseFormKit";
+import { notify } from '../../utils/notify';
 
 /**
  * Generic checklist form
@@ -108,22 +109,22 @@ export default function HSEChecklist({
         await apiSave(storageKey, draft, draft.inspector || "HSE");
       }
       await reload();
-      alert(lang === "ar" ? "✅ تم الحفظ" : "✅ Saved");
+      notify(lang === "ar" ? "✅ تم الحفظ" : "✅ Saved");
       setDraft(makeBlank()); setEditingId(null); validation.reset(); setTab("list");
     } catch (e) {
-      alert((lang === "ar" ? "❌ خطأ بالحفظ: " : "❌ Save error: ") + (e?.message || e));
+      notify((lang === "ar" ? "❌ خطأ بالحفظ: " : "❌ Save error: ") + (e?.message || e));
     } finally {
       setSaving(false);
     }
   }
   async function remove(id) {
-    if (!canDeleteHSE()) { alert(pick(HSE_DELETE_DENIED)); return; }
+    if (!canDeleteHSE()) { notify(pick(HSE_DELETE_DENIED)); return; }
     if (!window.confirm(lang === "ar" ? "حذف؟" : "Delete?")) return;
     try {
       await apiDelete(id);
       await reload();
     } catch (e) {
-      alert((lang === "ar" ? "❌ خطأ بالحذف: " : "❌ Delete error: ") + (e?.message || e));
+      notify((lang === "ar" ? "❌ خطأ بالحذف: " : "❌ Delete error: ") + (e?.message || e));
     }
   }
 

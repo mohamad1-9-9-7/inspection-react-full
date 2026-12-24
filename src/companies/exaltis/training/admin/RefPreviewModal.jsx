@@ -9,6 +9,7 @@ import { getModuleName } from "../TrainingSessionsList.helpers";
 import "./adminI18n";
 import { REF_TYPE_ICONS } from "./adminModel";
 import { escapeHtml } from "../../../../utils/escapeHtml";
+import { notify } from '../../../../utils/notify';
 
 /* ===================== REF PREVIEW MODAL ===================== */
 export function RefPreviewModal({ refData, lang, onClose, onEdit }) {
@@ -96,7 +97,7 @@ canvas.toDataURL("image/png");      const pdf = new jsPDF({ orientation: "portra
       const safeName = (p.title || "reference").replace(/[^a-zA-Z0-9؀-ۿ]/g, "_").slice(0, 50);
       pdf.save(`${safeName}.pdf`);
     } catch (e) {
-      alert("PDF export failed: " + e.message);
+      notify("PDF export failed: " + e.message);
     } finally {
       setExporting(false);
     }

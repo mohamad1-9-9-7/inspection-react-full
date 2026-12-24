@@ -77,7 +77,7 @@ const readLS = (key, fallback) => {
   } catch { return fallback; }
 };
 const writeLS = (key, val) => {
-  try { localStorage.setItem(key, JSON.stringify(val)); } catch { /* quota / private mode */ }
+  try { localStorage.setItem(key, JSON.stringify(val)); } catch (err) { console.warn("QcsSidebarHub.jsx: ignored error", err); /* quota / private mode */  }
 };
 
 /* ===== Search ===== */

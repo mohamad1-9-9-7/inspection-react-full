@@ -4,6 +4,7 @@ import html2canvas from "../../../utils/html2canvasPlain";
 import { QRCodeCanvas } from "qrcode.react";
 import { useGlobalLang, getModuleName } from "./TrainingSessionsList.helpers";
 import API_BASE from "../../../config/api";
+import { notify } from '../../../utils/notify';
 
 /* ===== API base → src/config/api.js (one source of truth) ===== */
 
@@ -108,11 +109,11 @@ export default function TrainingQuizLink() {
         setMsg("✅ Link copied");
         return;
       }
-    } catch {}
+    } catch (err) { console.warn("TrainingQuizLink.jsx: ignored error", err); }
     // fallback
     try {
       window.prompt("Copy link:", shareUrl);
-    } catch {}
+    } catch (err) { console.warn("TrainingQuizLink.jsx: ignored error", err); }
   };
 
   const downloadQR = async () => {
@@ -174,9 +175,9 @@ export default function TrainingQuizLink() {
       setPName(norm(obj?.name));
       setPDesignation(norm(obj?.designation));
       setPEmployeeId(norm(obj?.employeeId));
-    } catch {
+    } catch (err) { console.warn("TrainingQuizLink.jsx: ignored error", err);
       // ignore
-    }
+     }
   }, [LS_KEY]);
 
   // ✅ persist participant info
@@ -190,9 +191,9 @@ export default function TrainingQuizLink() {
           employeeId: norm(pEmployeeId),
         })
       );
-    } catch {
+    } catch (err) { console.warn("TrainingQuizLink.jsx: ignored error", err);
       // ignore
-    }
+     }
   }, [LS_KEY, pName, pDesignation, pEmployeeId]);
 
   const participantKey = useMemo(
@@ -265,18 +266,18 @@ export default function TrainingQuizLink() {
     const employeeId = norm(pEmployeeId);
 
     if (!name) {
-      alert("Please enter your name.");
+      notify("Please enter your name.");
       return;
     }
     if (!employeeId) {
-      alert("Please enter your Employee ID.");
+      notify("Please enter your Employee ID.");
       return;
     }
 
     // validate all answered
     for (let i = 0; i < questions.length; i++) {
       if (typeof answers[i] !== "number") {
-        alert(`Please answer question #${i + 1}`);
+        notify(`Please answer question #${i + 1}`);
         return;
       }
     }

@@ -136,18 +136,18 @@ function readDraft() {
     const raw = localStorage.getItem(DRAFT_KEY);
     const d = raw ? JSON.parse(raw) : null;
     if (d && Array.isArray(d.rows) && d.rows.some(rowHasContent)) return d;
-  } catch {
+  } catch (err) { console.warn("FinishedProductEntry.js: ignored error", err);
     /* unreadable draft - start clean */
-  }
+   }
   return null;
 }
 
 function clearDraft() {
   try {
     localStorage.removeItem(DRAFT_KEY);
-  } catch {
+  } catch (err) { console.warn("FinishedProductEntry.js: ignored error", err);
     /* ignore */
-  }
+   }
 }
 
 /* ========= Row shape ========= */
@@ -465,9 +465,9 @@ export default function FinishedProductEntry() {
       if (hasContent) {
         try {
           localStorage.setItem(DRAFT_KEY, snap);
-        } catch {
+        } catch (err) { console.warn("FinishedProductEntry.js: ignored error", err);
           /* quota full - the form still works, it just is not recoverable */
-        }
+         }
       } else {
         clearDraft();
       }

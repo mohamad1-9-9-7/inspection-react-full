@@ -17,6 +17,7 @@ import {
   TYPE, DOC_META, LEVELS, CATEGORIES, SITES, levelName, catName, defaultConsequence, dmy, tr,
   fetchWarnings, historyFor,
 } from "./employeeWarningCore";
+import { notify } from '../../../../utils/notify';
 
 /* Company register (OHC EMPLOYEES) — the same source the training and OHC
    screens read: typing the employee number fills the name, job and branch. */
@@ -85,7 +86,7 @@ export default function EmployeeWarningInput({ type = TYPE, reporter = "qcs" } =
 
   useEffect(() => {
     const ctrl = new AbortController();
-    fetchWarnings(reporter, type, ctrl.signal).then(setRecords).catch(() => {});
+    fetchWarnings(reporter, type, ctrl.signal).then(setRecords).catch((err) => { console.warn("EmployeeWarningInput.jsx: ignored error", err); });
     return () => ctrl.abort();
   }, [reporter, type]);
 
@@ -127,7 +128,7 @@ export default function EmployeeWarningInput({ type = TYPE, reporter = "qcs" } =
         const url = await keepPhotoOrUpload(file, (x) => uploadImage(x, "employee_warning"));
         setF((p) => ({ ...p, photos: [...p.photos, url] }));
       } catch (e) {
-        alert(T("uploadFailed") + (e?.message || e));
+        notify(T("uploadFailed") + (e?.message || e));
       } finally {
         setUploading((n) => n - 1);
       }
@@ -137,16 +138,16 @@ export default function EmployeeWarningInput({ type = TYPE, reporter = "qcs" } =
   async function removePhoto(url) {
     setF((p) => ({ ...p, photos: p.photos.filter((u) => u !== url) }));
     if (isKeptPhoto(url)) dropKeptPhoto(url);
-    else deleteImage(url).catch(() => {});
+    else deleteImage(url).catch((err) => { console.warn("EmployeeWarningInput.jsx: ignored error", err); });
   }
 
   async function handleSave() {
-    if (!f.date) return alert(T("errDate"));
-    if (!f.employeeName.trim()) return alert(T("errName"));
-    if (!f.categories.length) return alert(T("errCat"));
-    if (!f.description.trim()) return alert(T("errDesc"));
-    if (!f.issuedBy.name.trim()) return alert(T("errIssuer"));
-    if (uploading) return alert(T("errUploading"));
+    if (!f.date) return notify(T("errDate"));
+    if (!f.employeeName.trim()) return notify(T("errName"));
+    if (!f.categories.length) return notify(T("errCat"));
+    if (!f.description.trim()) return notify(T("errDesc"));
+    if (!f.issuedBy.name.trim()) return notify(T("errIssuer"));
+    if (uploading) return notify(T("errUploading"));
 
     const payload = {
       headerTop: {

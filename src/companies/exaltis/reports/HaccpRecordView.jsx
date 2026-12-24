@@ -4,6 +4,7 @@
 // stays isolated by its own sweets_* type, independent of Al Mawashi.
 import React, { useCallback, useEffect, useState } from "react";
 import API_BASE from "../../../config/api";
+import { notify } from '../../../utils/notify';
 
 const STATUS_TONE = {
   Compliant: { bg: "#ecfdf5", fg: "#065f46", bd: "#6ee7b7" },
@@ -48,7 +49,7 @@ export default function HaccpRecordView({ reportType, title, icon }) {
     if (!window.confirm("Delete this record permanently?")) return;
     setBusyId(id);
     const ok = await deleteReport(id);
-    if (!ok) alert("Delete failed.");
+    if (!ok) notify("Delete failed.");
     await refresh();
     setBusyId(null);
   }

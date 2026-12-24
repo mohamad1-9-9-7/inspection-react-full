@@ -12,6 +12,7 @@ import {
   usePos19Day, savePos19Report, DayStatus, todayDubai,
   usePos19CheckedBy, SignOffFooter, Time12Input, nowTime12,
 } from "../_shared/pos19EntryKit";
+import { notify } from '../../../../../utils/notify';
 
 const TYPE     = "pos19_oil_quality_monitoring";
 const BRANCH   = "POS 19";
@@ -114,14 +115,14 @@ export default function OilQualityMonitoringInput() {
   };
 
   async function handleSave() {
-    if (!reportDate) { alert("الرجاء تحديد التاريخ أعلى الصفحة"); return; }
+    if (!reportDate) { notify("الرجاء تحديد التاريخ أعلى الصفحة"); return; }
     const entries = rows.filter((r) => r.ffa || String(r.fryer || "").trim() || String(r.remarks || "").trim());
-    if (!entries.length) { alert("اختر لون الشريحة لفرّامة واحدة على الأقل."); return; }
+    if (!entries.length) { notify("اختر لون الشريحة لفرّامة واحدة على الأقل."); return; }
     const noStrip = entries.findIndex((r) => !r.ffa);
-    if (noStrip >= 0) { alert(`Row ${noStrip + 1}: pick the strip colour (%FFA).`); return; }
+    if (noStrip >= 0) { notify(`Row ${noStrip + 1}: pick the strip colour (%FFA).`); return; }
     const badNoAction = entries.findIndex((r) => r.status === "bad" && !/discard|change/i.test(r.action || ""));
-    if (badNoAction >= 0) { alert(`Row ${badNoAction + 1}: a BAD reading (5.0) must be discarded / changed.`); return; }
-    if (sig.errors.length) { alert("⚠️ " + sig.errors.join("\n")); return; }
+    if (badNoAction >= 0) { notify(`Row ${badNoAction + 1}: a BAD reading (5.0) must be discarded / changed.`); return; }
+    if (sig.errors.length) { notify("⚠️ " + sig.errors.join("\n")); return; }
     const signed = sig.fields();
     setSaving(true);
     try {

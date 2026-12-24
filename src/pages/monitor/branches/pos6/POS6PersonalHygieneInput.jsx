@@ -17,6 +17,7 @@ import {
   normalizeEmpNo,
 } from "../_shared/staffRegistry";
 import { useEmployeeFinder, unknownEmpErrors, LockedName } from "../_shared/hygieneEntryKit";
+import { notify } from '../../../../utils/notify';
 
 /** The registry entry this sheet reads (staffRegistry.STAFF_FORMS). */
 const PH_FORM_KEY = "pos6_personal_hygiene";
@@ -123,14 +124,14 @@ export default function POS6PersonalHygieneInput() {
   };
 
   const handleSave = () => {
-    if (!date) return alert("⚠️ " + t("hdr_report_date"));
+    if (!date) return notify("⚠️ " + t("hdr_report_date"));
     if (!checkedBy.trim() || !verifiedBy.trim())
-      return alert("⚠️ " + t("sig_checked_by") + " / " + t("sig_verified_by"));
+      return notify("⚠️ " + t("sig_checked_by") + " / " + t("sig_verified_by"));
 
     const cleaned = entries.filter((e) => !isBlankRow(e));
-    if (cleaned.length === 0) return alert("⚠️ " + t("ph_req_name"));
+    if (cleaned.length === 0) return notify("⚠️ " + t("ph_req_name"));
     const unknown = unknownMsg(unknownEmpErrors(entries, findEmp, staffLoading));
-    if (unknown.length) return alert("⚠️ " + unknown.join("\n"));
+    if (unknown.length) return notify("⚠️ " + unknown.join("\n"));
 
     save(TYPES.personalHygiene, {
       branch: BRANCH,

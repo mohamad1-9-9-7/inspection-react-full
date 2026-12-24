@@ -10,6 +10,7 @@ import {
 import { ItemCodeInput, ItemNameInput } from "../../monitor/branches/_shared/CodedProductField";
 import MultiDateField from "../../monitor/branches/_shared/MultiDateField";
 import { computeLots } from "../../traceability/shipmentLots";
+import { notify } from '../../../utils/notify';
 
 /* ── numeric helper (same behaviour as ReportDetails) ── */
 const toNum = (v) => {
@@ -186,7 +187,7 @@ export default function EditReportModal({ report, onClose, onSave }) {
       await onSave(next);
       onClose();
     } catch (e) {
-      alert("❌ Failed to save changes to the server.");
+      notify("❌ Failed to save changes to the server.");
     } finally {
       setSaving(false);
     }

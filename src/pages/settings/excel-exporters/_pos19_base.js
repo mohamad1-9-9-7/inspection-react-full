@@ -1,6 +1,6 @@
 // src/pages/settings/excel-exporters/_pos19_base.js
 // Shared builder for POS 19 reports — matches the styling used across the
-// pos19/view pos 19/ exportXLSX functions (navy borders, sky headers).
+// pos19/view/ exportXLSX functions (navy borders, sky headers).
 
 import { COLORS, fillSolid, center, addDocHeader, addFooter, formatDMY, extractDate, pageSetupLandscape, rowsOf } from "./_lib";
 

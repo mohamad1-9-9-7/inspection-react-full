@@ -4,6 +4,7 @@ import CncToggle from "../_shared/CncToggle";
 import useDayTaken, { DayTakenNote } from "../_shared/useDayTaken";
 import { useStaffDirectory } from "../_shared/staffRegistry";
 import { useFtrSignatures, FtrSignatureBlock } from "./ftr1Signatures";
+import { notify } from '../../../../utils/notify';
 
 const API_BASE =
   process.env.REACT_APP_API_URL || "https://inspection-server-4nvj.onrender.com";
@@ -103,7 +104,7 @@ export default function FTR1DailyCleanliness() {
   const handleSave = async () => {
     if (saving) return;
     if (validationErrors.length) {
-      alert("⚠️ Please fix:\n\n- " + validationErrors.join("\n- "));
+      notify("⚠️ Please fix:\n\n- " + validationErrors.join("\n- "));
       return;
     }
 

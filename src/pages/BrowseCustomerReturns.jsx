@@ -302,7 +302,7 @@ function loadPresets() {
   catch { return []; }
 }
 function savePresetsAll(arr) {
-  try { localStorage.setItem(PRESETS_KEY, JSON.stringify(arr)); } catch {}
+  try { localStorage.setItem(PRESETS_KEY, JSON.stringify(arr)); } catch (err) { console.warn("BrowseCustomerReturns.jsx: ignored error", err); }
 }
 
 /* ============================================================
@@ -2213,7 +2213,7 @@ export default function BrowseReturns() {
     try { return JSON.parse(localStorage.getItem("bcr:reviews:v1") || "{}"); } catch { return {}; }
   });
   function persistReviews(next) {
-    try { localStorage.setItem("bcr:reviews:v1", JSON.stringify(next)); } catch {}
+    try { localStorage.setItem("bcr:reviews:v1", JSON.stringify(next)); } catch (err) { console.warn("BrowseCustomerReturns.jsx: ignored error", err); }
   }
   function reviewKey(date, row) { return `${date}__${itemKey(row)}`; }
   function addReview(date, row) {
@@ -2318,7 +2318,7 @@ export default function BrowseReturns() {
       if (v("tab")) setTab(["overview", "browse", "compare"].includes(v("tab")) ? v("tab") : "overview");
       if (v("gb")) setGroupBy(["none", "pos", "origin", "action"].includes(v("gb")) ? v("gb") : "none");
       if (v("d")) setSelectedDate(v("d"));
-    } catch {}
+    } catch (err) { console.warn("BrowseCustomerReturns.jsx: ignored error", err); }
   }, []);
 
   useEffect(() => {
@@ -2342,7 +2342,7 @@ export default function BrowseReturns() {
       const path = window.location.pathname;
       const hash = window.location.hash || "";
       window.history.replaceState({}, "", qs ? `${path}?${qs}${hash}` : `${path}${hash}`);
-    } catch {}
+    } catch (err) { console.warn("BrowseCustomerReturns.jsx: ignored error", err); }
   }, [filterFrom, filterTo, customerSel, originSel, actionSel, qtySel, hasImages, remarksState, search, searchScope, tab, groupBy, selectedDate]);
 
   function copyShareLink() {
@@ -2462,7 +2462,7 @@ export default function BrowseReturns() {
      Auto-refresh polling - silently fetch every 5min
      ============================================================ */
   useEffect(() => {
-    try { localStorage.setItem("bcr:autoRefresh", autoRefresh ? "1" : "0"); } catch {}
+    try { localStorage.setItem("bcr:autoRefresh", autoRefresh ? "1" : "0"); } catch (err) { console.warn("BrowseCustomerReturns.jsx: ignored error", err); }
   }, [autoRefresh]);
 
   useEffect(() => {
@@ -2482,7 +2482,7 @@ export default function BrowseReturns() {
           setNewCount(Math.max(delta, newDates));
           setPendingFetch({ returns: normalized, changes: c });
         }
-      } catch {}
+      } catch (err) { console.warn("BrowseCustomerReturns.jsx: ignored error", err); }
     };
     // بدل poll كل 5 دقائق (يمنع Neon من النوم) — نفحص لحظة فتح/الرجوع للتاب فقط
     const onFocus = () => { if (!document.hidden) tick(); };
@@ -2669,7 +2669,7 @@ export default function BrowseReturns() {
 
   /* --- Date tree folding --- */
   useEffect(() => {
-    try { localStorage.setItem(TREE_HIDDEN_KEY, treeHidden ? "1" : "0"); } catch {}
+    try { localStorage.setItem(TREE_HIDDEN_KEY, treeHidden ? "1" : "0"); } catch (err) { console.warn("BrowseCustomerReturns.jsx: ignored error", err); }
   }, [treeHidden]);
 
   const treeDayCount = useMemo(
@@ -3596,7 +3596,7 @@ export default function BrowseReturns() {
         const txt = opts.classification === "highly" ? "HIGHLY CONFIDENTIAL" : "CONFIDENTIAL";
         const isRed = opts.classification === "highly";
         doc.saveGraphicsState && doc.saveGraphicsState();
-        try { doc.setGState && doc.setGState(new doc.GState({ opacity: 0.10 })); } catch {}
+        try { doc.setGState && doc.setGState(new doc.GState({ opacity: 0.10 })); } catch (err) { console.warn("BrowseCustomerReturns.jsx: ignored error", err); }
         doc.setFont("helvetica", "bold");
         doc.setFontSize(72);
         doc.setTextColor(isRed ? 220 : 180, isRed ? 38 : 120, isRed ? 38 : 30);
@@ -3604,7 +3604,7 @@ export default function BrowseReturns() {
         const h = doc.internal.pageSize.getHeight();
         doc.text(txt, w / 2, h / 2, { align: "center", angle: -30 });
         doc.setTextColor(0, 0, 0);
-        try { doc.setGState && doc.setGState(new doc.GState({ opacity: 1 })); } catch {}
+        try { doc.setGState && doc.setGState(new doc.GState({ opacity: 1 })); } catch (err) { console.warn("BrowseCustomerReturns.jsx: ignored error", err); }
         doc.restoreGraphicsState && doc.restoreGraphicsState();
       };
       drawHeader();

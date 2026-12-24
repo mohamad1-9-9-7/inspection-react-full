@@ -38,6 +38,7 @@ import {
   canonicalInspectionBranch,
   isKnownInspectionBranch,
 } from "../../../inspection/inspectionBranches";
+import { notify } from '../../../../utils/notify';
 
 /* =========================
    API base (CRA + Vite safe)
@@ -54,7 +55,7 @@ const CRA_URL =
 let VITE_URL;
 try {
   VITE_URL = import.meta.env?.VITE_API_URL;
-} catch {}
+} catch (err) { console.warn("NonConformanceReportInput.jsx: ignored error", err); }
 
 const API_BASE = String(VITE_URL || CRA_URL || API_BASE_DEFAULT).replace(/\/$/, "");
 const IS_SAME_ORIGIN = (() => {
@@ -612,7 +613,7 @@ export default function NonConformanceReportInput(props) {
     if (!files.length) return;
 
     const remaining = MAX_EVIDENCE_IMAGES - evidenceImages.length;
-    if (remaining <= 0) return alert(`Maximum ${MAX_EVIDENCE_IMAGES} images.`);
+    if (remaining <= 0) return notify(`Maximum ${MAX_EVIDENCE_IMAGES} images.`);
 
     const toUpload = files.slice(0, remaining);
 
@@ -724,7 +725,7 @@ export default function NonConformanceReportInput(props) {
         finalQaDate: "Closing an NCR needs the closure date.",
         finalQaApproved: "Closing an NCR needs the QA approval ticked.",
       }[keys[0]];
-      alert(first);
+      notify(first);
       return;
     }
 

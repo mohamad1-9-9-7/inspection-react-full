@@ -122,9 +122,9 @@ export default function ReportLookupModal({
             });
           });
         }
-      } catch {
+      } catch (err) { console.warn("ReportLookupModal.jsx: ignored error", err);
         // تجاهل التقرير المعطوب
-      }
+       }
     }
     return out;
   }, [items, flatten]);

@@ -322,7 +322,7 @@ function cacheKey() {
   let cid = "";
   try {
     cid = getActiveCompany()?.id ?? JSON.parse(localStorage.getItem("currentUser") || "{}").companyId ?? "";
-  } catch { /* fall back to the shared key */ }
+  } catch (err) { console.warn("expiryTracker.js: ignored error", err); /* fall back to the shared key */  }
   return `expiry_scan_cache_v1:${cid}`;
 }
 const CACHE_TTL_MS = 10 * 60 * 1000; // 10 دقائق
@@ -343,11 +343,11 @@ export function getCachedScan() {
 function saveCachedScan(items) {
   try {
     localStorage.setItem(cacheKey(), JSON.stringify({ timestamp: Date.now(), items }));
-  } catch {}
+  } catch (err) { console.warn("expiryTracker.js: ignored error", err); }
 }
 
 export function clearScanCache() {
-  try { localStorage.removeItem(cacheKey()); } catch {}
+  try { localStorage.removeItem(cacheKey()); } catch (err) { console.warn("expiryTracker.js: ignored error", err); }
 }
 
 /* =================================================================
@@ -393,9 +393,9 @@ export async function scanExpiry({
               reportId: rep?.id || rep?._id || null,
             });
           }
-        } catch {
+        } catch (err) { console.warn("expiryTracker.js: ignored error", err);
           // تجاهل تقرير معطوب
-        }
+         }
       }
       return items;
     })

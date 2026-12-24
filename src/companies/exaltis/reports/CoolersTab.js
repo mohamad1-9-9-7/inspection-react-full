@@ -10,6 +10,7 @@ import { todayDubaiISO, MIN_MATCHES, countValidMatches, draftKey, loadDraft, IS_
 import { TMPEntryHeader, tempInputStyle } from "./coolers/TMPEntryHeader";
 import { remarksInputStyle, btnSave, sectionSubLabel, statusChip, rangeBadge } from "./coolers/coolersStyles";
 import { MatchPanel } from "./coolers/MatchPanel";
+import { notify } from '../../../utils/notify';
 
 /* ================================================================== */
 /*                          CoolersTab Component                       */
@@ -92,7 +93,7 @@ export default function CoolersTab(props) {
       await saveCoolerConfig(nextCoolers, nextLoading, getCurrentUser()?.username || "");
       setSetupOpen(null);
     } catch (e) {
-      alert(`❌ The limits were applied here but could not be saved for next time · طُبّقت الحدود هنا لكن تعذّر حفظها: ${e.message || e}`);
+      notify(`❌ The limits were applied here but could not be saved for next time · طُبّقت الحدود هنا لكن تعذّر حفظها: ${e.message || e}`);
     } finally {
       setSavingSetup(false);
     }
@@ -126,7 +127,7 @@ export default function CoolersTab(props) {
           ts: Date.now(),
         })
       );
-    } catch {}
+    } catch (err) { console.warn("CoolersTab.js: ignored error", err); }
   }, [date, verifiedByManager, localCoolers, loadingArea, productVerifications, dataCoolers, useExternalCoolers]);
 
   const handleCoolerChange = (index, time, value) => {
@@ -243,7 +244,7 @@ export default function CoolersTab(props) {
       setLoadingLast(true);
       const hit = await getLatestReport(COOLERS_TYPE);
       if (!hit) {
-        alert("ℹ️ No previous Coolers report found. · لا يوجد تقرير برادات سابق.");
+        notify("ℹ️ No previous Coolers report found. · لا يوجد تقرير برادات سابق.");
         return;
       }
       const p = hit.payload || {};
@@ -277,11 +278,11 @@ export default function CoolersTab(props) {
       if (p.verifiedByManager) setVerifiedByManager(p.verifiedByManager);
 
       setDate("");
-      alert(
+      notify(
         `✅ Loaded the layout from ${hit.reportDate}. Temperatures were left blank — pick today's date and record the readings. · تم تحميل التخطيط وتُركت الحرارة فارغة — اختر تاريخ اليوم وسجّل القراءات.`
       );
     } catch (e) {
-      alert(`❌ Could not load the last report · تعذّر تحميل آخر تقرير: ${e.message || e}`);
+      notify(`❌ Could not load the last report · تعذّر تحميل آخر تقرير: ${e.message || e}`);
     } finally {
       setLoadingLast(false);
     }
@@ -290,13 +291,13 @@ export default function CoolersTab(props) {
   async function saveCoolersToServer() {
     const matchCount = countValidMatches(productVerifications);
     if (matchCount < MIN_MATCHES) {
-      alert(`⚠️ At least ${MIN_MATCHES} product matches (product + temperature) are required before saving. You currently have ${matchCount}. · مطلوب ${MIN_MATCHES} مطابقات منتج على الأقل قبل الحفظ، والموجود حالياً ${matchCount}.`);
+      notify(`⚠️ At least ${MIN_MATCHES} product matches (product + temperature) are required before saving. You currently have ${matchCount}. · مطلوب ${MIN_MATCHES} مطابقات منتج على الأقل قبل الحفظ، والموجود حالياً ${matchCount}.`);
       return;
     }
     try {
       setSaving(true);
       if (!date) {
-        alert("⚠️ Pick a report date first. · اختر تاريخ التقرير أولاً.");
+        notify("⚠️ Pick a report date first. · اختر تاريخ التقرير أولاً.");
         return;
       }
       const existing = await fetchExistingByDate(date);
@@ -334,10 +335,10 @@ export default function CoolersTab(props) {
         if (!res.ok) throw new Error((await res.text().catch(() => "")) || "Failed to create coolers report");
       }
 
-      try { localStorage.removeItem(draftKey()); } catch {}
-      alert(`✅ Coolers saved for ${date}. · تم حفظ البرادات.`);
+      try { localStorage.removeItem(draftKey()); } catch (err) { console.warn("CoolersTab.js: ignored error", err); }
+      notify(`✅ Coolers saved for ${date}. · تم حفظ البرادات.`);
     } catch (e) {
-      alert(`❌ Failed to save · فشل الحفظ: ${e.message || e}`);
+      notify(`❌ Failed to save · فشل الحفظ: ${e.message || e}`);
     } finally {
       setSaving(false);
     }

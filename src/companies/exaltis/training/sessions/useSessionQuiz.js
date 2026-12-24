@@ -3,17 +3,18 @@
 // (Extracted from TrainingSessionsList.jsx — the code is unchanged.)
 import { PASS_MARK, renumberParticipants, todayISO, getId, updateReportOnServer } from "../TrainingSessionsList.helpers";
 import { dedupeParticipants } from "./participants";
+import { notify } from '../../../../utils/notify';
 
 export function useSessionQuiz({ selected, participants, moduleName, questions, setQuizIndex, setQuizAnswers, setQuizLang, setQuizOpen, setViewIndex, setViewLang, setViewOpen, quizIndex, quizAnswers, setQuizSaving, setParticipants, load }) {
   const startQuiz = (pIdx) => {
     if (!selected) return;
     const p = participants[pIdx];
     if (!p || !String(p.name || "").trim()) {
-      alert("Please enter the participant name before starting the quiz.");
+      notify("Please enter the participant name before starting the quiz.");
       return;
     }
     if (!moduleName || questions.length === 0) {
-      alert("No question bank for this module yet.");
+      notify("No question bank for this module yet.");
       return;
     }
     setQuizIndex(pIdx);
@@ -31,7 +32,7 @@ export function useSessionQuiz({ selected, participants, moduleName, questions, 
   const openAnswers = (pIdx) => {
     const p = participants[pIdx];
     if (!p?.quizAttempt?.answers?.length) {
-      alert("No saved answers for this participant yet.");
+      notify("No saved answers for this participant yet.");
       return;
     }
     setViewIndex(pIdx);
@@ -49,7 +50,7 @@ export function useSessionQuiz({ selected, participants, moduleName, questions, 
 
     for (let i = 0; i < questions.length; i++) {
       if (typeof quizAnswers[i] !== "number") {
-        alert(`Please answer question #${i + 1} before submitting.`);
+        notify(`Please answer question #${i + 1} before submitting.`);
         return;
       }
     }
@@ -116,7 +117,7 @@ export function useSessionQuiz({ selected, participants, moduleName, questions, 
 
       await updateReportOnServer(id, updated);
 
-      alert(
+      notify(
         `Saved ✅\n${participants[quizIndex]?.name}\nScore: ${score}% — ${result}`
       );
 
@@ -125,7 +126,7 @@ export function useSessionQuiz({ selected, participants, moduleName, questions, 
       await load();
     } catch (e) {
       console.error(e);
-      alert(`Quiz save failed: ${String(e?.message || e)}`);
+      notify(`Quiz save failed: ${String(e?.message || e)}`);
     } finally {
       setQuizSaving(false);
     }

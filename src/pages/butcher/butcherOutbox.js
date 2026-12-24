@@ -34,10 +34,10 @@ export function readQueue() {
 function writeQueue(list) {
   try {
     localStorage.setItem(KEY, JSON.stringify(list));
-  } catch { /* الذاكرة ممتلئة — لا نُسقط التطبيق */ }
+  } catch (err) { console.warn("butcherOutbox.js: ignored error", err); /* الذاكرة ممتلئة — لا نُسقط التطبيق */  }
   try {
     window.dispatchEvent(new CustomEvent(EVT, { detail: list.length }));
-  } catch { /* ignore */ }
+  } catch (err) { console.warn("butcherOutbox.js: ignored error", err); /* ignore */  }
 }
 
 /** إضافة سجل للطابور — يرجّع معرّفه المحلي. */

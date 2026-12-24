@@ -12,6 +12,7 @@ import {
   canDeleteHSE, HSE_DELETE_DENIED,
 } from "./hseShared";
 import { HSEReportForm, HSEPanel, HSEField, useHSEValidation } from "./hseFormKit";
+import { notify } from '../../utils/notify';
 
 const COMMON_T = {
   list:    { ar: "📋 السجل", en: "📋 Records" },
@@ -121,26 +122,26 @@ export default function HSEGenericLog({
         await apiSave(storageKey, draft, reporter);
       }
       await reload();
-      alert(pick(COMMON_T.saved));
+      notify(pick(COMMON_T.saved));
       setDraft(blank);
       setEditingId(null);
       validation.reset();
       setTab("list");
     } catch (e) {
-      alert((pick({ ar: "❌ خطأ بالحفظ: ", en: "❌ Save error: " })) + (e?.message || e));
+      notify((pick({ ar: "❌ خطأ بالحفظ: ", en: "❌ Save error: " })) + (e?.message || e));
     } finally {
       setSaving(false);
     }
   }
 
   async function remove(id) {
-    if (!canDeleteHSE()) { alert(pick(HSE_DELETE_DENIED)); return; }
+    if (!canDeleteHSE()) { notify(pick(HSE_DELETE_DENIED)); return; }
     if (!window.confirm(pick(COMMON_T.confirmDelete))) return;
     try {
       await apiDelete(id);
       await reload();
     } catch (e) {
-      alert((pick({ ar: "❌ خطأ بالحذف: ", en: "❌ Delete error: " })) + (e?.message || e));
+      notify((pick({ ar: "❌ خطأ بالحذف: ", en: "❌ Delete error: " })) + (e?.message || e));
     }
   }
 
@@ -366,7 +367,7 @@ function FileUploadField({ value, onChange, accept = "image/*,application/pdf", 
         onChange([...urls, ...uploaded]);
       } else {
         // Single-file mode: delete previous if any, then set new
-        if (urls[0]) { try { await apiDeleteFile(urls[0]); } catch {} }
+        if (urls[0]) { try { await apiDeleteFile(urls[0]); } catch (err) { console.warn("HSEGenericLog.jsx: ignored error", err); } }
         onChange(uploaded[0]);
       }
     } catch (e) {

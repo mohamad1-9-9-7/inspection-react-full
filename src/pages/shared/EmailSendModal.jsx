@@ -658,7 +658,7 @@ export default function EmailSendModal({ open, onClose, payload, config }) {
       const rawDate = config?.getReportDate?.(payload) ?? payload?.reportDate ?? null;
       const reportDate = /^\d{4}-\d{2}-\d{2}$/.test(String(rawDate || "")) ? rawDate : null;
       let me = "";
-      try { me = JSON.parse(localStorage.getItem("currentUser") || "{}").username || ""; } catch {}
+      try { me = JSON.parse(localStorage.getItem("currentUser") || "{}").username || ""; } catch (err) { console.warn("EmailSendModal.jsx: ignored error", err); }
       await fetch(`${API_BASE}/api/email-history`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -862,7 +862,7 @@ export default function EmailSendModal({ open, onClose, payload, config }) {
     });
 
     let j = {};
-    try { j = await r.json(); } catch {}
+    try { j = await r.json(); } catch (err) { console.warn("EmailSendModal.jsx: ignored error", err); }
     if (!r.ok || !j.ok) {
       const map = {
         not_configured:       t(L.errNotConfigured),

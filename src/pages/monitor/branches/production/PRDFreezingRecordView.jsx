@@ -11,6 +11,7 @@ import { canDelete } from "../../../../utils/perms";
 import { escapeHtml } from "../../../../utils/escapeHtml";
 import { useLang } from "./_shared/i18n";
 import { TYPE, DOC_NO, LIMITS, rowIssues, rowStatus, STATUS_LABEL } from "./prdFreezing";
+import { notify } from '../../../../utils/notify';
 
 const th = { border: "1px solid #94a3b8", padding: "6px 5px", background: "#e0f2fe", color: "#075985", fontWeight: 900, textAlign: "center", whiteSpace: "nowrap" };
 const td = { border: "1px solid #cbd5e1", padding: "6px 5px", textAlign: "center", verticalAlign: "middle" };
@@ -84,7 +85,7 @@ export default function PRDFreezingRecordView() {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       await loadIndex();
     } catch (e) {
-      alert("❌ " + (e?.message || String(e)));
+      notify("❌ " + (e?.message || String(e)));
     }
   }
 

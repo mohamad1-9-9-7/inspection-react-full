@@ -2,6 +2,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { queuedMessage, saveReport } from "../../../../utils/reportOutbox";
 import API_BASE from "../../../../config/api";
+import { notify } from '../../../../utils/notify';
 
 /* ===== API base ===== */
 
@@ -237,26 +238,26 @@ export default function POS15EquipmentInspectionSanitizingLogInput({
   async function handleSave() {
     // 1) تاريخ صحيح
     if (!date || !isISODate(date)) {
-      alert("الرجاء إدخال تاريخ صحيح بصيغة YYYY-MM-DD");
+      notify("الرجاء إدخال تاريخ صحيح بصيغة YYYY-MM-DD");
       return;
     }
 
     // 2) منع تكرار (نفس التاريخ)
     if (dateTaken) {
-      alert("⚠️ يوجد تقرير محفوظ مسبقًا لنفس التاريخ. اختر تاريخًا آخر.");
+      notify("⚠️ يوجد تقرير محفوظ مسبقًا لنفس التاريخ. اختر تاريخًا آخر.");
       return;
     }
 
     // 3) لازم Verified by
     if (!String(verifiedBy || "").trim()) {
-      alert("الرجاء تعبئة Verified by قبل الحفظ.");
+      notify("الرجاء تعبئة Verified by قبل الحفظ.");
       return;
     }
 
     // 4) لازم يكون في بيانات فعلًا
     const filledRows = rows.filter((r) => isRowFilled(r));
     if (filledRows.length === 0) {
-      alert("لا يوجد بيانات للحفظ. املأ على الأقل صف واحد.");
+      notify("لا يوجد بيانات للحفظ. املأ على الأقل صف واحد.");
       return;
     }
 
@@ -268,7 +269,7 @@ export default function POS15EquipmentInspectionSanitizingLogInput({
         SLOTS.some((s) => r[s.key] === "✗");
 
       if (hasRisk && !String(r.correctiveAction || "").trim()) {
-        alert(
+        notify(
           "هناك صف به ملاحظة (✗ أو No) بدون إجراء تصحيحي. الرجاء تعبئة Corrective Action."
         );
         return;
@@ -297,10 +298,10 @@ export default function POS15EquipmentInspectionSanitizingLogInput({
         body: { reporter, type: reportType, payload },
         label: `POS 15 Equipment Inspection ${date}`,
       });
-      alert(queued ? queuedMessage("ar") : "✅ تم الحفظ بنجاح!");
+      notify(queued ? queuedMessage("ar") : "✅ تم الحفظ بنجاح!");
     } catch (e) {
       console.error(e);
-      alert("❌ فشل الحفظ. تحقق من السيرفر أو الشبكة.");
+      notify("❌ فشل الحفظ. تحقق من السيرفر أو الشبكة.");
     } finally {
       setSaving(false);
     }

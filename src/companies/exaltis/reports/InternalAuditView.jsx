@@ -3,6 +3,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import API_BASE from "../../../config/api";
 import SignatureName from "../../../pages/shared/SignatureName";
 import { canDelete } from "../../../utils/perms";
+import { notify } from '../../../utils/notify';
 
 /* ===== API base ===== */
 
@@ -115,7 +116,7 @@ export default function InternalAuditView() {
       setRecords(p => p.filter(r => r._id !== id));
       if (selected?._id === id) setSelected(null);
     } catch {
-      alert("Failed to delete.");
+      notify("Failed to delete.");
     } finally {
       setDeleting(null);
     }

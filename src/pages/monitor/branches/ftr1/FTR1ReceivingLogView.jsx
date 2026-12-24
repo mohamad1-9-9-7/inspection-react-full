@@ -17,6 +17,7 @@ import { DateTreeSidebar } from "../_shared/branchViewKit";
 import { canDelete } from "../../../../utils/perms";
 import { vehicleTempSummary, vehicleTempValue, applyVehicleTemp } from "../_shared/vehicleTemp";
 import RemarkPhotos from "../_shared/RemarkPhotos";
+import { notify } from '../../../../utils/notify';
 
 /* ========= API BASE (robust like your other pages) ========= */
 
@@ -368,18 +369,18 @@ export default function FTR1ReceivingLogView() {
     if (!report) return;
     if (!window.confirm("Are you sure you want to delete this report?")) return;
     const rid = getId(report);
-    if (!rid) return alert("⚠️ Missing report ID.");
+    if (!rid) return notify("⚠️ Missing report ID.");
 
     try {
       const res = await fetch(`${API_BASE}/api/reports/${encodeURIComponent(rid)}`, {
         method: "DELETE",
       });
       if (!res.ok) throw new Error("Failed to delete");
-      alert("✅ Report deleted successfully.");
+      notify("✅ Report deleted successfully.");
       await fetchReportList();
     } catch (err) {
       console.error(err);
-      alert("⚠️ Failed to delete report.");
+      notify("⚠️ Failed to delete report.");
     }
   };
 
@@ -396,7 +397,7 @@ export default function FTR1ReceivingLogView() {
   const saveEdit = async () => {
     if (!draft) return;
     const rid = getId(selectedReport);
-    if (!rid) return alert("⚠️ Missing report ID.");
+    if (!rid) return notify("⚠️ Missing report ID.");
 
     try {
       const body = { type: TYPE, payload: draft };
@@ -412,7 +413,7 @@ export default function FTR1ReceivingLogView() {
         throw new Error(msg || "Save failed");
       }
 
-      alert("✅ Saved successfully.");
+      notify("✅ Saved successfully.");
       setIsEditing(false);
       setDraft(null);
 
@@ -421,7 +422,7 @@ export default function FTR1ReceivingLogView() {
       setSelectedId(rid);
     } catch (e) {
       console.error(e);
-      alert("❌ Failed to save changes.");
+      notify("❌ Failed to save changes.");
     }
   };
 
@@ -438,7 +439,7 @@ export default function FTR1ReceivingLogView() {
   // ===== Export/Import JSON =====
   const handleExportJSON = () => {
     try {
-      if (!selectedReport?.payload) return alert("⚠️ No report selected.");
+      if (!selectedReport?.payload) return notify("⚠️ No report selected.");
       const bundle = {
         type: TYPE,
         exportedAt: new Date().toISOString(),
@@ -459,7 +460,7 @@ export default function FTR1ReceivingLogView() {
       URL.revokeObjectURL(url);
     } catch (err) {
       console.error(err);
-      alert("❌ Failed to export JSON.");
+      notify("❌ Failed to export JSON.");
     }
   };
 
@@ -484,7 +485,7 @@ export default function FTR1ReceivingLogView() {
         : [];
 
       if (!itemsRaw.length) {
-        alert("⚠️ JSON file has no importable items.");
+        notify("⚠️ JSON file has no importable items.");
         return;
       }
 
@@ -509,11 +510,11 @@ export default function FTR1ReceivingLogView() {
         }
       }
 
-      alert(`✅ Imported: ${ok}${fail ? ` | ❌ Failed: ${fail}` : ""}`);
+      notify(`✅ Imported: ${ok}${fail ? ` | ❌ Failed: ${fail}` : ""}`);
       await fetchReportList();
     } catch (err) {
       console.error(err);
-      alert("❌ Invalid JSON file.");
+      notify("❌ Invalid JSON file.");
     } finally {
       setLoading(false);
       if (e?.target) e.target.value = "";
@@ -598,7 +599,7 @@ export default function FTR1ReceivingLogView() {
       try {
         const d = new Date(val);
         if (!isNaN(d)) return d.toLocaleDateString("en-CA");
-      } catch {}
+      } catch (err) { console.warn("FTR1ReceivingLogView.jsx: ignored error", err); }
     }
     return String(val);
   };

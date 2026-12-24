@@ -78,7 +78,7 @@ function useApprovals() {
         });
         setAll(out);
       })
-      .catch(() => {});
+      .catch((err) => { console.warn("VehicleDayCards.jsx: ignored error", err); });
     return () => { alive = false; };
   }, []);
 

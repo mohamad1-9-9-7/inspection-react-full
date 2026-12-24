@@ -6,6 +6,7 @@ import API_BASE from "../../../../config/api";
 import SignatureName from "../../../shared/SignatureName";
 import { DateTreeSidebar, GlassShell, GLASS, EmptyState, btn } from "../_shared/branchViewKit";
 import { canDelete } from "../../../../utils/perms";
+import { notify } from '../../../../utils/notify';
 
 
 
@@ -127,7 +128,7 @@ export default function RMInspectionReportIngredientsView() {
         setSelected(arr[0] || null);
       } catch (e) {
         console.error(e);
-        alert("⚠️ Failed to load.");
+        notify("⚠️ Failed to load.");
       } finally {
         setLoading(false);
       }
@@ -237,34 +238,34 @@ export default function RMInspectionReportIngredientsView() {
       a.remove();
       URL.revokeObjectURL(url);
     } catch {
-      alert("❌ Failed to export JSON.");
+      notify("❌ Failed to export JSON.");
     }
   };
 
   const handleDelete = async (r) => {
     if (!window.confirm("Delete this report?")) return;
     const rid = getId(r);
-    if (!rid) return alert("⚠️ Missing report ID.");
+    if (!rid) return notify("⚠️ Missing report ID.");
     try {
       const res = await fetch(`${API_BASE}/api/reports/${encodeURIComponent(rid)}`, { method: "DELETE" });
       if (!res.ok) throw new Error("Delete failed");
-      alert("✅ Deleted.");
+      notify("✅ Deleted.");
       const arr = await fetchAll();
       setReports(arr);
       setSelected(arr[0] || null);
     } catch (e) {
       console.error(e);
-      alert("❌ Failed to delete.");
+      notify("❌ Failed to delete.");
     }
   };
 
   // ✅ حفظ تعديل التقرير
   const handleUpdate = async () => {
     const rid = getId(selected);
-    if (!rid) return alert("⚠️ Missing report ID.");
+    if (!rid) return notify("⚠️ Missing report ID.");
 
     const rd = String(draft?.reportDate || "").trim();
-    if (!rd) return alert("⚠️ Report Date is required.");
+    if (!rd) return notify("⚠️ Report Date is required.");
 
     try {
       setSavingEdit(true);
@@ -287,7 +288,7 @@ export default function RMInspectionReportIngredientsView() {
 
       if (!res.ok) throw new Error(`Update failed HTTP ${res.status}`);
 
-      alert("✅ Updated.");
+      notify("✅ Updated.");
       const arr = await fetchAll();
       setReports(arr);
 
@@ -297,7 +298,7 @@ export default function RMInspectionReportIngredientsView() {
       setDraft(null);
     } catch (e) {
       console.error(e);
-      alert("❌ Failed to update. (Check if server supports PUT /api/reports/:id)");
+      notify("❌ Failed to update. (Check if server supports PUT /api/reports/:id)");
     } finally {
       setSavingEdit(false);
     }

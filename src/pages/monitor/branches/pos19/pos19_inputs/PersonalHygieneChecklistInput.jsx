@@ -17,6 +17,7 @@ import {
   useCheckedBy, CheckedByField, TickCell, tickAll, AllTickButton,
   POS19_HYGIENE_FORM_KEY,
 } from "../_shared/pos19EntryKit";
+import { notify } from '../../../../../utils/notify';
 
 const TYPE     = "pos19_personal_hygiene";
 const BRANCH   = "POS 19";
@@ -168,12 +169,12 @@ export default function PersonalHygieneChecklistInput() {
   }, []);
 
   async function handleSave() {
-    if (!date) { alert("الرجاء تحديد التاريخ"); return; }
+    if (!date) { notify("الرجاء تحديد التاريخ"); return; }
     const filled = rows.filter((r) => !isBlankRow(r));
-    if (!filled.length) { alert("أضف على الأقل موظفًا واحدًا"); return; }
+    if (!filled.length) { notify("أضف على الأقل موظفًا واحدًا"); return; }
     const errs = [...sig.errors, ...unknownEmpErrors(filled, findEmp, staffLoading)];
     if (filled.some((r) => !hasName(r))) errs.push("Every filled row needs a staff name.");
-    if (errs.length) { alert("⚠️ " + errs.join("\n")); return; }
+    if (errs.length) { notify("⚠️ " + errs.join("\n")); return; }
 
     setSaving(true);
     try {

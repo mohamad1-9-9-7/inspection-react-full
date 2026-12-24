@@ -3,7 +3,7 @@
 // Shared CSS for every complaints page.
 //
 // Design language: matches the ISO 22000 & HACCP Command Center
-// (see src/pages/haccp and iso/HaccpIsoMenu.jsx) — a light #f8fafc→#eef7f4
+// (see src/pages/haccp-iso/HaccpIsoMenu.jsx) — a light #f8fafc→#eef7f4
 // shell, a dark teal→cyan hero, white cards with a 3px teal accent rail, teal
 // (#0f766e) as the primary colour and amber (#f59e0b) reserved for the highest
 // severity. Radii sit at 10–12px, not the old 20–22px.

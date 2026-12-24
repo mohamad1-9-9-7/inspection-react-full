@@ -19,6 +19,7 @@ import { invalidateReportDates, reportId } from "../_shared/reportsApi";
 import { useStaffDirectory } from "../../_shared/staffRegistry";
 import { savePos19Report, todayDubai, useCheckedBy, SignOffFooter, EmpNoCell, resolveEmpNames, unknownEmpErrors } from "../_shared/pos19EntryKit";
 import { makeEmployeeFinder } from "../../ftr1/ftr1Signatures";
+import { notify } from '../../../../../utils/notify';
 
 const TYPE     = "pos19_cleaning_programme_schedule";
 const BRANCH   = "POS 19";
@@ -399,7 +400,7 @@ export default function CleaningProgrammeScheduleInput() {
       ...unknownEmpErrors(rows, "cleanedBy", staff, "Cleaned by"),
       ...unknownEmpErrors(rows, "monitoredBy", staff, "Monitored by"),
     ];
-    if (errs.length) { alert("⚠️ " + errs.join("\n")); return; }
+    if (errs.length) { notify("⚠️ " + errs.join("\n")); return; }
     setSaving(true);
     try {
       const day = {

@@ -3,6 +3,7 @@ import React, { useMemo, useState } from "react";
 import API_BASE from "../../../config/api";
 import { Bi, bi } from "./bilingual";
 import { AUDIT_Q_AR, AUDIT_TITLE_AR } from "./internalAuditAr";
+import { notify } from '../../../utils/notify';
 
 /* ===== API base ===== */
 
@@ -457,7 +458,7 @@ export default function InternalAuditInput() {
   function setRec(idx, field, v){ setRecs(p => p.map((r,i)=> i===idx ? { ...r, [field]: v } : r)); }
 
   async function handleSave(){
-    if (!meta.dateOfAudit) return alert("Please enter the Date Of Audit. · يرجى إدخال تاريخ التدقيق.");
+    if (!meta.dateOfAudit) return notify("Please enter the Date Of Audit. · يرجى إدخال تاريخ التدقيق.");
     const payload = {
       headerTop: {
         documentTitle: DOC_META.docTitle,

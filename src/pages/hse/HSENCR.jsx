@@ -5,6 +5,7 @@ import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { pageStyle, containerStyle, headerBar, buttonGhost, buttonPrimary, HSE_COLORS, todayISO, nowHHMM, apiList, apiSave, apiDelete, apiUpdate, SITE_LOCATIONS, tableStyle, thStyle, tdStyle, useHSELang, HSELangToggle, canDeleteHSE, HSE_DELETE_DENIED } from "./hseShared";
 import { HSEReportForm, HSEPanel, HSEField, useHSEValidation, validateHSE } from "./hseFormKit";
+import { notify } from '../../utils/notify';
 
 const TYPE = "ncr_reports";
 
@@ -241,10 +242,10 @@ export default function HSENCR() {
         await apiSave(TYPE, draft, draft.reportedBy || "HSE");
       }
       await reload();
-      alert(pick(T.saved));
+      notify(pick(T.saved));
       setDraft(blank()); setEditingId(null); validation.reset(); setTab("list");
     } catch (e) {
-      alert((pick({ ar: "❌ خطأ بالحفظ: ", en: "❌ Save error: " })) + (e?.message || e));
+      notify((pick({ ar: "❌ خطأ بالحفظ: ", en: "❌ Save error: " })) + (e?.message || e));
     } finally {
       setSaving(false);
     }
@@ -254,7 +255,7 @@ export default function HSENCR() {
     // no verified effectiveness → open the record in the form instead.
     const it = items.find((x) => x.id === id);
     if (it && validateHSE(NCR_RULES, { ...blank(), ...it, status: "closed" }, lang).length) {
-      alert(pick({ ar: "لا يمكن إغلاق الـ NCR قبل استكمال السبب الجذري والإجراءات والتحقق من الفعالية — سيُفتح للتعديل.", en: "The NCR cannot close until root cause, actions and effectiveness are complete — opening it for editing." }));
+      notify(pick({ ar: "لا يمكن إغلاق الـ NCR قبل استكمال السبب الجذري والإجراءات والتحقق من الفعالية — سيُفتح للتعديل.", en: "The NCR cannot close until root cause, actions and effectiveness are complete — opening it for editing." }));
       startEdit({ ...it, status: "closed" });
       return;
     }
@@ -264,17 +265,17 @@ export default function HSENCR() {
       await apiUpdate(TYPE, id, { status: "closed", closedDate: todayISO(), closedBy: closer }, closer);
       await reload();
     } catch (e) {
-      alert((pick({ ar: "❌ خطأ بالإغلاق: ", en: "❌ Close error: " })) + (e?.message || e));
+      notify((pick({ ar: "❌ خطأ بالإغلاق: ", en: "❌ Close error: " })) + (e?.message || e));
     }
   }
   async function remove(id) {
-    if (!canDeleteHSE()) { alert(pick(HSE_DELETE_DENIED)); return; }
+    if (!canDeleteHSE()) { notify(pick(HSE_DELETE_DENIED)); return; }
     if (!window.confirm(pick(T.confirmDel))) return;
     try {
       await apiDelete(id);
       await reload();
     } catch (e) {
-      alert((pick({ ar: "❌ خطأ بالحذف: ", en: "❌ Delete error: " })) + (e?.message || e));
+      notify((pick({ ar: "❌ خطأ بالحذف: ", en: "❌ Delete error: " })) + (e?.message || e));
     }
   }
 

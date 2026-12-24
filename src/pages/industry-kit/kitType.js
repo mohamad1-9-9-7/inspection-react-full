@@ -44,6 +44,6 @@ export function assertOwnType(type) {
 /** localStorage key private to the active company (never shared across tenants). */
 export function kitStorageKey(base) {
   let company = "";
-  try { company = JSON.parse(localStorage.getItem("activeCompany") || "null")?.id ?? ""; } catch { /* none picked */ }
+  try { company = JSON.parse(localStorage.getItem("activeCompany") || "null")?.id ?? ""; } catch (err) { console.warn("kitType.js: ignored error", err); /* none picked */  }
   return `${base}:${kitIndustry()}:${company || "own"}`;
 }

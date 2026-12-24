@@ -1038,7 +1038,7 @@ export default function AIAssistant() {
   const isAr = lang === "ar";
   const T = (en, ar) => (isAr ? ar : en);
 
-  useEffect(() => { try { localStorage.setItem("ai_assistant_lang", lang); } catch {} }, [lang]);
+  useEffect(() => { try { localStorage.setItem("ai_assistant_lang", lang); } catch (err) { console.warn("AIAssistant.jsx: ignored error", err); } }, [lang]);
 
   const [messages, setMessages] = useState(() => ([{
     role: "assistant",

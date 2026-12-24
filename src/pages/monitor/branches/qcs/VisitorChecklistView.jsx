@@ -3,6 +3,7 @@ import React, { useState, useEffect, useMemo, useCallback, useRef } from "react"
 import API_BASE from "../../../../config/api";
 import { DateTreeSidebar } from "../_shared/branchViewKit";
 import { canDelete } from "../../../../utils/perms";
+import { notify } from '../../../../utils/notify';
 
 /* ===== API base ===== */
 
@@ -28,7 +29,7 @@ const recDate = (r) => {
       const m = String(d.getMonth() + 1).padStart(2, "0");
       const day = String(d.getDate()).padStart(2, "0");
       return `${y}-${m}-${day}`;
-    } catch {}
+    } catch (err) { console.warn("VisitorChecklistView.jsx: ignored error", err); }
   }
   return "0000-00-00";
 };
@@ -392,7 +393,7 @@ export default function VisitorChecklistView() {
       setRecords((p) => p.filter((r) => recId(r) !== id));
       if (selectedId === id) setSelectedId(null);
     } catch {
-      alert("Failed to delete.");
+      notify("Failed to delete.");
     } finally {
       setDeleting(false);
     }

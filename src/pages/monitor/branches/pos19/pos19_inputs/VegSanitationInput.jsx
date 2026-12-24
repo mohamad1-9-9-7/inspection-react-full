@@ -11,6 +11,7 @@ import {
 import {
   CHLORINE, CHLORINE_STRIPS, CONTACT_TIMES, SANITIZERS, concOf, concStatus, sanitizerOf,
 } from "./vegSanitizers";
+import { notify } from '../../../../../utils/notify';
 
 /* PAA test strip (Micro Essential PAA-160): dip 1–2 s, shake, match at 10 s
    (not later than 15 s). Colours read off the vial; the CCP limit is 60–80 ppm. */
@@ -240,23 +241,23 @@ export default function VegSanitationInput({
       Object.values(r).some((v) => String(v || "").trim() !== "")
     );
     if (entries.length === 0) {
-      alert("لا يوجد بيانات للحفظ.");
+      notify("لا يوجد بيانات للحفظ.");
       return;
     }
     if (strips) {
       const noConc = entries.findIndex((r) => String(concOf(r) ?? "").trim() === "");
-      if (noConc >= 0) { alert(`Row ${noConc + 1}: pick the strip reading (ppm).`); return; }
+      if (noConc >= 0) { notify(`Row ${noConc + 1}: pick the strip reading (ppm).`); return; }
       const off = entries.findIndex((r) => concStatus(sanitizerOf(r), concOf(r))?.key !== "ok" && !String(r.remarks || "").trim());
       if (off >= 0) {
         const s = SANITIZERS[sanitizerOf(entries[off])];
-        alert(`Row ${off + 1}: the ${s.label} reading is outside ${s.min}–${s.max} ppm — write the corrective action in Remarks / CA.`);
+        notify(`Row ${off + 1}: the ${s.label} reading is outside ${s.min}–${s.max} ppm — write the corrective action in Remarks / CA.`);
         return;
       }
       const noRinse = entries.findIndex((r) => sanitizerOf(r) === "chlorine" && r.postRinse !== "yes");
-      if (noRinse >= 0) { alert(`Row ${noRinse + 1}: chlorine needs a potable-water rinse after sanitising — tick "Rinsed after".`); return; }
+      if (noRinse >= 0) { notify(`Row ${noRinse + 1}: chlorine needs a potable-water rinse after sanitising — tick "Rinsed after".`); return; }
     }
     if (isPos19) {
-      if (sig.errors.length) { alert("⚠️ " + sig.errors.join("\n")); return; }
+      if (sig.errors.length) { notify("⚠️ " + sig.errors.join("\n")); return; }
     }
     const payload = {
       branch: BRANCH,
@@ -292,14 +293,14 @@ export default function VegSanitationInput({
       try {
         ({ queued } = await saveReport({ body: { reporter, type: TYPE, payload }, label: `POS 19 Veg Sanitation ${payload.reportDate || ""}` }));
       } catch (err) {
-        if (err?.status === 409) { alert("⚠️ يوجد تقرير محفوظ لنفس التاريخ. عدّل التقرير من شاشة العرض (View) أو غيّر التاريخ."); return; }
+        if (err?.status === 409) { notify("⚠️ يوجد تقرير محفوظ لنفس التاريخ. عدّل التقرير من شاشة العرض (View) أو غيّر التاريخ."); return; }
         throw err;
       }
-      alert(queued ? queuedMessage("ar") : "✅ تم الحفظ بنجاح!");
+      notify(queued ? queuedMessage("ar") : "✅ تم الحفظ بنجاح!");
       dateStatus.refresh();
     } catch (e) {
       console.error(e);
-      alert("❌ فشل الحفظ. تحقق من السيرفر أو الشبكة.");
+      notify("❌ فشل الحفظ. تحقق من السيرفر أو الشبكة.");
     } finally {
       setSaving(false);
     }

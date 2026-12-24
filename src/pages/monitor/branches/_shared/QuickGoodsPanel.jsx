@@ -155,7 +155,7 @@ const userName = () => {
    it is saved on every move). */
 const KEEPER_KEY = "cooler_goods_keeper";
 const lastKeeper = () => { try { return localStorage.getItem(KEEPER_KEY) || ""; } catch { return ""; } };
-const rememberKeeper = (v) => { try { localStorage.setItem(KEEPER_KEY, v); } catch { /* cache only */ } };
+const rememberKeeper = (v) => { try { localStorage.setItem(KEEPER_KEY, v); } catch (err) { console.warn("QuickGoodsPanel.jsx: ignored error", err); /* cache only */  } };
 
 /* The branches goods can go to — only the ones working now (user list, 17 Oct
    2026). Names as in inspectionBranches.js; POS 47/48 are not there yet and
@@ -259,7 +259,7 @@ export default function QuickGoodsPanel({ branch, unit, unitDef = null, lang }) 
   const isStopped = useCallback((code) => !!code && stoppedSet.has(normalizeCode(code)), [stoppedSet]);
   const [media, setMedia] = useState(() => cachedProductMedia());
   useEffect(() => {
-    fetchProductMedia().then((m) => setMedia(m || {})).catch(() => {});
+    fetchProductMedia().then((m) => setMedia(m || {})).catch((err) => { console.warn("QuickGoodsPanel.jsx: ignored error", err); });
     const on = () => setMedia(cachedProductMedia());
     window.addEventListener(MEDIA_EVENT, on);
     return () => window.removeEventListener(MEDIA_EVENT, on);
@@ -305,11 +305,11 @@ export default function QuickGoodsPanel({ branch, unit, unitDef = null, lang }) 
     try {
       const c = JSON.parse(localStorage.getItem(KEY) || "null");
       if (c && Date.now() - c.at < 864e5 && Array.isArray(c.list)) { setSuppliers(c.list); return; }
-    } catch { /* no copy */ }
+    } catch (err) { console.warn("QuickGoodsPanel.jsx: ignored error", err); /* no copy */  }
     fetchSuppliers()
       .then((list) => {
         setSuppliers(list);
-        try { localStorage.setItem(KEY, JSON.stringify({ at: Date.now(), list })); } catch { /* cache only */ }
+        try { localStorage.setItem(KEY, JSON.stringify({ at: Date.now(), list })); } catch (err) { console.warn("QuickGoodsPanel.jsx: ignored error", err); /* cache only */  }
       })
       .catch(() => setSuppliers([]));
   }, [mode, suppliers]);
@@ -499,7 +499,7 @@ export default function QuickGoodsPanel({ branch, unit, unitDef = null, lang }) 
       levelNote = s.levelLinked(showBarcode(found.from));
       linkBarcode(found.key, { code: hit.code, product: hit.product, uom: hit.uom }, userName(), { brand: hit.brand, supplier: hit.supplier, origin: hit.origin, pack })
         .then(setCodeMap)
-        .catch(() => {});
+        .catch((err) => { console.warn("QuickGoodsPanel.jsx: ignored error", err); });
     }
     if (hit && hit.code && isStopped(hit.code)) {
       setPick(null); setLinkGtin("");
@@ -613,7 +613,7 @@ export default function QuickGoodsPanel({ branch, unit, unitDef = null, lang }) 
         : null);
       setMode(null); setPick(null); setQty(""); setQ(""); setDestType(""); setToBranch(""); resetLot();
       setMsg(queued ? { kind: "warn", text: `${done} ${s.queued}` } : { kind: "ok", text: done });
-      try { navigator.vibrate?.(60); } catch {}
+      try { navigator.vibrate?.(60); } catch (err) { console.warn("QuickGoodsPanel.jsx: ignored error", err); }
     } catch (e) {
       const code = e?.code || e?.message;
       setMsg({ kind: "bad", text: code === "TOO_MUCH" ? s.tooMuch : code === "NOT_HERE" ? s.notHere : code === "QTY" ? s.needQty : String(e?.message || e) });
