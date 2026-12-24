@@ -68,4 +68,9 @@
   html[data-theme="glass"][data-glass-look="ice"] .ndx-actions {
     border-color: rgba(255, 255, 255, 0.78) !important;
   }
+
+  /* Unpinned stars: a slate that shows on the pale cards. Pinned and hover keep amber. */
+  html[data-theme="glass"][data-glass-look="ice"] .ndx-star:not(.on):not(:hover) {
+    color: #64748b;
+  }
 }
