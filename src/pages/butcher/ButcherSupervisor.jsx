@@ -264,7 +264,7 @@ export default function ButcherSupervisor() {
      الأدمن ومسؤول المخزون بيشوفوا الكل، والحساب غير المربوط بيشوف الكل متل
      قبل — نفس قاعدة باقي شاشات الجزار. */
   const viewer = useRowViewer(isAr);
-  const { isFull, isOfficer: officer, canRequestFor, canDecide } = viewer;
+  const { isFull, canRequestFor, canDecide } = viewer;
 
   const canReview = isFull || can("butcher", "edit") || can("butcher", "write");
 

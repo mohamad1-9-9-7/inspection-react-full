@@ -9,7 +9,6 @@ import { AUDIT_Q_AR, AUDIT_TITLE_AR } from "./internalAuditAr";
 
 /* ===== Constants ===== */
 const TYPE   = "sweets_internal_audit";
-const BRANCH = "Main Branch";
 
 /* New company: document identity is left blank for the company to fill in
    (no Al Mawashi / QCS document numbers). */

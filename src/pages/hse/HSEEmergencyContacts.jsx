@@ -545,16 +545,6 @@ export default function HSEEmergencyContacts() {
   );
 }
 
-function SectionHeader({ title }) {
-  return (
-    <div style={{
-      marginTop: 18, marginBottom: 10,
-      fontSize: 14, fontWeight: 950, color: HSE_COLORS.primaryDark,
-      padding: "8px 12px", borderRadius: 10,
-      background: "linear-gradient(135deg, #fed7aa, #fef3c7)",
-    }}>{title}</div>
-  );
-}
 
 // صف مسعف يُحتسب فقط إذا فيه اسم
 function isFilledAider(r) {

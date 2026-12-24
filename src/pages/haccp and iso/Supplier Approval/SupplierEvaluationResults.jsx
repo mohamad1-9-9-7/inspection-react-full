@@ -1307,14 +1307,7 @@ const input = {
   fontWeight: 900,
   fontSize: 16,
 };
-const table = { width: "100%", borderCollapse: "separate", borderSpacing: "0 10px" };
 const th = { textAlign: "left", fontSize: 14, color: "#64748b", fontWeight: 950, padding: "0 12px 8px" };
-const rowCard = {
-  background: "rgba(255,255,255,0.96)",
-  border: "1px solid rgba(15, 23, 42, 0.14)",
-  borderRadius: 16,
-  boxShadow: "0 10px 22px rgba(2, 132, 199, 0.08)",
-};
 const td = { padding: "14px 12px", verticalAlign: "top", fontWeight: 850, color: "#0f172a", fontSize: 15 };
 const muted = { color: "#64748b", fontWeight: 850, fontSize: 14 };
 
@@ -1522,8 +1515,7 @@ function AttachmentModal({ file, onClose, t }) {
 }
 
 export default function SupplierEvaluationResults() {
-  const nav = useNavigate();
-
+useNavigate();
   const [lang, setLang] = useLangState(() => {
     try {
       const saved = localStorage.getItem("qcs_results_lang");
@@ -1826,13 +1818,12 @@ export default function SupplierEvaluationResults() {
     return fb;
   }, [opened, openedFields]);
 
-  const hasAnyAttachments = useMemo(() => {
+useMemo(() => {
     const generalOk = Array.isArray(openedAttachments) && openedAttachments.length > 0;
     const fa = openedFieldAttachments && typeof openedFieldAttachments === "object" ? openedFieldAttachments : {};
     const fieldOk = Object.values(fa).some((v) => Array.isArray(v) && v.length > 0);
     return generalOk || fieldOk;
   }, [openedAttachments, openedFieldAttachments]);
-
   const openedHalalFiles = useMemo(
     () => findHalalFilesInSubmission(openedAttachments, openedFieldAttachments),
     [openedAttachments, openedFieldAttachments]
@@ -2024,7 +2015,6 @@ export default function SupplierEvaluationResults() {
   const downloadPdf = () => {
     if (!opened) return;
     const p = getPayloadObj(opened) || {};
-    const rep = getReportObj(opened) || {};
     const f = openedFields || {};
     const ans = openedAnswers || {};
     const decl = openedDeclaration || null;
@@ -2757,17 +2747,14 @@ export default function SupplierEvaluationResults() {
     }
   };
 
-  const pageStyle = useMemo(
+useMemo(
     () => ({
       ...shell,
       direction: isRTL ? "rtl" : "ltr",
     }),
     [isRTL]
   );
-
-  const thAlign = useMemo(() => ({ ...th, textAlign: isRTL ? "right" : "left" }), [isRTL]);
-  const tdAlign = useMemo(() => ({ ...td, textAlign: isRTL ? "right" : "left" }), [isRTL]);
-
+useMemo(() => ({ ...th, textAlign: isRTL ? "right" : "left" }), [isRTL]);useMemo(() => ({ ...td, textAlign: isRTL ? "right" : "left" }), [isRTL]);
   const fieldAttEntries = useMemo(() => {
     const fa = openedFieldAttachments && typeof openedFieldAttachments === "object" ? openedFieldAttachments : {};
     const keys = Object.keys(fa || {}).sort();

@@ -110,7 +110,6 @@ function getToday() {
   return new Date().toISOString().slice(0, 10);
 }
 const onlyDigits5 = (v) => String(v ?? "").replace(/\D/g, "").slice(0, 5);
-const onlyDigits10 = (v) => String(v ?? "").replace(/\D/g, "").slice(0, 10);
 
 function guessQtyTypeFromName(name) {
   const s = String(name || "").toUpperCase();
@@ -255,55 +254,6 @@ async function checkDuplicateReportDateOnServer(reportDate) {
 }
 
 /* ================= Password Modal ================= */
-function PasswordModal({ show, onSubmit, onClose, error }) {
-  const [password, setPassword] = useState("");
-  useEffect(() => {
-    if (show) setPassword("");
-  }, [show]);
-  if (!show) return null;
-
-  return (
-    <div style={modalBack}>
-      <div style={modalCard}>
-        <button onClick={onClose} style={modalCloseBtn} aria-label="Close">
-          ✖
-        </button>
-
-        <div style={modalTitle}>🔒 ENOC Returns – Password Required</div>
-
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            onSubmit(password);
-          }}
-        >
-          <input
-            type="password"
-            inputMode="numeric"
-            pattern="[0-9]*"
-            maxLength={4}
-            autoComplete="off"
-            spellCheck={false}
-            autoFocus
-            placeholder="Enter password"
-            style={modalInput}
-            value={password}
-            onChange={(e) =>
-              setPassword(e.target.value.replace(/\D/g, "").slice(0, 4))
-            }
-            onKeyDown={(e) => e.stopPropagation()}
-          />
-
-          <button type="submit" style={modalBtn}>
-            Sign in
-          </button>
-
-          {error && <div style={modalErr}>{error}</div>}
-        </form>
-      </div>
-    </div>
-  );
-}
 
 /* ===== Images Manager Modal ===== */
 function ImageManagerModal({ open, row, onClose, onAddImages, onRemoveImage }) {
@@ -1471,77 +1421,12 @@ const btnDeleteBox = {
 };
 
 /* ====== MODAL STYLES ====== */
-const modalBack = {
-  position: "fixed",
-  inset: 0,
-  background: "rgba(15,23,42,.35)",
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "center",
-  zIndex: 2000,
-};
 
-const modalCard = {
-  background: "#fff",
-  padding: "18px 18px",
-  borderRadius: 16,
-  width: "min(420px, 92vw)",
-  boxShadow: "0 12px 32px rgba(0,0,0,.22)",
-  position: "relative",
-  fontFamily: "Cairo, system-ui, sans-serif",
-};
 
-const modalCloseBtn = {
-  position: "absolute",
-  top: 10,
-  right: 12,
-  fontSize: 18,
-  background: "transparent",
-  border: "none",
-  color: "#c0392b",
-  cursor: "pointer",
-  fontWeight: 900,
-};
 
-const modalTitle = {
-  fontWeight: 900,
-  fontSize: 16,
-  color: "#2563eb",
-  marginBottom: 12,
-  textAlign: "center",
-};
 
-const modalInput = {
-  width: "100%",
-  boxSizing: "border-box",
-  padding: "12px 12px",
-  fontSize: 14,
-  border: "1.8px solid #b2babb",
-  borderRadius: 12,
-  marginBottom: 12,
-  background: "#f8fafc",
-  fontWeight: 800,
-};
 
-const modalBtn = {
-  width: "100%",
-  background: "#884ea0",
-  color: "#fff",
-  border: "none",
-  padding: "12px 0",
-  borderRadius: 12,
-  fontWeight: 900,
-  fontSize: 14,
-  cursor: "pointer",
-  boxShadow: "0 2px 12px rgba(136,78,160,.18)",
-};
 
-const modalErr = {
-  color: "#c0392b",
-  fontWeight: 900,
-  marginTop: 10,
-  textAlign: "center",
-};
 
 /* ====== GALLERY MODAL ====== */
 const galleryBack = {

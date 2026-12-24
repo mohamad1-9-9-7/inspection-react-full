@@ -179,12 +179,6 @@ function getDetailsTemplate(moduleName) {
   return catalogContent(moduleName) || MODULE_DETAILS_BI.__DEFAULT__;
 }
 
-function normalizeReports(data) {
-  if (Array.isArray(data)) return data;
-  const candidates = [data?.items, data?.reports, data?.data, data?.result, data?.rows];
-  for (const c of candidates) if (Array.isArray(c)) return c;
-  return [];
-}
 
 function questionsToBilingualPack(questions) {
   const arr = Array.isArray(questions) ? questions : [];

@@ -304,7 +304,7 @@ export default function RMInspectionReportIngredientsView() {
   };
 
   // تجميع بالتاريخ (سنة/شهر/يوم)
-  const grouped = reports.reduce((acc, r) => {
+reports.reduce((acc, r) => {
     const d = getReportDate(r);
     const y = d.getFullYear();
     const m = String(d.getMonth() + 1).padStart(2, "0");
@@ -314,7 +314,6 @@ export default function RMInspectionReportIngredientsView() {
     acc[y][m].push({ ...r, _dt: d.getTime(), _day: day });
     return acc;
   }, {});
-
   /* ================= Styles (خطوط سوداء مثل الإدخال) ================= */
   const tdHeader = { border: "1.5px solid #000", padding: "8px 10px", fontSize: 17 };
   const topTable = { width: "100%", borderCollapse: "collapse", marginBottom: 8 };

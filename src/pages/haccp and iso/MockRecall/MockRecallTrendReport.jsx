@@ -184,7 +184,7 @@ export default function MockRecallTrendReportModal({ items, lang, onClose }) {
   };
 
   const conclusionText = useMemo(() => {
-    const { recentPass, olderPass, recentDur, olderDur, passRate, avgDur, daysSinceLast } = R;
+    const { recentPass, olderPass, recentDur, olderDur, daysSinceLast } = R;
     const parts = [];
     // Pass-rate direction
     if (recentPass != null && olderPass != null) {

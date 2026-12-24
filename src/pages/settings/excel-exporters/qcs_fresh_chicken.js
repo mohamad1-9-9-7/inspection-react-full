@@ -123,7 +123,7 @@ export default async function build(wb, record, ctx) {
     r++;
 
     const sampleCols = samples.columns;
-    const nCols = 1 + sampleCols.length; // attribute col + N samples
+     // attribute col + N samples
 
     // Headers
     ws.getCell(r, 1).value = "Attribute";

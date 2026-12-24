@@ -9,7 +9,6 @@ import { usePublicTitle } from "../config/pageTitles";
 import { useSiteStats } from "../utils/siteStats";
 import { applyAccountLang } from "../utils/appLang";
 
-const BRAND = "/brand/inspect-pro";
 // Per-viewer conveniences only (never a source of truth).
 const PREF_LANG = "lp_lang";
 const PREF_THEME = "lp_theme";

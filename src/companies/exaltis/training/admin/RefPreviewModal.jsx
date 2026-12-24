@@ -71,14 +71,12 @@ export function RefPreviewModal({ refData, lang, onClose, onEdit }) {
         scale: 2, backgroundColor: "#ffffff", useCORS: true,
         scrollY: -window.scrollY, windowWidth: el.scrollWidth,
       });
-      const imgData = canvas.toDataURL("image/png");
-      const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+canvas.toDataURL("image/png");      const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
       const pdfW = pdf.internal.pageSize.getWidth();
       const pdfH = pdf.internal.pageSize.getHeight();
       const margin = 10;
       const usableW = pdfW - margin * 2;
       const imgH = (canvas.height * usableW) / canvas.width;
-      let y = margin;
       let remaining = imgH;
       let srcY = 0;
       while (remaining > 0) {
@@ -92,7 +90,6 @@ export function RefPreviewModal({ refData, lang, onClose, onEdit }) {
         const pageImg = pageCanvas.toDataURL("image/png");
         if (srcY > 0) pdf.addPage();
         pdf.addImage(pageImg, "PNG", margin, margin, usableW, pageH);
-        y += pageH;
         srcY += srcH;
         remaining -= pageH;
       }

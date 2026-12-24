@@ -2925,7 +2925,7 @@ export default function BrowseReturns() {
       condemnNoQty: [],
       otherActionEmpty: [],
     };
-    const dupKeyMap = new Map(); // date|key -> count
+    new Map(); // date|key -> count
     filteredReportsAsc.forEach((rep) => {
       const date = rep.reportDate;
       const seenInDay = new Map();
@@ -3291,7 +3291,6 @@ export default function BrowseReturns() {
     const groupBy = opts.groupBy || "none";
     const { groups, totalCount } = arrangeItems(rep?.items || [], { sortBy, groupBy });
     const isGrouped = groupBy !== "none";
-    const items = rep?.items || [];
 
     const actionColor = (a) => {
       const s = String(a || "").toLowerCase();

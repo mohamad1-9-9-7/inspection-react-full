@@ -154,8 +154,7 @@ function Connector({ theme, animate }) {
 /* ---- Side branch block ----------------------------------------------- */
 function BranchBox({ branch, theme, lang }) {
   const ar = lang === "ar";
-  const th = T(theme);
-  const label = ar && branch.labelAr ? branch.labelAr : branch.label;
+T(theme);  const label = ar && branch.labelAr ? branch.labelAr : branch.label;
   return (
     <div
       style={{

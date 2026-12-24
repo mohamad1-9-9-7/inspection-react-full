@@ -10,7 +10,7 @@ import { canDelete } from "../../../utils/perms";
 const TYPE = "sweets_internal_audit";
 
 /* ===== helpers ===== */
-const getId = (r) => r?._id || r?.id || null; // ✅ normalize ID
+ // ✅ normalize ID
 
 /* ===== Status colors ===== */
 const STATUS_COLOR = {

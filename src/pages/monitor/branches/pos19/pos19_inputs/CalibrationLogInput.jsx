@@ -71,7 +71,6 @@ export default function CalibrationLogInput() {
   const dateStatus = useReportDateStatus(TYPE, reportDate, { editing: !!existingReport?.id });
   const reqIdRef = useRef(0);
 
-  const rowHasData = (r) => Object.values(r).some(v => String(v ?? "").trim() !== "" && v !== "Ice bath" && v !== "0");
   // include rows where the user actually entered an ID or reading
   const rowHasReal = (r) => String(r.thermometerId).trim() !== "" || String(r.reading).trim() !== "";
 

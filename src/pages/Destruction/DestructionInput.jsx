@@ -1738,11 +1738,6 @@ const reportPhotoThumb = {
 };
 
 /* Read-only cells (the product name) — clearly not typeable. */
-const lockedInput = {
-  background: "#f6f1f1",
-  color: "#4b5563",
-  cursor: "default",
-};
 
 const totalsBar = {
   marginTop: 14,

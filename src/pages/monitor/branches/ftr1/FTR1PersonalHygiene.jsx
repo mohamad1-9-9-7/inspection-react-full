@@ -606,13 +606,3 @@ const disabledStyle = {
   cursor: "not-allowed",
 };
 
-const footerInput = {
-  borderWidth: 1,
-  borderStyle: "solid",
-  borderColor: "#cbd5e1",
-  borderRadius: 8,
-  height: 36,
-  boxSizing: "border-box",
-  padding: "0 10px",
-  minWidth: 220,
-};

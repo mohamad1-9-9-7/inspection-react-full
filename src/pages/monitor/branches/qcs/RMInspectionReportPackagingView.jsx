@@ -312,7 +312,7 @@ export default function RMInspectionReportPackagingView() {
   };
 
   // تجميع بالتاريخ (سنة/شهر/يوم)
-  const grouped = reports.reduce((acc, r) => {
+reports.reduce((acc, r) => {
     const d = getReportDate(r);
     const y = d.getFullYear();
     const m = String(d.getMonth() + 1).padStart(2, "0");
@@ -322,7 +322,6 @@ export default function RMInspectionReportPackagingView() {
     acc[y][m].push({ ...r, _dt: d.getTime(), _day: day });
     return acc;
   }, {});
-
   /* ================= Styles (حدود سوداء واضحة) ================= */
   const tdHeader = {
     border: "1.5px solid #000",

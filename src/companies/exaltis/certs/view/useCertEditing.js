@@ -133,7 +133,6 @@ export function useCertEditing({ setEditDraft, setEditingRid, setMsg, editingRid
       let ok = false;
       let status = 0;
       let data = null;
-      let didUsePut = false;
 
       if (rid) {
         // محاولة تعديل السجل الحالي
@@ -144,7 +143,6 @@ export function useCertEditing({ setEditDraft, setEditingRid, setMsg, editingRid
             body: JSON.stringify({ reporter: "sweets", type: TYPE, payload }),
           }
         );
-        didUsePut = true;
         ok = putRes.ok;
         status = putRes.status;
         data = putRes.data;

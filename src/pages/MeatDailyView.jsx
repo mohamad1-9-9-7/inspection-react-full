@@ -402,8 +402,6 @@ export default function MeatDailyView() {
   };
 
   // images modal handlers (persist immediately)
-  const openImagesFor = (i) => { setImageRowIndex(i); setImageModalOpen(true); };
-  const closeImages = () => setImageModalOpen(false);
 
   const addImagesToRow = async (urls) => {
     if (!day || imageRowIndex < 0) return;
@@ -473,8 +471,6 @@ export default function MeatDailyView() {
     });
 
   const s = styles;
-  const activeRow =
-    day && imageRowIndex >= 0 ? (day.items?.[imageRowIndex] || {}) : null;
 
   return (
     <div style={s.page}>

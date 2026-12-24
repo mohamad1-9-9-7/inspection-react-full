@@ -608,117 +608,6 @@ async function saveReturnsReport({ reportDate, items, checkedBy = "", verifiedBy
 }
 
 /* ================= Password Modal ================= */
-function PasswordModal({ show, onSubmit, onClose, error }) {
-  const [password, setPassword] = useState("");
-  useEffect(() => {
-    if (show) setPassword("");
-  }, [show]);
-  if (!show) return null;
-  return (
-    <div
-      style={{
-        position: "fixed",
-        inset: 0,
-        background: "rgba(44,62,80,0.24)",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        zIndex: 2000,
-        direction: "ltr",
-      }}
-    >
-      <div
-        style={{
-          background: "#fff",
-          padding: "2.2rem 2.5rem",
-          borderRadius: 17,
-          minWidth: 320,
-          boxShadow: "0 4px 32px #2c3e5077",
-          textAlign: "center",
-          position: "relative",
-          fontFamily: "Cairo,sans-serif",
-        }}
-      >
-        <button
-          onClick={onClose}
-          style={{
-            position: "absolute",
-            top: 10,
-            right: 15,
-            fontSize: 22,
-            background: "transparent",
-            border: "none",
-            color: "#c0392b",
-            cursor: "pointer",
-          }}
-        >
-          ✖
-        </button>
-        <div
-          style={{
-            fontWeight: "bold",
-            fontSize: "1.18em",
-            color: "#2980b9",
-            marginBottom: 14,
-          }}
-        >
-          🔒 Password required
-        </div>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            onSubmit(password);
-          }}
-        >
-          <input
-            type="password"
-            autoComplete="current-password"
-            autoCorrect="off"
-            spellCheck={false}
-            autoCapitalize="off"
-            autoFocus
-            placeholder="Your login password"
-            style={{
-              width: "90%",
-              padding: "11px",
-              fontSize: "1.1em",
-              border: "1.8px solid #b2babb",
-              borderRadius: 10,
-              marginBottom: 16,
-              background: "#f4f6f7",
-            }}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            onKeyDown={(e) => e.stopPropagation()}
-          />
-          <button
-            type="submit"
-            style={{
-              width: "100%",
-              background: "#884ea0",
-              color: "#fff",
-              border: "none",
-              padding: "11px 0",
-              borderRadius: 8,
-              fontWeight: "bold",
-              fontSize: "1.13rem",
-              marginBottom: 10,
-              cursor: "pointer",
-              boxShadow: "0 2px 12px #d2b4de",
-            }}
-          >
-            Sign in
-          </button>
-          {error && (
-            <div style={{ color: "#c0392b", fontWeight: "bold", marginTop: 5 }}>
-              {error}
-            </div>
-          )}
-        </form>
-      </div>
-    </div>
-  );
-}
 
 /* ===== Images Manager Modal ===== */
 /* ═══════════════ The photo manager ═══════════════
@@ -1777,30 +1666,6 @@ function BulkEditBar({
 export default function Returns() {
   const navigate = useNavigate();
 
-  /* ===== Password ===== */
-  const [modalOpen, setModalOpen] = useState(false); // password gate removed
-  const [modalError, setModalError] = useState("");
-  const handleSubmitPassword = async (val) => {
-    if (!val) return;
-    try {
-      const cu = (() => { try { return JSON.parse(localStorage.getItem("currentUser") || "{}"); } catch { return {}; } })();
-      const r = await fetch(`${API_BASE}/api/auth/login`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username: cu.username || "", password: val }),
-      });
-      const d = await r.json().catch(() => ({}));
-      if (d.ok) {
-        setModalOpen(false);
-        setModalError("");
-      } else {
-        setModalError("❌ Wrong password!");
-      }
-    } catch {
-      setModalError("❌ Verification failed — check your connection.");
-    }
-  };
-  const handleCloseModal = () => navigate("/returns/menu", { replace: true });
 
   /* ===== UI ===== */
   const [compact, setCompact] = useState(true);
@@ -4773,21 +4638,7 @@ const btnGhost = {
   padding: "10px 16px",
 };
 
-const hintBox = {
-  position: "absolute",
-  top: "calc(100% + 4px)",
-  right: 6,
-  left: 6,
-  background: "#fff",
-  border: "1px solid #e5e7eb",
-  borderRadius: 10,
-  boxShadow: "0 8px 20px rgba(0,0,0,.08)",
-  zIndex: 60,
-  maxHeight: 240,
-  overflow: "auto",
-};
 
-const hintRow = { padding: "8px 10px", cursor: "pointer" };
 
 const galleryBack = {
   position: "fixed",
@@ -4820,46 +4671,10 @@ const galleryClose = {
   fontSize: 18,
 };
 
-const btnBlueModal = {
-  background: "#2563eb",
-  color: "#fff",
-  border: "none",
-  borderRadius: 10,
-  padding: "8px 14px",
-  fontWeight: "bold",
-  cursor: "pointer",
-  boxShadow: "0 1px 6px #bfdbfe",
-};
 
-const thumbsWrap = {
-  marginTop: 8,
-  display: "grid",
-  gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))",
-  gap: 10,
-};
 
-const thumbTile = {
-  position: "relative",
-  border: "1px solid #e5e7eb",
-  borderRadius: 10,
-  overflow: "hidden",
-  background: "#f8fafc",
-};
 
-const thumbImg = { width: "100%", height: 150, objectFit: "cover", display: "block" };
 
-const thumbRemove = {
-  position: "absolute",
-  top: 6,
-  right: 6,
-  background: "#ef4444",
-  color: "#fff",
-  border: "none",
-  borderRadius: 8,
-  padding: "2px 8px",
-  fontWeight: 800,
-  cursor: "pointer",
-};
 
 const summaryChip = (color, bg) => ({
   background: bg,

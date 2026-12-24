@@ -94,7 +94,7 @@ const S = {
 
 export default function InternalCalibrationView() {
   const navigate = useNavigate();
-  const { lang, toggle, dir } = useHaccpLang();
+  const { lang, toggle } = useHaccpLang();
   const isAr = lang === "ar";
 
   const [items, setItems] = useState([]);

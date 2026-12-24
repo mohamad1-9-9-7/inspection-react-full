@@ -122,16 +122,6 @@ const pick = (obj, paths, fb = "") => {
 };
 
 /* ===== توحيد تاريخ بسيط للمقارنة ===== */
-const toISODate = (s) => {
-  try {
-    if (!s) return "";
-    const m = String(s).match(/^(\d{4}-\d{2}-\d{2})/);
-    return m ? m[1] : "";
-  } catch {
-    return "";
-  }
-};
-const sameDay = (a, b) => toISODate(a) === toISODate(b);
 
 /* ===== Date extraction for RAW ===== */
 const MONTH_RE_1 = /^(\d{4})[\/\-](\d{1,2})$/;

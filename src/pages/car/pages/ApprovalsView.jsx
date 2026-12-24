@@ -104,7 +104,7 @@ function normalizeRow(r) {
   let imageUrls = [];
   if (Array.isArray(r?.imageUrls)) imageUrls = r.imageUrls.filter(Boolean).map((u) => String(u).trim());
   else if (r?.imageUrl) imageUrls = [String(r.imageUrl).trim()].filter(Boolean);
-  const { imageUrl, ...rest } = r || {};
+  const { imageUrl: _imageUrl, ...rest } = r || {};
   const t = (k) => String(r?.[k] || "").trim();
   return {
     ...rest, // keep any field another page writes

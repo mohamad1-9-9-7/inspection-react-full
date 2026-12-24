@@ -96,7 +96,7 @@ export default function ComplaintNumberBackfill() {
   const navigate = useNavigate();
   const [scanning, setScanning] = useState(false);
   const [running, setRunning] = useState(false);
-  const [records, setRecords] = useState([]);
+  const [, setRecords] = useState([]);
   const [plan, setPlan] = useState(null);
   const [scanResult, setScanResult] = useState(null);
   const [progress, setProgress] = useState({ done: 0, total: 0, ok: 0, failed: 0 });

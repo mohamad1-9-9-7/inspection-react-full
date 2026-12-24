@@ -462,15 +462,6 @@ export default function CustomerReturnView() {
     };
   }, [filteredReports]);
 
-  const today = new Date().toISOString().slice(0, 10);
-  const newReportsCount = filteredReports.filter((r) => r.reportDate === today).length;
-  const showAlert = kpi.totalQty > 50 || filteredReports.length > 50;
-  const alertMsg =
-    kpi.totalQty > 50
-      ? "The total quantity of returns is very high!"
-      : filteredReports.length > 50
-      ? "A large number of return reports in this period!"
-      : "";
 
   // Hierarchical year -> month -> day
   const hierarchy = useMemo(() => {
@@ -540,14 +531,6 @@ export default function CustomerReturnView() {
     images: [],
   };
 
-  const ACTIONS = [
-    "Use in production",
-    "Condemnation",
-    "Use in kitchen",
-    "Send to market",
-    "Separated expired shelf",
-    "Other...",
-  ];
 
   const handleEditItemCodeChange = (value) => {
     const code = String(value || "");
@@ -722,7 +705,6 @@ export default function CustomerReturnView() {
   };
 
   /* ======= Images actions (persist directly) ======= */
-  const openImagesFor = (i) => { setImageRowIndex(i); setImageModalOpen(true); };
   const closeImages = () => setImageModalOpen(false);
 
   const addImagesToRow = async (b64s) => {

@@ -1205,7 +1205,6 @@ const tdText = { ...td, display:"flex", flexDirection:"column" };
 const cellTextFill = { ...cellTextArea, flex:1 };
 const riskNotesArea = { ...cellTextArea, minHeight:58, marginTop:8, fontSize:12 };
 const selectCell   = { width:"100%", padding:"9px 10px", border:`1px solid ${BORDER}`, borderRadius:10, background:"#fff", boxSizing:"border-box", fontFamily:"inherit", fontSize:13, cursor:"pointer" };
-const iconBtn    = { width:28, height:28, border:`1px solid ${BORDER}`, background:"#fff", borderRadius:6, cursor:"pointer" };
 const iconBtnSm  = { width:30, height:30, border:`1px solid ${BORDER}`, background:"#fff", borderRadius:8, cursor:"pointer", fontSize:14, fontFamily:"inherit", display:"inline-flex", alignItems:"center", justifyContent:"center" };
 const addRowBtn  = { border:`2px dashed ${BORDER}`, background:"linear-gradient(135deg,#f8fafc,#eef2ff)", padding:"10px 16px", borderRadius:10, cursor:"pointer", fontWeight:900, fontSize:13, fontFamily:"inherit", color:"#1e40af" };
 const footerCard = { background:"#fff", border:`1px solid ${BORDER}`, borderRadius:14, padding:16, marginTop:14, boxShadow:"0 8px 20px rgba(2,6,23,.06)" };

@@ -796,9 +796,8 @@ export default function LoadingReports() {
         return;
       }
 
-      let total = 0, saved = 0, skipped = 0, failed = 0;
+      let saved = 0, skipped = 0, failed = 0;
       for (const row of arr) {
-        total++;
         try {
           if ((row?.type || LOADING_TYPE) !== LOADING_TYPE) { skipped++; continue; }
           await createReport(row);

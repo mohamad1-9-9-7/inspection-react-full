@@ -19,7 +19,6 @@ const toISODate = (s) => {
     return "";
   }
 };
-const sameDay = (a, b) => toISODate(a) === toISODate(b);
 
 // 🔹 تعريف الأقسام + البنود
 const sections = [

@@ -77,7 +77,6 @@ const toISODate = (s) => {
     return "";
   }
 };
-const sameDay = (a, b) => toISODate(a) === toISODate(b);
 
 export default function POS11TemperatureInput() {
   const calibrations = useCalibrations();

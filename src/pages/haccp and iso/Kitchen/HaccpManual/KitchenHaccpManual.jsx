@@ -87,7 +87,7 @@ export default function KitchenHaccpManual() {
   const [printing, setPrinting] = useState(false);
 
   const [reg, setReg] = useState(() => mergeRegister(null));
-  const [serverId, setServerId] = useState(null);
+  const [, setServerId] = useState(null);
   const [regState, setRegState] = useState("loading"); // loading | ready | failed
   const [editing, setEditing] = useState(false);
   const [editingSection, setEditingSection] = useState(null);

@@ -141,29 +141,6 @@ const stripLine2 = { margin:0, fontWeight:900 };
 /* ===== Styles لباقي الصفحة (تصميم فقط) ===== */
 const pageWrap = { display:"grid", gridTemplateColumns:"300px 1fr", gap:12, alignItems:"start" };
 
-const side = {
-  background:"#fff", border:`1px solid ${COLORS.border}`, borderRadius:12, padding:12,
-  boxShadow:"0 4px 12px rgba(0,0,0,.06)", maxHeight:"74vh", overflow:"auto"
-};
-const sideTitle = { margin:"0 0 8px", fontWeight:900, fontSize:14, color:COLORS.ink };
-const sideBtn = {
-  display:"inline-flex", alignItems:"center", gap:8, marginBottom:10,
-  background:"#eef2ff", border:`1px solid ${COLORS.primary}`, color:"#1e293b",
-  padding:"6px 10px", borderRadius:10, fontWeight:800, cursor:"pointer"
-};
-const ymHeader = { padding:"6px 8px", fontWeight:900, color:COLORS.ink, background:"#f3f4f6", borderRadius:8, marginTop:8 };
-const dayBox = (active) => ({
-  padding:"8px 10px", borderRadius:10,
-  border:`1px solid ${active ? COLORS.primary : COLORS.border}`,
-  background: active ? "#e0e7ff" : "#f8fafc",
-  marginTop:6,
-});
-const timeBtn = {
-  display:"block", width:"100%", textAlign:"left",
-  padding:"6px 8px", marginTop:6, borderRadius:8,
-  border:`1px dashed ${COLORS.border}`, background:"#ffffff",
-  cursor:"pointer", fontWeight:700, fontSize:12
-};
 
 const card   = { background:"#fff", border:`1px solid ${COLORS.border}`, borderRadius:12, padding:12 };
 const title  = { margin:"0 0 6px", fontWeight:900, fontSize:16, color:COLORS.ink };
@@ -526,11 +503,6 @@ export default function FTR1PreloadingViewer() {
     return years;
   }, [daysTree]);
 
-  const monthName = (ym) => {
-    const [y, m] = ym.split("-");
-    const date = new Date(Number(y), Number(m) - 1, 1);
-    return `${date.toLocaleString("en", { month: "long" })} ${y}`;
-  };
 
   // هل يحتوي التقرير على أي صور؟
   const hasAnyPhotos = (columns || []).some(

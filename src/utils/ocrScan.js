@@ -886,7 +886,7 @@ async function zoomQuantities(reader, img, cols, rows, pageScale, tune, shear = 
 
   // 3x, and only mildly cleaned: an aggressive threshold is what erases dots
   const zoom = Math.min(4, Math.max(2, 2600 / Math.max(1, rect.x1 - rect.x0)));
-  const { threshold, ...tone } = toneOf(tune);
+  const { threshold: _threshold, ...tone } = toneOf(tune);
   const shot = renderFor(img, { rect, zoom, binary: false, dropInk: true, ...tone });
   const { text, words } = await reader.read(shot.url, 6, "0123456789.,");
 

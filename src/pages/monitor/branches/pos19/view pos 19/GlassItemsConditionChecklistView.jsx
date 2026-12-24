@@ -328,7 +328,6 @@ export default function GlassItemsConditionChecklistView() {
       const ws = wb.addWorksheet("GlassItems");
 
       const lightBlue = "D9E2F3";
-      const headerBlue = "BDD7EE";
       const borderThin = { style: "thin", color: { argb: "1F3B70" } };
 
       const COL_HEADERS = [

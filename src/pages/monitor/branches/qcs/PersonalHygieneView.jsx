@@ -58,7 +58,6 @@ export default function PersonalHygieneVIEW() {
     rowForKey,
     reload: fetchReports,
     loadAll,
-    count,
   } = useReportIndex(TYPE);
 
   const [busy, setBusy] = useState(false);

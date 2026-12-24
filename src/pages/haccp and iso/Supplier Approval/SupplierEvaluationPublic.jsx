@@ -1289,7 +1289,7 @@ export default function SupplierEvaluationPublic() {
   // ✅ supplier type — set by admin in Create, or selected by supplier here if missing.
   // Determines which pages/blocks are rendered.
   const [supplierType, setSupplierType] = useState("");
-  const [typeLocked, setTypeLocked] = useState(false); // true when admin set the type
+  const [, setTypeLocked] = useState(false); // true when admin set the type
 
   const activeType = String(supplierType || "other").toLowerCase();
   const visiblePages = useMemo(() => filterFormByType(activeType), [activeType]);

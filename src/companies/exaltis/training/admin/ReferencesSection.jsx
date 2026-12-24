@@ -3,7 +3,7 @@
 // (Split out of TrainingAdmin.jsx — the code is unchanged.)
 import React from "react";
 import { getModuleName } from "../TrainingSessionsList.helpers";
-import { blankRef, COLORS, COLOR_KEYS, REF_TYPES, REF_TYPE_ICONS } from "./adminModel";
+import { blankRef, COLORS, REF_TYPES, REF_TYPE_ICONS } from "./adminModel";
 import { btnStyle, inputStyle, chipStyle, cardStyle, Label } from "./adminUi";
 import { RefPreviewModal } from "./RefPreviewModal";
 
@@ -99,7 +99,6 @@ export function ReferencesSection({ T, theme, tt, isAr, lang, modules, reference
           const isSelected = selectedRefs.has(r.id);
           const typeIcon = REF_TYPE_ICONS[p.refType] || "📌";
           const hasContent = Boolean(p.content);
-          const moduleColor = COLORS[modules.indexOf(p.module) % COLOR_KEYS.length] || COLORS.indigo;
 
           return (
             <div key={r.id} style={{

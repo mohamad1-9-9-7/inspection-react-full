@@ -119,11 +119,6 @@ function Table({ head, rows, firstBold = true, className = "" }) {
   );
 }
 
-function Paragraphs({ text, className = "khm-p" }) {
-  return String(text || "")
-    .split(/\n{2,}/)
-    .map((para, i) => <p key={i} className={className}>{para}</p>);
-}
 
 const decisionClass = (d) => (String(d).startsWith("CCP") ? "ccp" : String(d).startsWith("OPRP") ? "oprp" : "prp");
 

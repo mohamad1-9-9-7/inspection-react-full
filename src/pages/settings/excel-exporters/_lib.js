@@ -128,7 +128,6 @@ export function addDocHeader(ws, opts) {
   const NC = Math.max(totalCols, 6);
   const LOGO_W  = 2;
   const LEFT_W  = Math.floor((NC - LOGO_W) / 2);
-  const RIGHT_W = NC - LOGO_W - LEFT_W;
 
   let r = ws.lastRow ? ws.lastRow.number + 1 : 1;
 

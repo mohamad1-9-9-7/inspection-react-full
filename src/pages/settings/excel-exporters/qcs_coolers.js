@@ -17,7 +17,7 @@ const COOLER_TIMES = [
 ];
 
 export default async function build(wb, record, ctx) {
-  const { branchLabel, sheetName } = ctx;
+  const { sheetName } = ctx;
   const p = record?.payload || {};
   const reportDate = formatDMY(extractDate(record));
 

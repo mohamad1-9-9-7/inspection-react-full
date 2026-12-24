@@ -1277,9 +1277,6 @@ export default function QCSRawMaterialForm() {
   function updateLine(id, field, value) {
     setProductLines(prev => prev.map(r => r.id === id ? { ...r, [field]: value } : r));
   }
-  function updateLineProduct(id, { code, name }) {
-    setProductLines(prev => prev.map(r => r.id === id ? { ...r, code, name } : r));
-  }
   // A product line is one of the products inspected in the sample columns, so
   // its dropdown is fed from those columns — nothing else can be chosen.
   function pickLineProduct(id, key) {

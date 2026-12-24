@@ -27,12 +27,6 @@ const QUALITY_KEYS = [
 const safe = (v) => v ?? "";
 const getId = (r) => r?.id || r?._id || r?.payload?.id || r?.payload?._id;
 
-function normYMD(s) {
-  const str = String(s || "").trim();
-  if (!str) return null;
-  const m = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
-  return m ? { y: m[1], m: m[2], d: m[3], iso: `${m[1]}-${m[2]}-${m[3]}` } : null;
-}
 
 export default function OnlineCuttingRecordView() {
   const { t, dir, isAr } = useLang();

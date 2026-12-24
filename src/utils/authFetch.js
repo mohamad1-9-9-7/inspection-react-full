@@ -217,7 +217,7 @@ function createDedupeKey(url, method, init) {
     const body = JSON.parse(init.body);
     if (!body?.type || !body.payload || typeof body.payload !== "object") return null;
     // stamps that differ between two taps of the same sheet
-    const { savedAt, _outboxId, createdAt, updatedAt, ...rest } = body.payload;
+    const { savedAt: _savedAt, _outboxId, createdAt: _createdAt, updatedAt: _updatedAt, ...rest } = body.payload;
     return `${body.type}|${JSON.stringify(rest)}`;
   } catch {
     return null;

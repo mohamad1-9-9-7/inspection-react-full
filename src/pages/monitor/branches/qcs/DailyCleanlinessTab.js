@@ -164,9 +164,7 @@ function DCEntryFooter({ footer }) {
 
 function DCHeaderEditor({ header, setHeader, footer, setFooter }) {
   const h = header || defaultDCHeader;
-  const f = footer || defaultDCFooter;
   const updateHeader = (k, v) => typeof setHeader === "function" && setHeader({ ...h, [k]: v });
-  const updateFooter = (k, v) => typeof setFooter === "function" && setFooter({ ...f, [k]: v });
 
   const row = { display: "grid", gridTemplateColumns: "200px 1fr", gap: 8, alignItems: "center" };
   const input = { padding: "8px 10px", border: "1px solid #cbd5e1", borderRadius: 8, boxSizing: "border-box" };
@@ -589,15 +587,6 @@ const inp = (w) => ({
   boxSizing: "border-box", // يمنع كسر الأعمدة
 });
 
-const sel = (w) => ({
-  width: w,
-  maxWidth: "100%",
-  padding: "6px 8px",
-  borderRadius: 8,
-  border: "1px solid #cbd5e1",
-  background: "#fff",
-  boxSizing: "border-box",
-});
 
 const textCell = () => ({
   width: "100%",

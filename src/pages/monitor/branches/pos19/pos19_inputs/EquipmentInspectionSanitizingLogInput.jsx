@@ -109,7 +109,7 @@ export default function EquipmentInspectionSanitizingLogInput() {
     { value: TICK_BAD, label: "✗", tone: "bad" },
   ];
 
-  const [section, setSection]       = useState("");
+  const [, setSection]       = useState("");
   const [classification]            = useState("Official");
   const [rows, setRows]             = useState(() => DEFAULT_EQUIP.map(n => emptyRow(n)));
   const [verifiedBy, setVerifiedBy] = useState("");

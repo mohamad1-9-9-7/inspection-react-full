@@ -292,10 +292,8 @@ export default function FTR1CookingTemperatureLogView() {
       }
 
       // اختيارياً: محاولة معرفة الـID الجديد
-      let newId = null;
       try {
-        const data = await postRes.json();
-        newId = getId(data) || getId(data?.data) || data?.insertedId || null;
+        await postRes.json();
       } catch {}
 
       setEditMode(false);

@@ -5,7 +5,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   pageStyle, containerStyle, headerBar, buttonGhost, buttonPrimary,
-  cardStyle, inputStyle, labelStyle, HSE_COLORS, todayISO, nowHHMM,
+  cardStyle, inputStyle, HSE_COLORS, todayISO, nowHHMM,
   apiList, apiSave, apiUpdate, apiDelete, SITE_LOCATIONS,
   tableStyle, thStyle, tdStyle,
   useHSELang, HSELangToggle,
@@ -639,26 +639,3 @@ function SeverityAlertBanner({ severity, lang }) {
 /* ============================================================
    Reusable 3-state authority notification dropdown
    ============================================================ */
-function NotifySelect({ label, value, onChange, T, pick, yesNo = false }) {
-  return (
-    <div>
-      <label style={labelStyle}>{label}</label>
-      <select value={value} onChange={(e) => onChange(e.target.value)} style={inputStyle}>
-        <option value="">{pick(T.optChoose)}</option>
-        {yesNo ? (
-          <>
-            <option value="yes">{pick(T.optYes)}</option>
-            <option value="no">{pick(T.optNo)}</option>
-            <option value="not_required">{pick(T.optNot)}</option>
-          </>
-        ) : (
-          <>
-            <option value="not_required">{pick(T.optNot)}</option>
-            <option value="pending">{pick(T.optPending)}</option>
-            <option value="reported">{pick(T.optReported)}</option>
-          </>
-        )}
-      </select>
-    </div>
-  );
-}

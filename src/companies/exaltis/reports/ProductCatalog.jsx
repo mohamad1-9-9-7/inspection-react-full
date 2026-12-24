@@ -80,7 +80,6 @@ const CSS = `
 .pc-clean { font-size: 13px !important; font-weight: 700; color: #64748b; }
 `;
 
-const ACCENT = "#0f766e";
 
 /* Loads the catalogue (cache first, then the server). */
 function useCatalog() {

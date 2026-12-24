@@ -741,7 +741,6 @@ export default function TrainingCertificatesView() {
       let ok = false;
       let status = 0;
       let data = null;
-      let didUsePut = false;
 
       if (rid) {
         // محاولة تعديل السجل الحالي
@@ -752,7 +751,6 @@ export default function TrainingCertificatesView() {
             body: JSON.stringify({ reporter: kitIndustry(), type: TYPE(), payload }),
           }
         );
-        didUsePut = true;
         ok = putRes.ok;
         status = putRes.status;
         data = putRes.data;

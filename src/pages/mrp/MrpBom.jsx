@@ -565,7 +565,6 @@ export default function MrpBom() {
     const bom = { ...draft.bom, updatedAt: new Date().toISOString(), updatedBy: userName() };
     const err = validate(bom);
     if (err) { flash(err, true); return; }
-    const isNew = draft.mode === "new";
     const ok = await commit(
       (n) => {
         const i = n.boms.findIndex((x) => x.id === bom.id);

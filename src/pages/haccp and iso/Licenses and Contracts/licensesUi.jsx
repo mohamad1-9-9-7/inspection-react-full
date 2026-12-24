@@ -194,7 +194,7 @@ export function ComboInput({ value, onChange, suggestions, placeholder, usedLabe
   const rect = usePopRect(wrap, open, 280);
 
   // the caller's look (e.g. a compact table input) minus its border shorthand
-  const extra = useMemo(() => { const { border, ...rest } = inputStyle || {}; return rest; }, [inputStyle]);
+  const extra = useMemo(() => { const { border: _border, ...rest } = inputStyle || {}; return rest; }, [inputStyle]);
   const v = String(value ?? "");
   const shown = useMemo(() => {
     const n = v.trim().toLowerCase();

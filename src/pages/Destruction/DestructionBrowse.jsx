@@ -3138,7 +3138,7 @@ export default function DestructionBrowse() {
       condemnNoQty: [],
       otherActionEmpty: [],
     };
-    const dupKeyMap = new Map(); // date|key -> count
+    new Map(); // date|key -> count
     filteredReportsAsc.forEach((rep) => {
       const date = rep.reportDate;
       const seenInDay = new Map();
@@ -3524,7 +3524,6 @@ export default function DestructionBrowse() {
     /* Sort + group the items per the user's choice in the modal */
     const { groups, totalCount } = arrangeItems(rep?.items || [], { sortBy, groupBy });
     const isGrouped = groupBy !== "none";
-    const items = rep?.items || [];
 
     /* Categorize action by keyword to colorize the cell — looks modern in Outlook */
     const actionColor = (a) => {
@@ -4101,7 +4100,7 @@ export default function DestructionBrowse() {
         return ch?.to ?? actionText(row);
       };
       let totalItems = 0, totalKg = 0, totalPcs = 0;
-      let condCount = 0, condKg = 0, marketKg = 0, disposedCount = 0, disposedKg = 0, useProdCount = 0, sepExpiredCount = 0;
+      let condCount = 0, condKg = 0, marketKg = 0, disposedCount = 0, disposedKg = 0, useProdCount = 0;
       const posCount = new Map(), originCount = new Map(), productCount = new Map(), condProduct = new Map(), actionCount = new Map();
       const posCond = new Map(), originCond = new Map(); // condemned counts per branch/origin (for quality-rate hotspots)
       const daily = [];
@@ -4127,7 +4126,6 @@ export default function DestructionBrowse() {
             actionCount.set(r, (actionCount.get(r) || 0) + 1);
           if (isCondemnation(act)) { condCount++; dCond++; if (isKgType(it.qtyType)) condKg += q; condProduct.set(prod, (condProduct.get(prod) || 0) + 1); posCond.set(pos, (posCond.get(pos) || 0) + 1); originCond.set(origin, (originCond.get(origin) || 0) + 1); }
           if ((act || "").toLowerCase() === "use in production") useProdCount++;
-          if ((act || "").toLowerCase() === "separated expired shelf") sepExpiredCount++;
           if (isSendToMarket(act) && isKgType(it.qtyType)) marketKg += q;
           if (isDisposed(act)) { disposedCount++; if (isKgType(it.qtyType)) disposedKg += q; }
         }

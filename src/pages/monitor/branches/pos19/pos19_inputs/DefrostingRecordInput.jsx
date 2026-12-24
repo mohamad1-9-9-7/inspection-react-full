@@ -55,7 +55,7 @@ export default function DefrostingRecordInput() {
   const sigRef = useRef(sig);
   sigRef.current = sig;
   const [verifiedBy, setVerifiedBy] = useState("");
-  const [section, setSection]       = useState("");
+  const [, setSection]       = useState("");
   const [saving, setSaving]                 = useState(false);
   const [existingReport, setExistingReport] = useState(null);
   const [loadingExisting, setLoadingExisting] = useState(false);

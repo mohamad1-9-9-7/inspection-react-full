@@ -137,8 +137,8 @@ export default function FTR1ReceivingLogView() {
   const [draft, setDraft] = useState(null);
 
   // ✅ Keep tree open state (years + months) حتى ما تسكّر مع كل تحميل
-  const [openYears, setOpenYears] = useState({});     // { [year]: true/false }
-  const [openMonths, setOpenMonths] = useState({});   // { [`${year}-${month}`]: true/false }
+  const [, setOpenYears] = useState({});     // { [year]: true/false }
+  const [, setOpenMonths] = useState({});   // { [`${year}-${month}`]: true/false }
 
   // ===== Preview للصور =====
   const [preview, setPreview] = useState({ open: false, images: [], index: 0 });
@@ -554,15 +554,6 @@ export default function FTR1ReceivingLogView() {
   /* ================== Styles ================== */
   // date tree always on the left, page always left-to-right
   const shell = { display: "grid", gridTemplateColumns: "280px minmax(0, 1fr)", gap: "1rem", alignItems: "start", direction: "ltr" };
-  const sidebar = {
-    minWidth: 260,
-    background: "#fbfbfc",
-    padding: "1rem",
-    borderRadius: 12,
-    boxShadow: "0 4px 14px rgba(0,0,0,0.06)",
-    border: "1px solid #eef0f4",
-    height: "fit-content",
-  };
   const main = {
     flex: 1,
     minWidth: 0,

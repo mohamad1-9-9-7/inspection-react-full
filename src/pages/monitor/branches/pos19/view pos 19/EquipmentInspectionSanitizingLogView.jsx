@@ -34,22 +34,6 @@ const formatDMY = (iso) => {
   return `${d}/${m}/${y}`;
 };
 
-async function loadImageDataURL(src) {
-  return new Promise((resolve) => {
-    const img = new Image();
-    img.crossOrigin = "anonymous";
-    img.onload = () => {
-      try {
-        const c = document.createElement("canvas");
-        c.width = img.naturalWidth; c.height = img.naturalHeight;
-        c.getContext("2d").drawImage(img, 0, 0);
-        resolve(c.toDataURL("image/png"));
-      } catch { resolve(null); }
-    };
-    img.onerror = () => resolve(null);
-    img.src = src;
-  });
-}
 
 /* One sign-off per sheet. Older sheets kept the checker on every row. */
 const checkedByOf = (p) => String(p?.checkedBy || (p?.entries || []).find((e) => String(e?.checkedByRow || "").trim())?.checkedByRow || "").trim();

@@ -93,8 +93,7 @@ export default function PRDDefrostingRecordView() {
     load();
   }, []);
 
-  const groups = useMemo(() => groupByYMD(reports), [reports]);
-  const selectedKey = getKey(selected);
+useMemo(() => groupByYMD(reports), [reports]);  const selectedKey = getKey(selected);
 
   /* Build treeItems for DateTreeSidebar */
   const treeItems = useMemo(() => {

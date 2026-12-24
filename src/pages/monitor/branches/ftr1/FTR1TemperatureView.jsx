@@ -214,7 +214,6 @@ export default function FTR1TemperatureView() {
   };
 
   // ===== Import JSON =====
-  const triggerImport = () => fileInputRef.current?.click();
 
   const handleImportJSON = async (e) => {
     const file = e.target.files?.[0];

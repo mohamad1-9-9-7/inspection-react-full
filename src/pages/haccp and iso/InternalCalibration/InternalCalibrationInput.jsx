@@ -102,7 +102,7 @@ export default function InternalCalibrationInput() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const editId = params.get("edit");
-  const { lang, toggle, dir } = useHaccpLang();
+  const { lang, toggle } = useHaccpLang();
   const isAr = lang === "ar";
   const [form, setForm] = useState(empty);
   const [saving, setSaving] = useState(false);

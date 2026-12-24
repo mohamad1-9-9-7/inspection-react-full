@@ -26,8 +26,6 @@ const HYGIENE_COLUMNS = [
   "Wearing Clean Cloth/Hair Net/Hand Glove/Face masks/Shoe",
 ];
 
-const norm = (s) => String(s ?? "").trim();
-const low = (s) => norm(s).toLowerCase();
 
 export default function POS10PersonalHygieneView() {
   // `reports` holds lightweight index rows (id + reportDate, no payload); the

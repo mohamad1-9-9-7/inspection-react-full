@@ -22,11 +22,10 @@ export default function POS11DailyCleaningView() {
   const reportRef = useRef(null);
   const fileInputRef = useRef(null);
 
-  const todayDubai = useMemo(() => {
+useMemo(() => {
     try { return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Dubai" }); }
     catch { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
   }, []);
-
   const [date, setDate] = useState("");      // empty = nothing open until a date is picked
   const [allDates, setAllDates] = useState([]);
   const [record, setRecord] = useState(null);

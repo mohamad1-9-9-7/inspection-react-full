@@ -61,35 +61,7 @@ const show2 = (v) => {
   return n.toFixed(2);
 };
 
-const headerStyles = {
-  table: {
-    width: "100%",
-    borderCollapse: "collapse",
-    tableLayout: "fixed",
-    fontSize: "0.95rem",
-    background: "#fff",
-    border: "1px solid #000",
-  },
-  th: {
-    border: "1px solid #000",
-    background: "#f8fafc",
-    textAlign: "left",
-    padding: "10px 12px",
-    width: "220px",
-    color: "#111827",
-    fontWeight: 800,
-  },
-  td: { border: "1px solid #000", padding: "10px 12px", background: "#fff" },
-  spacerCol: { borderLeft: "1px solid #000", width: "10px" },
-};
 
-const sectionTitle = {
-  marginBottom: "0.8rem",
-  fontWeight: 900,
-  color: "#111827",
-  borderBottom: "2px solid #000",
-  paddingBottom: "0.3rem",
-};
 
 const isUrl = (u) => typeof u === "string" && /^https?:\/\//i.test(u);
 const isPdfUrl = (u) => typeof u === "string" && /\.pdf(\?|#|$)/i.test(u);
@@ -230,27 +202,6 @@ const isLocalLoggerKey = (k) => {
   );
 };
 
-const localLoggerValueStyle = (v) => {
-  if (isNo(v)) {
-    return {
-      background: "rgba(239,68,68,.12)",
-      borderColor: "rgba(239,68,68,.35)",
-      color: "#7f1d1d",
-    };
-  }
-  if (isYes(v)) {
-    return {
-      background: "rgba(16,185,129,.12)",
-      borderColor: "rgba(16,185,129,.30)",
-      color: "#065f46",
-    };
-  }
-  return {
-    background: "rgba(148,163,184,.10)",
-    borderColor: "rgba(148,163,184,.28)",
-    color: "#0f172a",
-  };
-};
 
 /* ✅ Temperature coloring */
 const tempCellBg = (v) => {
@@ -939,8 +890,7 @@ export default function ReportDetails({
   }, [selectedReport, smellIsBad]);
 
   const shipTone = statusTone(selectedReport?.status);
-  const shipBox = statusCellStyle(shipTone);
-
+statusCellStyle(shipTone);
   return (
     <div className="qcs-report-details pdf-root">
       {/* PDF/PRINT styles */}

@@ -70,7 +70,7 @@ const normalizeRow = (r) => {
   } else if (r?.imageUrl) {
     imageUrls = [String(r.imageUrl).trim()].filter(Boolean);
   }
-  const { imageUrl, ...rest } = r || {};
+  const { imageUrl: _imageUrl, ...rest } = r || {};
   return {
     ...rest, // keep fields the view page writes (licenseKind, history…)
     company: (r?.company || "").trim(),

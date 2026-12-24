@@ -618,4 +618,3 @@ export async function deleteImagesMany(urls = []) {
 }
 
 /* ========= توليد مفتاح فريد جديد (حسب التاريخ + النوع + رقم الشحنة) ========= */
-const normStr = (s) => String(s || "").trim().toUpperCase().replace(/[\s\-_/.,]/g, "");

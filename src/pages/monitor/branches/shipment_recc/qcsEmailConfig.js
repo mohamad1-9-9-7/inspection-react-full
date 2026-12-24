@@ -151,7 +151,6 @@ function buildPlainTextBody(payload, { note, pdfUrl, includeTable = false, intro
 
 function buildHtmlBody(payload, { note, pdfUrl, attachmentsCount, includeTable = false, intro } = {}) {
   const gi = payload?.generalInfo || {};
-  const meta = payload?.docMeta || {};
   const samples = Array.isArray(payload?.samples) ? payload.samples : [];
   const lines = Array.isArray(payload?.productLines) ? payload.productLines : [];
   const status = String(payload?.shipmentStatus || payload?.status || "").toLowerCase();

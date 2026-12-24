@@ -16,7 +16,7 @@ export default function LoadingReports() {
   const [selectedDayKey, setSelectedDayKey] = useState("");
 
   const [search, setSearch] = useState(""); // quick filter for days
-  const { UI: Toasts, ok, err, info } = useToasts();
+  const { UI: Toasts, ok, err } = useToasts();
 
   const fetchAll = async () => {
     setLoading(true);

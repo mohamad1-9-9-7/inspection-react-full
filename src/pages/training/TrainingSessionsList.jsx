@@ -284,14 +284,6 @@ function parseTrainingDetails(rawText) {
 }
 
 /* ✅ Soft pastel tones for details blocks (light, eye-comfortable) */
-const DETAIL_TONES = [
-  { bd: "#bfdbfe", bg: "linear-gradient(180deg,#f4f9ff,#eaf3ff)", head: "#1e40af", body: "#fbfdff" }, // blue
-  { bd: "#ddd6fe", bg: "linear-gradient(180deg,#f8f6ff,#f1eeff)", head: "#5b21b6", body: "#fcfbff" }, // violet
-  { bd: "#fed7aa", bg: "linear-gradient(180deg,#fff8f1,#fff1e3)", head: "#9a3412", body: "#fffbf6" }, // orange
-  { bd: "#bbf7d0", bg: "linear-gradient(180deg,#f2fcf6,#e9f9ef)", head: "#15803d", body: "#f7fdfa" }, // green
-  { bd: "#fecdd3", bg: "linear-gradient(180deg,#fff5f6,#ffedef)", head: "#be123c", body: "#fffafb" }, // rose
-  { bd: "#e2e8f0", bg: "linear-gradient(180deg,#f8fafc,#eef2f7)", head: "#334155", body: "#fbfcfe" }, // slate
-];
 
 /* ===================== ✅ per-session quick stats (for smart sort/filter) ===================== */
 function rowStats(r) {
@@ -1018,7 +1010,7 @@ export default function TrainingSessionsList() {
   const [linkBusy, setLinkBusy] = useState(false);
 
   // ✅ NEW: collapsible details state (A–L)
-  const [detailOpen, setDetailOpen] = useState(() => ({}));
+  const [, setDetailOpen] = useState(() => ({}));
 
   const moduleName = selected ? safeModule(selected) : "";
   const selectedId = selected ? String(getId(selected) || "") : "";
@@ -1893,24 +1885,12 @@ export default function TrainingSessionsList() {
   const detailsText = selected ? String(selected?.payload?.details || "") : "";
   const objectivesText = selected ? String(selected?.payload?.objectives || "") : "";
 
-  const detailsSections = useMemo(
+useMemo(
     () => parseTrainingDetails(detailsText),
     [detailsText]
   );
 
-  const toggleDetail = (k) => setDetailOpen((p) => ({ ...p, [k]: !p[k] }));
 
-  const expandAllDetails = () => {
-    const next = {};
-    detailsSections.forEach((s) => (next[s.key] = true));
-    setDetailOpen(next);
-  };
-
-  const collapseAllDetails = () => {
-    const next = {};
-    detailsSections.forEach((s) => (next[s.key] = false));
-    setDetailOpen(next);
-  };
 
   /* ====== KPI calculations (matches Mock Recall View style) ====== */
   const kpis = (() => {

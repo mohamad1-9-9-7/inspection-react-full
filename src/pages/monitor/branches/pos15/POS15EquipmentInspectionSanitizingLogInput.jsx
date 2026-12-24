@@ -69,7 +69,7 @@ export default function POS15EquipmentInspectionSanitizingLogInput({
     }
   });
 
-  const [section, setSection] = useState("");
+  const [section, ] = useState("");
 
   /* Rows & footer */
   const [rows, setRows] = useState(() => DEFAULT_EQUIP.map((n) => emptyRow(n)));

@@ -37,7 +37,6 @@ export default function FTR1OilCalibrationView() {
     const yy = dt.getFullYear();
     return `${dd}/${mm}/${yy}`;
   };
-  const firstEntryDate = (r) => r?.payload?.entries?.[0]?.date || null;
   // For the tree/index we use the lightweight top-level reportDate (no payload).
   const rowDate = (r) => reportDateOf(r) || null;
 

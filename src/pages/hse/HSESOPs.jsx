@@ -563,7 +563,7 @@ export default function HSESOPs() {
         {/* ── وثائق الـ PDF خارج #root ── */}
         {(() => {
           // English-only PDF stage (see PDF_PICK)
-          const pick = PDF_PICK; const lang = "en"; const dir = "ltr";
+          const pick = PDF_PICK;  const dir = "ltr";
           return createPortal(
           <div ref={registerRef} style={pdfStageStyle(1400)} dir={dir}>
             <div style={{ display: "flex", alignItems: "center", gap: 14, borderBottom: "3px solid #0c4a6e", paddingBottom: 10 }}>
@@ -614,7 +614,7 @@ export default function HSESOPs() {
 
         {selected && (() => {
           // English-only PDF stage (see PDF_PICK)
-          const pick = PDF_PICK; const lang = "en"; const dir = "ltr";
+          const pick = PDF_PICK;  const dir = "ltr";
           return createPortal(
           <div ref={sopRef} style={pdfStageStyle(900)} dir={dir}>
             <div style={{ display: "flex", alignItems: "center", gap: 14, borderBottom: "3px solid #0c4a6e", paddingBottom: 10 }}>

@@ -31,7 +31,6 @@ const toISODate = (s) => {
     return "";
   }
 };
-const sameDay = (a, b) => toISODate(a) === toISODate(b);
 const norm = (s) => String(s ?? "").trim();
 const low = (s) => norm(s).toLowerCase();
 

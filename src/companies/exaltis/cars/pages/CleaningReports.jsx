@@ -53,13 +53,6 @@ function getCreatedTs(rec, payload, dateStr) {
   const t = new Date(pick).getTime();
   return Number.isFinite(t) ? t : 0;
 }
-function download(name, content, mime="application/json") {
-  const blob = new Blob([content], { type: mime });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url; a.download = name; a.click();
-  URL.revokeObjectURL(url);
-}
 function fmtDT(x) {
   if (!x) return "-";
   try { return new Date(x).toLocaleString(); } catch { return String(x); }
@@ -295,8 +288,7 @@ export default function CleaningReports() {
       const jsPDF = jsPDFMod.jsPDF || jsPDFMod.default;
 
       const canvas = await html2canvas(el, { scale: 2, useCORS: true });
-      const imgData = canvas.toDataURL("image/png");
-      const pdf = new jsPDF({ orientation: "landscape", unit: "pt", format: "a4" });
+canvas.toDataURL("image/png");      const pdf = new jsPDF({ orientation: "landscape", unit: "pt", format: "a4" });
       const pageW = pdf.internal.pageSize.getWidth();
       const pageH = pdf.internal.pageSize.getHeight();
 

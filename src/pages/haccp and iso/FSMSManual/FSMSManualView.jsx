@@ -146,32 +146,8 @@ const shellStyle = {
   color: "#0f172a",
 };
 
-const layoutStyle = {
-  width: "100%",
-  margin: "0 auto",
-  padding: "14px clamp(12px,2.4vw,28px) 22px",
-  boxSizing: "border-box",
-};
 
-const topBarStyle = {
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "space-between",
-  gap: 18,
-  padding: "20px clamp(18px,2vw,28px)",
-  borderRadius: 18,
-  background: "linear-gradient(135deg,#0b2a30 0%,#0f766e 52%,#0891b2 100%)",
-  color: "#fff",
-  border: "1px solid rgba(255,255,255,0.10)",
-  boxShadow: "0 22px 48px rgba(11,42,48,.30)",
-  flexWrap: "wrap",
-  marginBottom: 14,
-  position: "relative",
-  overflow: "hidden",
-};
 
-const titleStyle = { fontSize: 20, fontWeight: 1000, lineHeight: 1.2, color: "#fff", letterSpacing: ".01em" };
-const subStyle = { fontSize: 13.5, fontWeight: 700, color: "rgba(255,255,255,.82)", marginTop: 5, lineHeight: 1.45 };
 
 const docMetaStyle = {
   display: "grid",
@@ -1433,8 +1409,7 @@ function ExportCanvas({ sections, overrides, lang, exportRootRef }) {
 
 /* ==================== MAIN COMPONENT ==================== */
 export default function FSMSManualView() {
-  const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useSearchParams();
+useNavigate();  const [searchParams, setSearchParams] = useSearchParams();
   const { lang, t, toggle, dir } = useLang();
   const exportRootRef = useRef(null);
 

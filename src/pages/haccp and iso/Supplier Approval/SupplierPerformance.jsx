@@ -196,8 +196,7 @@ function NumInput({ value, onChange }) {
 
 export default function SupplierPerformance() {
   const [lang] = useLangState("en"); // the frame follows the account language; the scorecard itself is English
-  const navigate = useNavigate();
-  const [category, setCategory] = useState("product"); // "product" | "service"
+useNavigate();  const [category, setCategory] = useState("product"); // "product" | "service"
   const [filter, setFilter] = useState("all");
   const [sortBy, setSortBy] = useState("score");
   const [hidden, setHidden] = useState({});

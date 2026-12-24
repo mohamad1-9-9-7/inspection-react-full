@@ -326,7 +326,6 @@ export default function InspectionAnnualPlan() {
     const v = targets?.[branch]?.[month];
     return v == null ? DEFAULT_TARGET : Number(v);
   };
-  const doneOf = (branch, month) => (actualIndex?.[branch]?.[month] || []).length;
   const isPastOrCurrent = (month) =>
     Number(year) < currentYear || (Number(year) === currentYear && month <= currentMonth);
 

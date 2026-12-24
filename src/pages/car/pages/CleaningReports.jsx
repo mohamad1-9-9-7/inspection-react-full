@@ -304,8 +304,7 @@ export default function CleaningReports() {
       const jsPDF = jsPDFMod.jsPDF || jsPDFMod.default;
 
       const canvas = await html2canvas(el, { scale: 2, useCORS: true });
-      const imgData = canvas.toDataURL("image/png");
-      const pdf = new jsPDF({ orientation: "landscape", unit: "pt", format: "a4" });
+canvas.toDataURL("image/png");      const pdf = new jsPDF({ orientation: "landscape", unit: "pt", format: "a4" });
       const pageW = pdf.internal.pageSize.getWidth();
       const pageH = pdf.internal.pageSize.getHeight();
 

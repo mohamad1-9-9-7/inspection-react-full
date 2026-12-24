@@ -164,10 +164,6 @@ export default function OilQualityMonitoringView() {
       const mod = await import("exceljs");
       const ExcelJS = mod.default || mod;
       const p = record?.payload || {};
-  // read mode: Remarks / Checked by are left out when empty for the whole day
-  const showRemarks = editing || rows.some((r) => norm(r.remarks));
-  const showChecked = editing || rows.some((r) => norm(r.checkedBy));
-  const colCount = 6 + (showRemarks ? 1 : 0) + (showChecked ? 1 : 0);
       const list = (p.entries || []).map(fromSaved).filter(isFilledRow);
       const wb = new ExcelJS.Workbook();
       const ws = wb.addWorksheet("OilQuality");

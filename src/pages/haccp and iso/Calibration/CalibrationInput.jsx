@@ -112,7 +112,7 @@ export default function CalibrationInput() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const editId = params.get("edit");
-  const { t, lang, toggle, dir } = useHaccpLang();
+  const { t, lang, toggle } = useHaccpLang();
   const [form, setForm] = useState(empty);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);

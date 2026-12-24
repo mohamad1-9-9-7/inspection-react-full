@@ -263,9 +263,6 @@ export default function FreshChickenReportsView() {
   }, [allRows]);
 
   /* ===== طباعة / تصدير PDF ===== */
-  const onPrint = () => {
-    try { window.print(); } catch {}
-  };
 
   const onExportPDF = async () => {
     if (!printRef.current) return;

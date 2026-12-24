@@ -84,8 +84,7 @@ export default function SidebarTree({
   };
 
   const isQuickActive = (key) => {
-    const now = new Date();
-    if (key === "today") return dateFrom === today && dateTo === today;
+new Date();    if (key === "today") return dateFrom === today && dateTo === today;
     if (key === "month") return dateFrom === `${today.slice(0,7)}-01` && dateTo === today;
     return false;
   };

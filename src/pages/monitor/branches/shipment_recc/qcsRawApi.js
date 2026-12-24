@@ -92,7 +92,7 @@ export async function sendToServer(payload) {
   const type = "qcs_raw_material";
 
   // لا نثق بأي id محلي؛ نعتمد فقط على _id القادم من السيرفر
-  const { id, localId, ...clean } = payload || {};
+  const { id: _id, localId: _localId, ...clean } = payload || {};
   const body = { reporter, type, payload: clean };
   const label = `Raw Material ${clean.createdDate || ""}`.trim();
 

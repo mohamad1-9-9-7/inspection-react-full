@@ -5,8 +5,6 @@ import { useBranchSupervisor, SupervisorBlock } from "../_shared/branchSuperviso
 import { queuedMessage, saveReport } from "../../../../utils/reportOutbox";
 import { useSearchParams } from "react-router-dom";
 
-const API_BASE =
-  process.env.REACT_APP_API_URL || "https://inspection-server-4nvj.onrender.com";
 
 /* ===== الأقسام طبقًا للصورة ===== */
 const sections = [

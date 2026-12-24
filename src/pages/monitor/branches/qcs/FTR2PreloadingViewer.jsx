@@ -107,14 +107,6 @@ function normalizeTable(rawPayload) {
 }
 
 /* لاستخراج items من أي شكل استجابة */
-function extractItems(data) {
-  if (!data) return [];
-  if (Array.isArray(data)) return data;
-  if (Array.isArray(data.items)) return data.items;
-  if (Array.isArray(data.rows)) return data.rows;
-  if (Array.isArray(data.data)) return data.data;
-  return [];
-}
 
 /* بناء شجرة سنة ← شهر ← يوم */
 function buildYMDTree(items) {
@@ -186,17 +178,8 @@ const stripLine1 = { margin: 0, fontWeight: 900, color: "#111827" };
 const stripLine2 = { margin: 0, fontWeight: 900 };
 
 /* صندوق جانبي */
-const side = { background: "#fff", border: `1px solid ${COLORS.border}`, borderRadius: 12, padding: 12, maxHeight: "74vh", overflow: "auto" };
-const sideTop = { display: "flex", gap: 8, alignItems: "center", marginBottom: 8 };
-const sideTitle = { margin: 0, fontWeight: 900, fontSize: 14, color: COLORS.ink };
-const refreshBtn = { background: "#eef2ff", border: `1px solid ${COLORS.primary}`, borderRadius: 10, padding: "6px 10px", fontWeight: 800, cursor: "pointer" };
 
-const yearHdr = { margin: "8px 0 6px", fontWeight: 900, color: COLORS.ink };
-const monthHdr = { margin: "4px 0 6px", fontWeight: 800, color: COLORS.sub };
-const dayBox = (active) => ({ padding: "8px 10px", borderRadius: 12, border: `1px solid ${active ? COLORS.primary : COLORS.border}`, background: active ? "#f0f6ff" : "#f8fafc", marginBottom: 8 });
 
-const dateHeader = { display: "flex", justifyContent: "space-between", alignItems: "center", fontWeight: 800, fontSize: 13, color: COLORS.ink };
-const timeBtn = { display: "block", width: "100%", textAlign: "left", padding: "7px 10px", marginTop: 6, borderRadius: 10, border: `1px dashed ${COLORS.border}`, background: "#fff", cursor: "pointer", fontWeight: 800, fontSize: 12, color: COLORS.ink };
 
 /* بطاقة المحتوى */
 const card = { background: "#fff", border: `1px solid ${COLORS.border}`, borderRadius: 12, padding: 12 };

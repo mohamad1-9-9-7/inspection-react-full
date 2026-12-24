@@ -429,44 +429,6 @@ export default function TrainingAnnualPlan() {
   }
 
   /* ---------- Delete saved plan for this year ---------- */
-  async function deleteSavedPlan() {
-    if (!planId) {
-      alert("No saved plan exists for this year on the server.");
-      return;
-    }
-    const confirmText = window.prompt(
-      `⚠ This will PERMANENTLY delete the saved Annual Training Plan for ${year} from the server.\n\n` +
-      `Note: Actual training sessions (deliveries) are NOT deleted — only the planning matrix.\n\n` +
-      `Type DELETE to confirm:`
-    );
-    if (confirmText !== "DELETE") {
-      setInfo("Delete cancelled.");
-      return;
-    }
-    setLoading(true);
-    setErr("");
-    try {
-      // Delete the active plan + any duplicates
-      const items = await listPlans(year);
-      let ok = 0, fail = 0;
-      for (const r of items) {
-        const id = getId(r);
-        if (!id) { fail += 1; continue; }
-        try {
-          const res = await fetch(`${REPORTS_URL}/${encodeURIComponent(id)}`, { method: "DELETE" });
-          if (res.ok) ok += 1; else fail += 1;
-        } catch { fail += 1; }
-      }
-      setPlanId(null);
-      setDuplicateCount(0);
-      setMatrix(buildEmptyMatrix());
-      setInfo(`Deleted ${ok} plan version(s) for ${year}` + (fail ? ` · ${fail} failed` : "") + ". Showing empty matrix.");
-    } catch (e) {
-      setErr(String(e?.message || e));
-    } finally {
-      setLoading(false);
-    }
-  }
 
   /* ---------- Cleanup duplicates ---------- */
   async function cleanupDuplicates() {
@@ -718,7 +680,6 @@ export default function TrainingAnnualPlan() {
   const stats = useMemo(() => {
     let plannedItems = 0, deliveredItems = 0, missingItems = 0, extraItems = 0;
     let cellsTotal = 0, cellsFilled = 0;
-    let monthsPast = 0;
     const now = new Date();
     const isThisYear = Number(year) === now.getFullYear();
 
@@ -730,7 +691,6 @@ export default function TrainingAnnualPlan() {
 
         // only count missing for past/current months when in current year
         const isPastOrCurrent = !isThisYear || mo.i <= now.getMonth() + 1;
-        if (isPastOrCurrent) monthsPast += 1;
 
         const st = cellStatus(b.key, mo.i);
         plannedItems += st.planned.length;

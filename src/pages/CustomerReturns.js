@@ -19,7 +19,6 @@ const ACTIONS = [
   "Other..."
 ];
 
-const QTY_TYPES = ["KG", "PCS", "Other"];
 
 // Password gate validated server-side - no hardcoded credentials in client
 
@@ -81,63 +80,6 @@ async function sendOneToServer({ reportDate, items }) {
 }
 
 /* ================= Password Modal ================= */
-function PasswordModal({ show, onSubmit, onClose, error }) {
-  const [password, setPassword] = useState("");
-  useEffect(() => { if (show) setPassword(""); }, [show]);
-  if (!show) return null;
-
-  return (
-    <div style={{
-      position: "fixed", inset: 0, width: "100vw", height: "100vh",
-      background: "rgba(44,62,80,0.24)", display: "flex",
-      alignItems: "center", justifyContent: "center", zIndex: 2000, direction: "ltr",
-    }}>
-      <div style={{
-        background: "#fff", padding: "2.2rem 2.5rem", borderRadius: "17px",
-        minWidth: 320, boxShadow: "0 4px 32px #2c3e5077", textAlign: "center",
-        position: "relative", fontFamily: "Cairo, sans-serif",
-      }}>
-        <button onClick={onClose} style={{
-          position: "absolute", top: 10, left: 15, fontSize: 22,
-          background: "transparent", border: "none", color: "#c0392b", cursor: "pointer",
-        }}>X</button>
-
-        <div style={{ fontWeight: "bold", fontSize: "1.18em", color: "#2980b9", marginBottom: 14 }}>
-          Password required
-        </div>
-
-        <form onSubmit={(e) => { e.preventDefault(); onSubmit(password); }}>
-          <input
-            type="password"
-            autoComplete="current-password"
-            autoCorrect="off"
-            spellCheck={false}
-            autoCapitalize="off"
-            autoFocus
-            placeholder="Your login password"
-            style={{
-              width: "90%", padding: "11px", fontSize: "1.1em",
-              border: "1.8px solid #b2babb", borderRadius: "10px",
-              marginBottom: 16, background: "#f4f6f7",
-            }}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            onKeyDown={(e) => e.stopPropagation()}
-          />
-          <button type="submit" style={{
-            width: "100%", background: "#884ea0", color: "#fff", border: "none",
-            padding: "11px 0", borderRadius: "8px", fontWeight: "bold",
-            fontSize: "1.13rem", marginBottom: 10, cursor: "pointer",
-            boxShadow: "0 2px 12px #d2b4de",
-          }}>
-            Sign in
-          </button>
-          {error && <div style={{ color: "#c0392b", fontWeight: "bold", marginTop: 5 }}>{error}</div>}
-        </form>
-      </div>
-    </div>
-  );
-}
 
 /** The images on a paste event. `items` first: Firefox and some copy sources
     (a snip, "Copy image" in a browser) leave `files` empty and only fill
@@ -253,32 +195,6 @@ function ImageManagerModal({ open, row, onClose, onAddImages, onRemoveImage }) {
 export default function CustomerReturns() {
   const navigate = useNavigate();
 
-  // Password gate
-  const [modalOpen, setModalOpen] = useState(false); // password gate removed
-  const [modalError, setModalError] = useState("");
-  const handleSubmitPassword = async (val) => {
-    if (!val) return;
-    try {
-      const cu = (() => { try { return JSON.parse(localStorage.getItem("currentUser") || "{}"); } catch { return {}; } })();
-      const r = await fetch(`${API_BASE}/api/auth/login`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username: cu.username || "", password: val }),
-      });
-      const d = await r.json().catch(() => ({}));
-      if (d.ok) {
-        setModalOpen(false);
-        setModalError("");
-      } else {
-        setModalError("Wrong password.");
-      }
-    } catch {
-      setModalError("Verification failed. Check your connection.");
-    }
-  };
-  const handleCloseModal = () => {
-    navigate("/returns-customers/browse", { replace: true });
-  };
 
   // ========= Page content (after password) =========
 

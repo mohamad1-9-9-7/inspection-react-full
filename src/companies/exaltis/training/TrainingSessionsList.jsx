@@ -85,7 +85,7 @@ export default function TrainingSessionsList() {
   const [linkBusy, setLinkBusy] = useState(false);
 
   // ✅ NEW: collapsible details state (A–L)
-  const [detailOpen, setDetailOpen] = useState(() => ({}));
+  const [, setDetailOpen] = useState(() => ({}));
 
   const moduleName = selected ? safeModule(selected) : "";
   // ✅ Level (difficulty) this session targets — "" means all levels
@@ -504,24 +504,12 @@ export default function TrainingSessionsList() {
   const detailsText = selected ? String(selected?.payload?.details || "") : "";
   const objectivesText = selected ? String(selected?.payload?.objectives || "") : "";
 
-  const detailsSections = useMemo(
+useMemo(
     () => parseTrainingDetails(detailsText),
     [detailsText]
   );
 
-  const toggleDetail = (k) => setDetailOpen((p) => ({ ...p, [k]: !p[k] }));
 
-  const expandAllDetails = () => {
-    const next = {};
-    detailsSections.forEach((s) => (next[s.key] = true));
-    setDetailOpen(next);
-  };
-
-  const collapseAllDetails = () => {
-    const next = {};
-    detailsSections.forEach((s) => (next[s.key] = false));
-    setDetailOpen(next);
-  };
 
   /* ====== KPI calculations (matches Mock Recall View style) ====== */
   const kpis = (() => {

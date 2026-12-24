@@ -4156,7 +4156,7 @@ export default function BrowseReturns() {
       condemnNoQty: [],
       otherActionEmpty: [],
     };
-    const dupKeyMap = new Map(); // date|key -> count
+    new Map(); // date|key -> count
     filteredReportsAsc.forEach((rep) => {
       const date = rep.reportDate;
       const seenInDay = new Map();
@@ -4533,7 +4533,6 @@ export default function BrowseReturns() {
     /* Sort + group the items per the user's choice in the modal */
     const { groups, totalCount } = arrangeItems(rep?.items || [], { sortBy, groupBy });
     const isGrouped = groupBy !== "none";
-    const items = rep?.items || [];
 
     /* Categorize action by keyword to colorize the cell — looks modern in Outlook */
     const actionColor = (a) => {
@@ -5311,7 +5310,7 @@ export default function BrowseReturns() {
       /* Every matching line item, kept for the optional detail annex. */
       const lineItems = [];
       let totalItems = 0, totalKg = 0, totalPcs = 0;
-      let condCount = 0, condKg = 0, marketKg = 0, disposedCount = 0, disposedKg = 0, useProdCount = 0, sepExpiredCount = 0;
+      let condCount = 0, condKg = 0, marketKg = 0, disposedCount = 0, disposedKg = 0, useProdCount = 0;
       const posCount = new Map(), originCount = new Map(), productCount = new Map(), condProduct = new Map(), actionCount = new Map();
       const posCond = new Map(), originCond = new Map(); // condemned counts per branch/origin (for quality-rate hotspots)
       /* Condemnation-only aggregates powering the Top Condemnation section:
@@ -5386,7 +5385,6 @@ export default function BrowseReturns() {
             bumpIn(condProdOrigin, prod, origin);
           }
           if ((act || "").toLowerCase() === "use in production") useProdCount++;
-          if ((act || "").toLowerCase() === "separated expired shelf") sepExpiredCount++;
           if (isSendToMarket(act) && isKgType(it.qtyType)) marketKg += q;
           if (isDisposed(act)) { disposedCount++; if (isKgType(it.qtyType)) disposedKg += q; }
         }

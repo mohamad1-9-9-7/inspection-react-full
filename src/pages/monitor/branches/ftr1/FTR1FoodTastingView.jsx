@@ -53,7 +53,7 @@ export default function FTR1FoodTastingView({ site = "ftr1" }) {
   const [editMode, setEditMode] = useState(false);
   const [draft, setDraft] = useState(null);
   const [busy, setBusy] = useState(false);
-  const [emailOpen, setEmailOpen] = useState(false);
+  const [, setEmailOpen] = useState(false);
   const reportRef = useRef(null);
 
   async function fetchReports() {
@@ -241,7 +241,7 @@ export default function FTR1FoodTastingView({ site = "ftr1" }) {
   /* E-mail: the same shared modal the other reports use (recipients, templates,
      server send / Outlook / WhatsApp, /api/email-history audit). The PDF is the
      report on screen, so it is generated while this view stays mounted. */
-  const emailPayload = useMemo(() => (selected ? {
+useMemo(() => (selected ? {
     ...p,
     reportDate: day,
     _rows: (Array.isArray(p.entries) ? p.entries : []).map((e) => {
@@ -257,8 +257,7 @@ export default function FTR1FoodTastingView({ site = "ftr1" }) {
     _rejected: rejected,
     _tasters: votes.length,
   } : null), [selected, p, day, panelAvg, accepted, rejected, votes.length, ar]);
-
-  const emailConfig = useMemo(() => {
+useMemo(() => {
     const title = `${T("title")} — ${S.code}`;
     const head = [T("product"), T("result"), T("panelAvg"), T("remarks")];
     return {
@@ -312,7 +311,6 @@ export default function FTR1FoodTastingView({ site = "ftr1" }) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ar, day]);
-
   const options = senseOptions(ar);
 
   return (

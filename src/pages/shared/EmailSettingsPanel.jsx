@@ -364,7 +364,7 @@ export default function EmailSettingsPanel({ open, onClose, onSaved, embedded = 
      id/serverId means Save creates a brand-new row instead of overwriting the
      original — so the user tweaks the copy and saves it as its own template. */
   function handleDuplicateTemplate(tpl) {
-    const { id, serverId, ...rest } = tpl;
+    const { id: _id, serverId: _serverId, ...rest } = tpl;
     setEditorTemplate({ ...rest, name: `${tpl.name} ${t(L.copySuffix)}` });
     setEditorOpen(true);
   }

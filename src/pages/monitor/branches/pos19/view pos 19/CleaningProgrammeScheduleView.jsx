@@ -103,14 +103,6 @@ async function loadImageDataURL(src) {
 }
 
 /* Header line */
-const HeaderLine = ({ label, children }) => (
-  <div style={{ display: "contents" }}>
-    <div style={{ padding: "6px 8px", fontWeight: 700 }}>{label}</div>
-    <div style={{ border: "1px solid #1f3b70", padding: "6px 8px" }}>
-      {children}
-    </div>
-  </div>
-);
 
 export default function CleaningProgrammeScheduleView() {
   const monthParam = normalizeMonth(useQueryParam("month"));
