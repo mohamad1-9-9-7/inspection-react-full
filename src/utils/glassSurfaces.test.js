@@ -9,6 +9,8 @@ import {
   paintFor,
   paintTree,
   parseColor,
+  startGlassSurfaces,
+  stopGlassSurfaces,
   SURFACE_ATTR,
 } from "./glassSurfaces";
 import { GLASS_LOOK_ATTR } from "./theme";
@@ -196,5 +198,34 @@ describe("painting the page", () => {
     document.body.innerHTML = '<div id="card" style="background-color: rgb(255, 255, 255)"></div>';
     paintTree(document.body);
     expect(document.getElementById("card").hasAttribute(SURFACE_ATTR)).toBe(false);
+  });
+});
+
+describe("the pass follows the page as it changes", () => {
+  // Stop the observer and its listeners, or they run after jsdom has closed.
+  afterEach(() => stopGlassSurfaces());
+
+  test("a panel shown by the hidden attribute, and a tab selected by aria-selected, are painted again", async () => {
+    setLook("crystal");
+    startGlassSurfaces();
+    const style = document.createElement("style");
+    style.textContent =
+      "#panel[hidden] { display: none; }" +
+      " #card, #tab { background-color: rgb(255, 255, 255); }" +
+      ' #tab[aria-selected="true"] { background-color: rgb(15, 23, 42); }';
+    document.head.appendChild(style);
+    document.body.innerHTML =
+      '<section id="panel" hidden><div id="card"><span>row</span></div></section>' +
+      '<div id="tab" aria-selected="false">tab</div>';
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+    await settle();
+    expect(document.getElementById("card").hasAttribute(SURFACE_ATTR)).toBe(false); // not shown yet
+    expect(document.getElementById("tab").getAttribute(SURFACE_ATTR)).toBe("s");
+    document.getElementById("panel").hidden = false;
+    document.getElementById("tab").setAttribute("aria-selected", "true");
+    await settle();
+    expect(document.getElementById("card").getAttribute(SURFACE_ATTR)).toBe("s");
+    expect(document.getElementById("tab").hasAttribute(SURFACE_ATTR)).toBe(false); // the dark selected colour shows
+    style.remove();
   });
 });

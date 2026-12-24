@@ -297,6 +297,7 @@ function hasAncestorIn(el, set) {
 }
 
 let started = false;
+let stop = null;
 
 // Start once, after the app has mounted: marks the page now, keeps it marked as
 // React changes the DOM, and repaints when the look changes or the window resizes.
@@ -321,17 +322,35 @@ export function startGlassSurfaces() {
     }
     observer.takeRecords();
   });
+  // Every attribute counts: a panel shown by the hidden attribute, or a tab selected by
+  // aria-selected, changes what the page shows, and a hidden panel is not painted.
   observer.observe(document.body, {
     childList: true,
     subtree: true,
     attributes: true,
-    attributeFilter: ["class", "style"],
   });
   let resizeTimer = 0;
-  window.addEventListener("resize", () => {
+  const onResize = () => {
     window.clearTimeout(resizeTimer);
     resizeTimer = window.setTimeout(repaintAll, 200);
-  });
+  };
+  window.addEventListener("resize", onResize);
   window.addEventListener("app:theme-changed", repaintAll);
+  stop = () => {
+    observer.disconnect();
+    window.clearTimeout(resizeTimer);
+    window.removeEventListener("resize", onResize);
+    window.removeEventListener("app:theme-changed", repaintAll);
+    clearAll();
+    observer = null;
+  };
   repaintAll();
+}
+
+// Stops the pass and removes its marks. The app never calls this; the tests do.
+export function stopGlassSurfaces() {
+  if (!started) return;
+  stop();
+  stop = null;
+  started = false;
 }
