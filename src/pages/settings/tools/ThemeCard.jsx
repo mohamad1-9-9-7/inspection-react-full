@@ -4,6 +4,7 @@
 //   Night       the dark filter (styles/theme-dark.css)
 //   Glass       the warm frosted look (styles/theme-glass.css), shown on GLASS_PAGES
 //   Frosted Ice the cool frosted look (styles/theme-ice.css), shown on GLASS_PAGES
+//   Deep Crystal the dark frosted look (styles/theme-crystal.css), shown on GLASS_PAGES
 // The choice is saved in this browser (utils/theme.js), as night mode already was.
 import React, { useEffect, useState } from "react";
 import { ui } from "../_shared/SettingsUIKit";
@@ -54,6 +55,22 @@ const OPTIONS = [
       background: "rgba(255,255,255,.72)",
       border: "1px solid rgba(255,255,255,.9)",
       boxShadow: "0 6px 14px rgba(23,63,138,.14)",
+    },
+  },
+  {
+    id: "crystal",
+    title: "Deep Crystal",
+    desc: "Dark frosted cards over a deep navy backdrop.",
+    preview: {
+      background:
+        "radial-gradient(circle at 14% 18%,rgba(20,184,166,.5),transparent 55%)," +
+        "radial-gradient(circle at 90% 26%,rgba(59,130,246,.45),transparent 55%)," +
+        "linear-gradient(160deg,#071022,#173f8a)",
+    },
+    sample: {
+      background: "rgba(255,255,255,.1)",
+      border: "1px solid rgba(255,255,255,.18)",
+      boxShadow: "0 6px 14px rgba(0,0,0,.45)",
     },
   },
 ];

@@ -19,18 +19,20 @@ beforeEach(() => {
   document.documentElement.removeAttribute(GLASS_LOOK_ATTR);
 });
 
-test("only the four looks are accepted; anything else is day", () => {
+test("only the five looks are accepted; anything else is day", () => {
   expect(normalizeTheme("light")).toBe("light");
   expect(normalizeTheme("dark")).toBe("dark");
   expect(normalizeTheme("glass")).toBe("glass");
   expect(normalizeTheme("ice")).toBe("ice");
+  expect(normalizeTheme("crystal")).toBe("crystal");
   expect(normalizeTheme("neon")).toBe("light");
   expect(normalizeTheme(undefined)).toBe("light");
 });
 
-test("glass and ice are glass looks; day and night are not", () => {
+test("glass, ice and crystal are glass looks; day and night are not", () => {
   expect(isGlassTheme("glass")).toBe(true);
   expect(isGlassTheme("ice")).toBe(true);
+  expect(isGlassTheme("crystal")).toBe(true);
   expect(isGlassTheme("light")).toBe(false);
   expect(isGlassTheme("dark")).toBe(false);
 });
@@ -58,6 +60,13 @@ test("Frosted Ice is the glass theme with the ice look, and day drops the look",
   setTheme("light");
   expect(document.documentElement.getAttribute("data-theme")).toBe("light");
   expect(document.documentElement.hasAttribute(GLASS_LOOK_ATTR)).toBe(false);
+});
+
+test("Deep Crystal is the glass theme with the crystal look", () => {
+  setTheme("crystal");
+  expect(getTheme()).toBe("crystal");
+  expect(document.documentElement.getAttribute("data-theme")).toBe("glass");
+  expect(document.documentElement.getAttribute(GLASS_LOOK_ATTR)).toBe("crystal");
 });
 
 test("a night choice saved earlier still works; a bad stored value falls back to day", () => {

@@ -1,5 +1,5 @@
 /* eslint-disable testing-library/no-unnecessary-act -- plain React act(), no Testing Library here */
-// The glass scope follows the route and the saved theme (glass and ice alike).
+// The glass scope follows the route and the saved theme (glass, ice and crystal alike).
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { act } from "react";
@@ -49,6 +49,14 @@ test("Frosted Ice is on at the home page, with the ice look applied at start", (
   mount("/named-dashboard");
   expect(document.documentElement.hasAttribute(GLASS_PAGE_ATTR)).toBe(true);
   expect(document.documentElement.getAttribute(GLASS_LOOK_ATTR)).toBe("ice");
+});
+
+test("Deep Crystal is on at the home page, with the crystal look applied at start", () => {
+  localStorage.setItem("ui_theme", "crystal");
+  applyTheme(); // index.js does this before the first paint
+  mount("/named-dashboard");
+  expect(document.documentElement.hasAttribute(GLASS_PAGE_ATTR)).toBe(true);
+  expect(document.documentElement.getAttribute(GLASS_LOOK_ATTR)).toBe("crystal");
 });
 
 test("any other page never gets the glass scope", () => {

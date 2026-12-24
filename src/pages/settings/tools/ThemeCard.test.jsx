@@ -1,5 +1,5 @@
 /* eslint-disable testing-library/no-unnecessary-act -- plain React act(), no Testing Library here */
-// The Themes card lists day, night, glass and frosted ice, and picks the one that is clicked.
+// The Themes card lists day, night, glass, frosted ice and deep crystal, and picks the one clicked.
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { act } from "react";
@@ -29,10 +29,10 @@ afterEach(() => {
   document.documentElement.removeAttribute(GLASS_LOOK_ATTR);
 });
 
-test("the card lists day, night, glass and frosted ice, and picks the one clicked", () => {
+test("the card lists day, night, glass, frosted ice and deep crystal, and picks the one clicked", () => {
   mount();
   const tiles = host.querySelectorAll("button[aria-pressed]");
-  expect(tiles.length).toBe(4);
+  expect(tiles.length).toBe(5);
 
   act(() => {
     tiles[2].click();
@@ -56,6 +56,18 @@ test("Frosted Ice is a glass look with the ice variant", () => {
   expect(document.documentElement.getAttribute("data-theme")).toBe("glass");
   expect(document.documentElement.getAttribute(GLASS_LOOK_ATTR)).toBe("ice");
   expect(host.querySelector('button[aria-pressed="true"]').textContent).toContain("Frosted Ice");
+});
+
+test("Deep Crystal is a glass look with the crystal variant", () => {
+  mount();
+  act(() => {
+    host.querySelectorAll("button[aria-pressed]")[4].click();
+  });
+
+  expect(localStorage.getItem(THEME_KEY)).toBe("crystal");
+  expect(document.documentElement.getAttribute("data-theme")).toBe("glass");
+  expect(document.documentElement.getAttribute(GLASS_LOOK_ATTR)).toBe("crystal");
+  expect(host.querySelector('button[aria-pressed="true"]').textContent).toContain("Deep Crystal");
 });
 
 test("day is the default, and night can be picked back", () => {

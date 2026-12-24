@@ -3,21 +3,22 @@
 // settings_lang and ui_font_scale), so it lives in localStorage under THEME_KEY
 // and survives logout (authFetch.js PRESERVE_KEYS).
 //
-// Four looks:
-//   "light"  Day: the default light palette (Soft Sky). Nothing extra.
-//   "dark"   Night: one filter on <html data-theme="dark">, see styles/theme-dark.css.
-//   "glass"  Glass: a warm frosted look, see styles/theme-glass.css.
-//   "ice"    Frosted Ice: a cool frosted look, see styles/theme-ice.css.
-// Both glass looks paint <html data-theme="glass"> with <html data-glass-look>
-// set to "warm" or "ice", so one set of glass rules serves both. They show only
-// on the pages in GLASS_PAGES, while <html data-glass-page> is set
+// Five looks:
+//   "light"   Day: the default light palette (Soft Sky). Nothing extra.
+//   "dark"    Night: one filter on <html data-theme="dark">, see styles/theme-dark.css.
+//   "glass"   Glass: a warm frosted look, see styles/theme-glass.css.
+//   "ice"     Frosted Ice: a cool frosted look, see styles/theme-ice.css.
+//   "crystal" Deep Crystal: a dark frosted look, see styles/theme-crystal.css.
+// The three glass looks paint <html data-theme="glass"> with <html data-glass-look>
+// set to "warm", "ice" or "crystal", so one set of glass rules serves them all.
+// They show only on the pages in GLASS_PAGES, while <html data-glass-page> is set
 // (components/ThemeScope.jsx).
 
 export const THEME_KEY = "ui_theme";
-export const THEMES = ["light", "dark", "glass", "ice"];
+export const THEMES = ["light", "dark", "glass", "ice", "crystal"];
 
 // The glass looks: the chosen theme -> the look attribute on <html>.
-const GLASS_LOOKS = { glass: "warm", ice: "ice" };
+const GLASS_LOOKS = { glass: "warm", ice: "ice", crystal: "crystal" };
 export const GLASS_LOOK_ATTR = "data-glass-look";
 
 // Pages that show the glass look. For now the home page, so it can be previewed.

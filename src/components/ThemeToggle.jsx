@@ -21,7 +21,8 @@ export default function ThemeToggle() {
 
   if (PUBLIC_PAGES.includes(pathname) || pathname.startsWith("/ref/") || pathname.startsWith("/inspector/")) return null;
 
-  const dark = theme === "dark";
+  // Deep Crystal is a dark look too, so its button offers the day switch.
+  const dark = theme === "dark" || theme === "crystal";
   const label = dark ? "الوضع النهاري / Day mode" : "الوضع الليلي / Night mode";
 
   return (
