@@ -15,6 +15,7 @@ import { getReportRowByDate, listReports } from "../_shared/reportApi";
 import {
   tastingSite, SENSES, SCORES, senseName, avgScore, scoreColor, voteReportDate, productKey, dmy, t,
 } from "./ftr1Tasting";
+import { TASTING_PHONE_STYLES } from "./ftr1TastingStyles";
 
 const norm = (s) => String(s ?? "").trim();
 
@@ -22,6 +23,7 @@ const norm = (s) => String(s ?? "").trim();
    (/monitor/ftr1-tasting/:date, /monitor/ftr2-tasting/:date). */
 export default function FTR1TastingPhone({ site = "ftr1" }) {
   const S = tastingSite(site);
+  const ST = TASTING_PHONE_STYLES;
   const TASTING_TYPE = S.type;
   const VOTE_TYPE = S.voteType;
   const { date = "" } = useParams();
@@ -121,7 +123,7 @@ export default function FTR1TastingPhone({ site = "ftr1" }) {
       try {
         localStorage.setItem("ftr1_taster_empno", norm(empNo));
         if (!match) localStorage.setItem("ftr1_taster_name", norm(typedName));
-      } catch {}
+      } catch (err) { console.warn("FTR1TastingPhone.jsx: ignored error", err); }
       setVotes((prev) => [...prev.filter((v) => normalizeEmpNo(v.empNo) !== normalizeEmpNo(empNo)), payload]);
       setMsg({ kind: "ok", text: T("sent") });
     } catch (e) {
@@ -133,45 +135,45 @@ export default function FTR1TastingPhone({ site = "ftr1" }) {
   }
 
   return (
-    <div dir={ar ? "rtl" : "ltr"} style={S.page}>
-      <div style={S.head}>
+    <div dir={ar ? "rtl" : "ltr"} style={ST.page}>
+      <div style={ST.head}>
         <div>
           <div style={{ fontWeight: 900, fontSize: 18 }}>{T("phoneTitle")}</div>
           <div style={{ opacity: 0.85, fontWeight: 700 }}>{S.code} · {dmy(date)}</div>
         </div>
         {!hideSectionLangToggle() && (
-          <button type="button" onClick={() => setLang(ar ? "en" : "ar")} style={S.langBtn}>{ar ? "EN" : "ع"}</button>
+          <button type="button" onClick={() => setLang(ar ? "en" : "ar")} style={ST.langBtn}>{ar ? "EN" : "ع"}</button>
         )}
       </div>
 
       {sheet.loading ? (
-        <div style={S.card}>⏳ {T("loading")}</div>
+        <div style={ST.card}>⏳ {T("loading")}</div>
       ) : !sheet.found ? (
-        <div style={{ ...S.card, ...S.warn }}>{T("noSheet", { d: dmy(date) })}</div>
+        <div style={{ ...ST.card, ...ST.warn }}>{T("noSheet", { d: dmy(date) })}</div>
       ) : !sheet.products.length ? (
-        <div style={{ ...S.card, ...S.warn }}>{T("noProducts", { d: dmy(date) })}</div>
+        <div style={{ ...ST.card, ...ST.warn }}>{T("noProducts", { d: dmy(date) })}</div>
       ) : (
         <>
-          <div style={S.card}>
-            <div style={S.cardTitle}>👤 {T("you")}</div>
-            <label style={S.label}>{T("empNo")} *</label>
-            <input inputMode="numeric" value={empNo} onChange={(e) => setEmpNo(e.target.value)} placeholder={T("empNoHint")} style={S.input} />
-            <label style={S.label}>{T("name")} *</label>
+          <div style={ST.card}>
+            <div style={ST.cardTitle}>👤 {T("you")}</div>
+            <label style={ST.label}>{T("empNo")} *</label>
+            <input inputMode="numeric" value={empNo} onChange={(e) => setEmpNo(e.target.value)} placeholder={T("empNoHint")} style={ST.input} />
+            <label style={ST.label}>{T("name")} *</label>
             {match ? (
-              <div style={{ ...S.input, background: "#f1f5f9", fontWeight: 800 }} title={T("nameFromDir")}>🔒 {match.name}</div>
+              <div style={{ ...ST.input, background: "#f1f5f9", fontWeight: 800 }} title={T("nameFromDir")}>🔒 {match.name}</div>
             ) : (
-              <input value={typedName} onChange={(e) => setTypedName(e.target.value)} placeholder={T("nameHint")} style={S.input} />
+              <input value={typedName} onChange={(e) => setTypedName(e.target.value)} placeholder={T("nameHint")} style={ST.input} />
             )}
-            {mine && <div style={{ ...S.note, marginTop: 8 }}>{T("previous")}</div>}
+            {mine && <div style={{ ...ST.note, marginTop: 8 }}>{T("previous")}</div>}
           </div>
 
           {sheet.products.map((p, idx) => {
             const sc = scores[p.key] || {};
             const avg = avgScore(sc);
             return (
-              <div key={p.key} style={S.card}>
+              <div key={p.key} style={ST.card}>
                 <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "baseline" }}>
-                  <div style={S.cardTitle}>{idx + 1}. {p.name}</div>
+                  <div style={ST.cardTitle}>{idx + 1}. {p.name}</div>
                   {avg != null && <div style={{ fontWeight: 900, color: scoreColor(avg) }}>{avg.toFixed(1)} / 5</div>}
                 </div>
                 {p.code && <div style={{ fontSize: 12, color: "#64748b", marginBottom: 6 }}>{p.code}</div>}
@@ -187,7 +189,7 @@ export default function FTR1TastingPhone({ site = "ftr1" }) {
                             type="button"
                             onClick={() => setScore(p.key, s.key, o.v)}
                             title={ar ? o.ar : o.en}
-                            style={{ ...S.scoreBtn, ...(on ? { background: scoreColor(o.v), color: "#fff", borderColor: scoreColor(o.v) } : null) }}
+                            style={{ ...ST.scoreBtn, ...(on ? { background: scoreColor(o.v), color: "#fff", borderColor: scoreColor(o.v) } : null) }}
                           >
                             <div style={{ fontSize: 17, fontWeight: 900 }}>{o.v}</div>
                             <div style={{ fontSize: 10 }}>{ar ? o.ar : o.en}</div>
@@ -197,13 +199,13 @@ export default function FTR1TastingPhone({ site = "ftr1" }) {
                     </div>
                   </div>
                 ))}
-                <input value={sc.comment || ""} onChange={(e) => setScore(p.key, "comment", e.target.value)} placeholder={T("commentHint")} style={{ ...S.input, marginTop: 10 }} />
+                <input value={sc.comment || ""} onChange={(e) => setScore(p.key, "comment", e.target.value)} placeholder={T("commentHint")} style={{ ...ST.input, marginTop: 10 }} />
               </div>
             );
           })}
 
-          {msg.text && <div style={{ ...S.card, ...(msg.kind === "ok" ? S.ok : S.warn) }}>{msg.text}</div>}
-          <button type="button" onClick={send} disabled={busy} style={S.send}>{busy ? T("sending") : T("send")}</button>
+          {msg.text && <div style={{ ...ST.card, ...(msg.kind === "ok" ? ST.ok : ST.warn) }}>{msg.text}</div>}
+          <button type="button" onClick={send} disabled={busy} style={ST.send}>{busy ? T("sending") : T("send")}</button>
         </>
       )}
     </div>
