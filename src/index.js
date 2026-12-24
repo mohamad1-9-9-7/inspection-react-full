@@ -7,6 +7,7 @@ import './styles/theme-dark.css';
 import './styles/theme-glass.css';
 import './styles/theme-ice.css';
 import './styles/theme-crystal.css';
+import './styles/theme-crystal-map.css';
 import './utils/authFetch';
 import { applyTheme } from './utils/theme';
 import { applyFontStep } from './utils/fontScale';
