@@ -1,12 +1,13 @@
 // src/pages/settings/tools/ThemeCard.jsx
 // Appearance card: the look of the app on this device.
-//   Day    the default light palette (Soft Sky)
-//   Night  the dark filter (styles/theme-dark.css)
-//   Glass  the warm frosted look (styles/theme-glass.css), shown on GLASS_PAGES
+//   Day         the default light palette (Soft Sky)
+//   Night       the dark filter (styles/theme-dark.css)
+//   Glass       the warm frosted look (styles/theme-glass.css), shown on GLASS_PAGES
+//   Frosted Ice the cool frosted look (styles/theme-ice.css), shown on GLASS_PAGES
 // The choice is saved in this browser (utils/theme.js), as night mode already was.
 import React, { useEffect, useState } from "react";
 import { ui } from "../_shared/SettingsUIKit";
-import { getTheme, normalizeTheme, setTheme } from "../../../utils/theme";
+import { getTheme, isGlassTheme, normalizeTheme, setTheme } from "../../../utils/theme";
 
 const OPTIONS = [
   {
@@ -37,6 +38,22 @@ const OPTIONS = [
       background: "rgba(255,255,255,.78)",
       border: "1px solid rgba(120,84,48,.14)",
       boxShadow: "0 6px 14px rgba(120,72,24,.14)",
+    },
+  },
+  {
+    id: "ice",
+    title: "Frosted Ice",
+    desc: "Cool frosted cards, with a soft colour in each corner.",
+    preview: {
+      background:
+        "radial-gradient(circle at 12% 18%,rgba(14,165,164,.45),transparent 55%)," +
+        "radial-gradient(circle at 90% 26%,rgba(23,63,138,.36),transparent 55%)," +
+        "linear-gradient(160deg,#eef4fb,#dbe7f5)",
+    },
+    sample: {
+      background: "rgba(255,255,255,.72)",
+      border: "1px solid rgba(255,255,255,.9)",
+      boxShadow: "0 6px 14px rgba(23,63,138,.14)",
     },
   },
 ];
@@ -76,8 +93,8 @@ export default function ThemeCard() {
         })}
       </div>
 
-      {current === "glass" && (
-        <p style={s.note}>Glass is previewed on the home page for now. Open the home page to see it.</p>
+      {isGlassTheme(current) && (
+        <p style={s.note}>Glass looks are previewed on the home page for now. Open the home page to see them.</p>
       )}
     </section>
   );

@@ -5,6 +5,7 @@ import { BrowserRouter, HashRouter } from 'react-router-dom';
 import './styles/globals.css';
 import './styles/theme-dark.css';
 import './styles/theme-glass.css';
+import './styles/theme-ice.css';
 import './utils/authFetch';
 import { applyTheme } from './utils/theme';
 import { applyFontStep } from './utils/fontScale';

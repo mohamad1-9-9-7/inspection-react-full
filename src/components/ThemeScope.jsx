@@ -1,10 +1,11 @@
 // src/components/ThemeScope.jsx
-// Shows the glass look only on the pages in GLASS_PAGES (utils/theme.js): sets
-// <html data-glass-page> while the theme is "glass" and the route is one of them.
-// Rendered inside the top tools row (TopTools.jsx), so it runs on every page.
+// Shows the glass looks only on the pages in GLASS_PAGES (utils/theme.js): sets
+// <html data-glass-page> while the theme is a glass look ("glass" or "ice") and
+// the route is one of them. Rendered inside the top tools row (TopTools.jsx), so
+// it runs on every page.
 import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
-import { applyGlassPage, getTheme, isGlassPage, normalizeTheme } from "../utils/theme";
+import { applyGlassPage, getTheme, isGlassPage, isGlassTheme, normalizeTheme } from "../utils/theme";
 
 export default function ThemeScope() {
   const { pathname } = useLocation();
@@ -17,7 +18,7 @@ export default function ThemeScope() {
   }, []);
 
   useEffect(() => {
-    applyGlassPage(theme === "glass" && isGlassPage(pathname));
+    applyGlassPage(isGlassTheme(theme) && isGlassPage(pathname));
   }, [theme, pathname]);
 
   return null;

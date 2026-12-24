@@ -1,10 +1,10 @@
 /* eslint-disable testing-library/no-unnecessary-act -- plain React act(), no Testing Library here */
-// The Themes card lists day, night and glass, and picks the one that is clicked.
+// The Themes card lists day, night, glass and frosted ice, and picks the one that is clicked.
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { act } from "react";
 import ThemeCard from "./ThemeCard";
-import { GLASS_PAGE_ATTR, THEME_KEY } from "../../../utils/theme";
+import { GLASS_LOOK_ATTR, GLASS_PAGE_ATTR, THEME_KEY } from "../../../utils/theme";
 
 global.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -26,12 +26,13 @@ afterEach(() => {
   localStorage.clear();
   document.documentElement.removeAttribute("data-theme");
   document.documentElement.removeAttribute(GLASS_PAGE_ATTR);
+  document.documentElement.removeAttribute(GLASS_LOOK_ATTR);
 });
 
-test("the card lists day, night and glass, and picks the one clicked", () => {
+test("the card lists day, night, glass and frosted ice, and picks the one clicked", () => {
   mount();
   const tiles = host.querySelectorAll("button[aria-pressed]");
-  expect(tiles.length).toBe(3);
+  expect(tiles.length).toBe(4);
 
   act(() => {
     tiles[2].click();
@@ -42,7 +43,19 @@ test("the card lists day, night and glass, and picks the one clicked", () => {
   const pressed = host.querySelectorAll('button[aria-pressed="true"]');
   expect(pressed.length).toBe(1);
   expect(pressed[0].textContent).toContain("Glass");
-  expect(host.textContent).toContain("Open the home page to see it.");
+  expect(host.textContent).toContain("Open the home page to see them.");
+});
+
+test("Frosted Ice is a glass look with the ice variant", () => {
+  mount();
+  act(() => {
+    host.querySelectorAll("button[aria-pressed]")[3].click();
+  });
+
+  expect(localStorage.getItem(THEME_KEY)).toBe("ice");
+  expect(document.documentElement.getAttribute("data-theme")).toBe("glass");
+  expect(document.documentElement.getAttribute(GLASS_LOOK_ATTR)).toBe("ice");
+  expect(host.querySelector('button[aria-pressed="true"]').textContent).toContain("Frosted Ice");
 });
 
 test("day is the default, and night can be picked back", () => {

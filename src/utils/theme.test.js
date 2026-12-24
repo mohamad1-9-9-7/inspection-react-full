@@ -1,10 +1,12 @@
-// The theme choice: saved in this browser, applied to <html>, glass only on its pages.
+// The theme choice: saved in this browser, applied to <html>, glass looks only on their pages.
 import {
   applyGlassPage,
   applyTheme,
+  GLASS_LOOK_ATTR,
   GLASS_PAGE_ATTR,
   getTheme,
   isGlassPage,
+  isGlassTheme,
   normalizeTheme,
   setTheme,
   THEME_KEY,
@@ -14,14 +16,23 @@ beforeEach(() => {
   localStorage.clear();
   document.documentElement.removeAttribute("data-theme");
   document.documentElement.removeAttribute(GLASS_PAGE_ATTR);
+  document.documentElement.removeAttribute(GLASS_LOOK_ATTR);
 });
 
-test("only the three looks are accepted; anything else is day", () => {
+test("only the four looks are accepted; anything else is day", () => {
   expect(normalizeTheme("light")).toBe("light");
   expect(normalizeTheme("dark")).toBe("dark");
   expect(normalizeTheme("glass")).toBe("glass");
+  expect(normalizeTheme("ice")).toBe("ice");
   expect(normalizeTheme("neon")).toBe("light");
   expect(normalizeTheme(undefined)).toBe("light");
+});
+
+test("glass and ice are glass looks; day and night are not", () => {
+  expect(isGlassTheme("glass")).toBe(true);
+  expect(isGlassTheme("ice")).toBe(true);
+  expect(isGlassTheme("light")).toBe(false);
+  expect(isGlassTheme("dark")).toBe(false);
 });
 
 test("setTheme saves the choice, applies it and announces it", () => {
@@ -34,7 +45,19 @@ test("setTheme saves the choice, applies it and announces it", () => {
   expect(localStorage.getItem(THEME_KEY)).toBe("glass");
   expect(getTheme()).toBe("glass");
   expect(document.documentElement.getAttribute("data-theme")).toBe("glass");
+  expect(document.documentElement.getAttribute(GLASS_LOOK_ATTR)).toBe("warm");
   expect(seen).toEqual(["glass"]);
+});
+
+test("Frosted Ice is the glass theme with the ice look, and day drops the look", () => {
+  setTheme("ice");
+  expect(getTheme()).toBe("ice");
+  expect(document.documentElement.getAttribute("data-theme")).toBe("glass");
+  expect(document.documentElement.getAttribute(GLASS_LOOK_ATTR)).toBe("ice");
+
+  setTheme("light");
+  expect(document.documentElement.getAttribute("data-theme")).toBe("light");
+  expect(document.documentElement.hasAttribute(GLASS_LOOK_ATTR)).toBe(false);
 });
 
 test("a night choice saved earlier still works; a bad stored value falls back to day", () => {
