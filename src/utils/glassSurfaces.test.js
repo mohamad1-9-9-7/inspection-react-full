@@ -171,16 +171,16 @@ describe("painting the page", () => {
     expect(document.getElementById("t").getAttribute(INK_ATTR)).toBe("1");
   });
 
-  test("a colour still fading is settled before it is read; other animations keep running", () => {
+  test("a colour still fading is settled before it is read; movement keeps running", () => {
     setLook("warm");
     document.body.innerHTML = '<div id="card" style="background-color: rgb(255, 255, 255)"></div>';
     const fade = { transitionProperty: "background-color", cancel: jest.fn() };
-    const spin = { cancel: jest.fn() };
-    document.body.getAnimations = () => [fade, spin];
+    const move = { transitionProperty: "transform", cancel: jest.fn() };
+    document.body.getAnimations = () => [fade, move];
     paintTree(document.body);
     delete document.body.getAnimations;
     expect(fade.cancel).toHaveBeenCalledTimes(1);
-    expect(spin.cancel).not.toHaveBeenCalled();
+    expect(move.cancel).not.toHaveBeenCalled();
     expect(document.getElementById("card").getAttribute(SURFACE_ATTR)).toBe("s");
   });
 

@@ -196,6 +196,7 @@ function belowOf(el, look) {
   }
   let bg = look.base;
   for (let i = chain.length - 1; i >= 0; i -= 1) {
+    settleColours(chain[i], false);
     const { color } = fillOf(getComputedStyle(chain[i]));
     if (!color) return null;
     bg = over(color, bg);
@@ -240,31 +241,20 @@ function paint(el, below, ctx, depth) {
 
 let observer = null;
 
-// The pass reads the colours it is about to change, so a colour still fading must
-// not be read. The page's own colour transitions (the top-right tools fade in over
-// 0.15 s, with !important rules a stylesheet freeze cannot beat) are therefore
-// cancelled before the reads: each element then shows the colour it settles on.
-// The freeze keeps the pass's own mark changes from fading where it can.
-let freezeStyle = null;
-function withoutTransitions(run) {
-  if (!freezeStyle) {
-    freezeStyle = document.createElement("style");
-    freezeStyle.textContent = "*, *::before, *::after { transition: none !important; }";
-  }
-  document.head.appendChild(freezeStyle);
-  try {
-    run();
-  } finally {
-    freezeStyle.remove();
-  }
-}
+// The pass reads the colours it is about to change, so a colour still fading must not
+// be read. The page's own colour transitions (the top-right tools fade in over 0.15 s,
+// with !important rules no stylesheet can be made to beat) are cancelled first, so an
+// element shows the colour it settles on. Movement and size transitions are left
+// running: the pass never reads those.
+const COLOUR_PROPERTY = /color|background|fill|stroke/;
 
-// Cancels the colour transitions running under `root` (its own included). Only
-// transitions are cancelled: animations (spinners, for example) are left running.
-function cancelTransitions(root) {
+// Cancels the colour transitions running on `root` (with its subtree when `subtree`).
+function settleColours(root, subtree) {
   if (typeof root.getAnimations !== "function") return;
-  for (const anim of root.getAnimations({ subtree: true })) {
-    if ("transitionProperty" in anim) anim.cancel();
+  for (const anim of root.getAnimations({ subtree })) {
+    if ("transitionProperty" in anim && COLOUR_PROPERTY.test(anim.transitionProperty)) {
+      anim.cancel();
+    }
   }
 }
 
@@ -282,24 +272,20 @@ function paintFrom(el) {
 
 // Mark everything under `el` for the current glass look. Does nothing outside the
 // glass looks. The marks under `el` are cleared first, so the colours read are the
-// page's own, and the transitions their change starts are cancelled before the reads.
+// page's own; the colour transitions that change starts are settled before the reads.
 export function paintTree(el) {
   if (!el || !lookOf()) return;
-  withoutTransitions(() => {
-    clearSubtree(el);
-    cancelTransitions(el);
-    paintFrom(el);
-  });
+  clearSubtree(el);
+  settleColours(el, true);
+  paintFrom(el);
   // Our own style writes must not feed back into the observer.
   observer?.takeRecords();
 }
 
 function repaintAll() {
-  withoutTransitions(() => {
-    clearAll();
-    if (lookOf()) cancelTransitions(document.body);
-    paintFrom(document.body);
-  });
+  clearAll();
+  if (lookOf()) settleColours(document.body, true);
+  paintFrom(document.body);
   observer?.takeRecords();
 }
 
