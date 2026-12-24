@@ -289,7 +289,7 @@ export default function CleaningReports() {
       if (!el) { window.print(); return; }
 
       // dynamic imports (تحتاج تثبيت html2canvas و jspdf)
-      const html2canvasMod = await import("html2canvas");
+      const html2canvasMod = await import("../../../../utils/html2canvasPlain");
       const jsPDFMod = await import("jspdf");
       const html2canvas = html2canvasMod.default || html2canvasMod;
       const jsPDF = jsPDFMod.jsPDF || jsPDFMod.default;

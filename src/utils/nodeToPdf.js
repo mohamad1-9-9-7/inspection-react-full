@@ -31,7 +31,7 @@ export async function renderNodeToPdf(node, opts = {}) {
     : [];
 
   const [{ default: html2canvas }, { default: jsPDF }] = await Promise.all([
-    import("html2canvas"),
+    import("./html2canvasPlain"),
     import("jspdf"),
   ]);
 

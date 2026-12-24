@@ -2,7 +2,7 @@
 // Training admin — reference preview.
 // (Split out of TrainingAdmin.jsx — the code is unchanged.)
 import React, { useRef } from "react";
-import html2canvas from "html2canvas";
+import html2canvas from "../../../../utils/html2canvasPlain";
 import jsPDF from "jspdf";
 import { companyLine } from "../brand";
 import { getModuleName } from "../TrainingSessionsList.helpers";

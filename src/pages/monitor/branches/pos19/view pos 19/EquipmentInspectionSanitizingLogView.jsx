@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import html2canvas from "html2canvas";
+import html2canvas from "../../../../../utils/html2canvasPlain";
 import jsPDF from "jspdf";
 import ReportHeader from "../_shared/AlMawashiHeader";
 import { TwoChoice, TICK_OK, TICK_BAD } from "../_shared/pos19EntryKit";

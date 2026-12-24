@@ -7,7 +7,7 @@ import React, {
   useCallback,
   useLayoutEffect,
 } from "react";
-import html2canvas from "html2canvas";
+import html2canvas from "../../../../utils/html2canvasPlain";
 import jsPDF from "jspdf";
 import { resilientFetch, classifyError } from "../_shared/resilientFetch";
 import API_BASE from "../../../../config/api";

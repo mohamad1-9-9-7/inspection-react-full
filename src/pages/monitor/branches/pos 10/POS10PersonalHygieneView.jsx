@@ -110,7 +110,7 @@ export default function POS10PersonalHygieneView() {
 
     // تحميل ديناميكي — يخفّف حجم الصفحة عند الفتح
     const [{ default: html2canvas }, { default: jsPDF }] = await Promise.all([
-      import("html2canvas"),
+      import("../../../../utils/html2canvasPlain"),
       import("jspdf"),
     ]);
 

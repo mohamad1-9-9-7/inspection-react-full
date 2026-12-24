@@ -2,7 +2,7 @@
 // Shared model, helpers, and bilingual print/PDF for the Maintenance module.
 
 import { jsPDF } from "jspdf";
-import html2canvas from "html2canvas";
+import html2canvas from "../../utils/html2canvasPlain";
 
 export const API_BASE =
   process.env.REACT_APP_API_URL || "https://inspection-server-4nvj.onrender.com";

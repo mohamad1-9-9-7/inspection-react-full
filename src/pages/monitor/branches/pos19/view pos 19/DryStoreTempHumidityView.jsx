@@ -1,7 +1,7 @@
 // src/pages/monitor/branches/pos19/view pos 19/DryStoreTempHumidityView.jsx
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { RowPhotoThumbs } from "../_shared/rowPhotos";
-import html2canvas from "html2canvas";
+import html2canvas from "../../../../../utils/html2canvasPlain";
 import jsPDF from "jspdf";
 import ReportHeader from "../_shared/AlMawashiHeader";
 import API_BASE from "../../../../../config/api";

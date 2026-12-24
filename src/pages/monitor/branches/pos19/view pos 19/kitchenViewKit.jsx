@@ -182,7 +182,7 @@ export function downloadBlob(blob, name) {
 
 /** Landscape A4 PDF of a node, sliced over pages, with a title strip on each page. */
 export async function nodeToPdf(node, title, fileName) {
-  const [{ default: html2canvas }, { default: JsPDF }] = await Promise.all([import("html2canvas"), import("jspdf")]);
+  const [{ default: html2canvas }, { default: JsPDF }] = await Promise.all([import("../../../../../utils/html2canvasPlain"), import("jspdf")]);
   const canvas = await html2canvas(node, { scale: 2, backgroundColor: "#ffffff", windowWidth: node.scrollWidth, windowHeight: node.scrollHeight });
   const pdf = new JsPDF("l", "pt", "a4");
   const pageW = pdf.internal.pageSize.getWidth();

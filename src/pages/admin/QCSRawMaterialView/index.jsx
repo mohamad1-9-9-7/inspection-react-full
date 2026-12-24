@@ -296,7 +296,7 @@ export default function QCSRawMaterialView() {
       await new Promise((r) => setTimeout(r, 120));
 
       const [{ default: html2canvas }, { default: jsPDF }] = await Promise.all([
-        import("html2canvas"),
+        import("../../../utils/html2canvasPlain"),
         import("jspdf"),
       ]);
 

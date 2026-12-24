@@ -137,7 +137,7 @@ export default function POS11TemperatureView() {
   const exportPDF = async () => {
     if (!printRef.current) return;
     const [{ default: html2canvas }, { default: jsPDF }] = await Promise.all([
-      import("html2canvas"),
+      import("../../../../utils/html2canvasPlain"),
       import("jspdf"),
     ]);
     const node = printRef.current;

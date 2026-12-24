@@ -122,7 +122,7 @@ export function paginate(root, pageH) {
 
 /* A4 PDF: whole blocks per page, "label · Page n of N" in every footer. */
 export async function htmlToPdf(html, filename, { label = "" } = {}) {
-  const [{ jsPDF }, h2c] = await Promise.all([import("jspdf"), import("html2canvas")]);
+  const [{ jsPDF }, h2c] = await Promise.all([import("jspdf"), import("../../../utils/html2canvasPlain")]);
   const html2canvas = h2c.default || h2c;
   const iframe = mountFrame(html);
   try {

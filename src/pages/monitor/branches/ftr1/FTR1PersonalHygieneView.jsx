@@ -1,6 +1,6 @@
 // src/pages/monitor/branches/ftr1/FTR1PersonalHygieneView.jsx
 import React, { useEffect, useState, useRef, useMemo } from "react";
-import html2canvas from "html2canvas";
+import html2canvas from "../../../../utils/html2canvasPlain";
 import jsPDF from "jspdf";
 import SignatureName from "../../../shared/SignatureName";
 import CreatorBadge from "./CreatorBadge";

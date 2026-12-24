@@ -888,7 +888,7 @@ export default function InternalAuditReportsView() {
   const exportReportPDF = async (view) => {
     try {
       const [{ default: html2canvas }, { default: jsPDF }] = await Promise.all(
-        [import("html2canvas"), import("jspdf")]
+        [import("../../utils/html2canvasPlain"), import("jspdf")]
       );
 
       const el = cardRefs.current[view.id];

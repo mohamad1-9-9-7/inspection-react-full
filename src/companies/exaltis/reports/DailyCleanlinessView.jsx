@@ -1,6 +1,6 @@
 // src/companies/exaltis/reports/DailyCleanlinessView.jsx
 import React, { useRef } from "react";
-import html2canvas from "html2canvas";
+import html2canvas from "../../../utils/html2canvasPlain";
 import jsPDF from "jspdf";
 import API_BASE from "../../../config/api";
 import SignatureName from "../../../pages/shared/SignatureName";

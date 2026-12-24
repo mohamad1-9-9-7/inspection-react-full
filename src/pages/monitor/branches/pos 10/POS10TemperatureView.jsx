@@ -115,7 +115,7 @@ export default function POS10TemperatureView() {
     if (!reportRef.current) return;
     // Dynamic import — lightens the page on open
     const [{ default: html2canvas }, { default: jsPDF }] = await Promise.all([
-      import("html2canvas"),
+      import("../../../../utils/html2canvasPlain"),
       import("jspdf"),
     ]);
     const canvas = await html2canvas(reportRef.current, {

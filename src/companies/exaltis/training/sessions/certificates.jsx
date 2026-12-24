@@ -450,7 +450,7 @@ export async function addCertPage(pdf, node, html2canvas, isFirst) {
 export async function exportCertificatesPdf(items, common, fileName) {
   if (!items.length) return;
   const [{ default: html2canvas }, { default: jsPDF }, { createRoot }] = await Promise.all([
-    import('html2canvas'),
+    import('../../../../utils/html2canvasPlain'),
     import('jspdf'),
     import('react-dom/client'),
   ]);

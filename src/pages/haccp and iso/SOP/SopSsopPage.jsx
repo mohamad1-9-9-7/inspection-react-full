@@ -1,7 +1,7 @@
 // src/pages/haccp and iso/SOP/SopSsopPage.jsx
 import React, { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
-import html2canvas from "html2canvas";
+import html2canvas from "../../../utils/html2canvasPlain";
 import jsPDF from "jspdf";
 import mawashiLogo from "../../../assets/almawashi-logo.jpg";
 import { sopsData, ssopsData, policiesData, findDoc } from "./sopRegistry";

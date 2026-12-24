@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
-import html2canvas from "html2canvas";
+import html2canvas from "../../utils/html2canvasPlain";
 import { QRCodeCanvas } from "qrcode.react";
 import { useGlobalLang, getModuleName, quizView, hasUrdu, readUrduPref, writeUrduPref } from "./TrainingSessionsList.helpers";
 import { EMPLOYEES } from "../ohc/OHCUpload";

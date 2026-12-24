@@ -4,7 +4,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import html2canvas from "html2canvas";
+import html2canvas from "../../../utils/html2canvasPlain";
 import jsPDF from "jspdf";
 import mawashiLogo from "../../../assets/almawashi-logo.jpg";
 import API_BASE from "../../../config/api";

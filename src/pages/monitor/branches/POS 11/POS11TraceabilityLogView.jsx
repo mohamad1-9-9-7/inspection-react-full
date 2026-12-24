@@ -446,7 +446,7 @@ export default function POS11TraceabilityLogView() {
 
     // ط·ع¾ط·آ­ط¸â€¦ط¸ظ¹ط¸â€‍ ط·آ¯ط¸ظ¹ط¸â€ ط·آ§ط¸â€¦ط¸ظ¹ط¸ئ’ط¸ظ¹ أ¢â‚¬â€‌ ط¸ظ¹ط·آ®ط¸ظ¾ط¸â€کط¸ظ¾ ط·آ­ط·آ¬ط¸â€¦ ط·آ§ط¸â€‍ط·آµط¸ظ¾ط·آ­ط·آ© ط·آ¹ط¸â€ ط·آ¯ ط·آ§ط¸â€‍ط¸ظ¾ط·ع¾ط·آ­
     const [{ default: html2canvas }, { default: jsPDF }] = await Promise.all([
-      import("html2canvas"),
+      import("../../../../utils/html2canvasPlain"),
       import("jspdf"),
     ]);
 

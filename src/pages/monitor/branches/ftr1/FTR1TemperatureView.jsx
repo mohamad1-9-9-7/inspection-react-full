@@ -78,7 +78,7 @@ export default function FTR1TemperatureView() {
     if (!reportRef.current) return;
 
     const [{ default: html2canvas }, { default: jsPDF }] = await Promise.all([
-      import("html2canvas"),
+      import("../../../../utils/html2canvasPlain"),
       import("jspdf"),
     ]);
 

@@ -122,7 +122,7 @@ export function printNode(node, title = "Report") {
 /* ========= PDF (image of the report — Arabic shaping safe) ========= */
 export async function pdfFromNode(node, filename = "report") {
   if (!node) return;
-  const html2canvas = (await import("html2canvas")).default;
+  const html2canvas = (await import("../../../utils/html2canvasPlain")).default;
   const { jsPDF } = await import("jspdf");
 
   const canvas = await html2canvas(node, {

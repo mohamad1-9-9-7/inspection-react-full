@@ -417,7 +417,7 @@ export async function halalDeclarationPdf(opts = {}) {
       frame.onload = resolve;
       frame.srcdoc = html;
     });
-    const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import("html2canvas"), import("jspdf")]);
+    const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import("../../../utils/html2canvasPlain"), import("jspdf")]);
     const doc = frame.contentDocument;
     // the print margins come from @page, which the screenshot ignores
     doc.body.style.padding = "36px 44px";

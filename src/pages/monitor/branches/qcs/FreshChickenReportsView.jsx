@@ -1,7 +1,7 @@
 // src/pages/monitor/branches/qcs/FreshChickenReportsView.jsx
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import jsPDF from "jspdf";
-import html2canvas from "html2canvas";
+import html2canvas from "../../../../utils/html2canvasPlain";
 import {
   DateTreeSidebar,
   GlassShell,

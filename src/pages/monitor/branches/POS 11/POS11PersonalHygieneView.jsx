@@ -106,7 +106,7 @@ export default function POS11PersonalHygieneView() {
     setExporting(true);
     try {
       const [{ default: html2canvas }, { default: jsPDF }] = await Promise.all([
-        import("html2canvas"),
+        import("../../../../utils/html2canvasPlain"),
         import("jspdf"),
       ]);
 

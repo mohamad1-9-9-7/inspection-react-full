@@ -281,7 +281,7 @@ export default function FTR2ReceivingLogView() {
     // let the export class (no sideways scroll, full width) paint first
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     try {
-      const [{ default: html2canvas }, { default: jsPDF }] = await Promise.all([import("html2canvas"), import("jspdf")]);
+      const [{ default: html2canvas }, { default: jsPDF }] = await Promise.all([import("../../../../utils/html2canvasPlain"), import("jspdf")]);
       const node = reportRef.current;
       const canvas = await html2canvas(node, { scale: 2, backgroundColor: "#ffffff", windowWidth: node.scrollWidth, windowHeight: node.scrollHeight });
       const pdf = new jsPDF("l", "pt", "a4");

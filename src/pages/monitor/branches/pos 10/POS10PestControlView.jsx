@@ -109,7 +109,7 @@ export default function POS10PestControlView() {
     if (!reportRef.current) return;
     // تحميل ديناميكي — يخفّف حجم الصفحة عند الفتح
     const [{ default: html2canvas }, { default: jsPDF }] = await Promise.all([
-      import("html2canvas"),
+      import("../../../../utils/html2canvasPlain"),
       import("jspdf"),
     ]);
     const canvas = await html2canvas(reportRef.current, {

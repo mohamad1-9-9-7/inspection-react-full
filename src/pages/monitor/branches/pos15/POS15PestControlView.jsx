@@ -1,6 +1,6 @@
 // src/pages/monitor/branches/pos15/POS15PestControlView.jsx
 import React, { useEffect, useRef, useState, useMemo } from "react";
-import html2canvas from "html2canvas";
+import html2canvas from "../../../../utils/html2canvasPlain";
 import jsPDF from "jspdf";
 import SignatureName from "../../../shared/SignatureName";
 import API_BASE from "../../../../config/api";

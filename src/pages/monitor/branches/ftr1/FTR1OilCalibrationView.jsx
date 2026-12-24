@@ -1,6 +1,6 @@
 // src/pages/monitor/branches/ftr1/FTR1OilCalibrationView.jsx
 import React, { useEffect, useMemo, useRef, useState, useCallback } from "react";
-import html2canvas from "html2canvas";
+import html2canvas from "../../../../utils/html2canvasPlain";
 import jsPDF from "jspdf";
 import { canDelete } from "../../../../utils/perms";
 import CreatorBadge from "./CreatorBadge";
