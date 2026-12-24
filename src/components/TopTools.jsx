@@ -14,6 +14,7 @@
 import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import ThemeToggle from "./ThemeToggle";
+import ThemeScope from "./ThemeScope";
 import AccessibilityMenu from "./AccessibilityMenu";
 import LanguageSwitcher from "./LanguageSwitcher";
 import { usePageLang, usePageLangSingle, setPageLang } from "../utils/pageLang";
@@ -157,6 +158,7 @@ export default function TopTools() {
       {pageLangSingle ? <PageLangToggle /> : <LanguageSwitcher />}
       <AccessibilityMenu />
       <ThemeToggle />
+      <ThemeScope />
     </div>
   );
   return dock ? createPortal(row, dock) : row;

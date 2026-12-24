@@ -3,7 +3,7 @@
 // Mounted once in App.jsx. The mode itself: utils/theme.js + styles/theme-dark.css.
 import React, { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
-import { getTheme, setTheme } from "../utils/theme";
+import { getTheme, normalizeTheme, setTheme } from "../utils/theme";
 
 // Public sales pages carry their own design (and opt out of night mode);
 // the login page ("/") has its own light/dark switch at the top.
@@ -14,7 +14,7 @@ export default function ThemeToggle() {
   const { pathname } = useLocation();
 
   useEffect(() => {
-    const onChange = (e) => setThemeState(e.detail === "dark" ? "dark" : "light");
+    const onChange = (e) => setThemeState(normalizeTheme(e.detail));
     window.addEventListener("app:theme-changed", onChange);
     return () => window.removeEventListener("app:theme-changed", onChange);
   }, []);
