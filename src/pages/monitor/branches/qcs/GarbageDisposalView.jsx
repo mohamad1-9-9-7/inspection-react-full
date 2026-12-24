@@ -4,7 +4,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
-import { addFullPageImage, pdfSafeText } from "./pdfImageUtils";
+import { addFullPageImage, pdfSafeText } from "../../../../utils/pdfImageUtils";
 import { GlassShell, KpiGrid, ReportActions, ResponsiveTableWrap } from "../_shared/branchViewKit";
 import { deleteReport, downloadReportsJson, listReports, reportId, REPORTS_MAX_LIMIT } from "../_shared/reportApi";
 import { canDelete } from "../../../../utils/perms";

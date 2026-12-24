@@ -6,7 +6,7 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { GlassShell, KpiGrid, ReportActions, ResponsiveTableWrap } from "../_shared/branchViewKit";
 import { deleteReport, downloadReportsJson, listReports, reportId, REPORTS_MAX_LIMIT } from "../_shared/reportApi";
-import { pdfSafeText } from "./pdfImageUtils";
+import { pdfSafeText } from "../../../../utils/pdfImageUtils";
 import { canDelete } from "../../../../utils/perms";
 
 const TYPE = "qcs_pest_control";

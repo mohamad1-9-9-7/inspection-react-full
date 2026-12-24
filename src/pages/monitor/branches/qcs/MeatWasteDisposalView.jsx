@@ -8,7 +8,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
-import { addFullPageImage, pdfSafeText } from "./pdfImageUtils";
+import { addFullPageImage, pdfSafeText } from "../../../../utils/pdfImageUtils";
 import {
   DateTreeSidebar,
   EmptyState,

@@ -6,7 +6,7 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { GlassShell, KpiGrid, ReportActions, ResponsiveTableWrap } from "../../../pages/monitor/branches/_shared/branchViewKit";
 import { deleteReport, listReports, reportId } from "../../../pages/monitor/branches/_shared/reportApi";
-import { pdfSafeText } from "./pdfImageUtils";
+import { pdfSafeText } from "../../../utils/pdfImageUtils";
 import { canDelete } from "../../../utils/perms";
 import { businessDateOf, enLabel } from "./sweetsRecord";
 
