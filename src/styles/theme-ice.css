@@ -1,21 +1,21 @@
 /* ═══════════════════════════════════════════════════════════════
-   Frosted Ice: <html data-theme="glass" data-glass-look="ice" data-glass-page>
+   Frosted Ice: <html data-theme="glass" data-glass-look="ice">
    (utils/theme.js). It reuses every glass rule in theme-glass.css and
    overrides only what makes it cool, from the Crystal preview: a pale blue
    backdrop with teal and navy light, bright white edges, navy-tinted shadows,
    and a soft glow in each card's inline-end corner, in the card's own --glow
    colour (the same colour as its icon).
 
-   Only the home page (GLASS_PAGES) gets it, like the warm glass.
+   It is on every page, like the warm glass.
    Screen only. Printing and the PDF exports look as they did before.
    ═══════════════════════════════════════════════════════════════ */
 @media screen {
-  html[data-theme="glass"][data-glass-look="ice"][data-glass-page] {
+  html[data-theme="glass"][data-glass-look="ice"] {
     background: #eef4fb;
   }
 
   /* Backdrop: four soft light shapes over the pale base. */
-  html[data-theme="glass"][data-glass-look="ice"][data-glass-page] body::before {
+  html[data-theme="glass"][data-glass-look="ice"] body::before {
     content: "";
     position: fixed;
     inset: 0;
@@ -29,13 +29,13 @@
   }
 
   /* Glass panels: bright white edge, navy-tinted shadow, the preview's blur. */
-  html[data-theme="glass"][data-glass-look="ice"][data-glass-page] .ndx-hero,
-  html[data-theme="glass"][data-glass-look="ice"][data-glass-page] .ndx-card:not(.master),
-  html[data-theme="glass"][data-glass-look="ice"][data-glass-page] .ndx-tool,
-  html[data-theme="glass"][data-glass-look="ice"][data-glass-page] .ndx-rrow,
-  html[data-theme="glass"][data-glass-look="ice"][data-glass-page] .ndx-att,
-  html[data-theme="glass"][data-glass-look="ice"][data-glass-page] .ndx-empty,
-  html[data-theme="glass"][data-glass-look="ice"][data-glass-page] .ndx-search {
+  html[data-theme="glass"][data-glass-look="ice"] .ndx-hero,
+  html[data-theme="glass"][data-glass-look="ice"] .ndx-card:not(.master),
+  html[data-theme="glass"][data-glass-look="ice"] .ndx-tool,
+  html[data-theme="glass"][data-glass-look="ice"] .ndx-rrow,
+  html[data-theme="glass"][data-glass-look="ice"] .ndx-att,
+  html[data-theme="glass"][data-glass-look="ice"] .ndx-empty,
+  html[data-theme="glass"][data-glass-look="ice"] .ndx-search {
     border-color: rgba(255, 255, 255, 0.78) !important;
     -webkit-backdrop-filter: blur(18px) saturate(165%);
     backdrop-filter: blur(18px) saturate(165%);
@@ -43,29 +43,29 @@
   }
 
   /* Cards: the card's own colour glows in its inline-end corner, over the white glass. */
-  html[data-theme="glass"][data-glass-look="ice"][data-glass-page] .ndx-card:not(.master) {
+  html[data-theme="glass"][data-glass-look="ice"] .ndx-card:not(.master) {
     --glow-x: 100%;
     background:
       radial-gradient(circle 170px at var(--glow-x) 0%, var(--glow, transparent) 0, transparent 72%),
       rgba(255, 255, 255, 0.58) !important;
   }
 
-  html[data-theme="glass"][data-glass-look="ice"][data-glass-page] [dir="rtl"] .ndx-card:not(.master) {
+  html[data-theme="glass"][data-glass-look="ice"] [dir="rtl"] .ndx-card:not(.master) {
     --glow-x: 0%;
   }
 
-  html[data-theme="glass"][data-glass-look="ice"][data-glass-page] .ndx-card:not(.master):hover {
+  html[data-theme="glass"][data-glass-look="ice"] .ndx-card:not(.master):hover {
     box-shadow: 0 16px 36px rgba(23, 63, 138, 0.14), inset 0 1px 0 #fff, 0 0 26px var(--glow, transparent);
   }
 
   /* Buttons, chips and tags: the same bright edge. */
-  html[data-theme="glass"][data-glass-look="ice"][data-glass-page] .ndx-hbtn:not(.danger),
-  html[data-theme="glass"][data-glass-look="ice"][data-glass-page] .ndx-sbtn,
-  html[data-theme="glass"][data-glass-look="ice"][data-glass-page] .ndx-back,
-  html[data-theme="glass"][data-glass-look="ice"][data-glass-page] .ndx-more,
-  html[data-theme="glass"][data-glass-look="ice"][data-glass-page] .ndx-chip:not(.on),
-  html[data-theme="glass"][data-glass-look="ice"][data-glass-page] .ndx-tag,
-  html[data-theme="glass"][data-glass-look="ice"][data-glass-page] .ndx-actions {
+  html[data-theme="glass"][data-glass-look="ice"] .ndx-hbtn:not(.danger),
+  html[data-theme="glass"][data-glass-look="ice"] .ndx-sbtn,
+  html[data-theme="glass"][data-glass-look="ice"] .ndx-back,
+  html[data-theme="glass"][data-glass-look="ice"] .ndx-more,
+  html[data-theme="glass"][data-glass-look="ice"] .ndx-chip:not(.on),
+  html[data-theme="glass"][data-glass-look="ice"] .ndx-tag,
+  html[data-theme="glass"][data-glass-look="ice"] .ndx-actions {
     border-color: rgba(255, 255, 255, 0.78) !important;
   }
 }

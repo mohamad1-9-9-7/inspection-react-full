@@ -1,11 +1,8 @@
-// The theme choice: saved in this browser, applied to <html>, glass looks only on their pages.
+// The theme choice: saved in this browser, applied to <html>. Each glass look covers every page.
 import {
-  applyGlassPage,
   applyTheme,
   GLASS_LOOK_ATTR,
-  GLASS_PAGE_ATTR,
   getTheme,
-  isGlassPage,
   isGlassTheme,
   normalizeTheme,
   setTheme,
@@ -15,7 +12,6 @@ import {
 beforeEach(() => {
   localStorage.clear();
   document.documentElement.removeAttribute("data-theme");
-  document.documentElement.removeAttribute(GLASS_PAGE_ATTR);
   document.documentElement.removeAttribute(GLASS_LOOK_ATTR);
 });
 
@@ -78,12 +74,9 @@ test("a night choice saved earlier still works; a bad stored value falls back to
   expect(document.documentElement.getAttribute("data-theme")).toBe("light");
 });
 
-test("glass is scoped to the home page", () => {
-  expect(isGlassPage("/named-dashboard")).toBe(true);
-  expect(isGlassPage("/settings")).toBe(false);
-
-  applyGlassPage(true);
-  expect(document.documentElement.hasAttribute(GLASS_PAGE_ATTR)).toBe(true);
-  applyGlassPage(false);
-  expect(document.documentElement.hasAttribute(GLASS_PAGE_ATTR)).toBe(false);
+test("the saved glass look is applied at start-up, with no page check", () => {
+  localStorage.setItem(THEME_KEY, "crystal");
+  applyTheme();
+  expect(document.documentElement.getAttribute("data-theme")).toBe("glass");
+  expect(document.documentElement.getAttribute(GLASS_LOOK_ATTR)).toBe("crystal");
 });

@@ -3,7 +3,7 @@
 // settings_lang and ui_font_scale), so it lives in localStorage under THEME_KEY
 // and survives logout (authFetch.js PRESERVE_KEYS).
 //
-// Five looks:
+// Five looks, each one on every page:
 //   "light"   Day: the default light palette (Soft Sky). Nothing extra.
 //   "dark"    Night: one filter on <html data-theme="dark">, see styles/theme-dark.css.
 //   "glass"   Glass: a warm frosted look, see styles/theme-glass.css.
@@ -11,8 +11,7 @@
 //   "crystal" Deep Crystal: a dark frosted look, see styles/theme-crystal.css.
 // The three glass looks paint <html data-theme="glass"> with <html data-glass-look>
 // set to "warm", "ice" or "crystal", so one set of glass rules serves them all.
-// They show only on the pages in GLASS_PAGES, while <html data-glass-page> is set
-// (components/ThemeScope.jsx).
+// Printing and the PDF exports always use the plain light page (utils/html2canvasPlain.js).
 
 export const THEME_KEY = "ui_theme";
 export const THEMES = ["light", "dark", "glass", "ice", "crystal"];
@@ -20,11 +19,6 @@ export const THEMES = ["light", "dark", "glass", "ice", "crystal"];
 // The glass looks: the chosen theme -> the look attribute on <html>.
 const GLASS_LOOKS = { glass: "warm", ice: "ice", crystal: "crystal" };
 export const GLASS_LOOK_ATTR = "data-glass-look";
-
-// Pages that show the glass look. For now the home page, so it can be previewed.
-// Add a route here to widen it.
-export const GLASS_PAGES = ["/named-dashboard"];
-export const GLASS_PAGE_ATTR = "data-glass-page";
 
 export function normalizeTheme(value) {
   return THEMES.includes(value) ? value : "light";
@@ -61,16 +55,4 @@ export function setTheme(theme) {
   try { localStorage.setItem(THEME_KEY, t); } catch { /* storage blocked — still applies for this visit */ }
   applyTheme(t);
   try { window.dispatchEvent(new CustomEvent("app:theme-changed", { detail: t })); } catch { /* ignore */ }
-}
-
-export function isGlassPage(pathname) {
-  return GLASS_PAGES.includes(pathname);
-}
-
-export function applyGlassPage(on) {
-  try {
-    const el = document.documentElement;
-    if (on) el.setAttribute(GLASS_PAGE_ATTR, "");
-    else el.removeAttribute(GLASS_PAGE_ATTR);
-  } catch { /* no DOM */ }
 }

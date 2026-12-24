@@ -4,7 +4,7 @@ import React from "react";
 import { createRoot } from "react-dom/client";
 import { act } from "react";
 import ThemeCard from "./ThemeCard";
-import { GLASS_LOOK_ATTR, GLASS_PAGE_ATTR, THEME_KEY } from "../../../utils/theme";
+import { GLASS_LOOK_ATTR, THEME_KEY } from "../../../utils/theme";
 
 global.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -25,7 +25,6 @@ afterEach(() => {
   host.remove();
   localStorage.clear();
   document.documentElement.removeAttribute("data-theme");
-  document.documentElement.removeAttribute(GLASS_PAGE_ATTR);
   document.documentElement.removeAttribute(GLASS_LOOK_ATTR);
 });
 
@@ -43,7 +42,6 @@ test("the card lists day, night, glass, frosted ice and deep crystal, and picks 
   const pressed = host.querySelectorAll('button[aria-pressed="true"]');
   expect(pressed.length).toBe(1);
   expect(pressed[0].textContent).toContain("Glass");
-  expect(host.textContent).toContain("Open the home page to see them.");
 });
 
 test("Frosted Ice is a glass look with the ice variant", () => {

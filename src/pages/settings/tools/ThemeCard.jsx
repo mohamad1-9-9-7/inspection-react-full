@@ -2,13 +2,13 @@
 // Appearance card: the look of the app on this device.
 //   Day         the default light palette (Soft Sky)
 //   Night       the dark filter (styles/theme-dark.css)
-//   Glass       the warm frosted look (styles/theme-glass.css), shown on GLASS_PAGES
-//   Frosted Ice the cool frosted look (styles/theme-ice.css), shown on GLASS_PAGES
-//   Deep Crystal the dark frosted look (styles/theme-crystal.css), shown on GLASS_PAGES
+//   Glass       the warm frosted look (styles/theme-glass.css), on every page
+//   Frosted Ice the cool frosted look (styles/theme-ice.css), on every page
+//   Deep Crystal the dark frosted look (styles/theme-crystal.css), on every page
 // The choice is saved in this browser (utils/theme.js), as night mode already was.
 import React, { useEffect, useState } from "react";
 import { ui } from "../_shared/SettingsUIKit";
-import { getTheme, isGlassTheme, normalizeTheme, setTheme } from "../../../utils/theme";
+import { getTheme, normalizeTheme, setTheme } from "../../../utils/theme";
 
 const OPTIONS = [
   {
@@ -110,9 +110,6 @@ export default function ThemeCard() {
         })}
       </div>
 
-      {isGlassTheme(current) && (
-        <p style={s.note}>Glass looks are previewed on the home page for now. Open the home page to see them.</p>
-      )}
     </section>
   );
 }

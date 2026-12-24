@@ -1,40 +1,39 @@
 /* ═══════════════════════════════════════════════════════════════
-   Glass theme: <html data-theme="glass" data-glass-page> (utils/theme.js).
+   Glass looks, shared base: <html data-theme="glass" data-glass-look="warm|ice|crystal">
+   (utils/theme.js). Every page gets the look, not only the home page.
 
-   A warm, frosted look after the "Glassy Dashboard V2" design: a soft beige
-   backdrop with blurred orange and teal light, and white glass cards.
-
-   It shows only on the pages listed in GLASS_PAGES (utils/theme.js), for now
-   the home page (/named-dashboard). The ThemeScope component sets the
-   data-glass-page attribute on <html> while you are on one of them.
+   The warm look: a soft beige backdrop with blurred orange and teal light, and
+   white glass cards. theme-ice.css and theme-crystal.css reuse these parts and
+   override their colours.
 
    Three parts do the work:
    1. Tokens: the shared variables (styles/variables.css) get glass values.
-   2. Backdrop: one fixed layer behind the page (body::before). There is no
-      backdrop-filter on any ancestor of a modal, so position:fixed keeps working.
-   3. Surfaces: the home page cards (.ndx-*) and the neutral white and grey-blue
-      fills written inline become translucent. Red, green and amber tints keep
-      their colour because they carry status meaning.
+   2. Backdrop: one fixed layer behind the page (body::before). Only the home cards
+      have a backdrop-filter, so position:fixed pop-ups elsewhere keep working.
+   3. Surfaces: white and grey-blue fills written inline turn translucent on every
+      page (--glass-neutral). The home page cards (.ndx-*) are glass panels with a
+      blur. Red, green and amber tints keep their colour, since they carry status meaning.
 
-   Screen only. Printing and the PDF exports (html2canvas on a white canvas)
-   look as they did before.
+   Screen only. Printing and the PDF exports (utils/html2canvasPlain.js) use the
+   plain light page.
    ═══════════════════════════════════════════════════════════════ */
 @media screen {
-  html[data-theme="glass"][data-glass-page] {
+  html[data-theme="glass"] {
     --bg-page: transparent;
     --bg-card: rgba(255, 255, 255, 0.76);
     --bg-card-hover: rgba(255, 255, 255, 0.9);
     --bg-input: rgba(255, 255, 255, 0.86);
     --border-color: rgba(120, 84, 48, 0.16);
+    --glass-neutral: rgba(255, 255, 255, 0.86);
     background: #efe6da;
   }
 
-  html[data-theme="glass"][data-glass-page] body,
-  html[data-theme="glass"][data-glass-page] #root {
+  html[data-theme="glass"] body,
+  html[data-theme="glass"] #root {
     background: transparent;
   }
 
-  html[data-theme="glass"][data-glass-page] body::before {
+  html[data-theme="glass"] body::before {
     content: "";
     position: fixed;
     inset: 0;
@@ -53,18 +52,19 @@
   }
 
   /* Home page: the page itself paints no fill, so the backdrop shows through. */
-  html[data-theme="glass"][data-glass-page] .ndx {
+  html[data-theme="glass"] .ndx {
+    --glass-neutral: rgba(255, 255, 255, 0.58);
     background: transparent !important;
   }
 
   /* Home page: glass panels (with soft warm shadow and a light inner edge). */
-  html[data-theme="glass"][data-glass-page] .ndx-hero,
-  html[data-theme="glass"][data-glass-page] .ndx-card,
-  html[data-theme="glass"][data-glass-page] .ndx-tool,
-  html[data-theme="glass"][data-glass-page] .ndx-rrow,
-  html[data-theme="glass"][data-glass-page] .ndx-att,
-  html[data-theme="glass"][data-glass-page] .ndx-empty,
-  html[data-theme="glass"][data-glass-page] .ndx-search {
+  html[data-theme="glass"] .ndx-hero,
+  html[data-theme="glass"] .ndx-card,
+  html[data-theme="glass"] .ndx-tool,
+  html[data-theme="glass"] .ndx-rrow,
+  html[data-theme="glass"] .ndx-att,
+  html[data-theme="glass"] .ndx-empty,
+  html[data-theme="glass"] .ndx-search {
     background: rgba(255, 255, 255, 0.58) !important;
     border-color: rgba(120, 84, 48, 0.14) !important;
     -webkit-backdrop-filter: blur(24px) saturate(160%);
@@ -73,114 +73,117 @@
   }
 
   /* Home page: buttons, chips and tags (no shadow, so they stay light). */
-  html[data-theme="glass"][data-glass-page] .ndx-hbtn:not(.danger),
-  html[data-theme="glass"][data-glass-page] .ndx-sbtn,
-  html[data-theme="glass"][data-glass-page] .ndx-back,
-  html[data-theme="glass"][data-glass-page] .ndx-more,
-  html[data-theme="glass"][data-glass-page] .ndx-chip:not(.on),
-  html[data-theme="glass"][data-glass-page] .ndx-tag,
-  html[data-theme="glass"][data-glass-page] .ndx-actions {
+  html[data-theme="glass"] .ndx-hbtn:not(.danger),
+  html[data-theme="glass"] .ndx-sbtn,
+  html[data-theme="glass"] .ndx-back,
+  html[data-theme="glass"] .ndx-more,
+  html[data-theme="glass"] .ndx-chip:not(.on),
+  html[data-theme="glass"] .ndx-tag,
+  html[data-theme="glass"] .ndx-actions {
     background: rgba(255, 255, 255, 0.74) !important;
     border-color: rgba(120, 84, 48, 0.16) !important;
   }
 
   /* Home page: hover keeps a visible cue, since the glass fill is set with !important. */
-  html[data-theme="glass"][data-glass-page] .ndx-hbtn:hover:not(.danger),
-  html[data-theme="glass"][data-glass-page] .ndx-sbtn:hover,
-  html[data-theme="glass"][data-glass-page] .ndx-back:hover,
-  html[data-theme="glass"][data-glass-page] .ndx-tool:hover,
-  html[data-theme="glass"][data-glass-page] .ndx-rrow:hover {
+  html[data-theme="glass"] .ndx-hbtn:hover:not(.danger),
+  html[data-theme="glass"] .ndx-sbtn:hover,
+  html[data-theme="glass"] .ndx-back:hover,
+  html[data-theme="glass"] .ndx-tool:hover,
+  html[data-theme="glass"] .ndx-rrow:hover {
     background: rgba(255, 255, 255, 0.94) !important;
     border-color: rgba(37, 99, 235, 0.4) !important;
   }
 
   /* Home page: the "master" card keeps its amber top, over the glass. */
-  html[data-theme="glass"][data-glass-page] .ndx-card.master {
+  html[data-theme="glass"] .ndx-card.master {
     background: linear-gradient(180deg, rgba(255, 251, 235, 0.92) 0%, rgba(255, 255, 255, 0.58) 70%) !important;
     border-color: rgba(245, 158, 11, 0.45) !important;
   }
 
-  /* Neutral inline fills (80 colours): white, slate and grey-blue. */
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(255, 255, 255)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(248, 250, 252)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(241, 245, 249)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(239, 246, 255)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(226, 232, 240)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(245, 248, 255)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(229, 231, 235)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(248, 251, 255)"],
-  html[data-theme="glass"][data-glass-page] [style*="background-color: rgb(255, 255, 255)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(250, 250, 250)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(240, 249, 255)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(238, 244, 251)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(247, 251, 255)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(251, 253, 255)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(243, 244, 246)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(245, 243, 255)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(242, 247, 252)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(252, 252, 253)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(238, 243, 248)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(249, 250, 251)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(245, 249, 253)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(241, 246, 251)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(252, 246, 255)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(224, 230, 237)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(244, 236, 247)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(250, 251, 255)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(238, 242, 247)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(249, 251, 255)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(242, 246, 255)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(240, 247, 255)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(248, 250, 255)"],
-  html[data-theme="glass"][data-glass-page] [style*="background-color: rgb(248, 250, 252)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(252, 250, 255)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(241, 245, 255)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(246, 247, 251)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(250, 251, 252)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(252, 251, 255)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(238, 244, 252)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(244, 249, 255)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(249, 252, 255)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(247, 247, 255)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(244, 246, 247)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(253, 250, 255)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(250, 245, 255)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(244, 246, 250)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(238, 238, 238)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(236, 240, 241)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(252, 253, 255)"],
-  html[data-theme="glass"][data-glass-page] [style*="background-color: rgb(241, 245, 249)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(236, 239, 243)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(247, 250, 252)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(245, 245, 245)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(250, 252, 255)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: white"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(244, 247, 249)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(241, 246, 253)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(234, 241, 248)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(243, 245, 247)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(247, 248, 250)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(238, 242, 246)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(243, 248, 253)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(243, 238, 254)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(251, 252, 254)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(244, 238, 254)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(245, 248, 250)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(234, 242, 248)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(244, 248, 252)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(251, 251, 252)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(244, 246, 251)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(238, 241, 247)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(240, 253, 255)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(241, 245, 251)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(233, 238, 249)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(247, 245, 255)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(242, 248, 255)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(253, 251, 255)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(248, 245, 255)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(250, 246, 252)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(248, 244, 251)"],
-  html[data-theme="glass"][data-glass-page] [style*="background: rgb(251, 250, 255)"] {
-    background-color: rgba(255, 255, 255, 0.58) !important;
+  /* Neutral fills written inline (white, slate, grey-blue), on every page.
+     The alpha is --glass-neutral: .86 on most pages, .58 on the home page. */
+  html[data-theme="glass"]:not([data-glass-look="crystal"]) :is(
+    [style*="background: rgb(255, 255, 255)"],
+    [style*="background: rgb(248, 250, 252)"],
+    [style*="background: rgb(241, 245, 249)"],
+    [style*="background: rgb(239, 246, 255)"],
+    [style*="background: rgb(226, 232, 240)"],
+    [style*="background: rgb(245, 248, 255)"],
+    [style*="background: rgb(229, 231, 235)"],
+    [style*="background: rgb(248, 251, 255)"],
+    [style*="background-color: rgb(255, 255, 255)"],
+    [style*="background: rgb(250, 250, 250)"],
+    [style*="background: rgb(240, 249, 255)"],
+    [style*="background: rgb(238, 244, 251)"],
+    [style*="background: rgb(247, 251, 255)"],
+    [style*="background: rgb(251, 253, 255)"],
+    [style*="background: rgb(243, 244, 246)"],
+    [style*="background: rgb(245, 243, 255)"],
+    [style*="background: rgb(242, 247, 252)"],
+    [style*="background: rgb(252, 252, 253)"],
+    [style*="background: rgb(238, 243, 248)"],
+    [style*="background: rgb(249, 250, 251)"],
+    [style*="background: rgb(245, 249, 253)"],
+    [style*="background: rgb(241, 246, 251)"],
+    [style*="background: rgb(252, 246, 255)"],
+    [style*="background: rgb(224, 230, 237)"],
+    [style*="background: rgb(244, 236, 247)"],
+    [style*="background: rgb(250, 251, 255)"],
+    [style*="background: rgb(238, 242, 247)"],
+    [style*="background: rgb(249, 251, 255)"],
+    [style*="background: rgb(242, 246, 255)"],
+    [style*="background: rgb(240, 247, 255)"],
+    [style*="background: rgb(248, 250, 255)"],
+    [style*="background-color: rgb(248, 250, 252)"],
+    [style*="background: rgb(252, 250, 255)"],
+    [style*="background: rgb(241, 245, 255)"],
+    [style*="background: rgb(246, 247, 251)"],
+    [style*="background: rgb(250, 251, 252)"],
+    [style*="background: rgb(252, 251, 255)"],
+    [style*="background: rgb(238, 244, 252)"],
+    [style*="background: rgb(244, 249, 255)"],
+    [style*="background: rgb(249, 252, 255)"],
+    [style*="background: rgb(247, 247, 255)"],
+    [style*="background: rgb(244, 246, 247)"],
+    [style*="background: rgb(253, 250, 255)"],
+    [style*="background: rgb(250, 245, 255)"],
+    [style*="background: rgb(244, 246, 250)"],
+    [style*="background: rgb(238, 238, 238)"],
+    [style*="background: rgb(236, 240, 241)"],
+    [style*="background: rgb(252, 253, 255)"],
+    [style*="background-color: rgb(241, 245, 249)"],
+    [style*="background: rgb(236, 239, 243)"],
+    [style*="background: rgb(247, 250, 252)"],
+    [style*="background: rgb(245, 245, 245)"],
+    [style*="background: rgb(250, 252, 255)"],
+    [style*="background: white"],
+    [style*="background: rgb(244, 247, 249)"],
+    [style*="background: rgb(241, 246, 253)"],
+    [style*="background: rgb(234, 241, 248)"],
+    [style*="background: rgb(243, 245, 247)"],
+    [style*="background: rgb(247, 248, 250)"],
+    [style*="background: rgb(238, 242, 246)"],
+    [style*="background: rgb(243, 248, 253)"],
+    [style*="background: rgb(243, 238, 254)"],
+    [style*="background: rgb(251, 252, 254)"],
+    [style*="background: rgb(244, 238, 254)"],
+    [style*="background: rgb(245, 248, 250)"],
+    [style*="background: rgb(234, 242, 248)"],
+    [style*="background: rgb(244, 248, 252)"],
+    [style*="background: rgb(251, 251, 252)"],
+    [style*="background: rgb(244, 246, 251)"],
+    [style*="background: rgb(238, 241, 247)"],
+    [style*="background: rgb(240, 253, 255)"],
+    [style*="background: rgb(241, 245, 251)"],
+    [style*="background: rgb(233, 238, 249)"],
+    [style*="background: rgb(247, 245, 255)"],
+    [style*="background: rgb(242, 248, 255)"],
+    [style*="background: rgb(253, 251, 255)"],
+    [style*="background: rgb(248, 245, 255)"],
+    [style*="background: rgb(250, 246, 252)"],
+    [style*="background: rgb(248, 244, 251)"],
+    [style*="background: rgb(251, 250, 255)"]
+  ) {
+    background-color: var(--glass-neutral) !important;
   }
 }
