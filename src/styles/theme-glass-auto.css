@@ -1,0 +1,29 @@
+/* ═══════════════════════════════════════════════════════════════
+   Glass looks on every page. utils/glassSurfaces.js marks a page's light
+   surfaces (data-gs) and text that would be unreadable (data-gsi), and sets
+   the colour for each one (--gs-bg, --gs-ink) on the element. These rules
+   paint those marks.
+
+   Only under the three glass looks, and on screen only: light and night
+   mode, printing and the html2canvas copies keep their own colours.
+   ═══════════════════════════════════════════════════════════════ */
+@media screen {
+  /* The colour replaces the page's own background, gradient included. */
+  html[data-theme="glass"][data-glass-look] [data-gs] {
+    background-color: var(--gs-bg) !important;
+    background-image: none !important;
+  }
+
+  html[data-theme="glass"][data-glass-look] [data-gsi] {
+    color: var(--gs-ink) !important;
+  }
+
+  /* Hover keeps its highlight on a marked card: a tint laid over its colour. */
+  html[data-theme="glass"][data-glass-look="warm"] [data-gs="s"]:hover,
+  html[data-theme="glass"][data-glass-look="ice"] [data-gs="s"]:hover {
+    background-image: linear-gradient(rgba(15, 23, 42, 0.05), rgba(15, 23, 42, 0.05)) !important;
+  }
+  html[data-theme="glass"][data-glass-look="crystal"] [data-gs="s"]:hover {
+    background-image: linear-gradient(rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.06)) !important;
+  }
+}

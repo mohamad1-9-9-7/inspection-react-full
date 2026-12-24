@@ -8,8 +8,10 @@ import './styles/theme-glass.css';
 import './styles/theme-ice.css';
 import './styles/theme-crystal.css';
 import './styles/theme-crystal-map.css';
+import './styles/theme-glass-auto.css';
 import './utils/authFetch';
 import { applyTheme } from './utils/theme';
+import { startGlassSurfaces } from './utils/glassSurfaces';
 import { applyFontStep } from './utils/fontScale';
 import { installNativeDownloads } from './utils/nativeDownloads';
 
@@ -38,3 +40,7 @@ root.render(
     </Router>
   </React.StrictMode>
 );
+
+// Glass looks on every page: marks the light surfaces that the page's own styles
+// paint (see utils/glassSurfaces.js). Does nothing in day and night mode.
+startGlassSurfaces();
