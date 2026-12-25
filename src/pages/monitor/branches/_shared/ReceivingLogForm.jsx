@@ -222,13 +222,39 @@ const accountName = () => {
  * @param {object}  signatures  replaces the whole signature footer with the
  *                              caller's own (FTR 1: employee-number pickers):
  *                              { errors, fields(), load(payload), reset(), render() }
+ * @param {string[]} requiredLineCols  line columns that must be filled on every
+ *                              line before the sheet saves (keys of TEXT/TICK/TAIL_COLS)
+ * @param {boolean} remarksIfNC Remarks become required on any line with a NC tick
  */
 export default function ReceivingLogForm({
   branch, type, reporter, documentNo = "FSMS/BR/F01A", photos = false, extraFields = [],
   rowPhotos = false, productWidth = 0, preparedBy = false, signatures = null,
-  hideCols = [], defaultSupplier = "",
+  hideCols = [], defaultSupplier = "", requiredLineCols = [], remarksIfNC = false,
 }) {
   const tailCols = TAIL_COLS.filter((c) => !hideCols.includes(c.key));
+  /* Required line fields, as a set of keys the branch does not hide. */
+  const requiredSet = new Set(requiredLineCols.filter((k) => !hideCols.includes(k)));
+  const labelOfCol = (key) => [...TEXT_COLS, ...TICK_COLS, ...TAIL_COLS].find((c) => c.key === key)?.label || key;
+  /* Names of the required fields this line leaves empty (empty = nothing typed or picked). */
+  const missingFieldsOf = (row) => {
+    const miss = [];
+    requiredLineCols.forEach((k) => {
+      if (requiredSet.has(k) && String(row?.[k] ?? "").trim() === "") miss.push(labelOfCol(k));
+    });
+    if (remarksIfNC && !hideCols.includes("remarks")
+      && TICK_COLS.some((c) => row?.[c.key] === "NC") && String(row?.remarks ?? "").trim() === "") {
+      miss.push(labelOfCol("remarks"));
+    }
+    return miss;
+  };
+  /* Red * after a column title: always on a required field, on Remarks only when remarksIfNC. */
+  const headMark = (key) => {
+    if (requiredSet.has(key)) return <span className="ph-req"> *</span>;
+    if (remarksIfNC && key === "remarks" && !hideCols.includes(key)) {
+      return <span className="ph-req" title={L(isAr, "Required when any line is NC", "مطلوب إذا أي سطر فيه NC")}> *</span>;
+    }
+    return null;
+  };
   const newDelivery = (rows) => ({ ...emptyDelivery(rows), supplier: defaultSupplier });
   const { t, dir, isAr } = useLang();
 
@@ -480,6 +506,19 @@ export default function ReceivingLogForm({
       .filter((d) => d.lines.length || DELIVERY_KEYS.some((k) => String(d[k] ?? "").trim()));
     if (!used.length || !used.some((d) => d.lines.length)) return flash("⚠️ " + t("rc_req_row"));
 
+    // Required fields on every filled line — numbered as the sheet shows them.
+    for (let di = 0; di < deliveries.length; di++) {
+      const rows = deliveries[di].rows;
+      for (let ri = 0; ri < rows.length; ri++) {
+        if (!isFilled(rows[ri])) continue;
+        const miss = missingFieldsOf(rows[ri]);
+        if (miss.length) {
+          return flash(`⚠️ ${L(isAr, "Delivery", "التوريدة")} ${di + 1}, ${L(isAr, "line", "السطر")} ${ri + 1}: `
+            + `${L(isAr, "required —", "مطلوب —")} ${miss.join(", ")}`, 8000);
+        }
+      }
+    }
+
     for (let di = 0; di < used.length; di++) {
       const d = used[di];
       const n = di + 1;
@@ -687,9 +726,9 @@ Save anyway?`,
                 <thead>
                   <tr>
                     <th {...stickyCell("no")}>{t("ph_col_no")}</th>
-                    {textCols.map((c) => <th key={c.key} {...stickyCell(c.key)}>{c.label}</th>)}
-                    {TICK_COLS.map((c) => <th key={c.key}>{c.label}</th>)}
-                    {tailCols.map((c) => <th key={c.key} style={{ textAlign: alignStart }}>{c.label}</th>)}
+                    {textCols.map((c) => <th key={c.key} {...stickyCell(c.key)}>{c.label}{headMark(c.key)}</th>)}
+                    {TICK_COLS.map((c) => <th key={c.key}>{c.label}{headMark(c.key)}</th>)}
+                    {tailCols.map((c) => <th key={c.key} style={{ textAlign: alignStart }}>{c.label}{headMark(c.key)}</th>)}
                     <th title={L(isAr, "Filled automatically from the QCS shipments — cannot be edited", "يتعبّى تلقائياً من شحنات القصيص — ما بينعدّل")}>🔒 Lot No.</th>
                     {rowPhotos && <th>{L(isAr, "Photo", "صورة")}</th>}
                     <th className="no-print" />
