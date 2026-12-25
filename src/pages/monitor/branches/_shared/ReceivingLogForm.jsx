@@ -234,6 +234,8 @@ export default function ReceivingLogForm({
   /* Settings → Report rules for this report type (null until loaded, or none set).
      The rules add to the props: hidden columns, required fields, defaults. */
   const rule = useReportRules(type);
+  /* Form number and revision from Settings → Report rules (fall back to the page). */
+  const identity = rule?.identity || {};
   const hiddenKeys = useMemo(() => [...hideCols, ...(rule?.hiddenCols || [])], [hideCols, rule]);
   const hiddenSet = new Set(hiddenKeys);
   const requiredKeys = (rule?.lineRequired || []).filter((k) => !hiddenSet.has(k));
@@ -588,7 +590,7 @@ Save anyway?`,
     const payload = {
       branch,
       documentNo,
-      formRef,
+      formRef: identity.formRef || formRef,
       reportDate: date,
       deliveries: outDeliveries,
       entries,
@@ -649,8 +651,8 @@ Save anyway?`,
         subtitle={t("rc_subtitle")}
         accent="#f97316"
         fields={[
-          { label: "Form ref.",          value: formRef, onChange: setFormRef },
-          { labelKey: "hdr_revision_no", value: "0" },
+          { label: "Form ref.",          value: identity.formRef || formRef, onChange: identity.formRef ? undefined : setFormRef },
+          { labelKey: "hdr_revision_no", value: identity.revision || "0" },
           { label: t("hdr_branch"),      value: branch },
           { labelKey: "hdr_issued_by",   value: "QA" },
           { labelKey: "hdr_controlling", value: "Quality Controller" },

@@ -48,6 +48,10 @@ export const RULE_LINE_FIELDS = [
   { key: "remarks", label: "Remarks" },
 ];
 
+/* Pages whose sheet already reads these rules (form number, revision, line rules).
+   Every other Daily Monitor report is listed in Settings but not connected yet. */
+export const WIRED_TYPES = RULE_REPORTS.map((r) => r.type);
+
 /* The C / NC checks — a rule's trigger fields. */
 export const RULE_TICK_FIELDS = ["vehicleClean", "handlerHygiene", "appearanceOK", "firmnessOK", "smellOK", "packagingGood"];
 
