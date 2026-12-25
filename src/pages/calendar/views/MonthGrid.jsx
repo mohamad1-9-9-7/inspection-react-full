@@ -5,6 +5,7 @@ import React, { useState } from "react";
 import { EventChip } from "../CalParts";
 import { fill } from "../calendarI18n";
 import { inMonthOf } from "../calendarRange";
+import { parseYmd } from "../engine/dates";
 
 export default function MonthGrid({
   days, anchor, byDay, selected, today, weekdays, dense, t, tipOf, onSelect, onOpen, onDragStart, onDrop,
@@ -59,7 +60,10 @@ export default function MonthGrid({
                 onDrop(day);
               }}
             >
-              <span className="cal2-num">{Number(day.slice(8))}</span>
+              <span className="cal2-dhead">
+                <span className="cal2-num">{Number(day.slice(8))}</span>
+                <span className="cal2-dname">{weekdays[(parseYmd(day).getDay() + 6) % 7]}</span>
+              </span>
               <div className="cal2-stack">
                 {shown.map((ev) => (
                   <EventChip key={ev.key} ev={ev} tip={tipOf(ev)} onOpen={onOpen} onDragStart={onDragStart} />
