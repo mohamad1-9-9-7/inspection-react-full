@@ -151,6 +151,16 @@ const WIRED_EXTRA = [
   "sweets_visitor_checklist",
   "training_session",
   "truck_daily_cleaning",
+  "qcs-clean",
+  "ftr1_food_tasting",
+  "ftr2_food_tasting",
+  "ftr1_receiving_rejection",
+  "ftr2_receiving_rejection",
+  "pos6_receiving_rejection",
+  "pos10_receiving_rejection",
+  "pos11_receiving_rejection",
+  "pos15_receiving_rejection",
+  "pos19_receiving_rejection",
 ];
 export const WIRED_TYPES = [...new Set([...RULE_REPORTS.map((r) => r.type), ...WIRED_EXTRA])];
 
@@ -163,7 +173,9 @@ export const RULE_HIDEABLE = ["countryOfOrigin"];
 
 export const RULE_PHOTO_OPTIONS = [0, 1, 2, 3, 4, 5, 6];
 
-let current = null;   // { rules } once the record has been read
+const FRESH_MS = 5 * 60 * 1000; // a page re-reads the rules after this (the server checks every save)
+const RULES_READ_TIMEOUT_MS = 8000; // a stalled read must not hold a save; the server still checks every write
+let current = null;   // { rules, at } once the record has been read
 let inflight = null;
 
 /** Reads the company's rules record. Returns the rules object, or null when it
@@ -171,21 +183,26 @@ let inflight = null;
 export async function fetchReportRules() {
   if (inflight) return inflight;
   inflight = (async () => {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), RULES_READ_TIMEOUT_MS);
     try {
       const res = await fetch(`${API_BASE}/api/reports?type=${RULES_TYPE}&limit=5`, {
         cache: "no-store",
         headers: { Accept: "application/json" },
+        signal: ctrl.signal,
       });
       if (!res.ok) return null;
       const json = await res.json().catch(() => null);
+      if (!json) return null; // unreadable or cut-off body: not cached, so the next use reads again
       const rows = Array.isArray(json) ? json : json?.data || json?.items || [];
       const row = rows.find((r) => String(r?.payload?.reportDate || "") === CONFIG_KEY) || null;
       const rules = row?.payload?.rules && typeof row.payload.rules === "object" ? row.payload.rules : {};
-      current = { rules };
+      current = { rules, at: Date.now() };
       return current.rules;
     } catch {
       return null;
     } finally {
+      clearTimeout(timer);
       inflight = null;
     }
   })();
@@ -210,7 +227,7 @@ export async function saveReportRules(rules, user = "") {
   if (!res.ok) {
     throw new Error(json?.error || json?.message || `Save failed (${res.status})`);
   }
-  current = { rules: json?.report?.payload?.rules || rules };
+  current = { rules: json?.report?.payload?.rules || rules, at: Date.now() };
   if (typeof window !== "undefined") window.dispatchEvent(new Event(RULES_EVENT));
   return current.rules;
 }
@@ -259,7 +276,7 @@ export function useReportRules(type) {
     let alive = true;
     const sync = () => { if (alive) setRule(current?.rules?.[type] ?? null); };
     sync();
-    if (!current) fetchReportRules().then(sync);
+    if (!current || Date.now() - current.at > FRESH_MS) fetchReportRules().then(sync);
     window.addEventListener(RULES_EVENT, sync);
     return () => {
       alive = false;
@@ -347,7 +364,7 @@ export function formRefNow(type, fallback) {
 
 /** Reads the rules once (cached). Resolves to the rules object, or {} when unreadable. */
 export async function ensureReportRules() {
-  if (!current) await fetchReportRules();
+  if (!current || Date.now() - current.at > FRESH_MS) await fetchReportRules();
   return current?.rules || {};
 }
 

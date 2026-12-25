@@ -143,8 +143,12 @@ export default function ReportRulesTab() {
     let alive = true;
     fetchReportRules().then((r) => {
       if (!alive) return;
-      setRules(r || {});
-      setDraft(r || {});
+      if (r) {
+        setRules(r);
+        setDraft(r);
+      } else {
+        setMessage({ kind: "err", text: L("The saved report rules could not be read. Reload the page before changing them.", "تعذّرت قراءة قواعد التقارير المحفوظة. حدّث الصفحة قبل ما تغيّر شي.") });
+      }
       setLoading(false);
     });
     fetchReportRefs().then((j) => {
@@ -199,15 +203,21 @@ export default function ReportRulesTab() {
     setSaving(true);
     setMessage(null);
     try {
-      // Keep only what is set; the server cleans the rest again.
-      const clean = {};
-      for (const [k, r] of Object.entries(draft)) {
-        const x = normRule(r);
-        if (!isEmptyRule(x)) clean[k] = x;
+      // The save replaces every rule of the company. Start from the rules the server
+      // holds now (this tab may be older than another admin's last save, or may never
+      // have read them) and lay over only the reports edited here.
+      const fresh = await fetchReportRules();
+      if (!fresh) throw new Error(L("the saved rules could not be read", "تعذّرت قراءة القواعد المحفوظة"));
+      const next = { ...fresh };
+      for (const t of new Set([...Object.keys(draft), ...Object.keys(rules)])) {
+        if (JSON.stringify(normRule(draft[t])) === JSON.stringify(normRule(rules[t]))) continue;
+        const x = normRule(draft[t]);
+        if (isEmptyRule(x)) delete next[t];
+        else next[t] = x;
       }
-      const saved = await saveReportRules(clean, getCurrentUser()?.username || getCurrentUser()?.name || "");
-      setRules(saved || clean);
-      setDraft(saved || clean);
+      const saved = await saveReportRules(next, getCurrentUser()?.username || getCurrentUser()?.name || "");
+      setRules(saved || next);
+      setDraft(saved || next);
       setMessage({ kind: "ok", text: L("Saved.", "تم الحفظ.") });
     } catch (e) {
       setMessage({ kind: "err", text: L("Not saved: ", "ما انحفظ: ") + (e?.message || e) });

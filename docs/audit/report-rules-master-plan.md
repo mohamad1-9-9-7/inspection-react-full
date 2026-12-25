@@ -88,21 +88,34 @@ A report type has more than one screen. Each screen must read the same settings:
 - Re-numbering existing records.
 - Changing the permission model.
 
-## Status — 25 Dec 2026
+## Status — 26 Dec 2026
 
 Everything below is committed locally on `main`. Nothing is pushed.
 
 **Commits**
 - Client (`D:\inspection-react-full`): every commit whose subject starts with
   `Report rules:` from `0cb6e98` onward (`git log --oneline --grep="Report rules"`).
-- Server (`D:\inspection-server`): `6952516`, `91ed9b9`, `1828246`, `6bebcdd`.
+- Server (`D:\inspection-server`): `6952516`, `91ed9b9`, `1828246`, `6bebcdd`, `8254bbe`.
 
 **Done**
 - Server rules (Phases 0 and 2): every gated report write is checked: POST,
   PUT upsert, PUT by type, PUT and PATCH by id, and the meat returns and qcs
   writes. A refused save returns 400 with `code: "RULE_VIOLATION"`, a readable
-  `error` and a `problems` list. An accepted write stamps `payload._form` with
-  the form identity it was saved under.
+  `error` and a `problems` list.
+- Form identity on save: an insert stamps `payload._form` (form number,
+  revision, issue date, issued by) from Settings. An update keeps the `_form`
+  the record was first filed under (KEEP_REF), so a later change in Settings
+  does not re-number a sheet already filed. A record saved before the stamp
+  existed takes the current identity on its next save. This is decision 1 under
+  open questions.
+- Server boot (`8254bbe`): `routes/reports.cjs` assigned `refConfigOf` before
+  its declaration, so route registration threw and the server did not start.
+- Server tests: `test/reportGate.test.cjs` (10 tests) runs the real write routes
+  against a stub pool: the 400 shape, the identity stamp, a failed rules read
+  that is not cached, PATCH and PUT by id and by type, and the reference
+  settings. It stubs `routes/mailer.cjs`, which starts a timer when it loads.
+- Failed reads are not cached, on the server (rules and reference settings) and
+  on the client.
 - Required fields (Phase 2): a header field is checked only when the record
   carries that key, and an empty value counts as blank. Line-required fields
   apply only to filled lines. The receiving logs take the line rules.
@@ -111,8 +124,18 @@ Everything below is committed locally on `main`. Nothing is pushed.
   `useRecordFormRef`. The latest commits wire the POS 19 quick-entry sheets, the
   pest-control sheet, the internal audit header and PDF, the QCS reports list,
   the freezing viewer, the employee warning print and the FTR 1 tasting pages.
-  `WIRED_EXTRA` in `reportRules.js` lists 77 slugs on top of the rule reports.
-  Settings marks the other types "Not connected yet".
+  `WIRED_EXTRA` in `reportRules.js` lists 87 slugs on top of the rule reports.
+  Ten were added on 26 Dec: `qcs-clean`, the two food-tasting types and the
+  seven `*_receiving_rejection` types. Settings marks the other types "Not
+  connected yet".
+- Settings → Report rules (26 Dec):
+  - Save re-reads the rules the server holds first, then writes only the reports
+    changed on this page. Before, it sent the whole object from the page's own
+    copy, so a stale or failed read could drop other reports' rules.
+  - A failed first read shows a message. Save re-reads again and refuses the save
+    if that read fails too.
+- Rules cache on the client: re-read after 5 minutes. A read gives up after 8
+  seconds, so a save never waits longer than that for the rules.
 - Other branches (Phase 3): training sessions (both companies), the car loading
   log, the HSE evacuation drills, raw material inspection (form, details and
   editor), and the truck daily cleaning sheet and report read the rules.
@@ -128,6 +151,11 @@ Everything below is committed locally on `main`. Nothing is pushed.
 - Save errors: reportOutbox turns the server's `error` text into the thrown
   message, and forms such as the receiving log show it. The `problems` list is
   sent, but I did not check each page for rendering it.
+- Offline saves (checked 26 Dec): a queued report that the server refuses on
+  replay (400) is set aside as "failed" with the server's message
+  (`utils/offlineOutbox.js`). Other queued saves still go out, and nothing is
+  dropped silently: `OutboxBar` lists the failed entry with its message, a retry
+  button and a discard button that asks first.
 - Phase 1 exit check: a search for the known form numbers finds only fallbacks,
   plus `src/pages/Inspection.jsx` and the training reference footers (below).
 
@@ -147,13 +175,34 @@ Everything below is committed locally on `main`. Nothing is pushed.
 - Phase 4: PDF and print builders outside the header hooks were not checked one
   by one.
 - Phase 5: catalog and permission labels still use the old names.
+- A queued sheet refused on replay can be retried or discarded from the outbox,
+  not corrected there.
+
+**Known limitations**
+- A rule that names a key the form never saves is not enforced, and nothing says
+  so. Rule authors must match the keys the form saves.
+- The rules record is written as one object, so two admins saving at the same
+  moment can overwrite each other's change. The Settings tab re-reads before it
+  saves, which narrows the window but does not close it.
+- A page keeps the rules it read for up to 5 minutes, so a changed form number
+  can show late on that page. The server still enforces the rules and stamps the
+  identity on each write.
 
 **Checks run**
-- Server `npm test`: 34 tests, 32 pass, 0 fail, 2 skipped (existing skip markers).
-- ESLint on the whole `src` folder: exit 0, after the last source edit.
+- Server `npm test`: 44 tests, 42 pass, 0 fail, 2 skipped (the existing skip
+  markers). The 10 gate tests are part of the 44.
+- Server runtime harness (scratchpad, not committed): 11 of 11 checks pass,
+  including the failed-read path. The committed gate tests cover the same routes.
+- Client ESLint over every `.js` and `.jsx` file under `src` (1305 files): exit 0,
+  no messages.
+- Client test `ReceivingRejectionForm.test.js`: passes (1 of 1).
 - Not run: the browser (the owner runs `npm start`) and the production build.
 
 **Open questions for the owner**
+- Decision 1, form number on update: keep the number a sheet was first filed
+  under (current behaviour), or re-stamp it with the current Settings on every save?
+- Decision 2, a queued sheet refused on replay: is a "correct and resend" action
+  wanted in the outbox, or is retry or discard enough?
 - Do FTR 1 and FTR 2 share `TELT/QC/RECLOG/01`?
 - Does a revision bump on every save, or only when marked?
 - Should old incomplete records be blocked, or only flagged?
