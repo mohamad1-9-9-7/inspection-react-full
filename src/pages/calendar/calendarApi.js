@@ -4,7 +4,7 @@
 // sees the same ones. Each appointment is its own row: create = POST, change =
 // PUT /api/reports/:id, remove = DELETE /api/reports/:id.
 import API_BASE from "../../config/api";
-import { AUDIT_TYPE, VISIT_TYPE, APPOINTMENT_TYPE } from "./calendarData";
+import { AUDIT_TYPE, VISIT_TYPE, TRAINING_TYPE, NCR_TYPES, APPOINTMENT_TYPE } from "./calendarData";
 
 const REPORTS = `${API_BASE}/api/reports`;
 
@@ -18,13 +18,18 @@ async function getRows(url, signal) {
 
 /** Everything the calendar shows, loaded together. */
 export async function loadCalendarRecords(signal) {
-  const [audits, visits, emails, appointments] = await Promise.all([
+  /* Training and NCR lists are optional for the calendar: a company that has
+     no such type (or a failed request) shows an empty group, not an error. */
+  const optional = (type) => getRows(`${REPORTS}?type=${type}`, signal).catch(() => []);
+  const [audits, visits, emails, appointments, trainings, ncrParts] = await Promise.all([
     getRows(`${REPORTS}?type=${AUDIT_TYPE}`, signal),
     getRows(`${REPORTS}?type=${VISIT_TYPE}`, signal),
     getRows(`${API_BASE}/api/email-history?limit=500`, signal),
     getRows(`${REPORTS}?type=${APPOINTMENT_TYPE}`, signal),
+    optional(TRAINING_TYPE),
+    Promise.all(NCR_TYPES.map(optional)),
   ]);
-  return { audits, visits, emails, appointments };
+  return { audits, visits, emails, appointments, trainings, ncrs: ncrParts.flat() };
 }
 
 /** Only the appointments — used by the home-screen reminder, which polls. */
