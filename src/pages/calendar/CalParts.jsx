@@ -29,6 +29,7 @@ export const isDraggable = (ev) => Boolean(ev.movable || ev.dashed);
 export function EventChip({ ev, tip, compact = false, onOpen, onDragStart }) {
   const classes = [
     "cal2-chip",
+    ev.kind ? `cal2-k-${ev.kind}` : "",
     TONE_CLASS[ev.color] || "",
     ev.dashed ? "dashed" : "",
     ev.kind === "reinspection" && ev.status === "overdue" ? "flash" : "",

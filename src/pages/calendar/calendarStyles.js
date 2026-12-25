@@ -141,17 +141,17 @@ const CSS = `
 #root .cal2 .cal2-more{padding-inline-start:2px;font-size:calc(12px * var(--app-fs,1)) !important;font-weight:500;color:var(--c-ink-2);}
 #root .cal2 .cal2-week .cal2-cell{min-height:280px;}
 
-/* Event pills: pastel fill, 3px side bar (inline-start), 6px radius */
-#root .cal2 .cal2-chip{display:flex;align-items:center;gap:6px;width:100%;min-width:0;min-height:24px;padding:3px 8px;border:0;border-inline-start:3px solid var(--c-ink-3);border-radius:var(--r-evt);background:var(--c-info-bg);color:var(--c-info-ink);cursor:pointer;text-align:start;font-size:calc(12px * var(--app-fs,1)) !important;line-height:1.35;font-variant-numeric:tabular-nums;}
+/* Event pills: the fill is the kind (same colours as the filter chips); the 3px side bar is the status */
+#root .cal2 .cal2-chip{display:flex;align-items:center;gap:6px;width:100%;min-width:0;min-height:24px;padding:3px 8px;border:0;border-inline-start:3px solid var(--c-ink-3);border-radius:var(--r-evt);background:var(--k-bg,var(--c-info-bg));color:var(--k-ink,var(--c-info-ink));cursor:pointer;text-align:start;font-size:calc(12px * var(--app-fs,1)) !important;line-height:1.35;font-variant-numeric:tabular-nums;}
 #root .cal2 .cal2-chip:hover{filter:brightness(0.98);}
 #root .cal2 .cal2-chip .cal2-ttl{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 #root .cal2 .cal2-chip .cal2-time{flex:0 0 auto;font-weight:600;}
 #root .cal2 .cal2-chip[draggable="true"]{cursor:grab;}
-#root .cal2 .cal2-chip.cal2-c-ok{background:var(--c-ok-bg);color:var(--c-ok-ink);border-inline-start-color:var(--c-ok-bar);}
-#root .cal2 .cal2-chip.cal2-c-sched{background:var(--c-sched-bg);color:var(--c-sched-ink);border-inline-start-color:var(--c-sched-bar);}
-#root .cal2 .cal2-chip.cal2-c-warn{background:var(--c-warn-bg);color:var(--c-warn-ink);border-inline-start-color:var(--c-warn-bar);}
-#root .cal2 .cal2-chip.cal2-c-bad{background:var(--c-bad-bg);color:var(--c-bad-ink);border-inline-start-color:var(--c-bad-bar);}
-#root .cal2 .cal2-chip.cal2-c-info{background:var(--c-info-bg);color:var(--c-info-ink);border-inline-start-color:var(--c-info-bar);}
+#root .cal2 .cal2-chip.cal2-c-ok{border-inline-start-color:var(--c-ok-bar);}
+#root .cal2 .cal2-chip.cal2-c-sched{border-inline-start-color:var(--c-sched-bar);}
+#root .cal2 .cal2-chip.cal2-c-warn{border-inline-start-color:var(--c-warn-bar);}
+#root .cal2 .cal2-chip.cal2-c-bad{border-inline-start-color:var(--c-bad-bar);}
+#root .cal2 .cal2-chip.cal2-c-info{border-inline-start-color:var(--c-info-bar);}
 #root .cal2 .cal2-chip.dashed{border:1px dashed #CBD5E1;border-inline-start:3px dashed currentColor;}
 #root .cal2 .cal2-chip.flash{animation:cal2-flash 2.4s ease-in-out infinite;}
 @keyframes cal2-flash{0%,100%{background:var(--c-bad-bg);}50%{background:#FEE2E2;}}
