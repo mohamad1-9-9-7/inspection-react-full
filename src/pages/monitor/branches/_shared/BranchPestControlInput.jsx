@@ -13,6 +13,7 @@ import { queuedMessage, saveReport } from "../../../../utils/reportOutbox";
 import { uploadImage as uploadImageNow, imageSrc } from "../../../../utils/imageUpload";
 import { keepPhotoOrUpload } from "../../../../utils/offlineOutbox";
 import { notify } from '../../../../utils/notify';
+import { useReportFormRef } from "./reportRules";
 
 /* Without a connection a photo is kept on the device (blob: URL) and
    uploaded when the report is sent. */
@@ -26,6 +27,8 @@ const emptySighting = () => ({ location: "", photoUrl: "" });
 
 export default function BranchPestControlInput({ config }) {
   const { type: TYPE, defaultBranch, reporter } = config || {};
+  /* Form number from Settings → Report rules (the literal is the fallback). */
+  const FORM_NO = useReportFormRef(TYPE, "FS-QM/REC/PC");
 
   const [form, setForm] = useState({
     reportDate: todayISO(),
@@ -145,7 +148,7 @@ export default function BranchPestControlInput({ config }) {
               <b>Document Title:</b> Pest Control Visit Log
             </td>
             <td style={tdHeader2}>
-              <b>Document No:</b> FS-QM/REC/PC
+              <b>Document No:</b> {FORM_NO}
             </td>
           </tr>
           <tr>

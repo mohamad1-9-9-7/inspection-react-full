@@ -14,6 +14,7 @@
 // ───────────────────────────────────────────────────────────────────────────
 import { saveReport as outboxSave, newOutboxId, queuedMessage } from "../../../../../utils/reportOutbox";
 import { getReportByDate, invalidateReportDates, reportId } from "./reportsApi";
+import { ensureReportRules, formRefNow } from "../../_shared/reportRules";
 
 const norm = (s) => String(s ?? "").trim();
 
@@ -74,7 +75,10 @@ const SHEET_ID = newOutboxId();
 export async function applyToDay({ type, reportDate, blank, mutate, label }) {
   const row = await readDayFresh(type, reportDate);
   const id = row ? reportId(row) : null;
-  const base = row?.payload ? { ...row.payload } : { ...blank, reportDate };
+  // a new sheet takes its form number from Settings → Report rules (the blank's own is the fallback)
+  await ensureReportRules();
+  const seed = blank ? { ...blank, formRef: formRefNow(type, blank.formRef) } : blank;
+  const base = row?.payload ? { ...row.payload } : { ...seed, reportDate };
   const payload = { ...mutate(base), reportDate, savedAt: Date.now() };
   if (!id && !payload._outboxId) payload._outboxId = `${SHEET_ID}:${type}:${reportDate}`;
   const r = await outboxSave({ body: { reporter: "pos19", type, payload }, id, label: label || `POS 19 ${type} ${reportDate}` });

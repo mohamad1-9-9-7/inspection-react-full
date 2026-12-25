@@ -12,6 +12,7 @@ import { thumbUrl } from "../../../../utils/imageUpload";
 import { normalizeEmpNo, normalizeName } from "../_shared/staffRegistry";
 import { getSettingsLang } from "../../../settings/_shared/settingsI18n";
 import { notify } from '../../../../utils/notify';
+import { docFormRef } from "../_shared/reportRules";
 
 export const TYPE = "qcs_employee_warning";
 
@@ -25,6 +26,9 @@ export const DOC_META = {
   issuedBy: "MOHAMAD ABDULLAH",
   approvedBy: "Hussam O. Sarhan",
 };
+
+/* Form number of the warning on paper: the number it was saved under, else Settings → Report rules, else the default. */
+const warningFormNo = (p) => docFormRef(p, "qcs_employee_warning", DOC_META.docNo);
 
 /* Ordered from mildest to most serious — the history uses the order to
    suggest the next step. */
@@ -287,7 +291,7 @@ export function buildWarningHtml(p, opts = {}) {
     ${intro ? `<div dir="auto" style="white-space:pre-wrap;margin-bottom:12px">${esc(intro)}</div>` : ""}
     <div style="border-inline-start:6px solid ${lv.color};background:#fff7ed;padding:10px 14px;border-radius:8px;margin-bottom:12px">
       <div style="font-size:18px;font-weight:800;color:${lv.color}">${esc(levelName(p?.level, lang))}</div>
-      <div style="color:#475569">${esc(tr(lang, "company"))} — ${esc(lang === "ar" ? DOC_META.docTitleAr : DOC_META.docTitle)} · ${esc(DOC_META.docNo)}</div>
+      <div style="color:#475569">${esc(tr(lang, "company"))} — ${esc(lang === "ar" ? DOC_META.docTitleAr : DOC_META.docTitle)} · ${esc(warningFormNo(p))}</div>
     </div>
     <table style="border-collapse:collapse;width:100%;max-width:720px;margin-bottom:12px">${rows}</table>
     <h4 style="margin:12px 0 4px">${esc(tr(lang, "description"))}</h4>${block(p?.description)}
@@ -337,7 +341,7 @@ export async function generateWarningPdf(p) {
     doc.setFont("helvetica", "bold"); doc.setFontSize(14); doc.setTextColor(180, 0, 0);
     doc.text(lv.en.toUpperCase(), W - mR, 40, { align: "right" });
     doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(15, 23, 42);
-    doc.text(`${DOC_META.docNo} · ${dmy(p?.date)}`, W - mR, 56, { align: "right" });
+    doc.text(`${warningFormNo(p)} · ${dmy(p?.date)}`, W - mR, 56, { align: "right" });
     doc.setDrawColor(203, 213, 225); doc.setLineWidth(0.6); doc.line(mL, 66, W - mR, 66);
   };
   header();
@@ -421,7 +425,7 @@ export function printWarning(p, lang = "en") {
   .sd{font-size:10px;color:#64748b;margin-top:4px}
   .ack{font-size:11px;color:#475569;margin-top:10px}
 </style></head><body>
-<div class="hd"><div><div class="co">${esc(tr(lang, "company"))}</div><div class="sub">${esc(tr(lang, "companyLegal"))} · ${esc(ar ? DOC_META.docTitleAr : DOC_META.docTitle)} · ${esc(DOC_META.docNo)}</div></div>
+<div class="hd"><div><div class="co">${esc(tr(lang, "company"))}</div><div class="sub">${esc(tr(lang, "companyLegal"))} · ${esc(ar ? DOC_META.docTitleAr : DOC_META.docTitle)} · ${esc(warningFormNo(p))}</div></div>
 <div><div class="lv">${esc(levelName(p?.level, lang))}</div><div class="sub" style="text-align:end">${esc(tr(lang, "date"))}: ${esc(dmy(p?.date))}</div></div></div>
 <table>${detailRows(p, lang).map(([k, v]) => `<tr><td class="k">${esc(k)}</td><td dir="auto">${esc(v)}</td></tr>`).join("")}</table>
 ${box(tr(lang, "description"), p?.description)}

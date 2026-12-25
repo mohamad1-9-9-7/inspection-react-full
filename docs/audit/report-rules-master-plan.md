@@ -113,18 +113,25 @@ Commits are local only (nothing pushed). Server: `6952516`, `91ed9b9`,
   or a sheet that receives its payload). `WIRED_TYPES` lists the 74 slugs that
   read the rules (all branches); Settings marks the others "not connected".
 
+**Done since the first status (same day)**
+- Quick-entry POS 19 sheets (`pos19/_shared/pos19Quick.js` `applyToDay`) take
+  the form number from the rules for a new sheet; the server stamps it anyway.
+- Internal audit (QCS) header, the internal audit reports view (CAPA line),
+  the POS 10/11 pest-control sheet (shared `BranchPestControlInput`), the
+  production freezing viewer and the employee warning print
+  (`warningFormNo`, which reads the rules when they are loaded).
+
 **Not done — Daily Monitor (Phase 1)**
-- Quick-entry blank forms: `pos19/Pos19QuickForms.jsx`,
-  `pos19/Pos19KitchenQuick.jsx` (literal `formRef` in module-level blanks).
-- Exported constants used by other modules: `qcs/employeeWarningCore.js`
-  (`DOC_META`), `production/prdFreezing.js` (`DOC_NO`, read by
-  `PRDFreezingRecordView.jsx`), `ftr1/ftr1Tasting.js` (`TASTING_DOC_NO`),
-  `qcs/internalAuditChecklist.js` (`AUDIT_DOC`).
-- `_shared/BranchPestControlInput.jsx` (printed `FS-QM/REC/PC`).
-- Internal audit e-mail and report list: `internalAuditEmailConfig.js`,
-  `InternalAuditReportsView.jsx`; QCS reports list `qcs/QCSReportsView.jsx`.
+- `ftr1/ftr1Tasting.js` (`TASTING_DOC_NO`): seven consumers, two of them
+  public pages (supplier-facing); needs a decision on what the public page
+  shows.
+- `qcs/QCSReportsView.jsx` (`CC_HEADER`, used by a module-level object).
+- `monitor/internalAuditEmailConfig.js` (CAPA line in the e-mail text, built
+  outside a component).
 - `pages/Inspection.jsx` (`FS-QM/REC/CA/1`): the type it belongs to is not
   settled (it is not `qcs_corrective_action`, whose number is different).
+- `prod_freezing.js` exports `DOC_NO` as the fallback only; the input page
+  was not checked for its own copy.
 
 **Not done — other branches (Phase 3)**
 - HACCP trend reports (`CCPTrendReport`, `CustomerComplaintTrendReport`,

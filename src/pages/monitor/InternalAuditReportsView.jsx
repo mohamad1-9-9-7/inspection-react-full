@@ -28,6 +28,7 @@ import {
 import { useLangState, hideSectionLangToggle } from "../../utils/appLang";
 import { getImageUrl, getBranchEvidenceUpdates, getBranchEvidenceForRow, getRowClosedEvidenceImages, getBranchEvidenceNoteForRow } from "./internalAuditEvidence";
 import { notify } from '../../utils/notify';
+import { useReportFormRef } from "./branches/_shared/reportRules";
 
 const REPORTS_URL = `${API_BASE}/api/reports`;
 const TYPE_KEY = "internal_multi_audit";
@@ -194,6 +195,7 @@ function calcClosedPct(table = []) {
 }
 
 export default function InternalAuditReportsView() {
+  const FORM_NO = useReportFormRef("internal_multi_audit", "FS-QM/REC/CA/1");
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(true);   // ✅ auto-load on mount (DB is now lightweight after migration)
   const [branchFilter, setBranchFilter] = useState("");
@@ -986,7 +988,7 @@ export default function InternalAuditReportsView() {
         pdf.setFontSize(7.5);
         pdf.setTextColor(100, 116, 139);
         pdf.text(
-          "CORRECTIVE & PREVENTIVE ACTION  |  FS-QM/REC/CA/1  |  Rev 00",
+          `CORRECTIVE & PREVENTIVE ACTION  |  ${FORM_NO}  |  Rev 00`,
           A4_W / 2, 36, { align: "center" }
         );
         // right meta
@@ -1170,7 +1172,7 @@ export default function InternalAuditReportsView() {
         {/* ── Report header ── */}
         <div className="ia-card">
           <div className="ia-doc">
-            <span>{tt("Doc. No.", "رقم الوثيقة")} <b>FS-QM/REC/CA/1</b></span>
+            <span>{tt("Doc. No.", "رقم الوثيقة")} <b>{FORM_NO}</b></span>
             <span>{tt("Rev.", "الإصدار")} <b>00</b></span>
             <span>{tt("Issued by", "أصدرها")} <b>{r.issuedBy}</b></span>
             <span>{tt("Approved by", "اعتمدها")} <b><SignatureName name={r.approvedBy} underline={false} inline /></b></span>
@@ -1545,7 +1547,7 @@ export default function InternalAuditReportsView() {
       <div className="ia-top">
         <div>
           <h1 className="ia-h1">{tt("Internal audit reports", "تقارير التدقيق الداخلي")}</h1>
-          <div className="ia-sub">{tt("Findings, corrective actions and branch evidence — FS-QM/REC/CA/1", "الملاحظات والإجراءات التصحيحية وأدلة الفروع — FS-QM/REC/CA/1")}</div>
+          <div className="ia-sub">{tt(`Findings, corrective actions and branch evidence — ${FORM_NO}`, `الملاحظات والإجراءات التصحيحية وأدلة الفروع — ${FORM_NO}`)}</div>
         </div>
         <div className="ia-toolbar ia-no-print">
           {!hideSectionLangToggle() && <button type="button" className="ia-btn" onClick={togglePageLang}>🌐 {isAr ? "English" : "عربي"}</button>}

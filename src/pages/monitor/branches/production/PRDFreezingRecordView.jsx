@@ -12,6 +12,7 @@ import { escapeHtml } from "../../../../utils/escapeHtml";
 import { useLang } from "./_shared/i18n";
 import { TYPE, DOC_NO, LIMITS, rowIssues, rowStatus, STATUS_LABEL } from "./prdFreezing";
 import { notify } from '../../../../utils/notify';
+import { useRecordFormRef } from "../_shared/reportRules";
 
 const th = { border: "1px solid #94a3b8", padding: "6px 5px", background: "#e0f2fe", color: "#075985", fontWeight: 900, textAlign: "center", whiteSpace: "nowrap" };
 const td = { border: "1px solid #cbd5e1", padding: "6px 5px", textAlign: "center", verticalAlign: "middle" };
@@ -27,6 +28,8 @@ export default function PRDFreezingRecordView() {
   const [loadingIndex, setLoadingIndex] = useState(false);
   const [activeKey, setActiveKey] = useState(null);
   const [record, setRecord] = useState(null);
+  /* Form number: the record's own, else Settings → Report rules, else the literal. */
+  const FORM_NO = useRecordFormRef(TYPE, record?.payload, DOC_NO);
   const [loadingRec, setLoadingRec] = useState(false);
   const [error, setError] = useState("");
   const sheetRef = useRef(null);
@@ -133,7 +136,7 @@ export default function PRDFreezingRecordView() {
                   </td>
                 </tr>
                 <tr>
-                  <td style={td}><b>{t("hdr_document_no")}:</b> {safe(p.header?.documentNo) || DOC_NO}</td>
+                  <td style={td}><b>{t("hdr_document_no")}:</b> {safe(p.header?.documentNo) || FORM_NO}</td>
                   <td style={td}><b>{t("hdr_revision_no")}:</b> {safe(p.header?.revisionNo) || "0"}</td>
                   <td style={td}><b>{t("hdr_report_date")}:</b> {formatDMY(p.reportDate)}</td>
                   <td style={td}>

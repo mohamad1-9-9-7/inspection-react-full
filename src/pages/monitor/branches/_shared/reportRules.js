@@ -74,6 +74,7 @@ export const RULE_HEADER_FIELDS = [
    Keep in step with the hook calls. Every other report is listed in Settings and
    keeps its own printed header until its page is wired. */
 const WIRED_EXTRA = [
+  "prod_freezing_record",
   "cars_loading_inspection",
   "ftr1_cooking_temperature_log",
   "ftr1_oil_calibration",
@@ -86,6 +87,7 @@ const WIRED_EXTRA = [
   "ftr2_receiving_log_butchery",
   "ftr2_temperature",
   "hse_evacuation_drills",
+  "internal_multi_audit",
   "pos10_personal_hygiene",
   "pos10_pest_control",
   "pos10_receiving_log_butchery",
@@ -138,6 +140,7 @@ const WIRED_EXTRA = [
   "qcs-ph",
   "qcs_corrective_action",
   "qcs_employee_return_to_work",
+  "qcs_employee_warning",
   "qcs_internal_audit",
   "qcs_raw_material",
   "qcs_staff_sickness",

@@ -12,6 +12,7 @@
 import React, { useMemo, useState } from "react";
 import { queuedMessage, saveReport } from "../../../../utils/reportOutbox";
 import { AUDIT_DOC, AUDIT_GROUPS } from "./internalAuditChecklist";
+import { useDocMeta } from "../_shared/reportRules";
 
 const TYPE = "qcs_internal_audit";
 
@@ -142,6 +143,8 @@ const CSS = `
 `;
 
 export default function InternalAuditInput() {
+  /* Header: Settings → Report rules first, then the checklist's own document block. */
+  const DOC = useDocMeta(TYPE, AUDIT_DOC);
   const [meta, setMeta] = useState(blankMeta);
   const [checklist, setChecklist] = useState(blankChecklist);
   const [recs, setRecs] = useState([]);
@@ -209,11 +212,11 @@ export default function InternalAuditInput() {
 
     const payload = {
       headerTop: {
-        documentTitle: AUDIT_DOC.docTitle,
-        documentNo: AUDIT_DOC.docNo,
-        issueNo: AUDIT_DOC.issueNo,
-        revisionNo: AUDIT_DOC.revision,
-        issueDate: AUDIT_DOC.issueDate,
+        documentTitle: DOC.docTitle,
+        documentNo: DOC.docNo,
+        issueNo: DOC.issueNo,
+        revisionNo: DOC.revision,
+        issueDate: DOC.issueDate,
       },
       headRow: {
         conductedBy: meta.conductedBy,
@@ -388,8 +391,8 @@ export default function InternalAuditInput() {
         <div>
           <h2 className="ia-title">Internal Audit — QCS</h2>
           <div className="ia-doc">
-            <span>Doc {AUDIT_DOC.docNo}</span><span>Issue {AUDIT_DOC.issueNo}</span>
-            <span>Rev {AUDIT_DOC.revision}</span><span>Issued 01/11/2025</span>
+            <span>Doc {DOC.docNo}</span><span>Issue {DOC.issueNo}</span>
+            <span>Rev {DOC.revision}</span><span>Issued 01/11/2025</span>
           </div>
         </div>
       </div>
