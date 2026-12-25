@@ -2,6 +2,7 @@
 // Small pieces shared by the calendar screen: event chips, status pills, KPI cards,
 // summary tiles, the toast and the empty line.
 import React from "react";
+import { LuMinus, LuTrendingDown, LuTrendingUp } from "react-icons/lu";
 
 export const TONE_CLASS = {
   ok: "cal2-c-ok",
@@ -68,12 +69,30 @@ export function Pill({ tone = "", children }) {
   return <span className={`cal2-pill ${TONE_CLASS[tone] || ""}`}>{children}</span>;
 }
 
-export function KpiCard({ tone, label, value, sub }) {
+/** A KPI card: a soft icon disc, the label, the big number, then the change and a note. */
+export function KpiCard({ tone, icon: Icon, label, value, delta, sub }) {
+  const Arrow = delta?.dir === "up" ? LuTrendingUp : delta?.dir === "down" ? LuTrendingDown : LuMinus;
   return (
-    <div className={`cal2-kpi ${tone}`}>
-      <span>{label}</span>
-      <b>{value}</b>
-      {sub ? <span>{sub}</span> : null}
+    <div className="cal2-kpi">
+      <div className="cal2-kpi-top">
+        {Icon ? (
+          <span className={`cal2-kpi-ico ${tone}`} aria-hidden="true">
+            <Icon />
+          </span>
+        ) : null}
+        <span className="cal2-kpi-label">{label}</span>
+      </div>
+      <b className="cal2-kpi-value">{value}</b>
+      {delta ? (
+        <div className="cal2-kpi-foot">
+          <span className={`cal2-delta ${delta.dir}`}>
+            <Arrow />
+            {delta.text}
+          </span>
+          {delta.note ? <span>{delta.note}</span> : null}
+        </div>
+      ) : null}
+      {sub ? <div className="cal2-kpi-sub">{sub}</div> : null}
     </div>
   );
 }

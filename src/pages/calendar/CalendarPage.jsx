@@ -5,7 +5,7 @@
 // A visit is written only when the user saves it; a proposal only when it is confirmed.
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { LuBell, LuCalendarPlus, LuChevronLeft, LuChevronRight, LuDownload, LuFileText } from "react-icons/lu";
+import { LuBell, LuCalendarCheck, LuCalendarClock, LuCalendarPlus, LuChevronLeft, LuChevronRight, LuDownload, LuFileText, LuShieldCheck, LuTriangleAlert } from "react-icons/lu";
 import { useLangState } from "../../utils/appLang";
 import { INSPECTION_BRANCHES, getInspectionBranchLabel } from "../inspection/inspectionBranches";
 import { createAppointment, deleteAppointment, updateAppointment } from "./calendarApi";
@@ -16,7 +16,7 @@ import { inMonthOf, monthGridDays, periodLabel, rangeFor, shiftAnchor, weekdayLa
 import { KIND, kpisFor } from "./engine/events";
 import { areaOf, checklistRoute } from "./engine/geo";
 import { movedPayload, newAppointmentPayload } from "./engine/appointment";
-import { parseYmd, ymd } from "./engine/dates";
+import { addDays, parseYmd, ymd } from "./engine/dates";
 import { downloadIcs, exportMonthPdf } from "./exporters";
 import { KpiCard, Toast } from "./CalParts";
 import MonthGrid from "./views/MonthGrid";
@@ -219,6 +219,22 @@ export default function CalendarPage() {
 
   const live = model?.live || EMPTY_KPI;
   const period = model ? kpisFor(events, { today, from: rangeFrom, to: rangeTo }) : EMPTY_KPI;
+  // The change on the compliance card: this period against the same length just before it.
+  const prevPeriod = model
+    ? kpisFor(events, { today, from: addDays(rangeFrom, -days.length), to: addDays(rangeFrom, -1) })
+    : EMPTY_KPI;
+  const complianceChange =
+    period.compliancePct != null && prevPeriod.compliancePct != null
+      ? Math.round((period.compliancePct - prevPeriod.compliancePct) * 10) / 10
+      : null;
+  const complianceDelta =
+    complianceChange == null
+      ? null
+      : {
+          dir: complianceChange > 0 ? "up" : complianceChange < 0 ? "down" : "flat",
+          text: `${complianceChange > 0 ? "+" : ""}${complianceChange}%`,
+          note: t.kpiVsPrev,
+        };
   const urgent = model?.urgent || [];
 
   // ----- writes: every change goes through the server, then the data reloads -----
@@ -489,13 +505,15 @@ export default function CalendarPage() {
       <section className="cal2-kpis" aria-label={t.title}>
         <KpiCard
           tone="ok"
+          icon={LuShieldCheck}
           label={t.kpi.compliance}
           value={period.compliancePct == null ? "—" : `${period.compliancePct}%`}
+          delta={complianceDelta}
           sub={fill(t.kpiDue, { done: period.doneCount, count: period.dueCount })}
         />
-        <KpiCard tone="bad" label={t.kpi.overdue} value={live.overdueCount} />
-        <KpiCard tone="warn" label={t.kpi.expiring} value={live.expiringCount} />
-        <KpiCard tone="sched" label={t.kpi.today} value={live.todayCount} />
+        <KpiCard tone="bad" icon={LuTriangleAlert} label={t.kpi.overdue} value={live.overdueCount} />
+        <KpiCard tone="warn" icon={LuCalendarClock} label={t.kpi.expiring} value={live.expiringCount} />
+        <KpiCard tone="sched" icon={LuCalendarCheck} label={t.kpi.today} value={live.todayCount} />
       </section>
 
       {error ? (
