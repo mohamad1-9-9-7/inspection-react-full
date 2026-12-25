@@ -18,9 +18,9 @@ import {
 } from "../_shared/pos19EntryKit";
 import { notify } from '../../../../../utils/notify';
 
+import { useReportFormRef } from "../../_shared/reportRules";
 const TYPE     = "pos19_cooking_temperature";
 const BRANCH   = "POS 19";
-const FORM_REF = "FSM-QM/REC/CR";
 
 /* The food decides the limit. */
 export const COOK_CATEGORIES = [
@@ -79,6 +79,7 @@ const RESULT_TONE = {
 };
 
 export default function CookingTemperatureMonitoringInput() {
+  const FORM_REF = useReportFormRef("pos19_cooking_temperature", "FSM-QM/REC/CR");
   const [reportDate, setReportDate] = useState(todayDubai);
   const [rows, setRows]             = useState(() => [emptyRow(), emptyRow()]);
   const [verifiedBy, setVerifiedBy] = useState("");

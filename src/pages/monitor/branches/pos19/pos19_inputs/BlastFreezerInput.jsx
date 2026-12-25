@@ -8,9 +8,9 @@ import {
 } from "../_shared/pos19EntryKit";
 import { notify } from '../../../../../utils/notify';
 
+import { useReportFormRef } from "../../_shared/reportRules";
 const TYPE     = "pos19_blast_freezer_ccp";
 const BRANCH   = "POS 19";
-const FORM_REF = "TELT/CK/QA/BF/1";
 
 const DOC_META = {
   documentTitle: "Blast Freezer / Chiller Monitoring Log (CCP)",
@@ -80,6 +80,7 @@ function emptyRow() {
 }
 
 export default function BlastFreezerInput() {
+  const FORM_REF = useReportFormRef("pos19_blast_freezer_ccp", "TELT/CK/QA/BF/1");
   const [reportDate, setReportDate] = useState(todayDubai);
 
   const ROW_COUNT = 2;

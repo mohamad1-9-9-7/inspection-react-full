@@ -17,9 +17,9 @@ import { OIL_STRIPS, OIL_BANDS } from "../pos19_inputs/OilQualityMonitoringInput
 import { UI, Btn, Pill, Kpi, SignBox, safe, norm, getId, formatDMY, todayDubai, downloadBlob, nodeToPdf } from "./kitchenViewKit";
 import { notify } from '../../../../../utils/notify';
 
+import { useReportFormRef } from "../../_shared/reportRules";
 const TYPE     = "pos19_oil_quality_monitoring";
 const BRANCH   = "POS 19";
-const FORM_REF = "FS-HACCP/AWK/OIL/04";
 const FILE     = "AlWarqaKitchen_OilQuality";
 const ACTIONS  = ["Continue use", "Filter oil & re-test", "Top-up not allowed — change oil", "Discard & change oil"];
 
@@ -46,6 +46,7 @@ const withResult = (r) => {
 };
 
 export default function OilQualityMonitoringView() {
+  const FORM_REF = useReportFormRef("pos19_oil_quality_monitoring", "FS-HACCP/AWK/OIL/04");
   const reportRef    = useRef(null);
   const fileInputRef = useRef(null);
   const today = useMemo(todayDubai, []);

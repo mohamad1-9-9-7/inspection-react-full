@@ -18,9 +18,9 @@ import {
 } from "../_shared/pos19EntryKit";
 import { notify } from '../../../../../utils/notify';
 
+import { useReportFormRef } from "../../_shared/reportRules";
 const TYPE     = "pos19_dry_store_temp_humidity";
 const BRANCH   = "POS 19";
-const FORM_REF = "TELT/CK/QA/DR/1";
 const DEFAULT_ROWS = 2;
 
 const DOC_META = {
@@ -77,6 +77,7 @@ function rowProblem(r) {
 }
 
 export default function DryStoreTempHumidityInput() {
+  const FORM_REF = useReportFormRef("pos19_dry_store_temp_humidity", "TELT/CK/QA/DR/1");
   const ar = useKitchenLang() === "ar";
   const [reportDate, setReportDate] = useState(todayDubai);
   const [rows, setRows] = useState(blankRows);

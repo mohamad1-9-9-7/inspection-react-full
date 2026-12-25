@@ -8,9 +8,9 @@ import {
 } from "../_shared/pos19EntryKit";
 import { notify } from '../../../../../utils/notify';
 
+import { useReportFormRef } from "../../_shared/reportRules";
 const TYPE    = "pos19_glass_items_condition";
 const BRANCH  = "POS 19";
-const FORM_REF = "FS-HACCP/POS19/GLS/03";
 
 export const LEGEND_COLS = [
   { key: "inGoodRepair", label: "In good repair and condition" },
@@ -37,6 +37,7 @@ const hasItem = (r) => !!String(r.glassItem || "").trim();
 const COPY_KEYS = ["glassItem", "section"];
 
 export default function GlassItemsConditionChecklistInput() {
+  const FORM_REF = useReportFormRef("pos19_glass_items_condition", "FS-HACCP/POS19/GLS/03");
   const [reportDate, setReportDate]       = useState(todayDubai);
   const [rows, setRows]                   = useState(blankRows);
   const [headerSection, setHeaderSection] = useState("");

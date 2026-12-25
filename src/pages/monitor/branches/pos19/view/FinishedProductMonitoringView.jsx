@@ -11,9 +11,9 @@ import { colorBtn } from "../_shared/viewUi";
 import { DateTreeSidebar } from "../../_shared/branchViewKit";
 import { notify } from '../../../../../utils/notify';
 
+import { useReportFormRef } from "../../_shared/reportRules";
 const TYPE     = "pos19_finished_product_monitoring";
 const BRANCH   = "POS 19";
-const FORM_REF = "TELT/QA/FP/1";
 
 const safe = (v) => (v == null ? "" : v);
 const getId = (r) => r?.id || r?._id || r?.payload?.id || r?.payload?._id;
@@ -30,6 +30,7 @@ function emptyRow() {
 }
 
 export default function FinishedProductMonitoringView() {
+  const FORM_REF = useReportFormRef("pos19_finished_product_monitoring", "TELT/QA/FP/1");
   const reportRef    = useRef(null);
   const fileInputRef = useRef(null);
   const todayDubai = useMemo(() => {

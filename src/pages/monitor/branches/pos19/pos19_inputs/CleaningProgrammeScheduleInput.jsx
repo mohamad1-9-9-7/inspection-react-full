@@ -21,9 +21,9 @@ import { savePos19Report, todayDubai, useCheckedBy, SignOffFooter, EmpNoCell, re
 import { makeEmployeeFinder } from "../../ftr1/ftr1Signatures";
 import { notify } from '../../../../../utils/notify';
 
+import { useReportFormRef } from "../../_shared/reportRules";
 const TYPE     = "pos19_cleaning_programme_schedule";
 const BRANCH   = "POS 19";
-const FORM_REF = "FS-HACCP/POS19/CPS/15";
 const STANDARD = "Free of dirt, grease, and food debris";
 
 /* ===== Month helpers ===== */
@@ -323,6 +323,7 @@ const PILL = {
 };
 
 export default function CleaningProgrammeScheduleInput() {
+  const FORM_REF = useReportFormRef("pos19_cleaning_programme_schedule", "FS-HACCP/POS19/CPS/15");
   const [month, setMonth] = useState(() => normalizeMonth(new URLSearchParams(window.location.search).get("month")) || thisMonth());
   const [rows, setRows] = useState(() => blankSchedule(month));
   const [verifiedBy, setVerifiedBy] = useState("");

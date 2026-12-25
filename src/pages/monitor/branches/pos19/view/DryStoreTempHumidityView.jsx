@@ -12,9 +12,9 @@ import { colorBtn } from "../_shared/viewUi";
 import { DateTreeSidebar } from "../../_shared/branchViewKit";
 import { notify } from '../../../../../utils/notify';
 
+import { useReportFormRef } from "../../_shared/reportRules";
 const TYPE     = "pos19_dry_store_temp_humidity";
 const BRANCH   = "POS 19";
-const FORM_REF = "TELT/CK/QA/DR/1";
 
 const LIMITS = { tempMaxC: 25, humidityMaxPct: 60 };
 
@@ -39,6 +39,7 @@ function emptyRow() {
 }
 
 export default function DryStoreTempHumidityView() {
+  const FORM_REF = useReportFormRef("pos19_dry_store_temp_humidity", "TELT/CK/QA/DR/1");
   const reportRef    = useRef(null);
   const fileInputRef = useRef(null);
   const todayDubai = useMemo(() => {

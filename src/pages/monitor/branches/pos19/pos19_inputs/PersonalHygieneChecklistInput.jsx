@@ -19,9 +19,9 @@ import {
 } from "../_shared/pos19EntryKit";
 import { notify } from '../../../../../utils/notify';
 
+import { useReportFormRef } from "../../_shared/reportRules";
 const TYPE     = "pos19_personal_hygiene";
 const BRANCH   = "POS 19";
-const FORM_REF = "FS-HACCP/POS19/HYG/05";
 
 const COLS = [
   { key: "cleanUniform",    label: "Clean\nUniform" },
@@ -69,6 +69,7 @@ function btnStyle(bg) {
 }
 
 export default function PersonalHygieneChecklistInput() {
+  const FORM_REF = useReportFormRef("pos19_personal_hygiene", "FS-HACCP/POS19/HYG/05");
   const [date, setDate]           = useState(todayDubai);
   const [section, setSection]     = useState("");
   const [rows, setRows]           = useState(() => Array.from({ length: 2 }, () => emptyRow()));

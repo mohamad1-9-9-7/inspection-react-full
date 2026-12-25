@@ -19,9 +19,9 @@ import {
 } from "../_shared/pos19EntryKit";
 import { notify } from '../../../../../utils/notify';
 
+import { useReportFormRef } from "../../_shared/reportRules";
 const TYPE = "pos19_daily_cleaning";
 const BRANCH = "POS 19";
-const FORM_REF = "FS-HACCP/KITC/CLN/01";
 
 /* [English, Arabic] — the screen shows the account's language only. */
 export const KITCHEN_CLEANING_SECTIONS = [
@@ -129,6 +129,7 @@ function mergeSaved(savedEntries) {
 const pickAnswers = (s) => (s ? { status: s.status || "", observation: s.observation || "", informed: s.informed || "", remarks: s.remarks || "" } : {});
 
 export default function DailyCleaningChecklistInput() {
+  const FORM_REF = useReportFormRef("pos19_daily_cleaning", "FS-HACCP/KITC/CLN/01");
   const ar = useKitchenLang() === "ar";
   const [date, setDate] = useState(todayDubai);
   const [time, setTime] = useState("");

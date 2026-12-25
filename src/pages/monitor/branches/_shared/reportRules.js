@@ -131,3 +131,9 @@ export function useReportRules(type) {
 
   return rule;
 }
+
+/** Form number of one report: the saved one (Settings → Report Rules), else the page's own. */
+export function useReportFormRef(type, fallback) {
+  const rule = useReportRules(type);
+  return rule?.identity?.formRef || fallback;
+}

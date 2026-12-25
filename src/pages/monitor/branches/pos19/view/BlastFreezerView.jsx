@@ -14,9 +14,9 @@ import { CCP_LIMITS, diffMinutes, evaluateCCP } from "../pos19_inputs/BlastFreez
 import { UI, Btn, Pill, Kpi, SignBox, safe, norm, getId, formatDMY, todayDubai, downloadBlob, nodeToPdf } from "./kitchenViewKit";
 import { notify } from '../../../../../utils/notify';
 
+import { useReportFormRef } from "../../_shared/reportRules";
 const TYPE     = "pos19_blast_freezer_ccp";
 const BRANCH   = "POS 19";
-const FORM_REF = "TELT/CK/QA/BF/1";
 const FILE     = "AlWarqaKitchen_BlastFreezer";
 
 const KEYS = ["cycleType", "productCode", "productName", "batchNo", "quantity", "startTime", "startTemp", "endTime", "endTemp", "cabinetTemp", "correctiveAction", "operator"];
@@ -38,6 +38,7 @@ const recompute = (r) => {
 };
 
 export default function BlastFreezerView() {
+  const FORM_REF = useReportFormRef("pos19_blast_freezer_ccp", "TELT/CK/QA/BF/1");
   const reportRef    = useRef(null);
   const fileInputRef = useRef(null);
   const today = useMemo(todayDubai, []);

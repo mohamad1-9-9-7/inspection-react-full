@@ -10,9 +10,9 @@ import {
 import { notify } from '../../../../../utils/notify';
 
 
+import { useReportFormRef } from "../../_shared/reportRules";
 const TYPE     = "pos19_equipment_inspection";
 const BRANCH   = "POS 19";
-const FORM_REF = "FS-HACCP/KTCH/EQP/02";
 
 export const EQUIP_SLOTS = [
   { key: "s_8_9_AM",  label: "8-9 AM",  labelAr: "8-9 صباحًا" },
@@ -98,6 +98,7 @@ const actionBtn = (bg, disabled = false) => ({
 });
 
 export default function EquipmentInspectionSanitizingLogInput() {
+  const FORM_REF = useReportFormRef("pos19_equipment_inspection", "FS-HACCP/KTCH/EQP/02");
   const [date, setDate] = useState(todayDubai);
   const ar = useKitchenLang() === "ar";
   const L = (en, a) => (ar ? a : en);

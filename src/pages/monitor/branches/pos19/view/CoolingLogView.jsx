@@ -12,9 +12,9 @@ import { DateTreeSidebar } from "../../_shared/branchViewKit";
 import { notify } from '../../../../../utils/notify';
 
 
+import { useReportFormRef } from "../../_shared/reportRules";
 const TYPE     = "pos19_cooling_log";
 const BRANCH   = "POS 19";
-const FORM_REF = "FS-HACCP/POS19/CL/01";
 
 const safe = (v) => v ?? "";
 const getId = (r) => r?.id || r?._id || r?.payload?.id || r?.payload?._id;
@@ -24,6 +24,7 @@ const isFilledRow = (r={}) => Object.values(r).some(v => String(v ?? "").trim() 
 const emptyRow = () => ({ foodItem:"", batchNo:"", cookedTime:"", cookedTemp:"", check2hTime:"", check2hTemp:"", check6hTime:"", check6hTemp:"", destination:"", correctiveAction:"" });
 
 export default function CoolingLogView() {
+  const FORM_REF = useReportFormRef("pos19_cooling_log", "FS-HACCP/POS19/CL/01");
   const reportRef    = useRef(null);
   const fileInputRef = useRef(null);
   const todayDubai = useMemo(() => { try { return new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Dubai"}); } catch { const d=new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; } }, []);

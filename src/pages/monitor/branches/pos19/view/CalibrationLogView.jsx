@@ -11,9 +11,9 @@ import { DateTreeSidebar } from "../../_shared/branchViewKit";
 import { notify } from '../../../../../utils/notify';
 
 
+import { useReportFormRef } from "../../_shared/reportRules";
 const TYPE     = "pos19_calibration_log";
 const BRANCH   = "POS 19";
-const FORM_REF = "FS-HACCP/POS19/CAL/01";
 
 const safe = (v) => v ?? "";
 const getId = (r) => r?.id || r?._id || r?.payload?.id || r?.payload?._id;
@@ -23,6 +23,7 @@ const isFilledRow = (r={}) => String(r.thermometerId||"").trim()!=="" || String(
 const emptyRow = () => ({ thermometerId:"", thermometerType:"", testMethod:"Ice bath", referenceTemp:"0", reading:"", status:"", correctiveAction:"", calibratedBy:"", nextDueDate:"" });
 
 export default function CalibrationLogView() {
+  const FORM_REF = useReportFormRef("pos19_calibration_log", "FS-HACCP/POS19/CAL/01");
   const reportRef    = useRef(null);
   const fileInputRef = useRef(null);
   const todayDubai = useMemo(()=>{ try { return new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Dubai"}); } catch { const d=new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; } }, []);

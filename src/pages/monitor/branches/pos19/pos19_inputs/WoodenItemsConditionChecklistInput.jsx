@@ -8,9 +8,9 @@ import {
 } from "../_shared/pos19EntryKit";
 import { notify } from '../../../../../utils/notify';
 
+import { useReportFormRef } from "../../_shared/reportRules";
 const TYPE     = "pos19_wooden_items_condition";
 const BRANCH   = "POS 19";
-const FORM_REF = "FS-HACCP/POS19/WOD/11";
 
 export const CHECK_COLS = [
   { key: "noSplinters",    label: "Free from splinters / cracks" },
@@ -47,6 +47,7 @@ function btnStyle(bg) {
 }
 
 export default function WoodenItemsConditionChecklistInput() {
+  const FORM_REF = useReportFormRef("pos19_wooden_items_condition", "FS-HACCP/POS19/WOD/11");
   const [reportDate, setReportDate]       = useState(todayDubai);
   const [headerSection, setHeaderSection] = useState("");
   const [rows, setRows]                   = useState(blankRows);

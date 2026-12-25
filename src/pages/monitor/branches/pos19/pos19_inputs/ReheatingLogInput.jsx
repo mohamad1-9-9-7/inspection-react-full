@@ -9,6 +9,7 @@ import { readDayFresh, mergeEntries, withRowIds } from "../_shared/pos19Quick";
 import { usePos19CheckedBy, SignOffFooter, ProductCodeInput, LockedName, Time12Input } from "../_shared/pos19EntryKit";
 import { notify } from '../../../../../utils/notify';
 
+import { useReportFormRef } from "../../_shared/reportRules";
 /* Fields the phone screen (Pos19QuickForms) writes — kept on a desk save. */
 const PHONE_SLOTS = ["foodItemCode","foodItem","batchNo","method","initialTemp","startTime","finalTemp","destination","endTime","correctiveAction"];
 
@@ -18,7 +19,6 @@ const SHEET_ID = newOutboxId();
 
 const TYPE     = "pos19_reheating_log";
 const BRANCH   = "POS 19";
-const FORM_REF = "FS-HACCP/POS19/RH/01";
 
 const today = () => {
   try { return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Dubai" }); }
@@ -47,6 +47,7 @@ const HELP = {
 };
 
 export default function ReheatingLogInput() {
+  const FORM_REF = useReportFormRef("pos19_reheating_log", "FS-HACCP/POS19/RH/01");
   const [reportDate, setReportDate] = useState(today());
   const [entries, setEntries]       = useState([EMPTY_ROW(), EMPTY_ROW()]);
   const sig = usePos19CheckedBy();

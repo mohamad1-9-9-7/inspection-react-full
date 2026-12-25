@@ -13,11 +13,11 @@ import { notify } from '../../../../../utils/notify';
 
 
 
+import { useReportFormRef } from "../../_shared/reportRules";
 const TYPE     = "pos19_equipment_inspection";
 // Display text only. The record keeps its own payload.branch — an edit here
 // used to overwrite it with this label.
 const BRANCH   = "AL WARQA KITCHEN";
-const FORM_REF = "FS-HACCP/KTCH/EQP/02";
 
 const SLOTS = [
   { key: "s_8_9_AM",  label: "8-9 AM" },
@@ -91,6 +91,7 @@ const tdCell = {
 const tdAlt = { ...tdCell, background: "#f8faff" };
 
 export default function EquipmentInspectionSanitizingLogView() {
+  const FORM_REF = useReportFormRef("pos19_equipment_inspection", "FS-HACCP/KTCH/EQP/02");
   const reportRef    = useRef(null);
   const fileInputRef = useRef(null);
 

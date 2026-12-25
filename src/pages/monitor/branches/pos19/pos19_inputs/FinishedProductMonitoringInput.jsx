@@ -9,6 +9,7 @@ import {
 } from "../_shared/pos19EntryKit";
 import { notify } from '../../../../../utils/notify';
 
+import { useReportFormRef } from "../../_shared/reportRules";
 /* Who the product is for — internal use, or an outside delivery order. */
 export const CUSTOMER_TYPES = [
   { value: "Internal", label: "Internal", labelAr: "داخلي" },
@@ -20,7 +21,6 @@ const PHONE_SLOTS = ["productCode", "productName", "productNameCode", "customerN
 
 const TYPE     = "pos19_finished_product_monitoring";
 const BRANCH   = "POS 19";
-const FORM_REF = "TELT/QA/FP/1";
 
 const DOC_META = {
   documentTitle: "Finished Product Monitoring Checklist",
@@ -51,6 +51,7 @@ function emptyRow() {
 }
 
 export default function FinishedProductMonitoringInput() {
+  const FORM_REF = useReportFormRef("pos19_finished_product_monitoring", "TELT/QA/FP/1");
   const [reportDate, setReportDate] = useState(todayDubai);
   const ar = useKitchenLang() === "ar";
 

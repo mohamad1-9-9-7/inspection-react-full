@@ -13,9 +13,9 @@ import { DateTreeSidebar } from "../../_shared/branchViewKit";
 import { notify } from '../../../../../utils/notify';
 
 
+import { useReportFormRef } from "../../_shared/reportRules";
 const TYPE     = "pos19_hot_holding_temperature";
 const BRANCH   = "POS 19";
-const FORM_REF = "FS-HACCP/POS19/HHT/07";
 
 /* Readings t1…tN: as many columns as the busiest row (old records = 4). */
 const slotsFor = (n) => Array.from({ length: n }, (_, i) => ({ key: `t${i + 1}`, label: `Reading ${i + 1}` }));
@@ -33,6 +33,7 @@ function emptyRow(){
 }
 
 export default function HotHoldingTemperatureLogView() {
+  const FORM_REF = useReportFormRef("pos19_hot_holding_temperature", "FS-HACCP/POS19/HHT/07");
   const reportRef    = useRef(null);
   const fileInputRef = useRef(null);
   const todayDubai   = useMemo(()=>{ try{return new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Dubai"});}catch{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;} },[]);

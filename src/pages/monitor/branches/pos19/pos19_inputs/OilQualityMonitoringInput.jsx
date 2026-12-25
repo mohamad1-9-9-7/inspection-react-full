@@ -14,9 +14,9 @@ import {
 } from "../_shared/pos19EntryKit";
 import { notify } from '../../../../../utils/notify';
 
+import { useReportFormRef } from "../../_shared/reportRules";
 const TYPE     = "pos19_oil_quality_monitoring";
 const BRANCH   = "POS 19";
-const FORM_REF = "FS-HACCP/AWK/OIL/04";
 
 /* Strip chart — colours read off the bottle (teal → green as FFA rises). */
 export const OIL_STRIPS = [
@@ -81,6 +81,7 @@ function StripPicker({ value, onChange }) {
 }
 
 export default function OilQualityMonitoringInput() {
+  const FORM_REF = useReportFormRef("pos19_oil_quality_monitoring", "FS-HACCP/AWK/OIL/04");
   const [reportDate, setReportDate] = useState(todayDubai);
   const [rows, setRows]             = useState(() => [emptyRow()]);
   const [verifiedBy, setVerifiedBy] = useState("");

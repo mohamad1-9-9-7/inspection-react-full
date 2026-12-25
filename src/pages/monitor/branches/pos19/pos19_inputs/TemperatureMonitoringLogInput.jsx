@@ -27,12 +27,12 @@ import CalibrationExpiryBadge, { useCalibrations } from "../../../../haccp-iso/C
 import { CALIB_LOGS } from "../../../../haccp-iso/Calibration/calibrationLink";
 import { notify } from '../../../../../utils/notify';
 
+import { useReportFormRef } from "../../_shared/reportRules";
 // Calibration records name this site "Al Warqa Kitchen" (old ones "Motor City", mapped in calibrationLink.js).
 const CALIB_BRANCH = "Al Warqa Kitchen";
 
 const TYPE     = "pos19_temperature_monitoring";
 const BRANCH   = "POS 19";
-const FORM_REF = "FS-QM/REC/TMP";
 
 /* Every 3 hours from 8 AM, then the closing check — keep in step with
    qcs/BranchTempQuick.jsx (pos19) and the server's BRANCH_TEMP slots. */
@@ -77,6 +77,7 @@ function calculateKPI(coolers) {
 }
 
 export default function TemperatureMonitoringLogInput() {
+  const FORM_REF = useReportFormRef("pos19_temperature_monitoring", "FS-QM/REC/TMP");
   const calibrations = useCalibrations();
   const [reportDate, setReportDate] = useState(() => loadDraft().reportDate || todayDubai());
   const [coolers, setCoolers] = useState(() => {

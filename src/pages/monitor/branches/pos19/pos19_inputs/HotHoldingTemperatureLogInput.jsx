@@ -10,6 +10,7 @@ import {
 import { HH_MAX, HH_MERGE_SLOTS, filledCount } from "../_shared/hotHoldingSlots";
 import { notify } from '../../../../../utils/notify';
 
+import { useReportFormRef } from "../../_shared/reportRules";
 /* ===== Draft (localStorage) ===== */
 const DRAFT_KEY = "pos19_hot_holding_temp_draft_v1";
 const loadDraft = () => {
@@ -24,7 +25,6 @@ const loadDraft = () => {
 
 const TYPE     = "pos19_hot_holding_temperature";
 const BRANCH   = "POS 19";
-const FORM_REF = "FS-HACCP/POS19/HHT/07";
 
 /* Readings: a row starts with ONE time + temperature; "+ Add time" adds the
    next one (t2, t3 … up to HH_MAX). _shown = how many the row displays —
@@ -53,6 +53,7 @@ function btnStyle(bg) {
 }
 
 export default function HotHoldingTemperatureLogInput() {
+  const FORM_REF = useReportFormRef("pos19_hot_holding_temperature", "FS-HACCP/POS19/HHT/07");
   const [reportDate, setReportDate] = useState(() => {
     const dft = loadDraft();
     if (dft.reportDate) return dft.reportDate;

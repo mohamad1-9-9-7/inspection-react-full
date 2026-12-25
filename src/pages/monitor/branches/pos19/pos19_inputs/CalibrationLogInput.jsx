@@ -8,6 +8,7 @@ import { readDayFresh, mergeEntries, withRowIds } from "../_shared/pos19Quick";
 import { usePos19CheckedBy, CheckedByField, usePos19EmployeeFinder, EmpNoCell, resolveEmpNames, unknownEmpErrors, CopyLastButton } from "../_shared/pos19EntryKit";
 import { notify } from '../../../../../utils/notify';
 
+import { useReportFormRef } from "../../_shared/reportRules";
 /* This page's id for new records (see the save below). */
 const SHEET_ID = newOutboxId();
 /** Row keys the phone screen writes (Pos19QuickForms "calibration") — kept from the server on a desk save. */
@@ -16,7 +17,6 @@ const PHONE_SLOTS = ["thermometerId", "thermometerType", "testMethod", "referenc
 
 const TYPE     = "pos19_calibration_log";
 const BRANCH   = "POS 19";
-const FORM_REF = "FS-HACCP/POS19/CAL/01";
 
 const today = () => {
   try { return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Dubai" }); }
@@ -58,6 +58,7 @@ export function autoStatus(reading, reference) {
 }
 
 export default function CalibrationLogInput() {
+  const FORM_REF = useReportFormRef("pos19_calibration_log", "FS-HACCP/POS19/CAL/01");
   const [reportDate, setReportDate] = useState(today());
   const [entries, setEntries]       = useState([EMPTY_ROW(), EMPTY_ROW()]);
   const sig = usePos19CheckedBy();
