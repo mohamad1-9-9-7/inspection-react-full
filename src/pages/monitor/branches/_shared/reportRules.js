@@ -327,6 +327,25 @@ export function recordFormRef(payload) {
   return payload?._form?.formRef || payload?.formRef || payload?.docMeta?.documentNo || "";
 }
 
+/** Form number of a report type from the rules already read (no hook, no fetch).
+    Use it where a component cannot call a hook; call ensureReportRules() first. */
+export function formRefNow(type, fallback) {
+  return current?.rules?.[type]?.identity?.formRef || fallback;
+}
+
+/** Reads the rules once (cached). Resolves to the rules object, or {} when unreadable. */
+export async function ensureReportRules() {
+  if (!current) await fetchReportRules();
+  return current?.rules || {};
+}
+
+/** Form number of a saved record: the number it was saved under, then the current
+    rule for its type, then the fallback. Used by the Excel and PDF exporters. */
+export function docFormRef(record, type, fallback) {
+  const own = recordFormRef(record && typeof record === "object" && "payload" in record ? record.payload : record);
+  return own || formRefNow(type, fallback);
+}
+
 /** Form number of a page showing one saved record: the record's own first, then
     the current settings, then the page's own number. */
 export function useRecordFormRef(type, payload, fallback) {

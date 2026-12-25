@@ -2,6 +2,8 @@
 // Shared helpers used by every per-type Excel exporter.
 // Each exporter receives (wb: ExcelJS.Workbook, record, ctx) and adds ONE worksheet.
 
+import { docFormRef } from "../../monitor/branches/_shared/reportRules";
+
 /* ─── Color tokens (match Al Mawashi report styling) ─── */
 export const COLORS = {
   NAVY:        "1E3A5F",
@@ -106,7 +108,18 @@ export function setDocBrand(brand) {
   DOC_BRAND = brand ? String(brand) : null;
 }
 
-export function addDocHeader(ws, opts) {
+/* The workbook carries the report type and the record being exported (set by the
+   backup builder), so the header shows the form number that record was saved under,
+   or the current Settings → Report rules number, before the exporter's own literal. */
+function withRulesDocNo(ws, opts) {
+  const wb = ws && ws.workbook;
+  const type = wb && wb._rptType;
+  if (!type) return opts;
+  return { ...(opts || {}), documentNo: docFormRef(wb._rptRecord || null, type, (opts && opts.documentNo) || "") };
+}
+
+export function addDocHeader(ws, optsIn) {
+  const opts = withRulesDocNo(ws, optsIn);
   const tenant = DOC_BRAND
     ? { issuedBy: "", controllingOfficer: "", approvedBy: "", documentNo: "", company: DOC_BRAND.toUpperCase() }
     : null;

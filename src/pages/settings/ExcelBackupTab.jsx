@@ -30,6 +30,7 @@ import {
 } from "./_shared/backupExtraTables";
 import { getRefNo } from "../../utils/reportRef";
 import { getCurrentUser } from "../../utils/perms";
+import { ensureReportRules } from "../monitor/branches/_shared/reportRules";
 
 /* ═══════════════════════════════════════════════════════════════
    DATE FILTER
@@ -286,6 +287,9 @@ async function buildWorkbook(ExcelJS, branchLabel, typeKey, typeLabel, records, 
 
 async function buildWorkbookInner(ExcelJS, branchLabel, typeKey, typeLabel, records, opts = {}) {
   const wb = new ExcelJS.Workbook();
+  /* Form numbers from Settings → Report rules; the exporters' headers read them here. */
+  wb._rptType = typeKey;
+  await ensureReportRules();
   const brand = opts.brand || "Al Mawashi";
   wb.creator = opts.blankForm ? `${brand} — Blank Forms` : `${brand} — Excel Backup`;
   wb.created = new Date();
@@ -307,6 +311,7 @@ async function buildWorkbookInner(ExcelJS, branchLabel, typeKey, typeLabel, reco
   if (exporter.collection) {
     if (!records.length) { addEmptySheet(wb, typeLabel); return wb; }
     try {
+      wb._rptRecord = null; // a register: the current rule, not one record's stamp
       await exporter(wb, records, { branchLabel, typeKey, typeLabel, blankForm, photoIndex: opts.photoIndex || null });
     } catch (e) {
       console.error(`Collection exporter failed for ${typeKey}:`, e);
@@ -332,6 +337,7 @@ async function buildWorkbookInner(ExcelJS, branchLabel, typeKey, typeLabel, reco
     if (count > 0) name = `${name.slice(0, 28)}(${count})`;
     name = sanitizeSheetName(name);
     try {
+      wb._rptRecord = rec;
       await exporter(wb, rec, { branchLabel, typeKey, typeLabel, sheetName: name, blankForm,
         images: opts.images || null, photoLink: opts.photoLink, imageLinks: opts.imageLinks,
       });
