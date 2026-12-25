@@ -73,7 +73,7 @@ export function Pill({ tone = "", children }) {
 export function KpiCard({ tone, icon: Icon, label, value, delta, sub }) {
   const Arrow = delta?.dir === "up" ? LuTrendingUp : delta?.dir === "down" ? LuTrendingDown : LuMinus;
   return (
-    <div className="cal2-kpi">
+    <div className={`cal2-kpi${tone ? ` cal2-kpi-${tone}` : ""}`}>
       <div className="cal2-kpi-top">
         {Icon ? (
           <span className={`cal2-kpi-ico ${tone}`} aria-hidden="true">

@@ -632,7 +632,7 @@ export default function CalendarPage() {
           <button
             key={k}
             type="button"
-            className={`cal2-type${kinds.includes(k) ? " on" : ""}`}
+            className={`cal2-type cal2-k-${k}${kinds.includes(k) ? " on" : ""}`}
             aria-pressed={kinds.includes(k)}
             onClick={() => toggleKind(k)}
           >

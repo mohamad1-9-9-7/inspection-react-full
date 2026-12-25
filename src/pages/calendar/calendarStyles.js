@@ -14,6 +14,8 @@ const CSS = `
   --c-warn-bg:#FFFBEB;--c-warn-ink:#92400E;--c-warn-bar:#F59E0B;
   --c-bad-bg:#FEF2F2;--c-bad-ink:#991B1B;--c-bad-bar:#EF4444;
   --c-info-bg:#F1F5F9;--c-info-ink:#334155;--c-info-bar:#64748B;
+  --c-plan-bg:#F5F3FF;--c-plan-ink:#5B21B6;--c-plan-bar:#8B5CF6;
+  --c-teal-bg:#F0FDFA;--c-teal-ink:#115E59;--c-teal-bar:#14B8A6;
   --r-card:16px;--r-ctl:8px;--r-evt:6px;
   --sh-card:0 1px 3px rgba(0,0,0,0.04);
   box-sizing:border-box;min-height:100vh;padding:58px 24px 32px;
@@ -37,8 +39,8 @@ const CSS = `
 #root .cal2 .cal2-btn:hover{background:#F8FAFC;border-color:#CBD5E1;}
 #root .cal2 .cal2-btn:disabled{opacity:.5;cursor:default;}
 #root .cal2 .cal2-btn svg{width:16px;height:16px;flex:0 0 auto;}
-#root .cal2 .cal2-btn-primary{background:var(--c-ink);border-color:var(--c-ink);color:#FFFFFF;}
-#root .cal2 .cal2-btn-primary:hover{background:#1E293B;border-color:#1E293B;}
+#root .cal2 .cal2-btn-primary{background:var(--c-brand);border-color:var(--c-brand);color:#FFFFFF;}
+#root .cal2 .cal2-btn-primary:hover{background:#1D4ED8;border-color:#1D4ED8;}
 #root .cal2 .cal2-btn-ghost{background:transparent;border-color:transparent;box-shadow:none;color:var(--c-ink-2);}
 #root .cal2 .cal2-btn-ghost:hover{background:var(--c-line-2);border-color:transparent;color:var(--c-ink);}
 #root .cal2 .cal2-btn-danger{color:#B91C1C;}
@@ -53,7 +55,12 @@ const CSS = `
 
 /* KPI header: white cards, soft icon disc, big number, small change */
 #root .cal2 .cal2-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-bottom:16px;}
-#root .cal2 .cal2-kpi{display:flex;flex-direction:column;gap:14px;min-width:0;padding:24px;background:var(--c-surface);border:1px solid var(--c-line);border-radius:var(--r-card);box-shadow:var(--sh-card);}
+#root .cal2 .cal2-kpi{position:relative;overflow:hidden;display:flex;flex-direction:column;gap:14px;min-width:0;padding:24px;background:var(--c-surface);border:1px solid var(--c-line);border-radius:var(--r-card);box-shadow:var(--sh-card);}
+#root .cal2 .cal2-kpi::before{content:"";position:absolute;inset:0 0 auto 0;height:4px;background:var(--t-bar,transparent);}
+#root .cal2 .cal2-kpi-ok{--t-bar:var(--c-ok-bar);}
+#root .cal2 .cal2-kpi-sched{--t-bar:var(--c-sched-bar);}
+#root .cal2 .cal2-kpi-warn{--t-bar:var(--c-warn-bar);}
+#root .cal2 .cal2-kpi-bad{--t-bar:var(--c-bad-bar);}
 #root .cal2 .cal2-kpi-top{display:flex;align-items:center;gap:10px;min-width:0;}
 #root .cal2 .cal2-kpi-ico{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:36px;height:36px;border-radius:999px;}
 #root .cal2 .cal2-kpi-ico svg{width:18px;height:18px;}
@@ -96,7 +103,15 @@ const CSS = `
 #root .cal2 .cal2-types{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:20px;}
 #root .cal2 .cal2-type{min-height:28px;padding:0 12px;border:1px solid var(--c-line);border-radius:999px;background:var(--c-surface);color:var(--c-ink-2);font-size:calc(12px * var(--app-fs,1)) !important;font-weight:500;cursor:pointer;}
 #root .cal2 .cal2-type:hover{color:var(--c-ink);border-color:#CBD5E1;}
-#root .cal2 .cal2-type.on{background:var(--c-brand-soft);border-color:#BFDBFE;color:#1D4ED8;font-weight:600;}
+#root .cal2 .cal2-type::before{content:"";display:inline-block;width:8px;height:8px;margin-inline-end:7px;border-radius:999px;background:var(--k-bar,#94A3B8);vertical-align:1px;}
+#root .cal2 .cal2-type.on{background:var(--k-bg,var(--c-brand-soft));border-color:var(--k-line,#BFDBFE);color:var(--k-ink,#1D4ED8);font-weight:600;}
+#root .cal2 .cal2-k-audit{--k-bar:var(--c-sched-bar);--k-bg:var(--c-sched-bg);--k-ink:var(--c-sched-ink);--k-line:#BFDBFE;}
+#root .cal2 .cal2-k-reinspection{--k-bar:var(--c-bad-bar);--k-bg:var(--c-bad-bg);--k-ink:var(--c-bad-ink);--k-line:#FECACA;}
+#root .cal2 .cal2-k-routine{--k-bar:var(--c-ok-bar);--k-bg:var(--c-ok-bg);--k-ink:var(--c-ok-ink);--k-line:#A7F3D0;}
+#root .cal2 .cal2-k-ccp{--k-bar:var(--c-warn-bar);--k-bg:var(--c-warn-bg);--k-ink:var(--c-warn-ink);--k-line:#FDE68A;}
+#root .cal2 .cal2-k-expiry{--k-bar:var(--c-teal-bar);--k-bg:var(--c-teal-bg);--k-ink:var(--c-teal-ink);--k-line:#99F6E4;}
+#root .cal2 .cal2-k-appointment{--k-bar:var(--c-plan-bar);--k-bg:var(--c-plan-bg);--k-ink:var(--c-plan-ink);--k-line:#DDD6FE;}
+#root .cal2 .cal2-k-municipal{--k-bar:var(--c-info-bar);--k-bg:var(--c-info-bg);--k-ink:var(--c-info-ink);--k-line:#CBD5E1;}
 
 /* Layout: calendar area and day panel */
 #root .cal2 .cal2-main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start;}
