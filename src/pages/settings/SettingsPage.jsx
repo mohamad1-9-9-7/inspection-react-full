@@ -31,6 +31,7 @@ import DateTree from "./tools/DateTree";
 import AppearanceAndLanguage from "./tools/AppearanceAndLanguage";
 import ComplaintNumberBackfill from "../admin/ComplaintNumberBackfill";
 import ReferenceNumberBackfill from "../admin/ReferenceNumberBackfill";
+import ReportRulesTab from "./ReportRulesTab";
 import { getSecuritySettings } from "./SecurityControlsTab";
 import { useSettingsLang, LangToggle } from "./_shared/settingsI18n";
 import { isBillingAdmin } from "../billing/myBillingCore";
@@ -171,6 +172,16 @@ const SECTIONS = [
         glow: "rgba(249,115,22,.30)",
       },
       {
+        id: "report-rules",
+        Icon: FiGrid,
+        title: "Report Rules",
+        desc: "Required fields and hidden columns per report",
+        tk: "tReportRules",
+        dk: "tReportRulesD",
+        grad: "linear-gradient(135deg,#0f766e,#0891b2)",
+        glow: "rgba(15,118,110,.30)",
+      },
+      {
         id: "reference-numbers",
         Icon: FiGrid,
         title: "Reference Numbers",
@@ -220,6 +231,8 @@ function toolComponent(active) {
       return <ComplaintNumberBackfill />;
     case "reference-numbers":
       return <ReferenceNumberBackfill />;
+    case "report-rules":
+      return <ReportRulesTab />;
     default:
       return null;
   }

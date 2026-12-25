@@ -30,6 +30,7 @@ import { getCurrentUser } from "../../../../utils/perms";
 import useShipmentLotIndex from "../../../traceability/useShipmentLotIndex";
 import { resolveLot } from "../../../traceability/shipmentLots";
 import { notify } from '../../../../utils/notify';
+import { useReportRules } from "./reportRules";
 
 /* Columns judged C / NC on arrival. */
 const TICK_COLS = [
@@ -196,6 +197,8 @@ const STYLES = `
   .rl-lot { min-height:42px; display:flex; align-items:center; gap:6px; padding:0 10px; border-radius:9px; background:#f1f5f9; border:1px solid #e2e8f0; font-weight:800; cursor:not-allowed; user-select:all; white-space:nowrap; overflow:hidden; }
   .rl-lot-more { font-size:11px; background:#fef3c7; color:#92400e; border-radius:999px; padding:1px 6px; }
   .rl-remark-hint-warn { color:#b45309; }
+  .rl-table thead th.rl-req-col::after { content:"*"; color:#fca5a5; font-weight:900; margin-inline-start:3px; }
+  .rl-table thead th.rl-req-cond::after { content:"*"; color:#fdba74; font-weight:900; margin-inline-start:3px; }
 `;
 
 const L = (isAr, en, ar) => (isAr ? ar : en);
@@ -228,8 +231,36 @@ export default function ReceivingLogForm({
   rowPhotos = false, productWidth = 0, preparedBy = false, signatures = null,
   hideCols = [], defaultSupplier = "",
 }) {
-  const tailCols = TAIL_COLS.filter((c) => !hideCols.includes(c.key));
-  const newDelivery = (rows) => ({ ...emptyDelivery(rows), supplier: defaultSupplier });
+  /* Settings → Report rules for this report type (null until loaded, or none set).
+     The rules add to the props: hidden columns, required fields, defaults. */
+  const rule = useReportRules(type);
+  const hiddenKeys = useMemo(() => [...hideCols, ...(rule?.hiddenCols || [])], [hideCols, rule]);
+  const hiddenSet = new Set(hiddenKeys);
+  const requiredKeys = (rule?.lineRequired || []).filter((k) => !hiddenSet.has(k));
+  const whenRules = rule?.lineRequiredWhen || [];
+  const minPhotos = rule?.minRemarkPhotos || REMARK_PHOTOS_MIN;
+  const reqSet = new Set(requiredKeys);
+  const condSet = new Set(whenRules.flatMap((c) => c.require).filter((k) => !hiddenSet.has(k) && !reqSet.has(k)));
+  const labelOfCol = (key) => [...TEXT_COLS, ...TICK_COLS, ...TAIL_COLS].find((c) => c.key === key)?.label || key;
+  /* The required fields a line leaves empty (empty = nothing typed or picked). */
+  const missingFieldsOf = (row) => {
+    const miss = [];
+    const blank = (k) => String(row?.[k] ?? "").trim() === "";
+    for (const k of requiredKeys) if (blank(k)) miss.push(labelOfCol(k));
+    for (const c of whenRules) {
+      if (!c.fields.some((f) => c.values.includes(String(row?.[f] ?? "").trim()))) continue;
+      for (const k of c.require) {
+        if (!hiddenSet.has(k) && blank(k) && !miss.includes(labelOfCol(k))) miss.push(labelOfCol(k));
+      }
+    }
+    return miss;
+  };
+  /* Required markers: a CSS star on the header cell (no extra node in the title). */
+  const headCls = (key) => (reqSet.has(key) ? "rl-req-col" : condSet.has(key) ? "rl-req-cond" : "");
+  const headTitle = (key) => (condSet.has(key)
+    ? L(isAr, "Required on some lines — see Settings → Report rules", "مطلوب في بعض الأسطر — شوف إعدادات قواعد التقارير") : undefined);
+  const tailCols = TAIL_COLS.filter((c) => !hiddenSet.has(c.key));
+  const newDelivery = (rows) => ({ ...emptyDelivery(rows), supplier: rule?.defaults?.supplier || defaultSupplier });
   const { t, dir, isAr } = useLang();
 
   const textCols = productWidth
@@ -480,6 +511,19 @@ export default function ReceivingLogForm({
       .filter((d) => d.lines.length || DELIVERY_KEYS.some((k) => String(d[k] ?? "").trim()));
     if (!used.length || !used.some((d) => d.lines.length)) return flash("⚠️ " + t("rc_req_row"));
 
+    // Required fields from Settings → Report rules, on every filled line (numbered as the sheet shows them).
+    for (let di = 0; di < deliveries.length; di++) {
+      const rows = deliveries[di].rows;
+      for (let ri = 0; ri < rows.length; ri++) {
+        if (!isFilled(rows[ri])) continue;
+        const miss = missingFieldsOf(rows[ri]);
+        if (miss.length) {
+          return flash(`⚠️ ${L(isAr, "Delivery", "التوريدة")} ${di + 1}, ${L(isAr, "line", "السطر")} ${ri + 1}: `
+            + `${L(isAr, "required —", "مطلوب —")} ${miss.join(", ")}`, 8000);
+        }
+      }
+    }
+
     for (let di = 0; di < used.length; di++) {
       const d = used[di];
       const n = di + 1;
@@ -497,11 +541,11 @@ export default function ReceivingLogForm({
     }
     // Lines with a remark should carry photos of the product — asked, not forced.
     const shortOnPhotos = used.reduce(
-      (n, d) => n + d.lines.filter((e) => hasRemark(e) && remarkPhotosOf(e).length < REMARK_PHOTOS_MIN).length, 0);
+      (n, d) => n + d.lines.filter((e) => hasRemark(e) && remarkPhotosOf(e).length < minPhotos).length, 0);
     if (shortOnPhotos && !window.confirm(L(isAr,
-      `${shortOnPhotos} line(s) have a remark but fewer than ${REMARK_PHOTOS_MIN} photos of the product.
+      `${shortOnPhotos} line(s) have a remark but fewer than ${minPhotos} photos of the product.
 Save anyway?`,
-      `في ${shortOnPhotos} سطر عليه ملاحظة وفيه أقل من ${REMARK_PHOTOS_MIN} صور للمنتج.
+      `في ${shortOnPhotos} سطر عليه ملاحظة وفيه أقل من ${minPhotos} صور للمنتج.
 بدك تحفظ هيك؟`))) return;
 
     if (signatures) {
@@ -687,9 +731,9 @@ Save anyway?`,
                 <thead>
                   <tr>
                     <th {...stickyCell("no")}>{t("ph_col_no")}</th>
-                    {textCols.map((c) => <th key={c.key} {...stickyCell(c.key)}>{c.label}</th>)}
-                    {TICK_COLS.map((c) => <th key={c.key}>{c.label}</th>)}
-                    {tailCols.map((c) => <th key={c.key} style={{ textAlign: alignStart }}>{c.label}</th>)}
+                    {textCols.map((c) => <th key={c.key} {...stickyCell(c.key, headCls(c.key))} title={headTitle(c.key)}>{c.label}</th>)}
+                    {TICK_COLS.map((c) => <th key={c.key} className={headCls(c.key) || undefined} title={headTitle(c.key)}>{c.label}</th>)}
+                    {tailCols.map((c) => <th key={c.key} className={headCls(c.key) || undefined} title={headTitle(c.key)} style={{ textAlign: alignStart }}>{c.label}</th>)}
                     <th title={L(isAr, "Filled automatically from the QCS shipments — cannot be edited", "يتعبّى تلقائياً من شحنات القصيص — ما بينعدّل")}>🔒 Lot No.</th>
                     {rowPhotos && <th>{L(isAr, "Photo", "صورة")}</th>}
                     <th className="no-print" />
@@ -746,7 +790,7 @@ Save anyway?`,
                           )}
                           {c.key === "remarks" && hasRemark(row) && (() => {
                             const pics = remarkPhotosOf(row);
-                            const short = pics.length < REMARK_PHOTOS_MIN;
+                            const short = pics.length < minPhotos;
                             return (
                               <div className="rl-remark-photos">
                                 {pics.map((src, k) => (
@@ -764,7 +808,7 @@ Save anyway?`,
                                 )}
                                 <span className={short ? "rl-remark-hint rl-remark-hint-warn" : "rl-remark-hint"}>
                                   {short
-                                    ? L(isAr, `Attach at least ${REMARK_PHOTOS_MIN} photos (${pics.length}/${REMARK_PHOTOS_MIN})`, `أرفق ${REMARK_PHOTOS_MIN} صور على الأقل (${pics.length}/${REMARK_PHOTOS_MIN})`)
+                                    ? L(isAr, `Attach at least ${minPhotos} photos (${pics.length}/${minPhotos})`, `أرفق ${minPhotos} صور على الأقل (${pics.length}/${minPhotos})`)
                                     : `✓ ${pics.length}`}
                                 </span>
                               </div>

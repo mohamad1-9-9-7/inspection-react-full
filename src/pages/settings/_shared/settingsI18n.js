@@ -78,6 +78,8 @@ export const ST = {
   tComplaintNumbersD: { en: "Backfill missing complaint No.", ar: "تعبئة أرقام الشكاوى الناقصة" },
   tReferenceNumbers:  { en: "Reference Numbers",   ar: "الأرقام المرجعية" },
   tReferenceNumbersD: { en: "Number older returns & condemnation reports", ar: "ترقيم تقارير المرتجعات والإعدام القديمة" },
+  tReportRules:       { en: "Report Rules", ar: "قواعد التقارير" },
+  tReportRulesD:      { en: "Required fields and hidden columns per report", ar: "الحقول الإلزامية والأعمدة المخفية لكل تقرير" },
 
   // Greeting
   goodMorning:   { en: "Good morning",   ar: "صباح الخير" },
