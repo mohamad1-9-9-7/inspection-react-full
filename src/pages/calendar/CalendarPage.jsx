@@ -10,7 +10,7 @@ import { useLangState } from "../../utils/appLang";
 import { INSPECTION_BRANCHES, getInspectionBranchLabel } from "../inspection/inspectionBranches";
 import { createAppointment, deleteAppointment, updateAppointment } from "./calendarApi";
 import { TXT, fill } from "./calendarI18n";
-import "./calendar.css";
+import CSS from "./calendarStyles";
 import useCompliance from "./useCompliance";
 import { inMonthOf, monthGridDays, periodLabel, rangeFor, shiftAnchor, weekdayLabels } from "./calendarRange";
 import { KIND, kpisFor } from "./engine/events";
@@ -468,6 +468,8 @@ export default function CalendarPage() {
 
   return (
     <div className="cal2" dir={isAr ? "rtl" : "ltr"} lang={lang}>
+      <style>{CSS}</style>
+
       <header className="cal2-head">
         <div className="cal2-row">
           <button type="button" className="cal2-btn cal2-btn-ghost" onClick={() => navigate("/named-dashboard")}>
