@@ -8,6 +8,7 @@ import { TPM_LIMITS, tpmStatus, actionLabel } from "./ftr1Oil";
 import { listReportDates, getReportById, getReportRowByDate, reportDateOf } from "../_shared/reportApi";
 import { DateTreeSidebar } from "../_shared/branchViewKit";
 import { notify } from '../../../../utils/notify';
+import { useReportFormRef } from "../_shared/reportRules";
 
 const API_BASE =
   process.env.REACT_APP_API_URL || "https://inspection-server-4nvj.onrender.com";
@@ -15,6 +16,7 @@ const API_BASE =
 const TYPE = "ftr1_oil_calibration";
 
 export default function FTR1OilCalibrationView() {
+  const FORM_NO = useReportFormRef("ftr1_oil_calibration", "FS-QM/REC/TR/1");
   // `reports` holds lightweight index rows (id + reportDate, no payload); the
   // full record for the open date is fetched on demand into `selectedReport`.
   const [reports, setReports] = useState([]);
@@ -398,7 +400,7 @@ export default function FTR1OilCalibrationView() {
               <tbody>
                 <tr>
                   <td style={cellStyle}><b>Document Title:</b> Oil Quality Monitoring Form</td>
-                  <td style={cellStyle}><b>Document Number:</b> FS-QM/REC/TR/1</td>
+                  <td style={cellStyle}><b>Document Number:</b> {FORM_NO}</td>
                 </tr>
                 <tr>
                   <td style={cellStyle}><b>Issue Date:</b> 05/02/2020</td>

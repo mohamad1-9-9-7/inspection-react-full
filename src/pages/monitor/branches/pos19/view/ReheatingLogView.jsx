@@ -11,7 +11,7 @@ import { DateTreeSidebar } from "../../_shared/branchViewKit";
 import { notify } from '../../../../../utils/notify';
 
 
-import { useReportFormRef } from "../../_shared/reportRules";
+import { useRecordFormRef } from "../../_shared/reportRules";
 const TYPE     = "pos19_reheating_log";
 const BRANCH   = "POS 19";
 
@@ -23,7 +23,6 @@ const isFilledRow = (r={}) => Object.values(r).some(v => String(v ?? "").trim() 
 const emptyRow = () => ({ foodItem:"", batchNo:"", method:"", startTime:"", initialTemp:"", endTime:"", finalTemp:"", destination:"", correctiveAction:"" });
 
 export default function ReheatingLogView() {
-  const FORM_REF = useReportFormRef("pos19_reheating_log", "FS-HACCP/POS19/RH/01");
   const reportRef    = useRef(null);
   const fileInputRef = useRef(null);
   const todayDubai = useMemo(() => { try { return new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Dubai"}); } catch { const d=new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; } }, []);
@@ -32,6 +31,7 @@ export default function ReheatingLogView() {
   const [loading, setLoading]   = useState(false);
   const [err, setErr]           = useState("");
   const [record, setRecord]     = useState(null);
+  const FORM_REF = useRecordFormRef("pos19_reheating_log", record?.payload, "FS-HACCP/POS19/RH/01");
   const [editRows, setEditRows] = useState([]);
   const [editing, setEditing]   = useState(false);
   const [allDates, setAllDates] = useState([]);

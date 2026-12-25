@@ -1,6 +1,7 @@
 // src/pages/monitor/branches/ftr2/FTR2OilCalibration.jsx
 import React, { useEffect, useState } from "react";
 import { notify } from '../../../../utils/notify';
+import { useReportFormRef } from "../_shared/reportRules";
 
 const API_BASE =
   process.env.REACT_APP_API_URL || "https://inspection-server-4nvj.onrender.com";
@@ -20,6 +21,7 @@ const toISODate = (s) => {
 };
 
 export default function FTR2OilCalibration() {
+  const FORM_NO = useReportFormRef("ftr2_oil_calibration", "FS-QM/REC/TR/1");
   // تاريخ التقرير (يوم المعايرة / القرار)
   const [reportDate, setReportDate] = useState("");
 
@@ -176,7 +178,7 @@ export default function FTR2OilCalibration() {
         <tbody>
           <tr>
             <td style={cellStyle}><b>Document Title:</b> Oil Quality Monitoring Form</td>
-            <td style={cellStyle}><b>Document Number:</b> FS-QM/REC/TR/1</td>
+            <td style={cellStyle}><b>Document Number:</b> {FORM_NO}</td>
           </tr>
           <tr>
             <td style={cellStyle}><b>Issue Date:</b> 05/02/2020</td>

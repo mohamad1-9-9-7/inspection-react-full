@@ -7,6 +7,7 @@ import {
   normalizeName,
 } from "../_shared/staffRegistry";
 import { notify } from '../../../../utils/notify';
+import { useDocMeta } from "../_shared/reportRules";
 
 /* ===== API base ===== */
 
@@ -14,7 +15,7 @@ import { notify } from '../../../../utils/notify';
 /* ===== Constants ===== */
 const TYPE = "qcs_staff_sickness";
 
-const DOC_META = {
+const DOC_META_DEFAULT = {
   docTitle: "Staff Sickness Form",
   docNo: "AM/BK/CK/SS/1",
   issueDate: "2022-05-05",
@@ -109,6 +110,7 @@ const delRowBtn = {
 
 /* ===== Component ===== */
 export default function StaffSicknessInput({ type = TYPE, reporter = "qcs" } = {}) {
+  const DOC_META = useDocMeta("qcs_staff_sickness", DOC_META_DEFAULT);
   const [headerDate, setHeaderDate] = useState("");
   const [rows, setRows] = useState([
     { employeeNo: "", staffName: "", details: "", action: "", dateFrom: "", dateReturned: "", comments: "" },

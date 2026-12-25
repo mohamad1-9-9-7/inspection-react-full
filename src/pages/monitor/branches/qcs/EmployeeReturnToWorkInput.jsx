@@ -7,6 +7,7 @@ import {
   normalizeName,
 } from "../_shared/staffRegistry";
 import { notify } from '../../../../utils/notify';
+import { useDocMeta } from "../_shared/reportRules";
 
 /* ===== API base ===== */
 
@@ -14,7 +15,7 @@ import { notify } from '../../../../utils/notify';
 /* ===== Constants ===== */
 const TYPE = "qcs_employee_return_to_work";
 
-const DOC_META = {
+const DOC_META_DEFAULT = {
   docTitle: "Employee Return to Work Form",
   docNo: "FSM-QM/REC/ER",
   issueDate: "2023-05-01",
@@ -139,6 +140,7 @@ function YesNoCompact({ value, onChange }) {
 
 /* ===== Component ===== */
 export default function EmployeeReturnToWorkInput({ type = TYPE, reporter = "qcs" } = {}) {
+  const DOC_META = useDocMeta("qcs_employee_return_to_work", DOC_META_DEFAULT);
   const initialAnswers = useMemo(() => {
     const obj = {};
     QUESTIONNAIRE.forEach((q) => { obj[q.code] = false; });

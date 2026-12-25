@@ -5,6 +5,7 @@ import ReportHeader from "../_shared/AlMawashiHeader";
 import API_BASE from "../../../../../config/api";
 import { canDelete } from "../../../../../utils/perms";
 import { notify } from '../../../../../utils/notify';
+import { useReportFormRef } from "../../_shared/reportRules";
 
 /* ===== API base (aligned with inputs) ===== */
 
@@ -106,6 +107,7 @@ async function loadImageDataURL(src) {
 /* Header line */
 
 export default function CleaningProgrammeScheduleView() {
+  const FORM_NO = useReportFormRef("pos19_cleaning_programme_schedule", "FS-HACCP/POS19/CPS/15");
   const monthParam = normalizeMonth(useQueryParam("month"));
   const idParam = useQueryParam("id");
 
@@ -339,7 +341,7 @@ export default function CleaningProgrammeScheduleView() {
         }
         ws.getRow(r).height = 18;
       };
-      right(3, "Form Ref. No:", payload.formRef || "FS-HACCP/POS19/CPS/15");
+      right(3, "Form Ref. No:", payload.formRef || FORM_NO);
       right(
         4,
         "Cleaning Program Schedule (Butchery) — Classification :",
@@ -626,7 +628,7 @@ export default function CleaningProgrammeScheduleView() {
             title="CLEANING PROGRAMME SCHEDULE"
             subtitle="Cleaning Program Schedule (Butchery)"
             fields={[
-              { label: "Form Ref",       value: payload.formRef || "FS-HACCP/POS19/CPS/15" },
+              { label: "Form Ref",       value: payload.formRef || FORM_NO },
               { label: "Branch",         value: payload.branch || BRANCH },
               { label: "Classification", value: payload.classification || "Official" },
               { label: "Month",          value: normalizeMonth(payload.month) || "-" },

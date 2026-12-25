@@ -10,6 +10,7 @@ import API_BASE from "../../../../config/api";
 import SignatureName from "../../../shared/SignatureName";
 import { canDelete } from "../../../../utils/perms";
 import { notify } from '../../../../utils/notify';
+import { useReportFormRef } from "../_shared/reportRules";
 
 const TYPE = "qcs_internal_audit";
 
@@ -131,6 +132,7 @@ function Ring({ score }) {
 }
 
 export default function InternalAuditView() {
+  const FORM_NO = useReportFormRef("qcs_internal_audit", "FS-QA/INA-QCS-W/01");
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -203,7 +205,7 @@ export default function InternalAuditView() {
         <div className="v-head">
           <div>
             <h2 className="v-title">Internal Audits</h2>
-            <div className="v-sub">QCS · FS-QA/INA-QCS-W/01 · {records.length} audit(s)</div>
+            <div className="v-sub">QCS · {FORM_NO} · {records.length} audit(s)</div>
           </div>
           <button type="button" className="v-btn" onClick={fetchRecords} disabled={loading}>{loading ? "Loading…" : "↻ Refresh"}</button>
         </div>
@@ -268,7 +270,7 @@ export default function InternalAuditView() {
         <div>
           <button type="button" className="v-btn" onClick={() => setSelected(null)}>← All audits</button>
           <h2 className="v-title" style={{ marginTop: 10 }}>Internal Audit — {fmt(h.dateOfAudit)}</h2>
-          <div className="v-sub">{hTop.documentNo || "FS-QA/INA-QCS-W/01"} · Issue {hTop.issueNo || "01"} · Rev {hTop.revisionNo || "00"}</div>
+          <div className="v-sub">{hTop.documentNo || FORM_NO} · Issue {hTop.issueNo || "01"} · Rev {hTop.revisionNo || "00"}</div>
         </div>
       </div>
 

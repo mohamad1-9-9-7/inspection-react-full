@@ -22,6 +22,7 @@ import { vehicleTempSummary, vehicleTempValue, applyVehicleTempToRows } from "..
 import VehicleTempBox from "../_shared/VehicleTempBox";
 import RemarkPhotos from "../_shared/RemarkPhotos";
 import { notify } from '../../../../utils/notify';
+import { useRecordFormRef } from "../_shared/reportRules";
 
 // Matches the POS10 input file (no external references)
 const TYPE = "pos10_receiving_log_butchery";
@@ -209,6 +210,7 @@ export default function POS10ReceivingLogView() {
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState("");
   const [record, setRecord] = useState(null);
+  const FORM_NO = useRecordFormRef("pos10_receiving_log_butchery", record?.payload, "FSMS/BR/F01A");
 
   // ✅ Global search (across ALL days + within selected day table)
   const [search, setSearch] = useState("");
@@ -977,7 +979,7 @@ export default function POS10ReceivingLogView() {
                     ["Date", safe(record.payload?.reportDate)],
                     ["Invoice No", safe(record.payload?.invoiceNo)],
                     ["Branch", safe(record.payload?.branch)],
-                    ["Form Ref", safe(record.payload?.formRef || "FSMS/BR/F01A")],
+                    ["Form Ref", safe(record.payload?.formRef || FORM_NO)],
                     ["Classification", safe(record.payload?.classification || "Official")],
                   ].map(([k, v]) => (
                     <div key={k} style={{

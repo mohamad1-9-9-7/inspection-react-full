@@ -9,6 +9,7 @@ import { uploadImage, photoOf } from "../../../../utils/imageUpload";
 import { listReportDates, getReportRowByDate, reportDateOf } from "../_shared/reportApi";
 import { DateTreeSidebar } from "../_shared/branchViewKit";
 import { notify } from '../../../../utils/notify';
+import { useRecordFormRef } from "../_shared/reportRules";
 
 
 
@@ -41,6 +42,7 @@ export default function POS11PestControlView() {
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState("");
   const [record, setRecord] = useState(null);
+  const FORM_NO = useRecordFormRef("pos11_pest_control", record?.payload, "FS-QM/REC/PC");
 
   // تعديل
   const [editing, setEditing] = useState(false);
@@ -523,7 +525,7 @@ export default function POS11PestControlView() {
                         <div style={{ fontWeight:900, color:"#a00", lineHeight:1.1 }}>AL<br/>MAWASHI</div>
                       </td>
                       <td style={tdHeader}><b>Document Title:</b> Pest Control Visit Log</td>
-                      <td style={tdHeader}><b>Document No:</b> FS-QM/REC/PC</td>
+                      <td style={tdHeader}><b>Document No:</b> {FORM_NO}</td>
                     </tr>
                     <tr>
                       <td style={tdHeader}><b>Issue Date:</b> 05/02/2020</td>

@@ -7,8 +7,10 @@
 import React, { useState } from "react";
 import ReceivingLogForm from "../../_shared/ReceivingLogForm";
 import { usePos19CheckedBy, SignOffFooter } from "../_shared/pos19EntryKit";
+import { useReportFormRef } from "../../_shared/reportRules";
 
 export default function ReceivingLogInput() {
+  const FORM_NO = useReportFormRef("pos19_receiving_log_butchery", "FS-HACCP/Al Warqa Kitchen/RCV/06");
   const sig = usePos19CheckedBy();
   const [verifiedBy, setVerifiedBy] = useState("");
 
@@ -29,7 +31,7 @@ export default function ReceivingLogInput() {
       branch="POS 19"
       type="pos19_receiving_log_butchery"
       reporter="pos19"
-      documentNo="FS-HACCP/Al Warqa Kitchen/RCV/06"
+      documentNo={`${FORM_NO}`}
       signatures={signatures}
     />
   );

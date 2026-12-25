@@ -2,6 +2,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import API_BASE from "../../../../config/api";
 import { notify } from '../../../../utils/notify';
+import { useReportFormRef } from "../_shared/reportRules";
 
 /* ===== Draft (localStorage) ===== */
 const DRAFT_KEY = "ftr2_cooking_temp_log_draft_v1";
@@ -21,7 +22,6 @@ const loadDraft = () => {
 const TYPE   = "ftr2_cooking_temperature_log";
 const BRANCH = "FTR 2 Food Truck";
 /* رقم المستند */
-const DOC_NO = "FS-QM/REC/CTL"; // Cooking Temperature Log
 
 /* ===== Helpers للتاريخ ===== */
 const toISODate = (s) => {
@@ -46,6 +46,7 @@ const emptyRow = () => ({
 });
 
 export default function FTR2CookingTemperatureLogInput() {
+  const DOC_NO = useReportFormRef("ftr2_cooking_temperature_log", "FS-QM/REC/CTL");
   const [reportDate, setReportDate] = useState(() => {
     const dft = loadDraft();
     if (dft.reportDate) return dft.reportDate;

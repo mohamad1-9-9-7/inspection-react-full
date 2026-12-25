@@ -7,12 +7,13 @@ import {
   normalizeEmpNo,
   normalizeName,
 } from "../_shared/staffRegistry";
+import { useDocMeta } from "../_shared/reportRules";
 
 /* ---- Fallbacks ---- */
 const LOGO_FALLBACK = "/brand/al-mawashi.jpg";
 const MIN_ROWS_FALLBACK = 21;
 
-const defaultPHHeader = {
+const BASE_PH_HEADER = {
   documentTitle: "Personal Hygiene Checklist",
   documentNo: "FS-QM/REC/PH",
   issueDate: "05/02/2020",
@@ -49,6 +50,7 @@ function RowKV({ label, value }) {
 }
 
 function PHEntryHeader({ header, date, logoUrl }) {
+  const defaultPHHeader = useDocMeta("qcs-ph", BASE_PH_HEADER);
   const h = header || defaultPHHeader;
   return (
     <div style={{ border: "1px solid #000", marginBottom: 8 }}>
@@ -174,6 +176,7 @@ function PHEntryFooter({ footer }) {
 }
 
 function PHHeaderEditor({ header, setHeader, footer, setFooter }) {
+  const defaultPHHeader = useDocMeta("qcs-ph", BASE_PH_HEADER);
   const h = header || defaultPHHeader;
   const f = footer || defaultPHFooter;
   const updateHeader = (k, v) => typeof setHeader === "function" && setHeader({ ...h, [k]: v });
@@ -332,6 +335,7 @@ const PH_FORM_KEY = "qcs_personal_hygiene";
 /*                        PersonalHygieneTab                           */
 /* ================================================================== */
 export default function PersonalHygieneTab(props) {
+  const defaultPHHeader = useDocMeta("qcs-ph", BASE_PH_HEADER);
   const {
     reportDate,
     personalHygiene,

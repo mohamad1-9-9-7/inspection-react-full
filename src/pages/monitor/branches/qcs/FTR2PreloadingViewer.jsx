@@ -5,6 +5,7 @@ import CollapsibleDateTree from "../_shared/CollapsibleDateTree";
 import { getReportById, listReportDates } from "../_shared/reportApi";
 import API_BASE from "../../../../config/api";
 import { notify } from '../../../../utils/notify';
+import { useReportFormRef } from "../_shared/reportRules";
 
 /* ===== API base ===== */
 
@@ -271,6 +272,7 @@ const signValue = {
 
 /* ===== Component ===== */
 export default function FTR2PreloadingViewer() {
+  const FORM_NO = useReportFormRef("ftr2_preloading_inspection", "FS-QM/REC/RM/FTR2-02");
   const [date, setDate] = useState(todayDubai());
   const [report, setReport] = useState(null);
   const [ymdTree, setYmdTree] = useState([]);    // ⬅️ شجرة سنة/شهر/يوم
@@ -304,7 +306,7 @@ export default function FTR2PreloadingViewer() {
   /* ترويسة/ميتا */
   const meta = useMemo(() => ({
     documentTitle: "MEAT PRODUCT INSPECTION REPORT",
-    documentNo: "FS-QM/REC/RM/FTR2-02",
+    documentNo: FORM_NO,
     issueDate: "05/02/2020",
     revisionNo: "01",
     area: "QA",

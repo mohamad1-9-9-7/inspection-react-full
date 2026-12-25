@@ -14,6 +14,7 @@ import RemarkPhotos from "../../_shared/RemarkPhotos";
 import { DateTreeSidebar } from "../../_shared/branchViewKit";
 import { listReports, payloadOf } from "../../_shared/reportApi";
 import { notify } from '../../../../../utils/notify';
+import { useRecordFormRef } from "../../_shared/reportRules";
 
 
 
@@ -98,6 +99,7 @@ export default function ReceivingLogView() {
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState("");
   const [record, setRecord] = useState(null);
+  const FORM_NO = useRecordFormRef("pos19_receiving_log_butchery", record?.payload, "FS-HACCP/Al Warqa Kitchen/RCV/06");
 
   const [editRows, setEditRows] = useState(Array.from({ length: 15 }, () => emptyRow()));
   const [editVehicleTemp, setEditVehicleTemp] = useState("");
@@ -393,7 +395,7 @@ export default function ReceivingLogView() {
       // Meta (rows 2-5)
       const meta = [
         ["Classification:", p.classification || "Official"],
-        ["Form Ref:",        p.formRef       || "FS-HACCP/Al Warqa Kitchen/RCV/06"],
+        ["Form Ref:",        p.formRef       || FORM_NO],
         ["Branch:",          p.branch        || "POS 19"],
         ["Date:",            p.reportDate    || ""],
         ["Vehicle Temp (°C):", vehicleTempSummary(p) || "—"],
@@ -938,7 +940,7 @@ export default function ReceivingLogView() {
             <div ref={reportRef} style={S.documentCard}>
               {/* Meta banner */}
               <div style={S.metaBanner}>
-                <Meta label={t.formRef} value={safe(record.payload?.formRef || "FS-HACCP/Al Warqa Kitchen/RCV/06")} />
+                <Meta label={t.formRef} value={safe(record.payload?.formRef || FORM_NO)} />
                 <Meta label={t.classification} value={safe(record.payload?.classification || "Official")} />
                 <Meta label={t.branch} value="Al Warqa Kitchen" />
                 <Meta label={t.date} value={formatDMY(reportDateISO)} />
@@ -1132,7 +1134,7 @@ export default function ReceivingLogView() {
                   )}
                 </div>
                 <div style={{ textAlign:"end", fontSize:11, color:"#64748b", lineHeight:1.6 }}>
-                  <div>{t.formRef}: {safe(record.payload?.formRef || "FS-HACCP/Al Warqa Kitchen/RCV/06")}</div>
+                  <div>{t.formRef}: {safe(record.payload?.formRef || FORM_NO)}</div>
                   {(record.payload?.revNo || record.payload?.revDate) && (
                     <div>
                       {record.payload?.revNo ? `${t.revNo}: ${record.payload.revNo}` : ""}

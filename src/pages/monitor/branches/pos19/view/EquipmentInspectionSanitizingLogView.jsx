@@ -13,7 +13,7 @@ import { notify } from '../../../../../utils/notify';
 
 
 
-import { useReportFormRef } from "../../_shared/reportRules";
+import { useRecordFormRef } from "../../_shared/reportRules";
 const TYPE     = "pos19_equipment_inspection";
 // Display text only. The record keeps its own payload.branch — an edit here
 // used to overwrite it with this label.
@@ -91,7 +91,6 @@ const tdCell = {
 const tdAlt = { ...tdCell, background: "#f8faff" };
 
 export default function EquipmentInspectionSanitizingLogView() {
-  const FORM_REF = useReportFormRef("pos19_equipment_inspection", "FS-HACCP/KTCH/EQP/02");
   const reportRef    = useRef(null);
   const fileInputRef = useRef(null);
 
@@ -104,6 +103,7 @@ export default function EquipmentInspectionSanitizingLogView() {
   const [loading, setLoading]     = useState(false);
   const [err, setErr]             = useState("");
   const [record, setRecord]       = useState(null);
+  const FORM_REF = useRecordFormRef("pos19_equipment_inspection", record?.payload, "FS-HACCP/KTCH/EQP/02");
   const [editing, setEditing]     = useState(false);
   const [editRows, setEditRows]   = useState([]);
   const [allDates, setAllDates]   = useState([]);

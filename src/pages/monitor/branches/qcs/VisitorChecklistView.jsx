@@ -4,6 +4,7 @@ import API_BASE from "../../../../config/api";
 import { DateTreeSidebar } from "../_shared/branchViewKit";
 import { canDelete } from "../../../../utils/perms";
 import { notify } from '../../../../utils/notify';
+import { useReportFormRef } from "../_shared/reportRules";
 
 /* ===== API base ===== */
 
@@ -131,6 +132,7 @@ function SidebarTree({ tree, selectedId, setSelectedId, search, setSearch, onRef
 
 /* ===== Detail panel ===== */
 function DetailsPanel({ record, onDelete, deleting }) {
+  const FORM_NO = useReportFormRef("qcs_visitor_checklist", "FF/QA/VC/1");
   if (!record) {
     return (
       <main style={{ flex: 1, padding: 40, color: "#94a3b8", textAlign: "center", background: "#fff", borderRadius: 14, border: "1px solid #e2e8f0" }}>
@@ -167,7 +169,7 @@ function DetailsPanel({ record, onDelete, deleting }) {
             {hTop.documentTitle || "Visitor Checklist"}
           </div>
           <div style={{ fontSize: 12, color: "#64748b" }}>
-            Doc No: <b>{hTop.documentNo || "FF/QA/VC/1"}</b> · Rev: <b>{hTop.revisionNo || "0"}</b> · Issue: <b>26/02/2020</b> · Area: <b>{hTop.area || "QA"}</b>
+            Doc No: <b>{hTop.documentNo || FORM_NO}</b> · Rev: <b>{hTop.revisionNo || "0"}</b> · Issue: <b>26/02/2020</b> · Area: <b>{hTop.area || "QA"}</b>
           </div>
         </div>
         {canDelete("daily") && (
@@ -329,6 +331,7 @@ function Field({ label, value, multiline }) {
 
 /* ===== Main ===== */
 export default function VisitorChecklistView() {
+  const FORM_NO = useReportFormRef("qcs_visitor_checklist", "FF/QA/VC/1");
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError]     = useState("");
@@ -406,7 +409,7 @@ export default function VisitorChecklistView() {
           📋 Visitor Checklist — Records
         </h2>
         <p style={{ margin: "4px 0 0", fontSize: 13, color: "#64748b" }}>
-          QCS · FF/QA/VC/1 · Visitor Health & Hygiene Screening
+          QCS · {FORM_NO} · Visitor Health & Hygiene Screening
         </p>
       </div>
 

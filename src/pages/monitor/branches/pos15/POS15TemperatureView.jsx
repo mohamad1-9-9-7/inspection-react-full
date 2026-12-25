@@ -23,6 +23,7 @@ import {
 } from "../_shared/reportApi";
 import { escapeHtml } from "../../../../utils/escapeHtml";
 import { notify } from '../../../../utils/notify';
+import { useRecordFormRef } from "../_shared/reportRules";
 
 const TYPE = "pos15_temperature";
 
@@ -241,6 +242,7 @@ export default function POS15TemperatureView() {
 }
 
 const ReportSheet = React.forwardRef(function ReportSheet({ data, kpi }, ref) {
+  const FORM_NO = useRecordFormRef("pos15_temperature", data, "FS-QM/REC/TMP");
   const coolers = data?.coolers || [];
   const date = data?.date || data?.reportDate || "—";
   const checkedBy = data?.checkedBy || "—";
@@ -253,7 +255,7 @@ const ReportSheet = React.forwardRef(function ReportSheet({ data, kpi }, ref) {
       <div style={{ padding: 6 }}>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 10 }}>
           <span style={metaBadge}><strong>Document Title:</strong> Temperature Control Record</span>
-          <span style={metaBadge}><strong>Document No:</strong> FS-QM/REC/TMP</span>
+          <span style={metaBadge}><strong>Document No:</strong> {FORM_NO}</span>
           <span style={metaBadge}><strong>Issue Date:</strong> 05/02/2020</span>
           <span style={metaBadge}><strong>Revision No:</strong> 0</span>
           <span style={metaBadge}><strong>Area:</strong> POS 15</span>

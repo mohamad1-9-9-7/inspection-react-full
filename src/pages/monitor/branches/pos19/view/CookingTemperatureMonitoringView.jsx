@@ -15,7 +15,7 @@ import { canEdit, canDelete } from "../../../../../utils/perms";
 import { notify } from '../../../../../utils/notify';
 
 
-import { useReportFormRef } from "../../_shared/reportRules";
+import { useRecordFormRef } from "../../_shared/reportRules";
 const TYPE     = "pos19_cooking_temperature";
 const BRANCH   = "POS 19";
 
@@ -177,7 +177,6 @@ function TempPill({ value }) {
 }
 
 export default function CookingTemperatureMonitoringView() {
-  const FORM_REF = useReportFormRef("pos19_cooking_temperature", "FSM-QM/REC/CR");
   const reportRef    = useRef(null);
   const fileInputRef = useRef(null);
   const todayDubai   = useMemo(()=>{ try{return new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Dubai"});}catch{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;} },[]);
@@ -186,6 +185,7 @@ export default function CookingTemperatureMonitoringView() {
   const [loading,setLoading]   = useState(false);
   const [err,setErr]           = useState("");
   const [record,setRecord]     = useState(null);
+  const FORM_REF = useRecordFormRef("pos19_cooking_temperature", record?.payload, "FSM-QM/REC/CR");
   const [editRows,setEditRows] = useState([]);
   const [editing,setEditing]   = useState(false);
   const [allDates,setAllDates] = useState([]);

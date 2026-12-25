@@ -34,6 +34,7 @@ import {
   warnBandOf,
 } from "./coolerDefs";
 import { notify } from '../../../../utils/notify';
+import { useReportFormRef } from "../_shared/reportRules";
 
 const TYPE_COOLERS = "qcs-coolers";
 
@@ -149,6 +150,7 @@ function TMPPrintHeader({ header, reportDate }) {
 
 /* ===== Component ===== */
 export default function CoolersView() {
+  const FORM_NO = useReportFormRef("qcs-coolers", "FS-QM/REC/TMP");
   const [loadingList, setLoadingList] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -224,7 +226,7 @@ export default function CoolersView() {
 
   const tmpHeader = {
     documentTitle: "Temperature Control Record",
-    documentNo: "FS-QM/REC/TMP",
+    documentNo: FORM_NO,
     issueDate: "05/02/2020",
     revisionNo: "0",
     area: "QA",

@@ -7,6 +7,7 @@ import { useSweetsStaff, normalizeEmpNo, normalizeName } from "./sweetsStaff";
 import SweetsStaffManager from "./SweetsStaffManager";
 import { Bi } from "./bilingual";
 import { notify } from '../../../utils/notify';
+import { useDocMeta } from "../../../pages/monitor/branches/_shared/reportRules";
 
 const blankRows = () => [
   { employeeNo: "", staffName: "", details: "", action: "", dateFrom: "", dateReturned: "", comments: "" },
@@ -19,7 +20,7 @@ const blankRows = () => [
 /* ===== Constants ===== */
 const TYPE = "sweets_staff_sickness";
 
-const DOC_META = {
+const DOC_META_DEFAULT = {
   docTitle: "Staff Sickness Form",
   docNo: "SW-QA-SS-01",
   issueDate: "",
@@ -114,6 +115,7 @@ const delRowBtn = {
 
 /* ===== Component ===== */
 export default function StaffSicknessInput({ type = TYPE, reporter = "sweets" } = {}) {
+  const DOC_META = useDocMeta("sweets_staff_sickness", DOC_META_DEFAULT);
   const [headerDate, setHeaderDate] = useState("");
   const [rows, setRows] = useState(blankRows);
   const [remarks, setRemarks] = useState("");

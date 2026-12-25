@@ -19,11 +19,11 @@ import {
   REPORTS_MAX_LIMIT,
 } from "../_shared/reportApi";
 import { notify } from '../../../../utils/notify';
+import { useReportFormRef } from "../_shared/reportRules";
 
 const REPORT_TYPE_KEY = "pos_al_qusais_fresh_chicken_receiving";
 
 /* ===== وثائق ===== */
-const DOC_NO = "FS-QM/REC/FC-001";
 
 function toDMY(iso) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(iso))) return iso || "";
@@ -115,7 +115,7 @@ function RowKVClassic({ label, value }) {
 }
 function FCHeaderClassic({
   docTitle = "Raw Material Inspection Report [Fresh Chicken]",
-  docNo = DOC_NO,                 // يعتمد الثابت FS-QM/REC/FC-001
+  docNo = "FS-QM/REC/FC-001",                 // يعتمد الثابت FS-QM/REC/FC-001
   revisionNo = "0",
   issueDate = "05/02/2020",
   area = "QA",
@@ -177,6 +177,7 @@ function FCHeaderClassic({
 
 /* ================= Component ================= */
 export default function FreshChickenReportsView() {
+  const DOC_NO = useReportFormRef("pos_al_qusais_fresh_chicken_receiving", "FS-QM/REC/FC-001");
   const [allRows, setAllRows] = useState([]);       // [{id, payload}]
   const [loading, setLoading] = useState(true);
 

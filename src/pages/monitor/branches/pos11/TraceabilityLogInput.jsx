@@ -6,6 +6,7 @@ import API_BASE from "../../../../config/api";
 import { RAW_RECIPES, classifyRaw, ALL_FINALS } from "../_shared/traceabilityRecipes";
 import { ItemCodeInput, ItemNameInput } from "../_shared/CodedProductField";
 import { notify } from '../../../../utils/notify';
+import { useReportFormRef } from "../_shared/reportRules";
 
 /* ===== API base ===== */
 
@@ -310,6 +311,7 @@ const miniBtn = {
 };
 
 export default function POS11TraceabilityLogInput() {
+  const FORM_NO = useReportFormRef("pos11_traceability_log", "FS-QM/REC/TL");
   /* ===== ترويسة ===== */
   const [section, setSection] = useState("");
   const [date, setDate] = useState(() => {
@@ -821,7 +823,7 @@ export default function POS11TraceabilityLogInput() {
               </div>
             </td>
             <td style={tdHeader}><b>Document Title:</b> Traceability Log</td>
-            <td style={tdHeader}><b>Document No:</b> FS-QM/REC/TL</td>
+            <td style={tdHeader}><b>Document No:</b> {FORM_NO}</td>
           </tr>
           <tr>
             <td style={tdHeader}><b>Issue Date:</b> 05/02/2020</td>

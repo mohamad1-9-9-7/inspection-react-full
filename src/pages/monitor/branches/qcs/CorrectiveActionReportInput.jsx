@@ -2,6 +2,7 @@
 import React, { useState, useMemo } from "react";
 import { queuedMessage, saveReport } from "../../../../utils/reportOutbox";
 import { notify } from '../../../../utils/notify';
+import { useReportFormRef } from "../_shared/reportRules";
 
 
 
@@ -10,6 +11,7 @@ const DEFAULT_REPORTER = "qcs";
 const DEFAULT_BRANCH   = "QCS";
 
 export default function CorrectiveActionReportInput(props) {
+  const FORM_NO = useReportFormRef("qcs_corrective_action", "FS-QM/REP/CCA/2025");
   const {
     type: typeProp,
     reporter: reporterProp,
@@ -106,7 +108,7 @@ export default function CorrectiveActionReportInput(props) {
       {/* Header */}
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:12 }}>
         <div style={{ fontWeight:900, fontSize:18 }}>Corrective Action Report</div>
-        <div style={{ color:"#64748b", fontWeight:700 }}>FS-QM/REP/CCA/2025</div>
+        <div style={{ color:"#64748b", fontWeight:700 }}>{FORM_NO}</div>
       </div>
 
       {/* Meta table */}

@@ -4,6 +4,7 @@ import API_BASE from "../../../config/api";
 import { Bi, bi } from "./bilingual";
 import { AUDIT_Q_AR, AUDIT_TITLE_AR } from "./internalAuditAr";
 import { notify } from '../../../utils/notify';
+import { useDocMeta } from "../../../pages/monitor/branches/_shared/reportRules";
 
 /* ===== API base ===== */
 
@@ -13,7 +14,7 @@ const TYPE   = "sweets_internal_audit";
 
 /* New company: document identity is left blank for the company to fill in
    (no Al Mawashi / QCS document numbers). */
-const DOC_META = {
+const DOC_META_DEFAULT = {
   docTitle: "INTERNAL AUDIT",
   docNo: "",
   issueNo: "",
@@ -424,6 +425,7 @@ const GROUPS = [
 
 /* ===== Component ===== */
 export default function InternalAuditInput() {
+  const DOC_META = useDocMeta("sweets_internal_audit", DOC_META_DEFAULT);
   const [meta, setMeta] = useState({
     conductedBy: "",
     verifiedBy: "",

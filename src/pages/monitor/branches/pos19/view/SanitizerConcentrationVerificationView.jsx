@@ -11,6 +11,7 @@ import { canEdit, canDelete } from "../../../../../utils/perms";
 import { colorBtn } from "../_shared/viewUi";
 import { DateTreeSidebar } from "../../_shared/branchViewKit";
 import { notify } from '../../../../../utils/notify';
+import { useRecordFormRef } from "../../_shared/reportRules";
 
 
 const DEFAULT_TYPE     = "pos19_sanitizer_concentration";
@@ -36,7 +37,6 @@ export default function SanitizerConcentrationVerificationView({
 } = {}) {
   const TYPE = reportType;
   const BRANCH = branch;
-  const FORM_REF = formRef;
   const reportRef    = useRef(null);
   const fileInputRef = useRef(null);
   const todayDubai   = useMemo(()=>{ try{return new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Dubai"});}catch{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;} },[]);
@@ -45,6 +45,7 @@ export default function SanitizerConcentrationVerificationView({
   const [loading,setLoading]               = useState(false);
   const [err,setErr]                       = useState("");
   const [record,setRecord]                 = useState(null);
+  const FORM_REF = useRecordFormRef(TYPE, record?.payload, formRef);
   const [editRows,setEditRows]             = useState([]);
   const [editing,setEditing]               = useState(false);
   const [allDates,setAllDates]             = useState([]);

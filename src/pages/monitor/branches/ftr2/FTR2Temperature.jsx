@@ -27,6 +27,7 @@ import {
   blankUnit, unitTypeOf, makeClassify, outOfRange, calcKPI,
 } from "./ftr2TempUnits";
 import { notify } from '../../../../utils/notify';
+import { useReportFormRef } from "../_shared/reportRules";
 
 /** Calibration records name this site "Al Mamzar Food Truck". */
 const CALIB_BRANCH = "Al Mamzar Food Truck";
@@ -58,6 +59,7 @@ const unitsFrom = (p) =>
     .map((c, i, arr) => blankUnit(String(c?.name || `Unit ${i + 1}`), unitTypeOf(c, i, arr.length)));
 
 export default function FTR2Temperature() {
+  const FORM_NO = useReportFormRef("ftr2_temperature", "FS-QM/REC/TMP");
   const calibrations = useCalibrations();
   const draft = useMemo(loadDraft, []);
 
@@ -266,7 +268,7 @@ export default function FTR2Temperature() {
               <div style={{ fontWeight: 900, color: "#a00", lineHeight: 1.2 }}>AL<br />MAWASHI</div>
             </td>
             <td style={tdHeader}><b>Document Title:</b> Temperature Control Record</td>
-            <td style={tdHeader}><b>Document No:</b> FS-QM/REC/TMP</td>
+            <td style={tdHeader}><b>Document No:</b> {FORM_NO}</td>
           </tr>
           <tr>
             <td style={tdHeader}><b>Issue Date:</b> 05/02/2020</td>

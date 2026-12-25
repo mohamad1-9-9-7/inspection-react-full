@@ -10,12 +10,12 @@ import { canEdit, canDelete } from "../../../../../utils/perms";
 import { colorBtn } from "../_shared/viewUi";
 import { DateTreeSidebar } from "../../_shared/branchViewKit";
 import { notify } from '../../../../../utils/notify';
+import { useRecordFormRef } from "../../_shared/reportRules";
 
 
 
 const TYPE     = "pos19_food_temperature_verification";
 const BRANCH   = "WARQA KITCHEN";                   // ✅ مطابق للإدخال
-const FORM_REF = "FS-HACCP/KITCH/FTV/13";           // ✅ مطابق للإدخال
 
 const PROCESS_TYPES = [
   { value: "cooking",   label: "Cooking",   limit: "≥ 75°C" },
@@ -90,6 +90,7 @@ export default function FoodTemperatureVerificationView() {
   const [loading, setLoading]   = useState(false);
   const [err, setErr]           = useState("");
   const [record, setRecord]     = useState(null);
+  const FORM_REF = useRecordFormRef("pos19_food_temperature_verification", record?.payload, "FS-HACCP/KITCH/FTV/13");
   const [editRows, setEditRows] = useState([emptyRow()]);
   const [editing, setEditing]   = useState(false);
   const [allDates, setAllDates] = useState([]);

@@ -4,6 +4,7 @@ import { queuedMessage, saveReport } from "../../../../utils/reportOutbox";
 import { uploadImage as uploadImageNow, photoOf } from "../../../../utils/imageUpload";
 import { keepPhotoOrUpload } from "../../../../utils/offlineOutbox";
 import { notify } from '../../../../utils/notify';
+import { useReportFormRef } from "../_shared/reportRules";
 
 /* Without a connection a photo is kept on the device (blob: URL) and
    uploaded when the report is sent. */
@@ -17,6 +18,7 @@ const TYPE   = "pos15_pest_control";
 const BRANCH = "POS 15";
 
 export default function POS15PestControlInput() {
+  const FORM_NO = useReportFormRef("pos15_pest_control", "FS-QM/REC/PC");
   const [form, setForm] = useState({
     reportDate: new Date().toISOString().slice(0, 10),
     branch: BRANCH,
@@ -150,7 +152,7 @@ export default function POS15PestControlInput() {
               <b>Document Title:</b> Pest Control Visit Log
             </td>
             <td style={tdHeader2}>
-              <b>Document No:</b> FS-QM/REC/PC
+              <b>Document No:</b> {FORM_NO}
             </td>
           </tr>
           <tr>

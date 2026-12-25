@@ -4,14 +4,16 @@
 // vehicle °C above each table). See _shared/ReceivingLogForm.jsx.
 import React from "react";
 import ReceivingLogForm from "../_shared/ReceivingLogForm";
+import { useReportFormRef } from "../_shared/reportRules";
 
 export default function POS10ReceivingLogInput() {
+  const FORM_NO = useReportFormRef("pos10_receiving_log_butchery", "FSMS/BR/F01A");
   return (
     <ReceivingLogForm
       branch="POS 10"
       type="pos10_receiving_log_butchery"
       reporter="pos10"
-      documentNo="FSMS/BR/F01A"
+      documentNo={`${FORM_NO}`}
     />
   );
 }

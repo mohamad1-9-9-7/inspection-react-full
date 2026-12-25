@@ -14,6 +14,7 @@ import {
 import { listReportDates, getReportById, getReportRowByDate, reportDateOf } from "../_shared/reportApi";
 import { canDelete } from "../../../../utils/perms";
 import { notify } from '../../../../utils/notify';
+import { useReportFormRef } from "../_shared/reportRules";
 
 const API_BASE =
   process.env.REACT_APP_API_URL || "https://inspection-server-4nvj.onrender.com";
@@ -55,6 +56,7 @@ function calculateKPI(coolers = []) {
 }
 
 export default function POS10TemperatureView() {
+  const FORM_NO = useReportFormRef("pos10_temperature", "FS-QM/REC/TMP");
   // `reports` holds lightweight index rows (id + reportDate, no payload); the
   // full record for the open date is fetched on demand into `selectedReport`.
   const [reports, setReports] = useState([]);
@@ -232,7 +234,7 @@ export default function POS10TemperatureView() {
                     <b>Document Title:</b> Temperature Control Record
                   </td>
                   <td style={tdHeader}>
-                    <b>Document No:</b> FS-QM/REC/TMP
+                    <b>Document No:</b> {FORM_NO}
                   </td>
                 </tr>
                 <tr>

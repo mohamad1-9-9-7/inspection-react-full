@@ -18,6 +18,7 @@ import VehicleTempBox from "../_shared/VehicleTempBox";
 import RemarkPhotos from "../_shared/RemarkPhotos";
 import EntryDetailsPanel from "../../../../components/EntryDetailsPanel";
 import { notify } from '../../../../utils/notify';
+import { useRecordFormRef } from "../_shared/reportRules";
 
 /* Defaults = POS 15. Production reuses this viewer with its own type/branch. */
 const DEFAULT_TYPE   = "pos15_receiving_log_butchery";
@@ -177,6 +178,7 @@ export default function POS15ReceivingLogView({
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState("");
   const [record, setRecord] = useState(null);
+  const FORM_NO = useRecordFormRef("pos15_receiving_log_butchery", record?.payload, "FSMS/BR/F01A");
   const [editRows, setEditRows] = useState(Array.from({ length: 15 }, () => emptyRow()));
   const [editVehicleTemp, setEditVehicleTemp] = useState("");
   const [editing, setEditing] = useState(false);
@@ -450,7 +452,7 @@ export default function POS15ReceivingLogView({
       const r1 = ws.getCell(1,1); r1.value = `${BRANCH} | Receiving Log (Butchery)`;
       r1.alignment = { horizontal: "center", vertical: "middle" }; r1.font = { size: 14, bold: true };
       r1.fill = { type: "pattern", pattern: "solid", fgColor: { argb: lightBlue } }; ws.getRow(1).height = 26;
-      const meta = [["Classification:", p.classification || "Official"],["Branch:", p.branch || BRANCH],["Date:", formatDMY(p.reportDate || "")],["Form Ref:", p.formRef || "FSMS/BR/F01A"],["Vehicle Temp (°C):", vehicleTempSummary(p) || "—"]];
+      const meta = [["Classification:", p.classification || "Official"],["Branch:", p.branch || BRANCH],["Date:", formatDMY(p.reportDate || "")],["Form Ref:", p.formRef || FORM_NO],["Vehicle Temp (°C):", vehicleTempSummary(p) || "—"]];
       for (let i = 0; i < meta.length; i++) {
         const rowIdx = 2 + i; ws.mergeCells(rowIdx, metaCol, rowIdx, NC);
         const c = ws.getCell(rowIdx, metaCol); c.value = `${meta[i][0]} ${meta[i][1]}`;
@@ -663,7 +665,7 @@ export default function POS15ReceivingLogView({
               <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 10 }}>
                 <span style={metaBadge}><strong>{isHistoricalSearch ? "Scope:" : "Date:"}</strong> {isHistoricalSearch ? `All archived reports (${allDates.length})` : safe(record.payload?.reportDate)}</span>
                 <span style={metaBadge}><strong>Branch:</strong> {safe(record.payload?.branch)}</span>
-                <span style={metaBadge}><strong>Form Ref:</strong> {safe(record.payload?.formRef || "FSMS/BR/F01A")}</span>
+                <span style={metaBadge}><strong>Form Ref:</strong> {safe(record.payload?.formRef || FORM_NO)}</span>
                 <span style={metaBadge}><strong>Classification:</strong> {safe(record.payload?.classification || "Official")}</span>
               </div>
 

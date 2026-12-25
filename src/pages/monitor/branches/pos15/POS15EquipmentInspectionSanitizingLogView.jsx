@@ -7,10 +7,10 @@ import { IsoShell, ISO_UI, DateTreeSidebar, SidebarLayout, EmptyState, recordTre
 import { listReportDates, getReportRowByDate, getReportById, reportDateOf } from "../_shared/reportApi";
 import { escapeHtml } from "../../../../utils/escapeHtml";
 import { notify } from '../../../../utils/notify';
+import { useRecordFormRef } from "../_shared/reportRules";
 
 const DEFAULT_TYPE   = "pos15_equipment_inspection";
 const DEFAULT_BRANCH = "POS 15";
-const FORM_REF = "FSMS/BR/F17";
 
 const SLOTS = [
   { key: "s_8_9_AM",  label: "8-9 AM" },
@@ -63,6 +63,7 @@ export default function POS15EquipmentInspectionSanitizingLogView({
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState("");
   const [record, setRecord] = useState(null);
+  const FORM_REF = useRecordFormRef("pos15_equipment_inspection", record?.payload, "FSMS/BR/F17");
   const [editing, setEditing] = useState(false);
   const [editRows, setEditRows] = useState([]);
   const [allDates, setAllDates] = useState([]);

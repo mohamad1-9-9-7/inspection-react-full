@@ -18,6 +18,7 @@ import { canDelete } from "../../../../utils/perms";
 import { vehicleTempSummary, vehicleTempValue, applyVehicleTemp } from "../_shared/vehicleTemp";
 import RemarkPhotos from "../_shared/RemarkPhotos";
 import { notify } from '../../../../utils/notify';
+import { useReportFormRef } from "../_shared/reportRules";
 
 /* ========= API BASE (robust like your other pages) ========= */
 
@@ -109,6 +110,7 @@ function normalizeOneReport(json) {
 }
 
 export default function FTR1ReceivingLogView() {
+  const FORM_NO = useReportFormRef("ftr1_receiving_log_butchery", "TELT/QC/RECLOG/01");
   // ✅ Lightweight list for sidebar (no heavy payload)
   const [reportList, setReportList] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
@@ -925,7 +927,7 @@ export default function FTR1ReceivingLogView() {
                           <strong>Document Title:</strong> Receiving Log (Food Truck – FTR 1)
                         </td>
                         <td style={headerCell}>
-                          <strong>Document No:</strong> TELT/QC/RECLOG/01
+                          <strong>Document No:</strong> {FORM_NO}
                         </td>
                       </tr>
                       <tr>

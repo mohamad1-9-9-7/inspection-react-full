@@ -79,7 +79,7 @@ export const ST = {
   tReferenceNumbers:  { en: "Reference Numbers",   ar: "الأرقام المرجعية" },
   tReferenceNumbersD: { en: "Number older returns & condemnation reports", ar: "ترقيم تقارير المرتجعات والإعدام القديمة" },
   tReportRules:       { en: "Report Rules", ar: "قواعد التقارير" },
-  tReportRulesD:      { en: "Required fields and hidden columns per report", ar: "الحقول الإلزامية والأعمدة المخفية لكل تقرير" },
+  tReportRulesD:      { en: "Names, form numbers, required fields and reference numbers for every report", ar: "الأسماء وأرقام النماذج والحقول الإلزامية وأرقام المراجع لكل تقرير" },
 
   // Greeting
   goodMorning:   { en: "Good morning",   ar: "صباح الخير" },

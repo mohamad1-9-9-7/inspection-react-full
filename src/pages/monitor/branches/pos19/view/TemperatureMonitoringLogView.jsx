@@ -12,6 +12,7 @@ import { formatDMY, IsoShell, ISO_UI, DateTreeSidebar, SidebarLayout, EmptyState
 import { listReportDates, getReportById, getReportRowByDate, reportId, reportDateOf, payloadOf } from "../../_shared/reportApi";
 import { escapeHtml } from "../../../../../utils/escapeHtml";
 import { notify } from '../../../../../utils/notify';
+import { useRecordFormRef } from "../../_shared/reportRules";
 
 const TYPE = "pos19_temperature_monitoring";
 const DEFAULT_TIMES = ["8:00 AM", "11:00 AM", "2:00 PM", "5:00 PM", "7:00 PM"];
@@ -148,6 +149,7 @@ export default function TemperatureMonitoringLogView() {
 }
 
 const ReportSheet = React.forwardRef(function ReportSheet({ data }, ref) {
+  const FORM_NO = useRecordFormRef("pos19_temperature_monitoring", data, "FS-QM/REC/TMP");
   const grid = Array.isArray(data.coolers) && data.coolers.length > 0;
   const times = (Array.isArray(data.times) ? data.times : DEFAULT_TIMES).filter((t) => t !== "Corrective Action");
   const kpi = grid ? calculateKPI(data.coolers) : null;
@@ -156,7 +158,7 @@ const ReportSheet = React.forwardRef(function ReportSheet({ data }, ref) {
     <div ref={ref} style={{ padding: 6 }}>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 10 }}>
         <span style={metaBadge}><strong>Document Title:</strong> Temperature Control Record</span>
-        <span style={metaBadge}><strong>Document No:</strong> FS-QM/REC/TMP</span>
+        <span style={metaBadge}><strong>Document No:</strong> {FORM_NO}</span>
         <span style={metaBadge}><strong>Branch:</strong> Al Warqa Kitchen</span>
         <span style={metaBadge}><strong>Section:</strong> Kitchen</span>
       </div>

@@ -18,6 +18,7 @@ import {
   OIL_TYPE, TPM_LIMITS, OIL_TEMP_RANGE, FRYERS, ACTIONS, tpmStatus, legacyText,
 } from "./ftr1Oil";
 import { notify } from '../../../../utils/notify';
+import { useReportFormRef } from "../_shared/reportRules";
 
 const todayDubai = () => {
   try { return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Dubai" }); }
@@ -32,6 +33,7 @@ const filled = (v) => String(v ?? "").trim() !== "";
 const numOrNull = (v) => (filled(v) && !Number.isNaN(Number(v)) ? Number(v) : null);
 
 export default function FTR1OilCalibration() {
+  const FORM_NO = useReportFormRef("ftr1_oil_calibration", "FS-QM/REC/TR/1");
   const [reportDate, setReportDate] = useState(todayDubai);
   const [rows, setRows] = useState(() => FRYERS.map((f) => blankRow(f)));
   const [notes, setNotes] = useState("");
@@ -161,7 +163,7 @@ export default function FTR1OilCalibration() {
         <tbody>
           <tr>
             <td style={docCell}><b>Document Title:</b> Oil Quality Monitoring Form</td>
-            <td style={docCell}><b>Document No:</b> FS-QM/REC/TR/1</td>
+            <td style={docCell}><b>Document No:</b> {FORM_NO}</td>
           </tr>
           <tr>
             <td style={docCell}><b>Issue Date:</b> 05/02/2020</td>

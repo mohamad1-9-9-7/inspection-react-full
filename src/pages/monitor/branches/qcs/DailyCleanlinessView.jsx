@@ -8,6 +8,7 @@ import { DateTreeSidebar } from "../_shared/branchViewKit";
 import useReportIndex from "../_shared/useReportIndex";
 import { canDelete } from "../../../../utils/perms";
 import { notify } from '../../../../utils/notify';
+import { useRecordDocMeta } from "../_shared/reportRules";
 
 /* ===== API base (نفس أسلوب مشروعك) ===== */
 
@@ -33,7 +34,7 @@ const btnImport = { ...btnBase, background: "#f39c12" };
 const btnDelete = { ...btnBase, background: "#c0392b" };
 
 /* Defaults آمنة */
-const DEFAULT_HEADER = {
+const BASE_HEADER = {
   documentTitle: "QCS — Daily Cleanliness",
   documentNo: "FS-QM/REC/CLN",
   revisionNo: "01",
@@ -177,6 +178,7 @@ export default function DailyCleanlinessView() {
   };
 
   /* ===== استخراج الحقول بمرونة (header/footer/rows) ===== */
+  const DEFAULT_HEADER = useRecordDocMeta(TYPE, selectedReport?.payload, BASE_HEADER);
   const p = selectedReport?.payload || {};
   const hdr = p.header || p.headers?.dcHeader || DEFAULT_HEADER;
   const ftr = p.footer || p.headers?.dcFooter || DEFAULT_FOOTER;

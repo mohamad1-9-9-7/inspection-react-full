@@ -5,6 +5,7 @@ import SignatureName from "../../../shared/SignatureName";
 import { DateTreeSidebar } from "../_shared/branchViewKit";
 import { canDelete } from "../../../../utils/perms";
 import { notify } from '../../../../utils/notify';
+import { useReportFormRef } from "../_shared/reportRules";
 
 /* ===== API base ===== */
 
@@ -106,6 +107,7 @@ function SidebarTree({ tree, selectedId, setSelectedId, search, setSearch, onRef
 
 /* ===== Detail panel ===== */
 function DetailsPanel({ record, onDelete, deleting }) {
+  const FORM_NO = useReportFormRef("qcs_staff_sickness", "AM/BK/CK/SS/1");
   if (!record) {
     return (
       <main style={{ flex: 1, padding: 40, color: "#94a3b8", textAlign: "center", background: "#fff", borderRadius: 14, border: "1px solid #e2e8f0" }}>
@@ -140,7 +142,7 @@ function DetailsPanel({ record, onDelete, deleting }) {
             {hTop.documentTitle || "Staff Sickness Form"}
           </div>
           <div style={{ fontSize: 12, color: "#64748b" }}>
-            Doc No: <b>{hTop.documentNo || "AM/BK/CK/SS/1"}</b> · Issue: <b>05/05/2022</b> · Area: <b>{hTop.area || "Central Kitchen"}</b>
+            Doc No: <b>{hTop.documentNo || FORM_NO}</b> · Issue: <b>05/05/2022</b> · Area: <b>{hTop.area || "Central Kitchen"}</b>
           </div>
         </div>
         {canDelete("daily") && (
@@ -284,6 +286,7 @@ function SignBox({ title, name, date }) {
 
 /* ===== Main ===== */
 export default function StaffSicknessView({ type = TYPE, reporter = "qcs" } = {}) {
+  const FORM_NO = useReportFormRef("qcs_staff_sickness", "AM/BK/CK/SS/1");
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError]     = useState("");
@@ -365,7 +368,7 @@ export default function StaffSicknessView({ type = TYPE, reporter = "qcs" } = {}
           🩺 Staff Sickness — Records
         </h2>
         <p style={{ margin: "4px 0 0", fontSize: 13, color: "#64748b" }}>
-          Central Kitchen · AM/BK/CK/SS/1 · Staff Sickness / Occupational Injury Record
+          Central Kitchen · {FORM_NO} · Staff Sickness / Occupational Injury Record
         </p>
       </div>
 

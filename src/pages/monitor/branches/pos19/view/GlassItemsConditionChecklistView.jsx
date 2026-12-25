@@ -11,6 +11,7 @@ import { canEdit, canDelete } from "../../../../../utils/perms";
 import { colorBtn } from "../_shared/viewUi";
 import { DateTreeSidebar } from "../../_shared/branchViewKit";
 import { notify } from '../../../../../utils/notify';
+import { useRecordFormRef } from "../../_shared/reportRules";
 
 
 
@@ -84,6 +85,7 @@ export default function GlassItemsConditionChecklistView() {
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState("");
   const [record, setRecord] = useState(null);
+  const FORM_NO = useRecordFormRef("pos19_glass_items_condition", record?.payload, "FS-HACCP/POS19/GLS/03");
   const [editRows, setEditRows] = useState(Array.from({ length: 5 }, () => emptyRow()));
   const [editing, setEditing] = useState(false);
   const [allDates, setAllDates] = useState([]);
@@ -373,7 +375,7 @@ export default function GlassItemsConditionChecklistView() {
       // الميتا (يمين): الصفوف 2..6
       const meta = [
         ["Classification:", p.classification || "Official"],
-        ["Form Ref:",      p.formRef       || "FS-HACCP/POS19/GLS/03"],
+        ["Form Ref:",      p.formRef       || FORM_NO],
         ["Branch:",        p.branch        || "POS 19"],
         ["Section:",       p.section       || ""],
         ["Date:",          p.reportDate    || ""],
@@ -654,7 +656,7 @@ export default function GlassItemsConditionChecklistView() {
                 fields={[
                   { label: "Report Date",    value: safe(record.payload?.reportDate) },
                   { label: "Branch",         value: safe(record.payload?.branch) },
-                  { label: "Form Ref",       value: safe(record.payload?.formRef || "FS-HACCP/POS19/GLS/03") },
+                  { label: "Form Ref",       value: safe(record.payload?.formRef || FORM_NO) },
                   { label: "Classification", value: safe(record.payload?.classification || "Official") },
                   { label: "Section",        value: safe(record.payload?.section) },
                 ]}

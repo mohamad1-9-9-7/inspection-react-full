@@ -4,6 +4,7 @@ import API_BASE from "../../../../config/api";
 import { DateTreeSidebar } from "../_shared/branchViewKit";
 import { canDelete } from "../../../../utils/perms";
 import { notify } from '../../../../utils/notify';
+import { useReportFormRef } from "../_shared/reportRules";
 
 /* ===== API base ===== */
 
@@ -121,6 +122,7 @@ function SidebarTree({ tree, selectedId, setSelectedId, search, setSearch, onRef
 
 /* ===== Detail panel ===== */
 function DetailsPanel({ record, onDelete, deleting }) {
+  const FORM_NO = useReportFormRef("qcs_employee_return_to_work", "FSM-QM/REC/ER");
   if (!record) {
     return (
       <main style={{ flex: 1, padding: 40, color: "#94a3b8", textAlign: "center", background: "#fff", borderRadius: 14, border: "1px solid #e2e8f0" }}>
@@ -162,7 +164,7 @@ function DetailsPanel({ record, onDelete, deleting }) {
             {hTop.documentTitle || "Employee Return to Work Form"}
           </div>
           <div style={{ fontSize: 12, color: "#64748b" }}>
-            Doc No: <b>{hTop.documentNo || "FSM-QM/REC/ER"}</b> · Issue: <b>1.5.2023</b> · Issue No: <b>{hTop.issueNo || "04"}</b>
+            Doc No: <b>{hTop.documentNo || FORM_NO}</b> · Issue: <b>1.5.2023</b> · Issue No: <b>{hTop.issueNo || "04"}</b>
           </div>
         </div>
         {canDelete("daily") && (
@@ -369,6 +371,7 @@ function Field({ label, value, wide, chip }) {
 
 /* ===== Main ===== */
 export default function EmployeeReturnToWorkView({ type = TYPE, reporter = "qcs" } = {}) {
+  const FORM_NO = useReportFormRef("qcs_employee_return_to_work", "FSM-QM/REC/ER");
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError]     = useState("");
@@ -447,7 +450,7 @@ export default function EmployeeReturnToWorkView({ type = TYPE, reporter = "qcs"
           🏥 Employee Return to Work — Records
         </h2>
         <p style={{ margin: "4px 0 0", fontSize: 13, color: "#64748b" }}>
-          QCS · FSM-QM/REC/ER · Employee Return to Work Form
+          QCS · {FORM_NO} · Employee Return to Work Form
         </p>
       </div>
 

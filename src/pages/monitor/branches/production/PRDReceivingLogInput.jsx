@@ -4,14 +4,16 @@
 // above each table, one record per day. See _shared/ReceivingLogForm.jsx.
 import React from "react";
 import ReceivingLogForm from "../_shared/ReceivingLogForm";
+import { useReportFormRef } from "../_shared/reportRules";
 
 export default function PRDReceivingLogInput() {
+  const FORM_NO = useReportFormRef("prod_receiving_log_butchery", "FSMS/BR/F01A");
   return (
     <ReceivingLogForm
       branch="PRODUCTION"
       type="prod_receiving_log_butchery"
       reporter="production"
-      documentNo="FSMS/BR/F01A"
+      documentNo={`${FORM_NO}`}
     />
   );
 }

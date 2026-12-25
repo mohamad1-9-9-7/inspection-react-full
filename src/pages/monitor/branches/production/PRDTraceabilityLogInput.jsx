@@ -6,6 +6,7 @@ import { useLang } from "./_shared/i18n";
 import API_BASE from "../../../../config/api";
 import { ItemCodeInput, ItemNameInput } from "../_shared/CodedProductField";
 import { notify } from '../../../../utils/notify';
+import { useReportFormRef } from "../_shared/reportRules";
 
 /* ===== API base ===== */
 
@@ -252,6 +253,7 @@ const miniBtn = {
 };
 
 export default function PRDTraceabilityLogInput() {
+  const FORM_NO = useReportFormRef("prd_traceability_log", "FS-QM/REC/TL");
   const { t, dir } = useLang();
 
   /* ===== ترويسة ===== */
@@ -608,7 +610,7 @@ export default function PRDTraceabilityLogInput() {
         subtitle={`${BRANCH} — ${t("tr_subtitle")}`}
         accent="#a855f7"
         fields={[
-          { labelKey: "hdr_document_no",  value: "FS-QM/REC/TL" },
+          { labelKey: "hdr_document_no",  value: FORM_NO },
           { labelKey: "hdr_issue_date",   value: "05/02/2020" },
           { labelKey: "hdr_revision_no",  value: "0" },
           { labelKey: "hdr_area",         value: BRANCH },

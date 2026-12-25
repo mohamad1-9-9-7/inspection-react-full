@@ -19,6 +19,7 @@ import { vehicleTempSummary, vehicleTempValue, applyVehicleTemp } from "../_shar
 import VehicleTempBox from "../_shared/VehicleTempBox";
 import RemarkPhotos from "../_shared/RemarkPhotos";
 import { notify } from '../../../../utils/notify';
+import { useRecordFormRef } from "../_shared/reportRules";
 
 // مطابق لملف الإدخال POS11ReceivingLogInput.jsx
 const TYPE   = "pos11_receiving_log_butchery";
@@ -88,6 +89,7 @@ export default function POS11ReceivingLogView() {
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState("");
   const [record, setRecord] = useState(null);
+  const FORM_NO = useRecordFormRef("pos11_receiving_log_butchery", record?.payload, "FS-QM/REC/RLB");
 
   // وضع تعديل (بكلمة سر 9999)
   const [editRows, setEditRows] = useState(Array.from({ length: 15 }, () => emptyRow()));
@@ -623,7 +625,7 @@ export default function POS11ReceivingLogView() {
                           <strong>Document Title:</strong> Receiving Log (Butchery)
                         </td>
                         <td style={tdHeader}>
-                          <strong>Document No:</strong> FS-QM/REC/RLB
+                          <strong>Document No:</strong> {FORM_NO}
                         </td>
                       </tr>
                       <tr>

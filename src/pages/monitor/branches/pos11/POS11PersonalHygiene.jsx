@@ -16,6 +16,7 @@ import {
   useEmployeeFinder, nameForEmpNo, unknownEmpErrors, LockedName,
 } from "../_shared/hygieneEntryKit";
 import { notify } from '../../../../utils/notify';
+import { useReportFormRef } from "../_shared/reportRules";
 
 const TYPE = "pos11_personal_hygiene";
 const FORM_KEY = "pos11_personal_hygiene";
@@ -45,6 +46,7 @@ const isBlankRow = (r) =>
   columns.every((c) => !String(r?.[c] || "").trim());
 
 export default function POS11PersonalHygiene() {
+  const FORM_NO = useReportFormRef("pos11_personal_hygiene", "FS-QM/REC/PH");
   const [searchParams] = useSearchParams();
   const branchFromURL = searchParams.get("branch");
   const branch = branchFromURL || "POS 11";
@@ -183,7 +185,7 @@ export default function POS11PersonalHygiene() {
               <b>Document Title:</b> Personal Hygiene Check List
             </td>
             <td style={tdHeader2}>
-              <b>Document No:</b> FS-QM/REC/PH
+              <b>Document No:</b> {FORM_NO}
             </td>
           </tr>
           <tr>

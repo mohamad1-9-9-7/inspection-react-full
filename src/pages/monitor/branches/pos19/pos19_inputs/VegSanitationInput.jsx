@@ -4,6 +4,7 @@ import { RowPhotoThumbs } from "../_shared/rowPhotos";
 import { queuedMessage, saveReport } from "../../../../../utils/reportOutbox";
 import ReportHeader from "../_shared/AlMawashiHeader";
 import useReportDateStatus from "../_shared/useReportDateStatus";
+import { useDocMeta, useReportFormRef } from "../../_shared/reportRules";
 import {
   usePos19Day, savePos19Report, DayStatus, todayDubai, FoodItemInput,
   usePos19CheckedBy, SignOffFooter, Time12Input, nowTime12, ProductCodeInput,
@@ -95,7 +96,7 @@ const DEFAULT_TYPE     = "pos19_veg_sanitation_ccp";
 const DEFAULT_BRANCH   = "POS 19";
 const DEFAULT_FORM_REF = "TELT/CK/QA/SR/1";
 
-const DOC_META = {
+const DOC_META_DEFAULT = {
   documentTitle: "Sanitation Record",
   documentNo: "TELT/CK/QA/SR/1",
   issueDate: "01/08/2021",
@@ -145,8 +146,9 @@ export default function VegSanitationInput({
 } = {}) {
   const TYPE = reportType;
   const BRANCH = branch;
-  const FORM_REF = formRef;
-  const RESOLVED_DOC_META = { ...DOC_META, ...(docMeta || {}), documentNo: formRef };
+  const FORM_REF = useReportFormRef(TYPE, formRef);
+  const DOC_META = useDocMeta(TYPE, DOC_META_DEFAULT);
+  const RESOLVED_DOC_META = { ...DOC_META, ...(docMeta || {}), documentNo: FORM_REF };
   // Shared with other branches; the quicker entry (open the day's report here,
   // catalog product picker) is POS 19 only.
   const isPos19 = reporter === "pos19";

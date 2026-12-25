@@ -18,12 +18,12 @@ import {
 } from "../_shared/pos19EntryKit";
 import { notify } from '../../../../../utils/notify';
 
-import { useReportFormRef } from "../../_shared/reportRules";
+import { useReportFormRef, useDocMeta } from "../../_shared/reportRules";
 const TYPE     = "pos19_dry_store_temp_humidity";
 const BRANCH   = "POS 19";
 const DEFAULT_ROWS = 2;
 
-const DOC_META = {
+const DOC_META_DEFAULT = {
   documentTitle: "Dry Storage Record",
   documentNo: "TELT/CK/QA/DR/1",
   issueDate: "01/08/2021",
@@ -77,6 +77,7 @@ function rowProblem(r) {
 }
 
 export default function DryStoreTempHumidityInput() {
+  const DOC_META = useDocMeta("pos19_dry_store_temp_humidity", DOC_META_DEFAULT);
   const FORM_REF = useReportFormRef("pos19_dry_store_temp_humidity", "TELT/CK/QA/DR/1");
   const ar = useKitchenLang() === "ar";
   const [reportDate, setReportDate] = useState(todayDubai);

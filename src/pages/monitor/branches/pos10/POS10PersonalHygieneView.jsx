@@ -13,6 +13,7 @@ import {
 import { listReportDates, listReports, getReportById, getReportRowByDate, reportDateOf, payloadOf } from "../_shared/reportApi";
 import { canDelete } from "../../../../utils/perms";
 import { notify } from '../../../../utils/notify';
+import { useReportFormRef } from "../_shared/reportRules";
 
 const API_BASE =
   process.env.REACT_APP_API_URL || "https://inspection-server-4nvj.onrender.com";
@@ -29,6 +30,7 @@ const HYGIENE_COLUMNS = [
 
 
 export default function POS10PersonalHygieneView() {
+  const FORM_NO = useReportFormRef("pos10_personal_hygiene", "FS-QM/REC/PH");
   // `reports` holds lightweight index rows (id + reportDate, no payload); the
   // full record for the open date is fetched on demand into `selectedReport`.
   const [reports, setReports] = useState([]);
@@ -331,7 +333,7 @@ export default function POS10PersonalHygieneView() {
                       <strong>Document Title:</strong> Personal Hygiene Check List
                     </td>
                     <td style={tdHeader}>
-                      <strong>Document No:</strong> FS-QM/REC/PH
+                      <strong>Document No:</strong> {FORM_NO}
                     </td>
                   </tr>
                   <tr>

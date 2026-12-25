@@ -5,6 +5,7 @@ import API_BASE from "../../../config/api";
 import { getLatestReport } from "../../../pages/monitor/branches/_shared/reportApi";
 import { Bi } from "./bilingual";
 import { notify } from '../../../utils/notify';
+import { useDocMeta } from "../../../pages/monitor/branches/_shared/reportRules";
 
 /* ===== API base ===== */
 
@@ -12,7 +13,7 @@ import { notify } from '../../../utils/notify';
 /* ===== Constants ===== */
 const TYPE = "sweets_visitor_checklist";
 
-const DOC_META = {
+const DOC_META_DEFAULT = {
   docTitle: "Visitor Checklist",
   docNo: "SW-QA-VC-01",
   revision: "0",
@@ -151,6 +152,7 @@ function YesNo({ value, onChange }) {
 
 /* ===== Component ===== */
 export default function VisitorChecklistInput() {
+  const DOC_META = useDocMeta("sweets_visitor_checklist", DOC_META_DEFAULT);
   const initialAnswers = useMemo(() => {
     const obj = {};
     [...Q1_ITEMS, ...Q_ADDITIONAL].forEach((it) => { obj[it.code] = ""; });

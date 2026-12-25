@@ -12,6 +12,7 @@ import { findRecipe, recipeRawRows } from "./recipeFill";
 import { listReports } from "../../_shared/reportApi";
 import { RECEIVING_TYPE, buildLotIndex, fillLotDates, lotLabel, lotsFor, withLot } from "./receivingLots";
 import { notify } from '../../../../../utils/notify';
+import { useReportFormRef } from "../../_shared/reportRules";
 
 /* ===== ثابت التقرير ===== */
 const TYPE   = "pos19_traceability_log";
@@ -560,6 +561,7 @@ const TL_CSS = `
 `;
 
 export default function TraceabilityLogInput() {
+  const FORM_NO = useReportFormRef("pos19_traceability_log", "FS-QM/REC/TL");
   /* ===== ترويسة ===== */
   const [section, setSection] = useState("");
   const [date, setDate] = useState(() => {
@@ -1029,7 +1031,7 @@ export default function TraceabilityLogInput() {
         <div className="tl-logo">AL<br />MAWASHI</div>
         <div className="tl-doc-grid">
           <div><span>Document Title</span><b>Traceability Log</b></div>
-          <div><span>Document No</span><b>FS-QM/REC/TL</b></div>
+          <div><span>Document No</span><b>{FORM_NO}</b></div>
           <div><span>Issue Date</span><b>05/02/2020</b></div>
           <div><span>Revision No</span><b>0</b></div>
           <div><span>Area</span><b>{BRANCH}</b></div>

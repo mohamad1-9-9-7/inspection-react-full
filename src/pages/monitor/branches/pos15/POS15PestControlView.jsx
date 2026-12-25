@@ -23,6 +23,7 @@ import {
   payloadOf,
 } from "../_shared/reportApi";
 import { notify } from '../../../../utils/notify';
+import { useReportFormRef } from "../_shared/reportRules";
 
 const TYPE = "pos15_pest_control";
 
@@ -52,6 +53,7 @@ const tdCell = { border: "1px solid #e2e8f0", padding: "8px", textAlign: "center
 const tdCellLeft = { border: "1px solid #e2e8f0", padding: "8px", textAlign: "left", verticalAlign: "middle" };
 
 export default function POS15PestControlView() {
+  const FORM_NO = useReportFormRef("pos15_pest_control", "FS-QM/REC/PC");
   // `reports` holds lightweight index rows (id + reportDate, no payload); the
   // full record for the open date is fetched on demand into `selected`.
   const [reports, setReports] = useState([]);
@@ -203,7 +205,7 @@ export default function POS15PestControlView() {
               <div ref={reportRef}>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 10 }}>
                   <span style={metaBadge}><strong>Document Title:</strong> Pest Control Visit Log</span>
-                  <span style={metaBadge}><strong>Document No:</strong> FS-QM/REC/PC</span>
+                  <span style={metaBadge}><strong>Document No:</strong> {FORM_NO}</span>
                   <span style={metaBadge}><strong>Issue Date:</strong> 05/02/2020</span>
                   <span style={metaBadge}><strong>Revision No:</strong> 0</span>
                   <span style={metaBadge}><strong>Area:</strong> POS 15</span>

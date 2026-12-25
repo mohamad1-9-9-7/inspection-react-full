@@ -3,6 +3,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { queuedMessage, saveReport } from "../../../../utils/reportOutbox";
 import API_BASE from "../../../../config/api";
 import { notify } from '../../../../utils/notify';
+import { useReportRules } from "../_shared/reportRules";
 
 /* ===== API base ===== */
 
@@ -56,6 +57,9 @@ export default function POS15EquipmentInspectionSanitizingLogInput({
 } = {}) {
   /* Header fields */
   const [formRef, setFormRef] = useState("FSMS/BR/F17");
+  /* Form number from Settings → Report rules (when set, the field is read-only). */
+  const ruleRef = useReportRules(reportType)?.identity?.formRef || "";
+  const shownRef = ruleRef || formRef;
 
   // ✅ قابل للتعديل يدويًا
   const [date, setDate] = useState(() => {
@@ -281,7 +285,7 @@ export default function POS15EquipmentInspectionSanitizingLogInput({
     const payload = {
       uniqueKey,
       branch,
-      formRef,
+      formRef: shownRef,
       section,
       reportDate: date,
       slots: SLOTS.map((s) => s.key),
@@ -333,7 +337,8 @@ export default function POS15EquipmentInspectionSanitizingLogInput({
             <td style={tdHeader}>
               <b>Document No:</b>{" "}
               <input
-                value={formRef}
+                value={shownRef}
+                readOnly={!!ruleRef}
                 onChange={(e) => setFormRef(e.target.value)}
                 style={{
                   border: "1px solid #9aa4ae",

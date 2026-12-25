@@ -12,7 +12,7 @@ import { colorBtn } from "../_shared/viewUi";
 import { DateTreeSidebar } from "../../_shared/branchViewKit";
 import { notify } from '../../../../../utils/notify';
 
-import { useReportFormRef } from "../../_shared/reportRules";
+import { useRecordFormRef } from "../../_shared/reportRules";
 const TYPE     = "pos19_dry_store_temp_humidity";
 const BRANCH   = "POS 19";
 
@@ -39,7 +39,6 @@ function emptyRow() {
 }
 
 export default function DryStoreTempHumidityView() {
-  const FORM_REF = useReportFormRef("pos19_dry_store_temp_humidity", "TELT/CK/QA/DR/1");
   const reportRef    = useRef(null);
   const fileInputRef = useRef(null);
   const todayDubai = useMemo(() => {
@@ -51,6 +50,8 @@ export default function DryStoreTempHumidityView() {
   const [loading, setLoading]         = useState(false);
   const [err, setErr]                 = useState("");
   const [record, setRecord]           = useState(null);
+  const FORM_NO = useRecordFormRef("pos19_dry_store_temp_humidity", record?.payload, "TELT/CK/QA/DR/1");
+  const FORM_REF = useRecordFormRef("pos19_dry_store_temp_humidity", record?.payload, "TELT/CK/QA/DR/1");
   const [editRows, setEditRows]       = useState([]);
   const [editing, setEditing]         = useState(false);
   const [allDates, setAllDates]       = useState([]);
@@ -321,7 +322,7 @@ export default function DryStoreTempHumidityView() {
                   { label: "Report Date", value: safe(record.payload?.reportDate) },
                   { label: "Branch",      value: safe(record.payload?.branch) },
                   { label: "Form Ref",    value: FORM_REF },
-                  { label: "Document No", value: safe(record.payload?.docMeta?.documentNo) || "TELT/CK/QA/DR/1" },
+                  { label: "Document No", value: safe(record.payload?.docMeta?.documentNo) || FORM_NO },
                 ]}
               />
               <div style={{

@@ -17,6 +17,7 @@ import {
   useEmployeeFinder, nameForEmpNo, unknownEmpErrors, LockedName,
 } from "../_shared/hygieneEntryKit";
 import { notify } from '../../../../utils/notify';
+import { useReportFormRef } from "../_shared/reportRules";
 
 const HYGIENE_COLUMNS = [
   "Nails",
@@ -60,6 +61,7 @@ const isBlankRow = (r) =>
   [...HYGIENE_COLUMNS, "fitForFoodHandling", "reasonCommunicableDisease", "reasonOpenWound"].every((k) => !norm(r?.[k]));
 
 export default function POS10PersonalHygiene() {
+  const FORM_NO = useReportFormRef("pos10_personal_hygiene", "FS-QM/REC/PH");
   const [searchParams] = useSearchParams();
   const branchFromURL = searchParams.get("branch");
   const branch = branchFromURL || "POS 10";
@@ -270,7 +272,7 @@ export default function POS10PersonalHygiene() {
               <b>Document Title:</b> Personal Hygiene Check List
             </td>
             <td style={tdHeader2}>
-              <b>Document No:</b> FS-QM/REC/PH
+              <b>Document No:</b> {FORM_NO}
             </td>
           </tr>
           <tr>

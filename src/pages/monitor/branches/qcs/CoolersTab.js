@@ -29,6 +29,7 @@ import { LATE_GRACE_MIN, QUICK_HUB_PATH, dayStatus, fetchDay, localDate, mergeSe
 import { QCS_BRANCH, QCS_COOLERS_LOG } from "../../../haccp-iso/Calibration/calibrationLink";
 import CalibrationExpiryBadge, { useCalibrations } from "../../../haccp-iso/Calibration/CalibrationExpiryBadge";
 import { notify } from '../../../../utils/notify';
+import { useDocMeta } from "../_shared/reportRules";
 
 /* ===== Draft (localStorage) ===== */
 const DRAFT_KEY = "qcs_coolers_draft_v1";
@@ -62,7 +63,7 @@ const TIMES = generateTimes();
 const DEFAULT_MATCH_TIME = TIMES[Math.floor(TIMES.length / 2)] || TIMES[0];
 
 /* ---- Defaults ---- */
-const defaultTMPHeader = {
+const BASE_TMP_HEADER = {
   documentTitle: "Temperature Control Record",
   documentNo: "FS-QM/REC/TMP",
   issueDate: "05/02/2020",
@@ -178,6 +179,7 @@ function RowKV({ label, value }) {
 
 /* Document header (no manual title editing) */
 function TMPEntryHeader({ header, logoUrl, reportDate, dateValue, onDateChange }) {
+  const defaultTMPHeader = useDocMeta("qcs-coolers", BASE_TMP_HEADER);
   const h = header || defaultTMPHeader;
   return (
     <div style={{ border: "1px solid #000", marginBottom: 12, background: "#fff" }}>
@@ -290,6 +292,7 @@ function clearTemps(block) {
 /*                          CoolersTab Component                       */
 /* ================================================================== */
 export default function CoolersTab(props) {
+  const defaultTMPHeader = useDocMeta("qcs-coolers", BASE_TMP_HEADER);
   const {
     coolers,
     setCoolers,

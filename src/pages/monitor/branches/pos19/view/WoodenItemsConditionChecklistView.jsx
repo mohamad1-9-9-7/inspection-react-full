@@ -12,7 +12,7 @@ import { DateTreeSidebar } from "../../_shared/branchViewKit";
 import { notify } from '../../../../../utils/notify';
 
 
-import { useReportFormRef } from "../../_shared/reportRules";
+import { useRecordFormRef } from "../../_shared/reportRules";
 const TYPE     = "pos19_wooden_items_condition";
 const BRANCH   = "POS 19";
 
@@ -31,7 +31,6 @@ const formatDMY = (iso) => { if(!iso)return iso; const m=String(iso).match(/^(\d
 function emptyRow(){ return {woodenItem:"",section:"",noSplinters:"",noDiscolouration:"",cleanDry:"",structurallyOK:"",correctiveAction:"",checkedBy:""}; }
 
 export default function WoodenItemsConditionChecklistView() {
-  const FORM_REF = useReportFormRef("pos19_wooden_items_condition", "FS-HACCP/POS19/WOD/11");
   const reportRef    = useRef(null);
   const fileInputRef = useRef(null);
   const todayDubai   = useMemo(()=>{ try{return new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Dubai"});}catch{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;} },[]);
@@ -40,6 +39,7 @@ export default function WoodenItemsConditionChecklistView() {
   const [loading,setLoading]               = useState(false);
   const [err,setErr]                       = useState("");
   const [record,setRecord]                 = useState(null);
+  const FORM_REF = useRecordFormRef("pos19_wooden_items_condition", record?.payload, "FS-HACCP/POS19/WOD/11");
   const [editRows,setEditRows]             = useState(Array.from({length:5},()=>emptyRow()));
   const [editing,setEditing]               = useState(false);
   const [footer,setFooter]                 = useState({verifiedBy:"",revDate:"",revNo:""});

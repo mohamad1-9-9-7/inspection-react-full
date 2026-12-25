@@ -26,6 +26,7 @@ import {
   REJECTION_REASONS, REJECTION_ACTIONS, REJECTION_UNITS, REJECTION_GUIDANCE,
 } from "./receivingRejection";
 import { notify } from '../../../../utils/notify';
+import { useReportRules } from "./reportRules";
 
 const MAX_PHOTOS = 6;
 const L = (isAr, en, ar) => (isAr ? ar : en);
@@ -114,6 +115,9 @@ export default function ReceivingRejectionForm({ branch, type, reporter, documen
 
   const [date, setDate] = useState(todayDubai);
   const [formRef, setFormRef] = useState(documentNo);
+  /* Form number from Settings → Report rules for this type (when set, read-only). */
+  const ruleRef = useReportRules(type)?.identity?.formRef || "";
+  const shownRef = ruleRef || formRef;
   const [rows, setRows] = useState(() => [emptyRejection()]);
   const [checkedBy, setCheckedBy] = useState("");
   const [verifiedBy, setVerifiedBy] = useState("");
@@ -236,7 +240,7 @@ export default function ReceivingRejectionForm({ branch, type, reporter, documen
     const payload = {
       branch,
       documentNo,
-      formRef,
+      formRef: shownRef,
       reportDate: date,
       rejections,
       entries: rejections,
@@ -288,7 +292,7 @@ export default function ReceivingRejectionForm({ branch, type, reporter, documen
         subtitle={L(isAr, "Products refused on arrival", "منتجات مرفوضة عند الاستلام")}
         accent="#dc2626"
         fields={[
-          { label: "Form ref.",          value: formRef, onChange: setFormRef },
+          { label: "Form ref.",          value: shownRef, onChange: ruleRef ? undefined : setFormRef },
           { labelKey: "hdr_revision_no", value: "0" },
           { label: t("hdr_branch"),      value: branch },
           { labelKey: "hdr_issued_by",   value: "QA" },

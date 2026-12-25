@@ -17,7 +17,7 @@ import { OIL_STRIPS, OIL_BANDS } from "../pos19_inputs/OilQualityMonitoringInput
 import { UI, Btn, Pill, Kpi, SignBox, safe, norm, getId, formatDMY, todayDubai, downloadBlob, nodeToPdf } from "./kitchenViewKit";
 import { notify } from '../../../../../utils/notify';
 
-import { useReportFormRef } from "../../_shared/reportRules";
+import { useRecordFormRef } from "../../_shared/reportRules";
 const TYPE     = "pos19_oil_quality_monitoring";
 const BRANCH   = "POS 19";
 const FILE     = "AlWarqaKitchen_OilQuality";
@@ -46,7 +46,6 @@ const withResult = (r) => {
 };
 
 export default function OilQualityMonitoringView() {
-  const FORM_REF = useReportFormRef("pos19_oil_quality_monitoring", "FS-HACCP/AWK/OIL/04");
   const reportRef    = useRef(null);
   const fileInputRef = useRef(null);
   const today = useMemo(todayDubai, []);
@@ -55,6 +54,7 @@ export default function OilQualityMonitoringView() {
   const [loading, setLoading]   = useState(false);
   const [err, setErr]           = useState("");
   const [record, setRecord]     = useState(null);
+  const FORM_REF = useRecordFormRef("pos19_oil_quality_monitoring", record?.payload, "FS-HACCP/AWK/OIL/04");
   const [editing, setEditing]   = useState(false);
   const [editRows, setEditRows] = useState([emptyRow()]);
   const [editVerifiedBy, setEditVerifiedBy] = useState("");

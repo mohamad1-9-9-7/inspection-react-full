@@ -22,6 +22,7 @@ import {
 } from "../_shared/reportApi";
 import { escapeHtml } from "../../../../utils/escapeHtml";
 import { notify } from '../../../../utils/notify';
+import { useRecordFormRef } from "../_shared/reportRules";
 
 const TYPE = "pos15_personal_hygiene";
 
@@ -236,6 +237,7 @@ export default function POS15PersonalHygieneView() {
 }
 
 const ReportSheet = React.forwardRef(function ReportSheet({ data }, ref) {
+  const FORM_NO = useRecordFormRef("pos15_personal_hygiene", data, "FS-QM/REC/PH");
   const entries = data?.entries || [];
   const date = data?.reportDate || "—";
   const checkedBy = data?.checkedBy || "—";
@@ -248,7 +250,7 @@ const ReportSheet = React.forwardRef(function ReportSheet({ data }, ref) {
       <div style={{ padding: 6 }}>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 10 }}>
           <span style={metaBadge}><strong>Document Title:</strong> Personal Hygiene Check List</span>
-          <span style={metaBadge}><strong>Document No:</strong> FS-QM/REC/PH</span>
+          <span style={metaBadge}><strong>Document No:</strong> {FORM_NO}</span>
           <span style={metaBadge}><strong>Issue Date:</strong> 05/02/2020</span>
           <span style={metaBadge}><strong>Revision No:</strong> 0</span>
           <span style={metaBadge}><strong>Area:</strong> POS 15</span>

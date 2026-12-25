@@ -3,6 +3,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { queuedMessage, saveReport } from "../../../../utils/reportOutbox";
 import { dropKeptPhoto, isKeptPhoto, keepPhotoOrUpload } from "../../../../utils/offlineOutbox";
 import { notify } from '../../../../utils/notify';
+import { useReportFormRef } from "../_shared/reportRules";
 
 /* ====== API (aligned with Returns.js) ====== */
 const API_ROOT_DEFAULT = "https://inspection-server-4nvj.onrender.com";
@@ -27,7 +28,6 @@ const API_BASE = String(fromWindow || fromProcess || fromVite || API_ROOT_DEFAUL
 );
 
 /* ===== Document No (fixed) ===== */
-const DOC_NO = "FS-QM/REC/FC-001";
 
 /* ===== Product Catalog (Dropdown + Add new) ===== */
 const PRODUCT_CATALOG_KEY = "qcs_fresh_chicken_products_catalog_v1";
@@ -314,6 +314,7 @@ const defaultsFor = (v) =>
 
 /* ======= Component ======= */
 export default function FreshChickenInter() {
+  const DOC_NO = useReportFormRef("pos_al_qusais_fresh_chicken_receiving", "FS-QM/REC/FC-001");
   const [header, setHeader] = useState({
     branchCode: "POS-ALQUSAIS",
     reportNo: "",

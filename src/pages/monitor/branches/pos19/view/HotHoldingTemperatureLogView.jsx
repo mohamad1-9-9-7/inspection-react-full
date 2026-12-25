@@ -13,7 +13,7 @@ import { DateTreeSidebar } from "../../_shared/branchViewKit";
 import { notify } from '../../../../../utils/notify';
 
 
-import { useReportFormRef } from "../../_shared/reportRules";
+import { useRecordFormRef } from "../../_shared/reportRules";
 const TYPE     = "pos19_hot_holding_temperature";
 const BRANCH   = "POS 19";
 
@@ -33,7 +33,6 @@ function emptyRow(){
 }
 
 export default function HotHoldingTemperatureLogView() {
-  const FORM_REF = useReportFormRef("pos19_hot_holding_temperature", "FS-HACCP/POS19/HHT/07");
   const reportRef    = useRef(null);
   const fileInputRef = useRef(null);
   const todayDubai   = useMemo(()=>{ try{return new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Dubai"});}catch{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;} },[]);
@@ -42,6 +41,7 @@ export default function HotHoldingTemperatureLogView() {
   const [loading,setLoading]               = useState(false);
   const [err,setErr]                       = useState("");
   const [record,setRecord]                 = useState(null);
+  const FORM_REF = useRecordFormRef("pos19_hot_holding_temperature", record?.payload, "FS-HACCP/POS19/HHT/07");
   const [editRows,setEditRows]             = useState([]);
   const [editing,setEditing]               = useState(false);
   // editing shows one empty reading more, so a missed check can be added

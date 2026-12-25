@@ -11,7 +11,7 @@ import { colorBtn } from "../_shared/viewUi";
 import { DateTreeSidebar } from "../../_shared/branchViewKit";
 import { notify } from '../../../../../utils/notify';
 
-import { useReportFormRef } from "../../_shared/reportRules";
+import { useRecordFormRef } from "../../_shared/reportRules";
 const TYPE     = "pos19_finished_product_monitoring";
 const BRANCH   = "POS 19";
 
@@ -30,7 +30,6 @@ function emptyRow() {
 }
 
 export default function FinishedProductMonitoringView() {
-  const FORM_REF = useReportFormRef("pos19_finished_product_monitoring", "TELT/QA/FP/1");
   const reportRef    = useRef(null);
   const fileInputRef = useRef(null);
   const todayDubai = useMemo(() => {
@@ -42,6 +41,8 @@ export default function FinishedProductMonitoringView() {
   const [loading, setLoading]         = useState(false);
   const [err, setErr]                 = useState("");
   const [record, setRecord]           = useState(null);
+  const FORM_NO = useRecordFormRef("pos19_finished_product_monitoring", record?.payload, "TELT/QA/FP/1");
+  const FORM_REF = useRecordFormRef("pos19_finished_product_monitoring", record?.payload, "TELT/QA/FP/1");
   const [editRows, setEditRows]       = useState([]);
   const [editCorrective, setEditCorrective] = useState("");
   const [editCheckedBy, setEditCheckedBy]   = useState("");
@@ -329,7 +330,7 @@ export default function FinishedProductMonitoringView() {
                   { label: "Report Date", value: safe(record.payload?.reportDate) },
                   { label: "Branch",      value: safe(record.payload?.branch) },
                   { label: "Form Ref",    value: FORM_REF },
-                  { label: "Document No", value: safe(record.payload?.docMeta?.documentNo) || "TELT/QA/FP/1" },
+                  { label: "Document No", value: safe(record.payload?.docMeta?.documentNo) || FORM_NO },
                 ]}
               />
               <div style={{

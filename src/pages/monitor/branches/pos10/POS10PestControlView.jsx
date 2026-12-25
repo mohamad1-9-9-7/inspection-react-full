@@ -14,11 +14,13 @@ import { listReportDates, listReports, getReportById, getReportRowByDate, report
 import { canDelete } from "../../../../utils/perms";
 import { photoOf, downloadImage } from "../../../../utils/imageUpload";
 import { notify } from '../../../../utils/notify';
+import { useReportFormRef } from "../_shared/reportRules";
 
 const API_BASE =
   process.env.REACT_APP_API_URL || "https://inspection-server-4nvj.onrender.com";
 
 export default function POS10PestControlView() {
+  const FORM_NO = useReportFormRef("pos10_pest_control", "FS-QM/REC/PC");
   const TYPE = "pos10_pest_control";
   // `reports` holds lightweight index rows (id + reportDate, no payload); the
   // full record for the open date is fetched on demand into `selected`.
@@ -299,7 +301,7 @@ export default function POS10PestControlView() {
                       </div>
                     </td>
                     <td style={tdHeader}><b>Document Title:</b> Pest Control Visit Log</td>
-                    <td style={tdHeader}><b>Document No:</b> FS-QM/REC/PC</td>
+                    <td style={tdHeader}><b>Document No:</b> {FORM_NO}</td>
                   </tr>
                   <tr>
                     <td style={tdHeader}><b>Issue Date:</b> 05/02/2020</td>

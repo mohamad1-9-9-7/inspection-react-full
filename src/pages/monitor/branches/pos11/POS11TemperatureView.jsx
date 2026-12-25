@@ -17,6 +17,7 @@ import {
 import { listReportDates, getReportById, getReportRowByDate, reportDateOf } from "../_shared/reportApi";
 import { canDelete } from "../../../../utils/perms";
 import { notify } from '../../../../utils/notify';
+import { useReportFormRef } from "../_shared/reportRules";
 
 /* ===== Report constants ===== */
 const TYPE   = "pos11_temperature";
@@ -62,6 +63,7 @@ const getReportDate = (r) => {
 
 /* ====== Component ====== */
 export default function POS11TemperatureView() {
+  const FORM_NO = useReportFormRef("pos11_temperature", "FS-QM/REC/TMP");
   const [reports, setReports] = useState([]);
   const [loading, setLoading] = useState(false);
   const [selectedId, setSelectedId] = useState("");
@@ -173,7 +175,7 @@ export default function POS11TemperatureView() {
     }
     const meta = [
       `Document Title:,Temperature Control Record`,
-      `Document No:,FS-QM/REC/TMP`,
+      `Document No:,${FORM_NO}`,
       `Area:,${BRANCH}`,
       `Date:,${formatDMY(payload?.date)}`,
     ].join("\n");

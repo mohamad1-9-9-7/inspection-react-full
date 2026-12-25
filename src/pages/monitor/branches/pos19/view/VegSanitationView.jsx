@@ -12,6 +12,7 @@ import { colorBtn } from "../_shared/viewUi";
 import { concText, sanitizerOf } from "../pos19_inputs/vegSanitizers";
 import { DateTreeSidebar } from "../../_shared/branchViewKit";
 import { notify } from '../../../../../utils/notify';
+import { useRecordFormRef } from "../../_shared/reportRules";
 
 const DEFAULT_TYPE     = "pos19_veg_sanitation_ccp";
 const DEFAULT_BRANCH   = "POS 19";
@@ -42,7 +43,6 @@ export default function VegSanitationView({
 } = {}) {
   const TYPE = reportType;
   const BRANCH = branch;
-  const FORM_REF = formRef;
   const reportRef    = useRef(null);
   const fileInputRef = useRef(null);
   const todayDubai = useMemo(() => {
@@ -54,6 +54,7 @@ export default function VegSanitationView({
   const [loading, setLoading]         = useState(false);
   const [err, setErr]                 = useState("");
   const [record, setRecord]           = useState(null);
+  const FORM_REF = useRecordFormRef(TYPE, record?.payload, formRef);
   const [editRows, setEditRows]       = useState([]);
   const [editing, setEditing]         = useState(false);
   const [allDates, setAllDates]       = useState([]);
@@ -324,7 +325,7 @@ export default function VegSanitationView({
                   { label: "Report Date", value: safe(record.payload?.reportDate) },
                   { label: "Branch",      value: safe(record.payload?.branch) },
                   { label: "Form Ref",    value: FORM_REF },
-                  { label: "Document No", value: safe(record.payload?.docMeta?.documentNo) || "TELT/CK/QA/SR/1" },
+                  { label: "Document No", value: safe(record.payload?.docMeta?.documentNo) || FORM_REF },
                 ]}
               />
               <div style={{

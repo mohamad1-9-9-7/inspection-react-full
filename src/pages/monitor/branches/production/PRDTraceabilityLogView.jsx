@@ -14,6 +14,7 @@ import {
 } from "../_shared/branchViewKit";
 import { canEdit, canDelete } from "../../../../utils/perms";
 import { notify } from '../../../../utils/notify';
+import { useRecordDocMeta } from "../_shared/reportRules";
 
 /* "22000 · NAME" — the item code glued to its product name, so one cell
    carries both wherever the row is rendered, printed or exported. */
@@ -29,7 +30,7 @@ const codedName = (code, name) => {
 const TYPE   = "prd_traceability_log";
 const BRANCH = "PRODUCTION";
 
-const DOC = {
+const DOC_DEFAULT = {
   title: "Traceability Record",
   no: "FS-QM/REC/TBL",
   issueDate: "05/02/2020",
@@ -81,6 +82,7 @@ export default function PRDTraceabilityLogView() {
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState("");
   const [record, setRecord] = useState(null);
+  const DOC = useRecordDocMeta("prd_traceability_log", record?.payload, DOC_DEFAULT);
 
   const [editing, setEditing] = useState(false);
   const [editRows, setEditRows] = useState(Array.from({ length: 12 }, () => emptyRow()));

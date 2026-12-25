@@ -16,6 +16,7 @@ import { DateTreeSidebar, useLightbox } from "../_shared/branchViewKit";
 import RemarkPhotos from "../_shared/RemarkPhotos";
 import "./FTR2ReceivingLogView.css";
 import { notify } from '../../../../utils/notify';
+import { useDocMeta } from "../_shared/reportRules";
 
 const TYPE = "ftr2_receiving_log_butchery";
 const BRANCH = "FTR 2";
@@ -29,17 +30,17 @@ function checkPin() {
   return false;
 }
 
-/* Document control block of the paper form. */
-const DOC_META = [
-  ["Document title", "Receiving Log (Food Truck – FTR 2)"],
-  ["Document no.", "TELT/QC/RECLOG/01"],
-  ["Issue date", "05/02/2020"],
-  ["Revision no.", "0"],
-  ["Area", "QA"],
-  ["Issued by", "MOHAMAD ABDULLAH QC"],
-  ["Controlling officer", "Quality Controller"],
-  ["Approved by", "Hussam.O.Sarhan"],
-];
+/* Document control block of the paper form (defaults; Settings → Report rules win). */
+const DOC_BASE = {
+  documentTitle: "Receiving Log (Food Truck – FTR 2)",
+  documentNo: "TELT/QC/RECLOG/01",
+  issueDate: "05/02/2020",
+  revisionNo: "0",
+  area: "QA",
+  issuedBy: "MOHAMAD ABDULLAH QC",
+  controllingOfficer: "Quality Controller",
+  approvedBy: "Hussam.O.Sarhan",
+};
 
 /* C / NC checks on arrival. `hint` is the paper form's full wording. */
 const TICK_COLS = [
@@ -166,6 +167,17 @@ function rebuildDeliveries(payload, entries) {
 }
 
 export default function FTR2ReceivingLogView() {
+  const DOC = useDocMeta("ftr2_receiving_log_butchery", DOC_BASE);
+  const DOC_META = [
+    ["Document title", DOC.documentTitle],
+    ["Document no.", DOC.documentNo],
+    ["Issue date", DOC.issueDate],
+    ["Revision no.", DOC.revisionNo],
+    ["Area", DOC.area],
+    ["Issued by", DOC.issuedBy],
+    ["Controlling officer", DOC.controllingOfficer],
+    ["Approved by", DOC.approvedBy],
+  ];
   const [reportList, setReportList] = useState([]);
   const [selectedReport, setSelectedReport] = useState(null);
   const [loadingList, setLoadingList] = useState(false);
@@ -518,7 +530,7 @@ export default function FTR2ReceivingLogView() {
           <span className="frv-badge">{BRANCH}</span>
           <div>
             <h2>🚚 Receiving Log — Butchery</h2>
-            <p>{reportList.length} saved report{reportList.length === 1 ? "" : "s"} · TELT/QC/RECLOG/01</p>
+            <p>{reportList.length} saved report{reportList.length === 1 ? "" : "s"} · {DOC.documentNo}</p>
           </div>
         </div>
         <div className="frv-actions">

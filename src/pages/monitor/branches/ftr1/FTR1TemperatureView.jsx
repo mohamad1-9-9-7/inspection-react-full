@@ -17,6 +17,7 @@ import {
 import { listReportDates, listReports, getReportById, getReportRowByDate, reportDateOf, payloadOf } from "../_shared/reportApi";
 import { canDelete } from "../../../../utils/perms";
 import { notify } from '../../../../utils/notify';
+import { useReportFormRef } from "../_shared/reportRules";
 
 const TYPE = "ftr1_temperature";
 
@@ -26,6 +27,7 @@ const toDate = (v) => {
 };
 
 export default function FTR1TemperatureView() {
+  const FORM_NO = useReportFormRef("ftr1_temperature", "FS-QM/REC/TMP");
   // `reports` holds lightweight index rows (id + reportDate, no payload); the
   // full record for the open date is fetched on demand into `selectedReport`.
   const [reports, setReports] = useState([]);
@@ -348,7 +350,7 @@ export default function FTR1TemperatureView() {
                 <tbody>
                   <tr>
                     <td style={metaCell}><strong>Document Title:</strong> Temperature Control Record</td>
-                    <td style={metaCell}><strong>Document No:</strong> FS-QM/REC/TMP</td>
+                    <td style={metaCell}><strong>Document No:</strong> {FORM_NO}</td>
                   </tr>
                   <tr>
                     <td style={metaCell}><strong>Issue Date:</strong> 05/02/2020</td>

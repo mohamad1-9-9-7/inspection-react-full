@@ -15,6 +15,7 @@ import {
 import { listReportDates, getReportRowByDate, getReportById, reportDateOf } from "../_shared/reportApi";
 import { escapeHtml } from "../../../../utils/escapeHtml";
 import { notify } from '../../../../utils/notify';
+import { useRecordDocMeta } from "../_shared/reportRules";
 
 /* "22000 · NAME" — the item code glued to its product name, so one cell
    carries both wherever the row is rendered, printed or exported. */
@@ -28,7 +29,7 @@ const codedName = (code, name) => {
 const TYPE   = "pos15_traceability_log";
 const BRANCH = "POS 15";
 
-const DOC = {
+const DOC_DEFAULT = {
   title: "Traceability Record",
   no: "FS-QM/REC/TBL",
   issueDate: "05/02/2020",
@@ -84,6 +85,7 @@ export default function POS15TraceabilityLogView() {
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState("");
   const [record, setRecord] = useState(null);
+  const DOC = useRecordDocMeta("pos15_traceability_log", record?.payload, DOC_DEFAULT);
   const [editing, setEditing] = useState(false);
   const [editRows, setEditRows] = useState(Array.from({ length: 12 }, () => emptyRow()));
   const [editCheckedBy, setEditCheckedBy] = useState("");

@@ -9,6 +9,7 @@ import {
   usePos19CheckedBy, CheckedByField,
 } from "../_shared/pos19EntryKit";
 import { notify } from '../../../../../utils/notify';
+import { useReportFormRef } from "../../_shared/reportRules";
 
 
 const DEFAULT_TYPE     = "pos19_sanitizer_concentration";
@@ -43,7 +44,7 @@ export default function SanitizerConcentrationVerificationInput({
 } = {}) {
   const TYPE = reportType;
   const BRANCH = branch;
-  const FORM_REF = formRef;
+  const FORM_REF = useReportFormRef(TYPE, formRef);
   // This sheet is shared with POS 10/11/15 and Production; the quicker entry
   // (open the day's report here, Checked by from the Staff Directory) is POS 19 only.
   const isPos19 = reporter === "pos19";

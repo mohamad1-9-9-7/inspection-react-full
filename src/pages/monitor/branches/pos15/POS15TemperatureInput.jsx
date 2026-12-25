@@ -7,6 +7,7 @@ import TemperatureMatchingReport, { makePV, countValidMatches, MIN_MATCHES } fro
 import CalibrationExpiryBadge, { useCalibrations } from "../../../haccp-iso/Calibration/CalibrationExpiryBadge";
 import { CALIB_LOGS } from "../../../haccp-iso/Calibration/calibrationLink";
 import { notify } from '../../../../utils/notify';
+import { useReportFormRef } from "../_shared/reportRules";
 
 const CALIB_BRANCH = "Al Barsha Butchery";
 
@@ -85,6 +86,7 @@ const toISODate = (s) => {
 };
 
 export default function POS15TemperatureInput() {
+  const FORM_NO = useReportFormRef("pos15_temperature", "FS-QM/REC/TMP");
   const calibrations = useCalibrations();
   const [coolers, setCoolers] = useState(() => {
     const d = loadDraft();
@@ -278,7 +280,7 @@ export default function POS15TemperatureInput() {
               <div style={{ fontWeight: 900, color: "#a00", fontSize: 14, lineHeight: 1.2 }}>AL<br />MAWASHI</div>
             </td>
             <td style={tdHeader}><b>Document Title:</b> Temperature Control Record</td>
-            <td style={tdHeader}><b>Document No:</b> FS-QM/REC/TMP</td>
+            <td style={tdHeader}><b>Document No:</b> {FORM_NO}</td>
           </tr>
           <tr>
             <td style={tdHeader}><b>Issue Date:</b> 05/02/2020</td>

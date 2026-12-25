@@ -17,6 +17,7 @@ import {
 } from "../_shared/staffRegistry";
 import { useEmployeeFinder, unknownEmpErrors, LockedName } from "../_shared/hygieneEntryKit";
 import { notify } from '../../../../utils/notify';
+import { useReportFormRef } from "../_shared/reportRules";
 
 const API_BASE =
   process.env.REACT_APP_API_URL || "https://inspection-server-4nvj.onrender.com";
@@ -83,6 +84,7 @@ const isBlankRow = (r) =>
 const today = () => new Date().toISOString().slice(0, 10);
 
 export default function PersonalHygienePRDInput() {
+  const FORM_NO = useReportFormRef("prod_personal_hygiene", "FS-QM/REC/PH");
   const { t, dir, isAr } = useLang();
   const [date, setDate]             = useState(today());
   const [checkedBy, setCheckedBy]   = useState("");
@@ -215,7 +217,7 @@ export default function PersonalHygienePRDInput() {
         subtitle={t("ph_subtitle")}
         accent="#0ea5e9"
         fields={[
-          { labelKey: "hdr_document_no",  value: "FS-QM/REC/PH" },
+          { labelKey: "hdr_document_no",  value: FORM_NO },
           { labelKey: "hdr_issue_date",   value: "05/02/2020" },
           { labelKey: "hdr_revision_no",  value: "0" },
           { labelKey: "hdr_area",         value: "Production" },

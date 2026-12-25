@@ -6,6 +6,7 @@ import useDayTaken, { DayTakenNote } from "../_shared/useDayTaken";
 import { useFtrSignatures, FtrSignatureBlock } from "./ftr1Signatures";
 import { ItemCodeInput, ItemNameInput } from "../_shared/CodedProductField";
 import { notify } from '../../../../utils/notify';
+import { useReportFormRef } from "../_shared/reportRules";
 
 /* ===== Draft (localStorage) ===== */
 const DRAFT_KEY = "ftr1_cooking_temp_log_draft_v2";
@@ -25,7 +26,6 @@ const loadDraft = () => {
 const TYPE   = "ftr1_cooking_temperature_log";
 const BRANCH = "FTR 1 Food Truck";
 /* رقم المستند (المقترح الجديد) */
-const DOC_NO = "FS-QM/REC/CTL"; // Cooking Temperature Log
 
 /* قالب سطر — the report date is the sheet's (no date per row); the product is
    item code + name from the catalog. */
@@ -61,6 +61,7 @@ function cookResult(r) {
 }
 
 export default function FTR1CookingTemperatureLogInput() {
+  const DOC_NO = useReportFormRef("ftr1_cooking_temperature_log", "FS-QM/REC/CTL");
   // تاريخ عام للتقرير (اختياري للحفظ كميتا)
   const [reportDate, setReportDate] = useState(() => {
     const dft = loadDraft();

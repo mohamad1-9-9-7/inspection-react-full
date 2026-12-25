@@ -8,11 +8,11 @@ import {
 } from "../_shared/pos19EntryKit";
 import { notify } from '../../../../../utils/notify';
 
-import { useReportFormRef } from "../../_shared/reportRules";
+import { useReportFormRef, useDocMeta } from "../../_shared/reportRules";
 const TYPE     = "pos19_blast_freezer_ccp";
 const BRANCH   = "POS 19";
 
-const DOC_META = {
+const DOC_META_DEFAULT = {
   documentTitle: "Blast Freezer / Chiller Monitoring Log (CCP)",
   documentNo: "TELT/CK/QA/BF/1",
   issueDate: "01/08/2021",
@@ -80,6 +80,7 @@ function emptyRow() {
 }
 
 export default function BlastFreezerInput() {
+  const DOC_META = useDocMeta("pos19_blast_freezer_ccp", DOC_META_DEFAULT);
   const FORM_REF = useReportFormRef("pos19_blast_freezer_ccp", "TELT/CK/QA/BF/1");
   const [reportDate, setReportDate] = useState(todayDubai);
 

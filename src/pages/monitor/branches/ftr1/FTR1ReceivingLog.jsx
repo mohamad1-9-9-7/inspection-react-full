@@ -6,6 +6,7 @@ import React from "react";
 import ReceivingLogForm from "../_shared/ReceivingLogForm";
 import { useStaffDirectory } from "../_shared/staffRegistry";
 import { useFtrSignatures, FtrSignatureBlock } from "./ftr1Signatures";
+import { useReportFormRef } from "../_shared/reportRules";
 
 /* Food trucks also record the vehicle plate (the DM approval no. was dropped,
    Nov 2026 — older records keep theirs). */
@@ -16,6 +17,7 @@ const DM_FIELD = [
 const DEFAULT_SUPPLIER = "Trans Emirates Livestock Meat Trading LLC";
 
 export default function FTR1ReceivingLog() {
+  const FORM_NO = useReportFormRef("ftr1_receiving_log_butchery", "TELT/QC/RECLOG/01");
   // FTR 1 signature pattern: Created by / Checked By by employee number,
   // Verified by (QA) pre-filled.
   const sig = useFtrSignatures(useStaffDirectory(), { verifiedKey: "verifiedBy" });
@@ -24,7 +26,7 @@ export default function FTR1ReceivingLog() {
       branch="FTR 1"
       type="ftr1_receiving_log_butchery"
       reporter="ftr1"
-      documentNo="TELT/QC/RECLOG/01"
+      documentNo={`${FORM_NO}`}
       photos
       extraFields={DM_FIELD}
       rowPhotos

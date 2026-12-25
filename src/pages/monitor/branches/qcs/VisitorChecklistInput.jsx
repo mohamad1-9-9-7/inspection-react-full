@@ -3,6 +3,7 @@ import React, { useMemo, useState } from "react";
 import { queuedMessage, saveReport } from "../../../../utils/reportOutbox";
 import { getLatestReport } from "../_shared/reportApi";
 import { notify } from '../../../../utils/notify';
+import { useDocMeta } from "../_shared/reportRules";
 
 /* ===== API base ===== */
 
@@ -10,7 +11,7 @@ import { notify } from '../../../../utils/notify';
 /* ===== Constants ===== */
 const TYPE = "qcs_visitor_checklist";
 
-const DOC_META = {
+const DOC_META_DEFAULT = {
   docTitle: "Visitor Checklist",
   docNo: "FF/QA/VC/1",
   revision: "0",
@@ -147,6 +148,7 @@ function YesNo({ value, onChange }) {
 
 /* ===== Component ===== */
 export default function VisitorChecklistInput() {
+  const DOC_META = useDocMeta("qcs_visitor_checklist", DOC_META_DEFAULT);
   const initialAnswers = useMemo(() => {
     const obj = {};
     [...Q1_ITEMS, ...Q_ADDITIONAL].forEach((it) => { obj[it.code] = ""; });
