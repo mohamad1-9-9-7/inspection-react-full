@@ -26,6 +26,7 @@ const DASH_TYPES = [
 /* Same order as the paper sheet / input form. Older records (before the
    "Fit for food handling" change) carry the two health columns as C/NC. */
 const HYGIENE_COLUMNS = [
+  { key: "empNo", label: "Employee No." },
   { key: "name", label: "Employee Name", always: true },
   { key: "Nails", label: "Nails" },
   { key: "Hair", label: "Hair" },

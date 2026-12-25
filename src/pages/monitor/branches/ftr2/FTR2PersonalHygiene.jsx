@@ -1,20 +1,32 @@
 // src/pages/monitor/branches/ftr2/FTR2PersonalHygiene.jsx
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import CncToggle from "../_shared/CncToggle";
+import useDayTaken, { DayTakenNote } from "../_shared/useDayTaken";
+import { useStaffDirectory } from "../_shared/staffRegistry";
+import { useFtrSignatures, FtrSignatureBlock } from "../ftr1/ftr1Signatures";
 import { notify } from '../../../../utils/notify';
 
 const API_BASE =
   process.env.REACT_APP_API_URL || "https://inspection-server-4nvj.onrender.com";
 
-const TYPE = "ftr2_personal_hygiene";
+/**
+ * ✅ FTR 2 = AL MAMZAR (الممزر)
+ * ✅ Area = QA ثابت (موجود فقط في الهيدر + ضمن الـ payload)
+ * ✅ الأعمدة الحساسة:
+ *    Fit for Food Handling? (Yes/No)
+ *    If No: Reason (Communicable disease Yes/No + Open wound Yes/No + Other)
+ * ✅ منع الحفظ إذا Fit=No بدون Corrective Action
+ * ✅ Verified by (QA) لازم مستقل عن Checked By
+ * ✅ ملاحظة: Checked By من قبل مشرف الفرع الحاصل على شهادة PIC
+ * ✅ حذف Area badge اللي كانت طالعة لحالها على الطرف
+ * ✅ Employee No.: typing it looks the person up (Staff Directory, then the
+ *    company directory) and fills the name. The name is LOCKED — it can only
+ *    come from a known employee number; an unknown number blocks the save.
+ */
 
-/* ✅ مثل تعديل مشرف:
-   - عمود Fit for Food Handling? (Yes/No)
-   - If No: Reason (Communicable disease Yes/No + Open wound Yes/No + Other)
-   - إزالة NC من عمودين الحساسين (تم حذف أعمدة المرض/الجروح من الجدول)
-   - Verified by (QA) مستقل + Validation
-   - Area = QA ثابت
-   - ملاحظة Checked By = مشرف الفرع (PIC)
-*/
+/** The registry entry this sheet reads (staffRegistry.STAFF_FORMS). */
+const PH_FORM_KEY = "ftr2_personal_hygiene";
+
 const HYGIENE_COLUMNS = [
   "Nails",
   "Hair",
@@ -22,209 +34,166 @@ const HYGIENE_COLUMNS = [
   "Wearing Clean Cloth/Hair Net/Hand Glove/Face masks/Shoe",
 ];
 
-/* ===== Helpers للتاريخ ===== */
-const toISODate = (s) => {
-  try {
-    if (!s) return "";
-    const m = String(s).match(/^(\d{4}-\d{2}-\d{2})/);
-    return m ? m[1] : "";
-  } catch {
-    return "";
-  }
-};
-const norm = (s) => String(s ?? "").trim();
-const low = (s) => norm(s).toLowerCase();
+const YESNO = ["", "Yes", "No"];
+
+const makeEmptyRow = () => ({
+  empNo: "",
+  name: "",
+  Nails: "",
+  Hair: "",
+  "Not wearing Jewelry": "",
+  "Wearing Clean Cloth/Hair Net/Hand Glove/Face masks/Shoe": "",
+
+  fitForFoodHandling: "", // Yes/No
+  reasonCommunicableDisease: "", // Yes/No (if No)
+  reasonOpenWound: "", // Yes/No (if No)
+  reasonOther: "", // text (if No)
+
+  remarks: "", // Remarks and Corrective Actions (Required if fit = No)
+});
+
+function norm(s) {
+  return String(s ?? "").trim();
+}
+
 
 export default function FTR2PersonalHygiene() {
   const [date, setDate] = useState("");
-  const [entries, setEntries] = useState(
-    Array.from({ length: 9 }, () => ({
-      name: "",
-      // hygiene columns
-      Nails: "",
-      Hair: "",
-      "Not wearing Jewelry": "",
-      "Wearing Clean Cloth/Hair Net/Hand Glove/Face masks/Shoe": "",
-      // new fields
-      fitForFoodHandling: "",
-      reasonCommunicableDisease: "",
-      reasonOpenWound: "",
-      reasonOther: "",
-      remarks: "",
-    }))
-  );
-
-  const [checkedBy, setCheckedBy] = useState("");
-  const [verifiedByQA, setVerifiedByQA] = useState("");
+  const [entries, setEntries] = useState(Array.from({ length: 9 }, makeEmptyRow));
   const [opMsg, setOpMsg] = useState("");
 
-  // حالة فحص تكرار التاريخ
-  const [dateBusy, setDateBusy] = useState(false);
-  const [dateTaken, setDateTaken] = useState(false);
-  const [saving, setSaving] = useState(false); // POST in flight
-  const [dateError, setDateError] = useState("");
-  const [dateRetry, setDateRetry] = useState(0);      // ↻ re-runs the day check
+  const directory = useStaffDirectory(PH_FORM_KEY);
+  const { roster, loading: staffLoading, byNo } = directory;
+  // Created by / Checked By (employee numbers) + Verified by (QA) — the FTR 1
+  // signature pattern shared by every input sheet of this branch.
+  const sig = useFtrSignatures(directory, { verifiedKey: "verifiedByQA" });
+  const findEmployee = sig.find;
+
+  // Pre-fill the sheet once with the people assigned to this form, as long as
+  // nobody has typed into it yet.
+  const seededRef = useRef(false);
+  useEffect(() => {
+    if (seededRef.current || staffLoading) return;
+    seededRef.current = true;
+    if (!roster.length) return;
+    setEntries((prev) => {
+      if (prev.some((r) => norm(r.empNo) || norm(r.name))) return prev;
+      const rows = roster.map((s) => ({ ...makeEmptyRow(), empNo: s.empNo, name: s.name }));
+      while (rows.length < prev.length) rows.push(makeEmptyRow());
+      return rows;
+    });
+  }, [roster, staffLoading]);
+
+  const addRow = () => setEntries((prev) => [...prev, makeEmptyRow()]);
+  // Removing a draft line is editing the sheet, not deleting saved data — so
+  // it is open to everyone and carries no data-delete-action.
+  const removeRow = (rowIndex) =>
+    setEntries((prev) => (prev.length > 1 ? prev.filter((_, i) => i !== rowIndex) : prev));
 
   const handleChange = (rowIndex, field, value) => {
     const updated = [...entries];
-    updated[rowIndex][field] = value;
+    updated[rowIndex] = { ...updated[rowIndex], [field]: value };
+
+    // The name is locked: it comes only from the Employee No. An unknown
+    // number leaves the name empty (and the row is flagged).
+    if (field === "empNo") {
+      const match = findEmployee(value);
+      updated[rowIndex].name = match ? match.name : "";
+    }
+
+    // ✅ إذا Fit = Yes امسح أسباب الـ No
+    if (field === "fitForFoodHandling" && value === "Yes") {
+      updated[rowIndex].reasonCommunicableDisease = "";
+      updated[rowIndex].reasonOpenWound = "";
+      updated[rowIndex].reasonOther = "";
+    }
+
     setEntries(updated);
   };
 
-  /* ===================== التحقق من التكرار ===================== */
-  useEffect(() => {
-    let abort = false;
-
-    async function checkDuplicate() {
-      const d = toISODate(date);
-      setDateError("");
-      setDateTaken(false);
-
-      if (!d) return;
-
-      setDateBusy(true);
-      try {
-        // Targeted read: the server matches the business date and answers with
-        // at most one row. Asking for the type alone became limit=5000 on the
-        // way out, so the whole archive arrived with full payloads to answer a
-        // yes/no question. TYPE already names the branch, so the branch
-        // comparison goes with it.
-        const res = await fetch(
-          `${API_BASE}/api/reports?type=${encodeURIComponent(TYPE)}&reportDate=${encodeURIComponent(d)}`,
-          { cache: "no-store" }
-        );
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const json = await res.json();
-        const arr = Array.isArray(json)
-          ? json
-          : json?.data || json?.items || json?.rows || [];
-
-        const exists = arr.length > 0;
-
-        if (!abort) setDateTaken(exists);
-      } catch (e) {
-        if (!abort) {
-          console.error(e);
-          setDateError(
-            "⛔ تعذّر التحقق من هذا اليوم على السيرفر — الحفظ مقفول حتى ينجح التحقق. / Could not check this day — saving is locked until the check succeeds."
-          );
-          setDateTaken(false); // saving stays locked through dateError
-        }
-      } finally {
-        if (!abort) setDateBusy(false);
-      }
-    }
-
-    checkDuplicate();
-    return () => {
-      abort = true;
-    };
-  }, [date, dateRetry]);
-
-  // ✅ Validation (مثل مشرف)
-  const validationErrors = useMemo(() => {
+  const rowErrors = useMemo(() => {
     const errs = [];
 
-    if (!toISODate(date)) errs.push("Please select a date.");
+    if (!date) errs.push("Please select a date.");
+    // ✅ تحقق على الصفوف اللي فيها اسم
+    entries.forEach((r, idx) => {
+      if (!staffLoading && norm(r.empNo) && !findEmployee(r.empNo))
+        errs.push(`Row ${idx + 1}: Employee No. "${norm(r.empNo)}" was not found in the Staff Directory.`);
 
-    if (!norm(checkedBy)) errs.push("Checked By is required.");
-    if (!norm(verifiedByQA)) errs.push("Verified by (QA) is required.");
-
-    if (norm(checkedBy) && norm(verifiedByQA) && low(checkedBy) === low(verifiedByQA)) {
-      errs.push("Verified by (QA) must be independent (cannot be the same as Checked By).");
-    }
-
-    // منع حفظ تقريرين لنفس اليوم
-    if (dateTaken) {
-      errs.push("Not allowed to save more than one report for the same date and branch.");
-    }
-
-    // Unfit بدون إجراء تصحيحي/استبعاد
-    entries.forEach((e, idx) => {
-      const hasName = !!norm(e?.name);
+      const hasName = !!norm(r.name);
       if (!hasName) return;
 
-      const fit = norm(e?.fitForFoodHandling);
-      if (!fit) {
+      if (!norm(r.fitForFoodHandling))
         errs.push(`Row ${idx + 1}: Fit for Food Handling? is required.`);
-        return;
-      }
 
-      const isNo = low(fit) === "no";
-      if (isNo) {
-        const cd = norm(e?.reasonCommunicableDisease);
-        const ow = norm(e?.reasonOpenWound);
-        const other = norm(e?.reasonOther);
-        const remarks = norm(e?.remarks);
+      if (norm(r.fitForFoodHandling) === "No") {
+        const cd = norm(r.reasonCommunicableDisease);
+        const ow = norm(r.reasonOpenWound);
+        const other = norm(r.reasonOther);
 
-        if (!cd && !ow && !other) {
+        if (!(cd === "Yes" || ow === "Yes" || other))
           errs.push(
-            `Row ${idx + 1}: If Fit = No, you must select a reason (Communicable/Open wound) or write Other.`
+            `Row ${idx + 1}: If Fit is No, select a reason (Communicable disease / Open wound) or write Other.`
           );
-        }
-        if (!remarks) {
+
+        if (!norm(r.remarks))
           errs.push(
-            `Row ${idx + 1}: If Fit = No, Remarks/Corrective Action is required (transfer/exclude/action).`
+            `Row ${idx + 1}: Corrective Action is required when Fit is No (transfer/exclude/clinic).`
           );
-        }
       }
     });
 
     return errs;
-  }, [date, checkedBy, verifiedByQA, dateTaken, entries]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [date, entries, staffLoading, byNo]);
+  // one report per day (_shared/useDayTaken)
+  const day = useDayTaken("ftr2_personal_hygiene", date);
+  const [saving, setSaving] = useState(false);
+  const validationErrors = [...rowErrors, ...day.errors, ...sig.errors];
 
   const handleSave = async () => {
     if (saving) return;
-    // fail closed: a failed or unfinished day check must not let a second report through
-    if (dateBusy) return notify("⏳ Checking whether this day already has a report…");
-    if (dateError) return notify(dateError);
     if (validationErrors.length) {
       notify("⚠️ Please fix:\n\n- " + validationErrors.join("\n- "));
       return;
     }
 
     try {
+      setSaving(true);
       setOpMsg("⏳ Saving...");
 
       const payload = {
         branch: "FTR 2",
-        reportDate: toISODate(date),
+        reportDate: date,
         area: "QA",
+        // blank lines are left out of the saved sheet
+        entries: entries.filter((r) => norm(r.empNo) || norm(r.name)),
+        // Created by / Checked By (+ employee numbers) / Verified by (QA)
+        ...sig.fields(),
 
-        checkedBy: norm(checkedBy),
-        verifiedByQA: norm(verifiedByQA),
-
+        // ✅ ملاحظة مطلوبة
         checkedByNote:
           "Checked By was conducted by the branch supervisor who holds a valid PIC certificate.",
 
-        entries,
         savedAt: Date.now(),
-        unique_key: `ftr2_personal_hygiene_${toISODate(date)}`,
       };
 
-      setSaving(true);
       const res = await fetch(`${API_BASE}/api/reports`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           reporter: "ftr2",
-          type: TYPE,
+          type: "ftr2_personal_hygiene",
           payload,
         }),
       });
 
-      if (!res.ok) {
-        if (res.status === 409) {
-          throw new Error("⛔ يوجد بالفعل تقرير لنفس اليوم (409 Conflict من السيرفر).");
-        }
-        throw new Error(`HTTP ${res.status}`);
-      }
-      // the day is filed now — a second press must not POST it again
-      setDateTaken(true);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      day.markTaken(); // a second press must not file the same day again
       setOpMsg("✅ Saved successfully!");
     } catch (err) {
       console.error(err);
-      setOpMsg(`❌ Failed to save. ${err?.message || ""}`);
+      setOpMsg("❌ Failed to save.");
     } finally {
       setSaving(false);
       setTimeout(() => setOpMsg(""), 4000);
@@ -234,7 +203,9 @@ export default function FTR2PersonalHygiene() {
   return (
     <div style={{ padding: "1rem", background: "#fff", borderRadius: 12 }}>
       {/* Header info */}
-      <table style={{ width: "100%", borderCollapse: "collapse", marginBottom: "1rem" }}>
+      <table
+        style={{ width: "100%", borderCollapse: "collapse", marginBottom: "1rem" }}
+      >
         <tbody>
           <tr>
             <td style={tdHeader}>
@@ -271,7 +242,7 @@ export default function FTR2PersonalHygiene() {
         </tbody>
       </table>
 
-      {/* Title */}
+      {/* Title (✅ مشرف) */}
       <h3
         style={{
           textAlign: "center",
@@ -285,51 +256,34 @@ export default function FTR2PersonalHygiene() {
         PERSONAL HYGIENE CHECKLIST FTR-2
       </h3>
 
-      {/* Date + حالة التحقق */}
+      {/* Date */}
       <div
         style={{
-          marginBottom: "0.5rem",
           display: "flex",
-          flexWrap: "wrap",
-          gap: "0.5rem",
           alignItems: "center",
+          justifyContent: "space-between",
+          gap: 12,
+          flexWrap: "wrap",
+          marginBottom: "0.75rem",
         }}
       >
-        <strong>Date:</strong>{" "}
-        <input
-          type="date"
-          value={date}
-          onChange={(e) => setDate(e.target.value)}
-          style={{
-            padding: "4px 8px",
-            borderRadius: "6px",
-            border: "1px solid #ccc",
-          }}
-        />
-        {date && (
-          <>
-            {dateBusy && (
-              <span style={{ color: "#6b7280", fontWeight: 600 }}>
-                جارٍ التحقق من وجود تقرير لهذا اليوم…
-              </span>
-            )}
-            {!dateBusy && dateTaken && (
-              <span style={{ color: "#b91c1c", fontWeight: 600 }}>
-                ⛔ يوجد تقرير محفوظ لهذا اليوم (FTR 2)
-              </span>
-            )}
-            {!dateBusy && !dateTaken && !dateError && (
-              <span style={{ color: "#065f46", fontWeight: 600 }}>✅ التاريخ متاح للحفظ</span>
-            )}
-            {dateError && (
-              <span style={{ color: "#b45309", fontWeight: 600 }}>{dateError}{" "}
-                <button type="button" onClick={() => setDateRetry((n) => n + 1)} style={{ marginInlineStart: 8, padding: "2px 10px", borderRadius: 8, border: "1px solid #b45309", background: "#fff7ed", color: "#b45309", fontWeight: 700, cursor: "pointer" }}>↻ Retry</button></span>
-            )}
-          </>
-        )}
+        <div>
+          <strong>Date:</strong>{" "}
+          <input
+            type="date"
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+            style={{
+              padding: "4px 8px",
+              borderRadius: "6px",
+              border: "1px solid #ccc",
+            }}
+          />
+          <div><DayTakenNote day={day} date={date} /></div>
+        </div>
       </div>
 
-      {/* PIC note */}
+      {/* ✅ PIC note */}
       <div
         style={{
           marginBottom: "10px",
@@ -341,7 +295,8 @@ export default function FTR2PersonalHygiene() {
           color: "#0f172a",
         }}
       >
-        Note: Checked By was conducted by the branch supervisor who holds a valid PIC certificate.
+        Note: Checked By was conducted by the branch supervisor who holds a valid PIC
+        certificate.
       </div>
 
       {/* Validation banner */}
@@ -354,7 +309,7 @@ export default function FTR2PersonalHygiene() {
             borderRadius: 10,
             marginBottom: "10px",
             color: "#7c2d12",
-            fontWeight: 700,
+            fontWeight: 600,
             whiteSpace: "pre-wrap",
           }}
         >
@@ -363,211 +318,207 @@ export default function FTR2PersonalHygiene() {
         </div>
       )}
 
-      {/* Table */}
-      <table style={{ width: "100%", borderCollapse: "collapse", tableLayout: "fixed" }}>
-        <thead>
-          <tr style={{ background: "#2980b9", color: "#fff" }}>
-            <th style={{ ...thStyle, width: "50px" }}>S.No</th>
-            <th style={{ ...thStyle, width: "150px" }}>Employee Name</th>
+      {/* Table — scrolls sideways inside its own frame instead of squeezing columns */}
+      <div style={tableFrame}>
+        <table style={tableStyle}>
+          {/* Widths live on the header cells: globals.css forces table-layout:auto
+              and wipes <col> widths, so a colgroup would be ignored. */}
+          <thead>
+            <tr>
+              <th style={thW(52)}>S.No</th>
+              <th style={thW(120)}>Employee No.</th>
+              <th style={thW(210)}>Employee Name 🔒</th>
+              {HYGIENE_COLUMNS.map((col) => (
+                <th key={col} style={thW(col.startsWith("Wearing") ? 220 : 170)}>{col}</th>
+              ))}
+              <th style={thW(130)}>Fit for Food Handling?<br /><span style={thSub}>(Yes/No)</span></th>
+              <th style={thW(130)}>If No: Communicable disease<br /><span style={thSub}>(Yes/No)</span></th>
+              <th style={thW(130)}>If No: Open wound<br /><span style={thSub}>(Yes/No)</span></th>
+              <th style={thW(180)}>If No: Other</th>
+              <th style={thW(260)}>Remarks and Corrective Actions</th>
+              <th style={thW(52)} aria-label="Remove row"></th>
+            </tr>
+          </thead>
 
-            {HYGIENE_COLUMNS.map((col, i) => (
-              <th key={i} style={{ ...thStyle, width: "120px" }}>
-                {col}
-              </th>
-            ))}
+          <tbody>
+            {entries.map((entry, i) => {
+              const fit = norm(entry.fitForFoodHandling);
+              const isNo = fit === "No";
+              const unknownNo = !!norm(entry.empNo) && !staffLoading && !findEmployee(entry.empNo);
+              const rowBg = i % 2 ? "#f8fafc" : "#fff";
 
-            <th style={{ ...thStyle, width: "150px" }}>
-              Fit for Food Handling?
-              <br />
-              (Yes/No)
-            </th>
-            <th style={{ ...thStyle, width: "140px" }}>
-              If No: Communicable disease
-              <br />
-              (Yes/No)
-            </th>
-            <th style={{ ...thStyle, width: "140px" }}>
-              If No: Open wound
-              <br />
-              (Yes/No)
-            </th>
-            <th style={{ ...thStyle, width: "170px" }}>If No: Other (text)</th>
+              return (
+                <tr key={i} style={{ background: rowBg }}>
+                  <td style={{ ...tdStyle, color: "#64748b", fontWeight: 700 }}>{i + 1}</td>
 
-            <th style={{ ...thStyle, width: "250px" }}>Remarks and Corrective Actions</th>
-          </tr>
-        </thead>
+                  <td style={tdStyle}>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      placeholder="Emp. No."
+                      value={entry.empNo || ""}
+                      onChange={(e) => handleChange(i, "empNo", e.target.value)}
+                      style={{
+                        ...inputStyle,
+                        textAlign: "center",
+                        fontWeight: 700,
+                        borderColor: unknownNo ? "#ef4444" : inputStyle.borderColor,
+                        background: unknownNo ? "#fef2f2" : "#fff",
+                      }}
+                      title={unknownNo ? "Employee number not found in the Staff Directory" : ""}
+                    />
+                  </td>
 
-        <tbody>
-          {entries.map((entry, i) => {
-            const isNo = low(entry?.fitForFoodHandling) === "no";
-            return (
-              <tr key={i}>
-                <td style={tdStyle}>{i + 1}</td>
+                  {/* 🔒 Name is locked — filled only from the employee number */}
+                  <td style={tdStyle}>
+                    <input
+                      type="text"
+                      readOnly
+                      tabIndex={-1}
+                      value={entry.name}
+                      placeholder={unknownNo ? "Not found" : "Enter Emp. No."}
+                      title={entry.name || "Filled automatically from the employee number"}
+                      style={{
+                        ...inputStyle,
+                        ...lockedStyle,
+                        color: entry.name ? "#0f172a" : unknownNo ? "#dc2626" : "#94a3b8",
+                      }}
+                    />
+                  </td>
 
-                <td style={tdStyle}>
-                  <input
-                    type="text"
-                    value={entry.name}
-                    onChange={(e) => handleChange(i, "name", e.target.value)}
-                    style={{
-                      ...inputStyle,
-                      width: "100%",
-                      maxWidth: "140px",
-                      overflow: "hidden",
-                      textOverflow: "ellipsis",
-                    }}
-                  />
-                </td>
+                  {/* ✅ نظافة عامة (C/NC) — زرّين بدل القائمة */}
+                  {HYGIENE_COLUMNS.map((col) => (
+                    <td key={col} style={tdStyle}>
+                      <CncToggle value={entry[col]} onChange={(v) => handleChange(i, col, v)} minWidth={0} />
+                    </td>
+                  ))}
 
-                {HYGIENE_COLUMNS.map((col, cIndex) => (
-                  <td key={cIndex} style={tdStyle}>
+                  {/* ✅ Fit Yes/No */}
+                  <td style={tdStyle}>
                     <select
-                      value={entry[col]}
-                      onChange={(e) => handleChange(i, col, e.target.value)}
-                      style={{ ...inputStyle, width: "100%" }}
+                      value={entry.fitForFoodHandling}
+                      onChange={(e) => handleChange(i, "fitForFoodHandling", e.target.value)}
+                      style={{
+                        ...inputStyle,
+                        borderColor: !fit && norm(entry.name) ? "#ef4444" : inputStyle.borderColor,
+                      }}
                     >
-                      <option value="">--</option>
-                      <option value="C">C</option>
-                      <option value="NC">NC</option>
+                      {YESNO.map((v) => (
+                        <option key={v} value={v}>{v || "--"}</option>
+                      ))}
                     </select>
                   </td>
-                ))}
 
-                <td style={tdStyle}>
-                  <select
-                    value={entry.fitForFoodHandling}
-                    onChange={(e) => handleChange(i, "fitForFoodHandling", e.target.value)}
-                    style={{
-                      ...inputStyle,
-                      width: "100%",
-                      borderColor: isNo ? "#ef4444" : "#aaa",
-                    }}
-                  >
-                    <option value="">--</option>
-                    <option value="Yes">Yes</option>
-                    <option value="No">No</option>
-                  </select>
-                </td>
+                  {/* ✅ If No reasons */}
+                  {["reasonCommunicableDisease", "reasonOpenWound"].map((field) => (
+                    <td key={field} style={tdStyle}>
+                      <select
+                        value={entry[field]}
+                        onChange={(e) => handleChange(i, field, e.target.value)}
+                        disabled={!isNo}
+                        style={{ ...inputStyle, ...(!isNo ? disabledStyle : null) }}
+                      >
+                        {YESNO.map((v) => (
+                          <option key={v} value={v}>{v || "--"}</option>
+                        ))}
+                      </select>
+                    </td>
+                  ))}
 
-                <td style={tdStyle}>
-                  <select
-                    value={entry.reasonCommunicableDisease}
-                    onChange={(e) =>
-                      handleChange(i, "reasonCommunicableDisease", e.target.value)
-                    }
-                    style={{ ...inputStyle, width: "100%" }}
-                    disabled={!isNo}
-                  >
-                    <option value="">--</option>
-                    <option value="Yes">Yes</option>
-                    <option value="No">No</option>
-                  </select>
-                </td>
+                  <td style={tdStyle}>
+                    <input
+                      type="text"
+                      value={entry.reasonOther}
+                      onChange={(e) => handleChange(i, "reasonOther", e.target.value)}
+                      disabled={!isNo}
+                      placeholder={!isNo ? "" : "Other reason..."}
+                      style={{ ...inputStyle, ...(!isNo ? disabledStyle : null) }}
+                    />
+                  </td>
 
-                <td style={tdStyle}>
-                  <select
-                    value={entry.reasonOpenWound}
-                    onChange={(e) => handleChange(i, "reasonOpenWound", e.target.value)}
-                    style={{ ...inputStyle, width: "100%" }}
-                    disabled={!isNo}
-                  >
-                    <option value="">--</option>
-                    <option value="Yes">Yes</option>
-                    <option value="No">No</option>
-                  </select>
-                </td>
+                  {/* ✅ Corrective action required if No */}
+                  <td style={tdStyle}>
+                    <input
+                      type="text"
+                      value={entry.remarks}
+                      onChange={(e) => handleChange(i, "remarks", e.target.value)}
+                      placeholder={isNo ? "Required: transfer / exclude / clinic" : ""}
+                      style={{
+                        ...inputStyle,
+                        borderColor: isNo && !norm(entry.remarks) ? "#ef4444" : inputStyle.borderColor,
+                      }}
+                    />
+                  </td>
 
-                <td style={tdStyle}>
-                  <input
-                    type="text"
-                    value={entry.reasonOther}
-                    onChange={(e) => handleChange(i, "reasonOther", e.target.value)}
-                    style={{ ...inputStyle, width: "100%" }}
-                    placeholder={isNo ? "Other reason..." : "—"}
-                    disabled={!isNo}
-                  />
-                </td>
+                  <td style={tdStyle}>
+                    <button
+                      type="button"
+                      title="Remove row"
+                      onClick={() => removeRow(i)}
+                      disabled={entries.length <= 1}
+                      style={{
+                        width: 32,
+                        height: 32,
+                        borderRadius: 8,
+                        border: "1px solid #fecaca",
+                        color: "#ef4444",
+                        background: "#fff",
+                        cursor: entries.length <= 1 ? "not-allowed" : "pointer",
+                        opacity: entries.length <= 1 ? 0.4 : 1,
+                      }}
+                    >
+                      ✖
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
 
-                <td style={tdStyle}>
-                  <input
-                    type="text"
-                    value={entry.remarks}
-                    onChange={(e) => handleChange(i, "remarks", e.target.value)}
-                    style={{
-                      ...inputStyle,
-                      width: "100%",
-                      borderColor: isNo && !norm(entry.remarks) ? "#ef4444" : "#aaa",
-                    }}
-                    placeholder={isNo ? "Corrective Action (transfer/exclude)..." : ""}
-                  />
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+      <div style={{ marginTop: "0.5rem" }}>
+        <button
+          type="button"
+          onClick={addRow}
+          style={{
+            padding: "6px 14px",
+            borderRadius: 8,
+            border: "1px solid #2980b9",
+            color: "#2980b9",
+            background: "#fff",
+            fontWeight: 700,
+            cursor: "pointer",
+          }}
+        >
+          ＋ Add row
+        </button>
+      </div>
 
-      {/* Footer */}
+      {/* Remarks footer */}
       <div style={{ marginTop: "1rem", fontWeight: "600" }}>
         REMARKS / CORRECTIVE ACTIONS:
       </div>
 
-      {/* Checked / Verified */}
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          marginTop: "1rem",
-          fontWeight: 600,
-          gap: "12px",
-          flexWrap: "wrap",
-        }}
-      >
-        <div>
-          Checked By:{" "}
-          <input
-            type="text"
-            required
-            value={checkedBy}
-            onChange={(e) => setCheckedBy(e.target.value)}
-            style={footerInput}
-          />
-        </div>
-        <div>
-          Verified by (QA):{" "}
-          <input
-            type="text"
-            required
-            value={verifiedByQA}
-            onChange={(e) => setVerifiedByQA(e.target.value)}
-            style={{
-              ...footerInput,
-              borderColor:
-                norm(checkedBy) && norm(verifiedByQA) && low(checkedBy) === low(verifiedByQA)
-                  ? "#ef4444"
-                  : "#aaa",
-            }}
-          />
-        </div>
-      </div>
+      {/* Created by / Checked By / Verified by (QA) */}
+      <FtrSignatureBlock sig={sig} />
 
       {/* Save */}
       <div style={{ textAlign: "center", marginTop: "1.5rem" }}>
         <button
           onClick={handleSave}
-          disabled={dateTaken || saving || dateBusy || !!dateError || validationErrors.length > 0}
+          disabled={saving}
           style={{
             padding: "10px 18px",
-            background:
-              dateTaken || validationErrors.length
-                ? "linear-gradient(180deg,#94a3b8,#64748b)"
-                : "linear-gradient(180deg,#10b981,#059669)",
+            background: validationErrors.length
+              ? "linear-gradient(180deg,#94a3b8,#64748b)"
+              : "linear-gradient(180deg,#10b981,#059669)",
             color: "#fff",
             border: "none",
             borderRadius: "8px",
-            cursor: dateTaken || validationErrors.length ? "not-allowed" : "pointer",
+            cursor: "pointer",
             fontWeight: 600,
-            opacity: dateTaken || validationErrors.length ? 0.7 : 1,
+            opacity: validationErrors.length ? 0.85 : 1,
           }}
           title={validationErrors.length ? "Fix validation errors first" : "Save"}
         >
@@ -580,35 +531,79 @@ export default function FTR2PersonalHygiene() {
   );
 }
 
-const thStyle = {
-  padding: "6px",
-  border: "1px solid #ccc",
-  textAlign: "center",
-  fontSize: "0.85rem",
+const tableFrame = {
+  width: "100%",
+  overflowX: "auto",
+  border: "1px solid #dbe3ee",
+  borderRadius: 12,
+  boxShadow: "0 1px 3px rgba(15,23,42,.06)",
 };
 
-const tdStyle = {
-  padding: "6px",
-  border: "1px solid #ccc",
+const tableStyle = {
+  width: "100%",
+  minWidth: 1900,
+  borderCollapse: "collapse",
+  tableLayout: "fixed",
+};
+
+const thStyle = {
+  padding: "10px 8px",
+  background: "#2980b9",
+  color: "#fff",
+  border: "1px solid #2472a4",
   textAlign: "center",
+  verticalAlign: "middle",
+  fontWeight: 700,
+  lineHeight: 1.3,
+  whiteSpace: "normal",
+  wordBreak: "break-word",
+};
+
+/** Header cell pinned to an exact width (min = max = width). */
+const thW = (w) => ({ ...thStyle, width: w, minWidth: w, maxWidth: w });
+
+const thSub = { fontWeight: 500, opacity: 0.85 };
+
+const tdStyle = {
+  padding: "8px",
+  height: 52,
+  border: "1px solid #e2e8f0",
+  textAlign: "center",
+  verticalAlign: "middle",
 };
 
 const tdHeader = {
   border: "1px solid #ccc",
-  padding: "4px 6px",
-  fontSize: "0.85rem",
+  padding: "6px 10px",
 };
 
 const inputStyle = {
-  padding: "4px 6px",
-  borderRadius: "4px",
-  border: "1px solid #aaa",
+  display: "block",
   width: "100%",
+  height: 36,
+  boxSizing: "border-box",
+  padding: "0 10px",
+  borderRadius: 8,
+  borderWidth: 1,
+  borderStyle: "solid",
+  borderColor: "#cbd5e1",
+  background: "#fff",
 };
 
-const footerInput = {
-  border: "1px solid #aaa",
-  borderRadius: "6px",
-  padding: "4px 6px",
-  minWidth: "160px",
+const lockedStyle = {
+  background: "#f1f5f9",
+  borderColor: "#e2e8f0",
+  textAlign: "left",
+  fontWeight: 600,
+  cursor: "not-allowed",
+  overflow: "hidden",
+  textOverflow: "ellipsis",
+  whiteSpace: "nowrap",
 };
+
+const disabledStyle = {
+  background: "#f1f5f9",
+  borderColor: "#e2e8f0",
+  cursor: "not-allowed",
+};
+
