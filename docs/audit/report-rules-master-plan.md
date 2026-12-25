@@ -115,7 +115,7 @@ Everything below is committed locally on `main`. Nothing is pushed.
   Settings marks the other types "Not connected yet".
 - Other branches (Phase 3): training sessions (both companies), the car loading
   log, the HSE evacuation drills, raw material inspection (form, details and
-  editor), and truck daily cleaning read the rules.
+  editor), and the truck daily cleaning sheet and report read the rules.
 - Excel backups (Phase 4): each workbook is tagged with its type and record.
   `addDocHeader` writes the saved form number, then the current rule, then the
   exporter's literal.
@@ -128,8 +128,8 @@ Everything below is committed locally on `main`. Nothing is pushed.
 - Save errors: reportOutbox turns the server's `error` text into the thrown
   message, and forms such as the receiving log show it. The `problems` list is
   sent, but I did not check each page for rendering it.
-- Phase 1 exit check: a search for the known form numbers now finds only
-  fallbacks, plus `src/pages/Inspection.jsx` (below).
+- Phase 1 exit check: a search for the known form numbers finds only fallbacks,
+  plus `src/pages/Inspection.jsx` and the training reference footers (below).
 
 **Not done**
 - `src/pages/Inspection.jsx` (`FS-QM/REC/CA/1` in `payload.header.documentNumber`):
@@ -138,9 +138,9 @@ Everything below is committed locally on `main`. Nothing is pushed.
   SUP-PERF): no catalog type, so they are not in Report rules.
 - Controlled manuals, SOPs and policies under `src/pages/haccp-iso/`: they are
   documents rather than reports. Decide whether they belong in Report rules.
-- `car/pages/CleaningReports.jsx`: a fallback literal, not wired.
-- `companies/exaltis/reports/*`: copies separate from the monitor files, not
-  checked one by one.
+- Training reference sheet footer (`Doc No: FS-QM/REC/TR/1`) in `src/pages/training/`
+  and `src/companies/exaltis/training/`: a static reference sheet, not a saved
+  record, so it is not wired.
 - Server gate gaps: meat quick-reading writes, cold-room stock writes, butcher-day
   writes, and the routes `alerts.cjs`, `supplierPublic.cjs`, `tastingPublic.cjs`,
   `trainingSessions.cjs` and `supplierDocs.cjs` (in `routes/`).
@@ -160,3 +160,4 @@ Everything below is committed locally on `main`. Nothing is pushed.
 - Should line rules apply to every receiving log, or only the wired ones?
 - Should the controlled manuals and SOP lists be in Report rules?
 - Which report type does the `Inspection.jsx` CA form belong to?
+- Should the training reference sheet footer follow the training session number?
