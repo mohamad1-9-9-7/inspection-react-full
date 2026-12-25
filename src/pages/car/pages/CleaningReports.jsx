@@ -1,6 +1,7 @@
 // src/pages/car/pages/CleaningReports.jsx
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { notify } from '../../../utils/notify';
+import { useReportFormRef } from "../../monitor/branches/_shared/reportRules";
 
 /* ================= API base (CRA + Vite + window override) ================= */
 const API_ROOT_DEFAULT = "https://inspection-server-4nvj.onrender.com";
@@ -76,6 +77,8 @@ function fmtDT(x) {
 
 /* ================= Component ================= */
 export default function CleaningReports() {
+  /* Form number fallback: Settings → Report rules for the truck daily cleaning sheet. */
+  const RULE_NO = useReportFormRef("truck_daily_cleaning", "TELT/SAN/TDCL/1");
   /* ===== styles ===== */
   const page = { padding:"12px", direction:"ltr", background:"#407dc6ff", minHeight:"100vh", fontFamily:"system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif" };
 
@@ -503,7 +506,7 @@ canvas.toDataURL("image/png");      const pdf = new jsPDF({ orientation: "landsc
                   </div>
                   <div style={headBox}>
                     <div style={headLabel}>Document No</div>
-                    <div style={headValue}>{dayData.meta.documentNo || "TELT/SAN/TDCL/1"}</div>
+                    <div style={headValue}>{dayData.meta.documentNo || RULE_NO}</div>
                   </div>
                   <div style={headBox}>
                     <div style={headLabel}>Issue Date</div>
