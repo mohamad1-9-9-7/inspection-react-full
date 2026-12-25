@@ -67,6 +67,7 @@ export const SECTION_ITEMS = {
 
   // ── system-wide sections — no inner restriction (full access if section is granted) ──
   inspector:        { kind: "none" },
+  calendar:         { kind: "none" },
   kpi:              { kind: "none" },
   cars:             { kind: "none" },
   maintenance:      { kind: "none" },

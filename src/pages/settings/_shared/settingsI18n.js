@@ -291,6 +291,7 @@ export const ST = {
   // Section / module names
   amSecAdmin:            { en: "View reports",      ar: "عرض التقارير" },
   amSecKpi:              { en: "KPI Dashboard",     ar: "لوحة مؤشرات الأداء" },
+  amSecCalendar:         { en: "Calendar",          ar: "التقويم" },
   amSecInspector:        { en: "Inspector",         ar: "مفتّش" },
   amSecDaily:            { en: "Daily Monitor",     ar: "المراقبة اليومية" },
   amSecOhc:              { en: "OHC",               ar: "الصحة المهنية" },

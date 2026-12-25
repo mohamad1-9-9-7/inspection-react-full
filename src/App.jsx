@@ -194,6 +194,7 @@ const DisposalLogImport = lazy(() => import("./pages/Destruction/DisposalLog/Dis
 const DisposalLogCompare = lazy(() => import("./pages/Destruction/DisposalLog/DisposalLogCompare"));
 
 const KPIDashboard = lazy(() => import("./pages/KPIDashboard"));
+const CalendarPage = lazy(() => import("./pages/calendar/CalendarPage"));
 
 // ✅ تم الإبقاء فقط على الإدخال والتقارير
 const FinishedProductEntry = lazy(() =>
@@ -2563,6 +2564,9 @@ export default function App() {
             </ProtectedRoute>
           }
         />
+
+        {/* Calendar card: what happened each day + appointments */}
+        <Route path="/calendar" element={<SectionRoute section="calendar"><CalendarPage /></SectionRoute>} />
 
         {/* KPI */}
         <Route path="/kpi-login" element={<Navigate to="/kpi" replace />} />

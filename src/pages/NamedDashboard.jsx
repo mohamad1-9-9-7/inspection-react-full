@@ -24,6 +24,7 @@ import { useDashPrefs, toggleFav, pushRecent } from "./dashboard/dashboardPrefs"
 import { normText, matches, buildReportIndex } from "./dashboard/dashboardSearch";
 import { HUB_CSS } from "./dashboard/hubCss";
 import { TopToolsDock } from "../components/TopTools";
+import CalendarReminders from "./calendar/CalendarReminders";
 
 /* Every visible string, in both languages. The language is the ACCOUNT's
    (utils/appLang.js) — the ع|EN switcher flips this screen live. */
@@ -110,6 +111,11 @@ const T = {
 /* ── Each card: label · route · icon · its own colour · the group it sits in ── */
 const GROUPS = ["ops", "quality", "mgmt", "tools"];
 const ALL_ROLES = [
+  {
+    // 🗓️ calendar: what happened each day (visits, e-mails, notes) + appointments
+    id: "calendar", group: "tools", label: "Calendar", route: "/calendar", icon: "🗓️",
+    grad: "linear-gradient(135deg,#6366f1,#4f46e5)", glow: "rgba(99,102,241,.30)",
+  },
   {
     id: "kpi", group: "mgmt", label: "KPI Dashboard", route: "/kpi", icon: "📈",
     grad: "linear-gradient(135deg,#0f766e,#14b8a6)", glow: "rgba(20,184,166,.30)",
@@ -202,6 +208,7 @@ const ALL_ROLES = [
 
 /* What each card opens — a real one-liner instead of a generic subtitle. */
 const ROLE_INFO = {
+  calendar:         "Branch visits, e-mails and appointments, day by day",
   kpi:              "Performance indicators and trends",
   inspector:        "Branch inspections and audits",
   daily:            "Daily reports from every branch",
@@ -225,6 +232,7 @@ const ROLE_INFO = {
 
 /* The same cards in Arabic — label and one-liner. */
 const ROLE_INFO_AR = {
+  calendar:         { label: "التقويم",               desc: "زيارات الفروع والرسائل والمواعيد يوماً بيوم" },
   kpi:              { label: "مؤشرات الأداء",          desc: "مؤشرات الأداء واتجاهاتها" },
   inspector:        { label: "التفتيش",                desc: "تفتيش الفروع والتدقيق" },
   daily:            { label: "المتابعة اليومية",        desc: "التقارير اليومية من كل الفروع" },
@@ -579,6 +587,7 @@ export default function NamedDashboard() {
   return (
     <main className="ndx ndx" dir={isAr ? "rtl" : "ltr"} lang={lang}>
       <style>{HUB_CSS}</style>
+      {hasCard("calendar") && <CalendarReminders lang={lang} />}
       {showPicker && (
         <OperatorPicker
           employees={employees}
