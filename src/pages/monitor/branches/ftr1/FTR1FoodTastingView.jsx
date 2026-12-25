@@ -15,11 +15,12 @@ import { DateTreeSidebar } from "../_shared/branchViewKit";
 import "../../../shared/EmailSendModal";
 import { escapeHtml } from "../../../shared/emailReportUtils";
 import {
-  tastingSite, TASTING_DOC_NO as DOC_NO, TASTING_TITLE,
+  tastingSite, TASTING_DOC_NO, TASTING_TITLE,
   RECEIVED_DAYS, SENSES, senseName, senseOptions, senseLabel, tastingResult, avgScore, scoreColor,
   productKey, dmy, t,
 } from "./ftr1Tasting";
 import { notify } from '../../../../utils/notify';
+import { useReportFormRef } from "../_shared/reportRules";
 
 const getId = (r) => r?.id || r?._id || r?.payload?.id || r?.payload?._id;
 
@@ -40,6 +41,8 @@ const fmtTime = (iso) => {
 export default function FTR1FoodTastingView({ site = "ftr1" }) {
   const S = tastingSite(site);
   const TYPE = S.type;
+  /* Form number: Settings → Report rules for this tasting type, else the default. */
+  const DOC_NO = useReportFormRef(TYPE, TASTING_DOC_NO);
   const VOTE_TYPE = S.voteType;
   const BRANCH = S.branchName;
   const [lang] = useLangState("en");

@@ -13,6 +13,7 @@ import QcsSidebarHub, {
   IconHealth, IconReturn, IconReject, IconChart, IconShield,
 } from "../_shared/QcsSidebarHub";
 import BranchCertificates from "../_shared/BranchCertificates";
+import { useReportFormRef } from "../_shared/reportRules";
 
 // Resilient lazy: retries the chunk fetch and self-heals after a deploy /
 // network blip instead of white-screening the route (see lazyWithRetry.js).
@@ -99,6 +100,19 @@ const GROUPS = [
   { key: "certs", label: "CERTIFICATES", color: "#facc15", Icon: IconShield },
 ];
 
+/* Cleanliness sheet header: the form number from Settings → Report rules (CC_HEADER is the fallback). */
+function CleanlinessTab() {
+  const FORM_NO = useReportFormRef("qcs-clean", CC_HEADER.documentNo);
+  return (
+    <DailyCleanlinessView
+      ccHeader={{ ...CC_HEADER, documentNo: FORM_NO }}
+      selectedCleanDate=""
+      cleanlinessRows={[]}
+      ccFooter={{ checkedBy: "", verifiedBy: "" }}
+    />
+  );
+}
+
 const TABS = [
   { key: "overview", group: "overview", title: "Overview", subtitle: "All QCS reports at a glance", Icon: IconChart, accent: "#0f766e",
     element: <BranchDashboard branchName="QCS" branchNameAr="مراقبة الجودة" reportTypes={DASH_TYPES} accent="#0f766e" /> },
@@ -111,14 +125,7 @@ const TABS = [
   // ── Hygiene & Cleaning ──
   { key: "ph",             group: "hygiene",    title: "Personal Hygiene",       subtitle: "Employee checklists",           Icon: IconHygiene,   accent: "#14b8a6", element: <PersonalHygieneView /> },
   { key: "clean",          group: "hygiene",    title: "Daily Cleanliness",      subtitle: "Facility cleaning records",     Icon: IconCleaning,  accent: "#22c55e",
-    element: (
-      <DailyCleanlinessView
-        ccHeader={CC_HEADER}
-        selectedCleanDate=""
-        cleanlinessRows={[]}
-        ccFooter={{ checkedBy: "", verifiedBy: "" }}
-      />
-    ) },
+    element: <CleanlinessTab /> },
   { key: "visitor",        group: "hygiene",    title: "Visitor Checklist",      subtitle: "Entry screening",               Icon: IconUserCheck, accent: "#84cc16", element: <VisitorChecklistView /> },
 
   // ── Product Inspection ──

@@ -14,11 +14,12 @@ import { listReports, reportDateOf } from "../_shared/reportApi";
 import { useFtrSignatures, FtrSignatureBlock } from "./ftr1Signatures";
 import TastingQrPanel from "./TastingQrPanel";
 import {
-  tastingSite, TASTING_DOC_NO as DOC_NO, TASTING_TITLE,
+  tastingSite, TASTING_DOC_NO, TASTING_TITLE,
   RECEIVED_DAYS, SENSES, senseName, senseOptions, emptyTastingRow, tastingResult,
   shiftISO, productKey, dmy, t,
 } from "./ftr1Tasting";
 import { notify } from '../../../../utils/notify';
+import { useReportFormRef } from "../_shared/reportRules";
 
 /* Draft cache only — the server copy is the record. */
 const loadDraft = (key) => {
@@ -80,6 +81,8 @@ function useReceivedProducts(date, receivingType) {
 export default function FTR1FoodTastingInput({ site = "ftr1" }) {
   const S = tastingSite(site);
   const TYPE = S.type;
+  /* Form number: Settings → Report rules for this tasting type, else the default. */
+  const DOC_NO = useReportFormRef(TYPE, TASTING_DOC_NO);
   const BRANCH = S.branchName;
   const DRAFT_KEY = S.draftKey;
   const [lang] = useLangState("en");

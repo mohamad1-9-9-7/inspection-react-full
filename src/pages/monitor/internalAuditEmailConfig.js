@@ -13,6 +13,7 @@
 import { escapeHtml } from "../shared/emailReportUtils";
 import { isClosedStatus, getRowVerification } from "../../utils/auditVerification";
 import { fixPublicUrl } from "../../config/publicOrigin";
+import { docFormRef, ensureReportRules } from "./branches/_shared/reportRules";
 
 export { isClosedStatus };
 
@@ -102,6 +103,8 @@ async function loadLogo() {
 }
 
 export async function generateInternalAuditPdf(payload) {
+  await ensureReportRules().catch(() => {});
+  const FORM_NO = docFormRef(payload, "internal_multi_audit", "FS-QM/REC/CA/1");
   const [jspdfMod, autoTableMod] = await Promise.all([
     import("jspdf"),
     import("jspdf-autotable"),
@@ -135,7 +138,7 @@ export async function generateInternalAuditPdf(payload) {
     pdf.setFontSize(7.5);
     pdf.setTextColor(100, 116, 139);
     pdf.text(
-      "CORRECTIVE & PREVENTIVE ACTION  |  FS-QM/REC/CA/1  |  Rev 00",
+      `CORRECTIVE & PREVENTIVE ACTION  |  ${FORM_NO}  |  Rev 00`,
       W / 2, 35, { align: "center" }
     );
     pdf.setFont("helvetica", "bold");

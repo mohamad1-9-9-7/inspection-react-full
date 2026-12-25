@@ -17,6 +17,7 @@ import {
 } from "./employeeWarningCore";
 import { hideSectionLangToggle } from "../../../../utils/appLang";
 import { notify } from '../../../../utils/notify';
+import { useReportRules } from "../_shared/reportRules";
 
 const panel = { background: "#fff", borderRadius: 14, border: "1px solid #e2e8f0", boxShadow: "0 8px 18px rgba(2,6,23,.06)", padding: 14 };
 const input = { width: "100%", boxSizing: "border-box", border: "1px solid #e2e8f0", borderRadius: 10, padding: "8px 10px", fontSize: 13 };
@@ -58,6 +59,8 @@ function SignBox({ title, name, date, note }) {
 }
 
 export default function EmployeeWarningView({ type = TYPE, reporter = "qcs" } = {}) {
+  // loads the form-number rules before the print button reads them (printWarning is synchronous)
+  useReportRules("qcs_employee_warning");
   const { lang, toggle, dir } = useSettingsLang();
   const T = (k, v) => tr(lang, k, v);
   const cats = (list) => (list || []).map((c) => catName(c, lang)).join(lang === "ar" ? "، " : ", ");
