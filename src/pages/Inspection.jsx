@@ -1,6 +1,6 @@
 // src/pages/Inspection.jsx
 import React, { useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { buildInspectionEvidencePublic } from "../utils/inspectionPublicLink";
 import {
   INSPECTION_BRANCHES,
@@ -99,7 +99,10 @@ export default function Inspection() {
   const draft = useMemo(() => loadDraft(), []);
 
   /* ===== Header meta ===== */
-  const [branch, setBranch] = useState(draft?.branch || "");
+  /* ?branch=CODE comes from the compliance calendar (Start inspection); it wins over an old draft.
+     useSearchParams reads it under both BrowserRouter and HashRouter (the desktop app). */
+  const [searchParams] = useSearchParams();
+  const [branch, setBranch] = useState(searchParams.get("branch") || draft?.branch || "");
   const [date, setDate] = useState(draft?.date || new Date().toISOString().slice(0,10));
   const [reportNo, setReportNo] = useState(draft?.reportNo || "");
   const [auditBy, setAuditBy] = useState(draft?.auditBy || "MOHAMAD ABDULLAH (QA)");

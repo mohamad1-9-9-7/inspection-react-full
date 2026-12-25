@@ -38,6 +38,19 @@ export async function loadCalendarRecords(signal) {
   return { audits, visits, emails, appointments, trainings, ncrs: ncrParts.flat() };
 }
 
+/** Compliance sources: licences, calibrations, certificates, OHC cards, CCP readings. Each is optional. */
+export async function loadComplianceRecords(signal) {
+  const optional = (type) => getRows(`${REPORTS}?type=${type}`, signal).catch(() => []);
+  const [licenses, calibrations, certificates, ohc, ccp] = await Promise.all([
+    optional("licenses_contracts"),
+    optional("calibration_record"),
+    optional("training_certificate"),
+    optional("ohc_certificate"),
+    optional("ccp_monitoring_record"),
+  ]);
+  return { licenses, calibrations, certificates, ohc, ccp };
+}
+
 /** Only the appointments — used by the home-screen reminder, which polls. */
 export function loadAppointmentRows(signal) {
   return getRows(`${REPORTS}?type=${APPOINTMENT_TYPE}`, signal);

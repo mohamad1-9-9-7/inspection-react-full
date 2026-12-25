@@ -1,448 +1,778 @@
 // src/pages/calendar/CalendarPage.jsx
-// 🗓️ The calendar card. A month grid where each day shows what happened:
-// branch inspections, municipality visits (Dubai flagged), internal training,
-// NCRs, e-mails by kind (disposal, receiving…), open notes, and appointments.
-// Click a day for the summary and details, and to book an appointment.
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+// The compliance calendar. One screen, five ways to look at the same events: month,
+// week, day, a resource timeline (branches or inspectors × days) and a field agenda.
+// Every number and card comes from useCompliance (the rules live in engine/).
+// A visit is written only when the user saves it; a proposal only when it is confirmed.
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { LuBell, LuCalendarPlus, LuChevronLeft, LuChevronRight, LuDownload, LuFileText } from "react-icons/lu";
 import { useLangState } from "../../utils/appLang";
-import { getInspectionBranchLabel } from "../inspection/inspectionBranches";
-import { buildCalendarIndex, daySummary, dayKey, remindAtOf } from "./calendarData";
-import { loadCalendarRecords, createAppointment, updateAppointment, deleteAppointment } from "./calendarApi";
+import { INSPECTION_BRANCHES, getInspectionBranchLabel } from "../inspection/inspectionBranches";
+import { createAppointment, deleteAppointment, updateAppointment } from "./calendarApi";
+import { TXT, fill } from "./calendarI18n";
+import CSS from "./calendarStyles";
+import useCompliance from "./useCompliance";
+import { inMonthOf, monthGridDays, periodLabel, rangeFor, shiftAnchor, weekdayLabels } from "./calendarRange";
+import { KIND, kpisFor } from "./engine/events";
+import { areaOf, checklistRoute } from "./engine/geo";
+import { movedPayload, newAppointmentPayload } from "./engine/appointment";
+import { parseYmd, ymd } from "./engine/dates";
+import { downloadIcs, exportMonthPdf } from "./exporters";
+import { KpiCard, Toast } from "./CalParts";
+import MonthGrid from "./views/MonthGrid";
+import DayList from "./views/DayList";
+import ResourceTimeline from "./views/ResourceTimeline";
+import DayPanel from "./DayPanel";
+import EventDrawer from "./EventDrawer";
+import VisitForm from "./VisitForm";
 
-const TXT = {
-  en: {
-    title: "Calendar", sub: "What happened each day, and your appointments.", back: "Back",
-    today: "Today", loading: "Loading…", retry: "Try again",
-    summary: "Day summary",
-    inspections: "Branch inspections", training: "Internal training", ncr: "NCR", open: "open",
-    municipal: "Municipality visits", dubai: "Dubai Municipality",
-    mailsAll: "E-mails sent", mailDisposal: "Disposal mails", mailReceiving: "Receiving mails",
-    branchVisits: "Branch inspections", trainingSec: "Internal training", ncrSec: "Non-conformance (NCR)",
-    emails: "E-mails sent", notes: "Open notes & findings", appts: "Appointments",
-    none: "Nothing recorded this day.",
-    newAppt: "+ New appointment", apTitle: "Title", apTime: "Time", apRemind: "Remind me before (minutes)",
-    apNotes: "Notes", save: "Save", cancel: "Cancel", done: "Done", undo: "Reopen", del: "Delete",
-    delConfirm: "Delete this appointment?", enableAlerts: "🔔 Turn on reminders",
-    alertsOn: "🔔 Reminders on", alertsBlocked: "Notifications are blocked in this browser.",
-    branch: "Branch", by: "By", findings: "findings", recipients: "recipients", participants: "participants",
-    inspector: "Inspector", outcome: "Outcome", ref: "Ref",
-    noTitle: "Enter a title and a time.", openAppts: "open", legendNote: "Dubai municipality visits are marked 🏛️.",
-    cat: { disposal: "Disposal", receiving: "Receiving", ncr: "NCR", audit: "Inspection", training: "Training", other: "Other" },
-  },
-  ar: {
-    title: "التقويم", sub: "ما الذي حدث كل يوم، ومواعيدك.", back: "رجوع",
-    today: "اليوم", loading: "جارٍ التحميل…", retry: "حاول مرة أخرى",
-    summary: "ملخص اليوم",
-    inspections: "تفتيش الفروع", training: "التدريب الداخلي", ncr: "تقارير عدم المطابقة", open: "مفتوح",
-    municipal: "زيارات البلدية", dubai: "بلدية دبي",
-    mailsAll: "الرسائل المرسلة", mailDisposal: "رسائل الإعدام", mailReceiving: "رسائل الاستلام",
-    branchVisits: "تفتيش الفروع", trainingSec: "التدريب الداخلي", ncrSec: "تقارير عدم المطابقة",
-    emails: "الرسائل المرسلة", notes: "ملاحظات ونقاط مفتوحة", appts: "المواعيد",
-    none: "لا يوجد شيء مسجّل في هذا اليوم.",
-    newAppt: "+ موعد جديد", apTitle: "العنوان", apTime: "الوقت", apRemind: "نبّهني قبل (دقائق)",
-    apNotes: "ملاحظات", save: "حفظ", cancel: "إلغاء", done: "تم", undo: "إعادة فتح", del: "حذف",
-    delConfirm: "حذف هذا الموعد؟", enableAlerts: "🔔 تفعيل التذكيرات",
-    alertsOn: "🔔 التذكيرات مفعّلة", alertsBlocked: "الإشعارات محجوبة في هذا المتصفح.",
-    branch: "الفرع", by: "بواسطة", findings: "ملاحظة", recipients: "مستلم", participants: "مشارك",
-    inspector: "المفتش", outcome: "النتيجة", ref: "المرجع",
-    noTitle: "أدخل العنوان والوقت.", openAppts: "مفتوح", legendNote: "زيارات بلدية دبي معلَّمة بـ 🏛️.",
-    cat: { disposal: "إعدام", receiving: "استلام", ncr: "عدم مطابقة", audit: "تفتيش", training: "تدريب", other: "أخرى" },
-  },
+const VIEWS = ["month", "week", "day", "timeline", "agenda"];
+const ALL_KINDS = [KIND.AUDIT, KIND.REINSPECTION, KIND.ROUTINE, KIND.APPOINTMENT, KIND.CCP, KIND.EXPIRY, KIND.MUNICIPAL];
+const NONE = "__none__"; // inspector filter: visits with nobody assigned
+const NO_BRANCH = "__nobranch__"; // timeline row: items without a branch
+const UNASSIGNED = "__unassigned__"; // timeline row: no inspector
+const CITY_ORDER = ["Dubai", "Sharjah", "Abu Dhabi", "Al Ain"];
+const EMPTY_KPI = { compliancePct: null, dueCount: 0, doneCount: 0, overdueCount: 0, expiringCount: 0, todayCount: 0 };
+
+const cityRank = (city) => {
+  const i = CITY_ORDER.indexOf(city);
+  return i < 0 ? CITY_ORDER.length : i;
 };
 
-const CSS = `
-.cal-wrap{direction:inherit;min-height:100vh;background:#f0f9ff;padding:18px;box-sizing:border-box;color:#0f172a}
-.cal-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
-.cal-head h1{margin:0;font-size:calc(22px * var(--app-fs,1)) !important;font-weight:800}
-.cal-head p{margin:2px 0 0;color:#475569;font-size:calc(13px * var(--app-fs,1)) !important}
-.cal-btn{border:1px solid #cbd5e1;background:#fff;border-radius:10px;padding:7px 12px;cursor:pointer;font-weight:600;color:#0f172a;font-size:calc(13px * var(--app-fs,1)) !important}
-.cal-btn:hover{background:#f1f5f9}
-.cal-btn-primary{background:#0284c7;border-color:#0284c7;color:#fff}
-.cal-btn-primary:hover{background:#0369a1}
-.cal-btn-danger{color:#b91c1c}
-.cal-grid-wrap{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:14px;align-items:start}
-@media (max-width:1020px){.cal-grid-wrap{grid-template-columns:1fr}}
-.cal-card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:12px;min-width:0}
-.cal-month{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:8px}
-.cal-month strong{font-size:calc(16px * var(--app-fs,1)) !important}
-.cal-dow,.cal-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
-.cal-dow div{font-size:calc(12px * var(--app-fs,1)) !important;color:#64748b;text-align:center;font-weight:700;padding:4px 0}
-.cal-cell{min-height:98px;border:1px solid #e2e8f0;border-radius:10px;padding:6px;background:#fff;cursor:pointer;text-align:start;display:flex;flex-direction:column;gap:3px;min-width:0;font:inherit;color:inherit}
-.cal-cell:hover{border-color:#7dd3fc}
-.cal-cell.out{opacity:.4}
-.cal-cell.sel{border:2px solid #0284c7;box-shadow:0 0 0 3px rgba(2,132,199,.12)}
-.cal-cell.today .cal-num{background:#0284c7;color:#fff;border-radius:999px}
-.cal-num{font-weight:800;font-size:calc(13px * var(--app-fs,1)) !important;width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center}
-.cal-chips{display:flex;flex-wrap:wrap;gap:3px}
-.cal-chip{font-size:calc(11px * var(--app-fs,1)) !important;border-radius:6px;padding:1px 5px;background:#e0f2fe;color:#075985;white-space:nowrap}
-.cal-chip.dm{background:#fee2e2;color:#991b1b;font-weight:700}
-.cal-chip.mail{background:#ede9fe;color:#5b21b6}
-.cal-chip.note{background:#fef3c7;color:#92400e}
-.cal-chip.appt{background:#dcfce7;color:#166534}
-.cal-chip.ncr{background:#fee2e2;color:#991b1b}
-.cal-chip.train{background:#f3e8ff;color:#6b21a8}
-.cal-chip.disp{background:#fce7f3;color:#9d174d}
-.cal-chip.recv{background:#ecfccb;color:#3f6212}
-.cal-side h2{margin:0 0 8px;font-size:calc(17px * var(--app-fs,1)) !important}
-.cal-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:6px}
-.cal-tile{border:1px solid #e2e8f0;border-radius:10px;padding:7px 8px;background:#f8fafc;min-width:0}
-.cal-tile b{display:block;font-size:calc(18px * var(--app-fs,1)) !important;color:#0f172a}
-.cal-tile span{font-size:calc(11px * var(--app-fs,1)) !important;color:#475569}
-.cal-tile.dm{background:#fef2f2;border-color:#fca5a5}
-.cal-sec{margin-top:12px}
-.cal-sec h3{margin:0 0 6px;font-size:calc(13px * var(--app-fs,1)) !important;color:#0369a1;font-weight:800}
-.cal-row{border:1px solid #e2e8f0;border-radius:10px;padding:8px 10px;margin-bottom:6px;font-size:calc(13px * var(--app-fs,1)) !important;background:#f8fafc}
-.cal-row.dm{border-color:#fca5a5;background:#fef2f2}
-.cal-row small{color:#64748b;font-size:calc(12px * var(--app-fs,1)) !important}
-.cal-tag{display:inline-block;border-radius:6px;padding:0 6px;margin-inline-end:4px;font-size:calc(11px * var(--app-fs,1)) !important;background:#e2e8f0;color:#334155;font-weight:700}
-.cal-row.done{opacity:.6;text-decoration:line-through}
-.cal-row-actions{display:flex;gap:6px;margin-top:6px}
-.cal-empty{color:#64748b;font-size:calc(13px * var(--app-fs,1)) !important;padding:6px 0}
-.cal-form{display:grid;gap:8px;margin-top:8px;border:1px dashed #7dd3fc;border-radius:12px;padding:10px;background:#f0f9ff}
-.cal-form label{display:grid;gap:3px;font-size:calc(12px * var(--app-fs,1)) !important;color:#334155;font-weight:600}
-.cal-form input,.cal-form textarea{border:1px solid #cbd5e1;border-radius:8px;padding:7px 9px;font:inherit;font-size:calc(13px * var(--app-fs,1)) !important;background:#fff;color:#0f172a}
-.cal-form-actions{display:flex;gap:8px;justify-content:flex-end}
-.cal-err{background:#fef2f2;color:#991b1b;border:1px solid #fecaca;border-radius:10px;padding:8px 10px;margin-bottom:10px;font-size:calc(13px * var(--app-fs,1)) !important}
-.cal-legend{color:#475569;font-size:calc(12px * var(--app-fs,1)) !important;margin-top:8px}
-`;
+/** Does an event pass the kind, branch and inspector filters? */
+function matches(e, kinds, branchF, inspF) {
+  if (!kinds.includes(e.kind)) return false;
+  if (branchF && e.branch !== branchF) return false;
+  if (inspF === NONE) return !e.inspector;
+  return !inspF || e.inspector === inspF;
+}
 
-const pad = (n) => String(n).padStart(2, "0");
+function groupByDay(list) {
+  const m = new Map();
+  for (const e of list) {
+    if (!m.has(e.date)) m.set(e.date, []);
+    m.get(e.date).push(e);
+  }
+  return m;
+}
+
+/** A blank visit for the form. */
+function blankValues(day, branch = "", inspector = "") {
+  return {
+    title: "",
+    branch,
+    inspector,
+    date: day,
+    time: "",
+    remindMinutes: 30,
+    visitType: "periodic",
+    notes: "",
+    source: "manual",
+    basedOn: "",
+    reason: "",
+  };
+}
+
+/** The form values for confirming a proposal: the same visit, now saved. */
+function proposalValues(ev, overrides = {}) {
+  return {
+    ...blankValues(ev.date, ev.branch, ev.inspector),
+    title: ev.title,
+    source: "proposal",
+    basedOn: ev.meta?.basedOn || "",
+    reason: ev.meta?.reason || "",
+    ...overrides,
+  };
+}
+
+/** The form values of a saved visit, for editing. */
+function valuesFromRaw(raw) {
+  return {
+    title: raw.title || "",
+    branch: raw.branch || "",
+    inspector: raw.inspector || "",
+    date: raw.date || "",
+    time: raw.time || "",
+    remindMinutes: raw.remindMinutes ?? 30,
+    visitType: raw.visitType || "periodic",
+    notes: raw.notes || "",
+    source: raw.source || "manual",
+    basedOn: raw.basedOn || "",
+    reason: raw.reason || "",
+  };
+}
 
 export default function CalendarPage() {
-  const navigate = useNavigate();
   const [lang] = useLangState("en");
   const isAr = lang === "ar";
-  const t = TXT[isAr ? "ar" : "en"];
-  const locale = isAr ? "ar-AE" : "en-GB";
+  const t = isAr ? TXT.ar : TXT.en;
+  const navigate = useNavigate();
+  const { loading, error, model, reload, today } = useCompliance();
 
-  const todayKey = dayKey(new Date());
-  const [cursor, setCursor] = useState(() => {
-    const n = new Date();
-    return new Date(n.getFullYear(), n.getMonth(), 1);
-  });
-  const [selected, setSelected] = useState(todayKey);
-  const [records, setRecords] = useState(null);
-  const [loadErr, setLoadErr] = useState("");
-  const [form, setForm] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const [alertsState, setAlertsState] = useState(
-    typeof Notification === "undefined" ? "unsupported" : Notification.permission
+  const [view, setView] = useState(() =>
+    typeof window !== "undefined" && window.innerWidth < 720 ? "agenda" : "month"
   );
+  const [anchor, setAnchor] = useState(() => ymd(new Date()));
+  const [selected, setSelected] = useState(() => ymd(new Date()));
+  const [resource, setResource] = useState("branch");
+  const [branchF, setBranchF] = useState("");
+  const [inspF, setInspF] = useState("");
+  const [kinds, setKinds] = useState(ALL_KINDS);
+  const [drawerKey, setDrawerKey] = useState("");
+  const [form, setForm] = useState(null);
+  const [formError, setFormError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [toast, setToast] = useState("");
+  const [notice, setNotice] = useState(typeof Notification !== "undefined" ? Notification.permission : "unsupported");
 
-  const reload = useCallback(async (signal) => {
-    setLoadErr("");
-    try {
-      setRecords(await loadCalendarRecords(signal));
-    } catch (e) {
-      if (e?.name === "AbortError") return;
-      setLoadErr(String(e?.message || e));
-    }
+  const dragRef = useRef(null);
+  const toastTimer = useRef(0);
+
+  useEffect(() => () => window.clearTimeout(toastTimer.current), []);
+  // A drag that ends anywhere (dropped, or cancelled) forgets its chip, so a later drop cannot reuse it.
+  useEffect(() => {
+    const clear = () => {
+      dragRef.current = null;
+    };
+    window.addEventListener("dragend", clear);
+    return () => window.removeEventListener("dragend", clear);
+  }, []);
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === "Escape") {
+        setForm(null);
+        setDrawerKey("");
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  useEffect(() => {
-    const ctrl = new AbortController();
-    reload(ctrl.signal);
-    return () => ctrl.abort();
-  }, [reload]);
+  const flash = (text) => {
+    setToast(text);
+    window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToast(""), 3500);
+  };
+  const branchLabel = (code) => (code ? getInspectionBranchLabel(code, lang) || code : "");
+  const h = {
+    kindText: (k) => t.kindLabel[k] || k,
+    statusText: (s) => t.statusLabel[s] || s,
+    branchText: branchLabel,
+  };
+  const tipOf = (ev) =>
+    [h.kindText(ev.kind), t.statusLabel[ev.status] || ev.status, branchLabel(ev.branch), ev.inspector]
+      .filter(Boolean)
+      .join(" · ");
+  const dayTitle = (d) =>
+    new Intl.DateTimeFormat(isAr ? "ar-AE" : "en-GB", { weekday: "long", day: "numeric", month: "short" }).format(
+      parseYmd(d)
+    );
 
-  const index = useMemo(() => (records ? buildCalendarIndex(records) : {}), [records]);
-
-  /* Month grid, Monday first. 42 cells so the grid never changes height. */
-  const cells = useMemo(() => {
-    const y = cursor.getFullYear();
-    const m = cursor.getMonth();
-    const offset = (new Date(y, m, 1).getDay() + 6) % 7;
-    const start = new Date(y, m, 1 - offset);
-    return Array.from({ length: 42 }, (_, i) => {
-      const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
-      return { key: dayKey(d), date: d, inMonth: d.getMonth() === m };
-    });
-  }, [cursor]);
-
-  const weekdays = useMemo(
-    () => Array.from({ length: 7 }, (_, i) =>
-      new Intl.DateTimeFormat(locale, { weekday: "short" }).format(new Date(2024, 0, 1 + i))
-    ),
-    [locale]
+  // ----- data for the views -------------------------------------------------
+  const events = model?.events || [];
+  const days = useMemo(() => rangeFor(view, anchor), [view, anchor]);
+  const rangeFrom = days[0];
+  const rangeTo = days[days.length - 1];
+  const shown = useMemo(
+    () => events.filter((e) => e.date >= rangeFrom && e.date <= rangeTo && matches(e, kinds, branchF, inspF)),
+    [events, rangeFrom, rangeTo, kinds, branchF, inspF]
   );
-  const monthLabel = new Intl.DateTimeFormat(locale, { month: "long", year: "numeric" }).format(cursor);
-  const dayLabel = (key) => {
-    const [y, m, d] = key.split("-").map(Number);
-    return new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date(y, m - 1, d));
+  const byDay = useMemo(() => groupByDay(shown), [shown]);
+  const selectedEvents = events.filter((e) => e.date === selected && matches(e, kinds, branchF, inspF));
+  const weekdays = useMemo(() => weekdayLabels(lang), [lang]);
+  const inspectorNames = useMemo(
+    () => [...new Set(events.map((e) => e.inspector).filter(Boolean))].sort((a, b) => a.localeCompare(b)),
+    [events]
+  );
+  const byId = useMemo(() => new Map(events.filter((e) => e.id != null).map((e) => [e.id, e])), [events]);
+  const drawerEv = events.find((e) => e.key === drawerKey) || null;
+
+  const byCell = useMemo(() => {
+    const m = new Map();
+    if (view !== "timeline") return m;
+    for (const e of shown) {
+      const row = resource === "inspector" ? e.inspector || UNASSIGNED : e.branch || NO_BRANCH;
+      const key = `${row}|${e.date}`;
+      if (!m.has(key)) m.set(key, []);
+      m.get(key).push(e);
+    }
+    return m;
+  }, [shown, view, resource]);
+
+  let rows = [];
+  if (resource === "inspector") {
+    const names = inspF && inspF !== NONE ? inspectorNames.filter((n) => n === inspF) : inspectorNames;
+    rows = [...names.map((n) => ({ key: n, label: n })), { key: UNASSIGNED, label: t.unassigned }];
+  } else {
+    const groups = new Map();
+    for (const b of INSPECTION_BRANCHES) {
+      const city = areaOf(b.code) || "";
+      if (!groups.has(city)) groups.set(city, []);
+      groups.get(city).push(b.code);
+    }
+    for (const city of [...groups.keys()].sort((a, b) => cityRank(a) - cityRank(b))) {
+      rows.push({ key: `g:${city}`, label: city || t.cityOther, group: true });
+      for (const code of groups.get(city)) rows.push({ key: code, label: branchLabel(code) });
+    }
+    if (shown.some((e) => !e.branch)) rows.push({ key: NO_BRANCH, label: t.noBranchRow });
+  }
+
+  const live = model?.live || EMPTY_KPI;
+  const period = model ? kpisFor(events, { today, from: rangeFrom, to: rangeTo }) : EMPTY_KPI;
+  const urgent = model?.urgent || [];
+
+  // ----- writes: every change goes through the server, then the data reloads -----
+  const moveMany = async (items) => {
+    const list = items.filter((x) => x.ev?.id && x.ev.meta?.raw);
+    if (!list.length) return;
+    setBusy(true);
+    try {
+      for (const { ev, date, inspector } of list) {
+        await updateAppointment(ev.id, movedPayload(ev.meta.raw, inspector === undefined ? { date } : { date, inspector }));
+      }
+      flash(fill(t.movedOk, { date: list[0].date }));
+    } catch (err) {
+      flash(`${t.errorPrefix} ${err?.message || err}`);
+    } finally {
+      setBusy(false);
+      reload();
+    }
   };
 
-  const day = index[selected];
-  const sum = daySummary(day);
-  const shift = (n) => setCursor((c) => new Date(c.getFullYear(), c.getMonth() + n, 1));
-
-  const openForm = () => setForm({ title: "", date: selected, time: "09:00", remind: 30, notes: "" });
-
-  const saveAppt = async () => {
-    if (!form || !form.title.trim() || !form.time) {
-      setLoadErr(t.noTitle);
+  const saveVisit = async (values) => {
+    if (!values.branch || !values.date) {
+      setFormError(t.form.needFields);
       return;
     }
     setBusy(true);
+    setFormError("");
     try {
-      await createAppointment({
-        reportDate: form.date,
-        date: form.date,
-        title: form.title.trim(),
-        time: form.time,
-        remindMinutes: Number(form.remind) || 0,
-        notes: form.notes.trim(),
-        done: false,
-        remindAt: remindAtOf(form.date, form.time, form.remind),
-        notifiedAt: "",
-      });
+      if (form?.mode === "edit" && form.id) {
+        const base = form.raw || {};
+        const same =
+          base.date === values.date &&
+          (base.time || "") === (values.time || "") &&
+          Number(base.remindMinutes ?? 30) === Number(values.remindMinutes);
+        await updateAppointment(form.id, {
+          ...newAppointmentPayload(values),
+          done: !!base.done,
+          source: base.source || "manual",
+          basedOn: base.basedOn || "",
+          reason: base.reason || "",
+          notifiedAt: same ? base.notifiedAt || "" : "",
+        });
+      } else {
+        await createAppointment(newAppointmentPayload(values));
+      }
       setForm(null);
-      await reload();
-    } catch (e) {
-      setLoadErr(String(e?.message || e));
+      flash(t.savedOk);
+    } catch (err) {
+      setFormError(`${t.errorPrefix} ${err?.message || err}`);
+      return;
     } finally {
       setBusy(false);
     }
+    reload();
   };
 
-  const toggleDone = async (a) => {
+  const toggleDone = async (ev) => {
+    const raw = ev.meta?.raw;
+    if (!ev.id || !raw) return;
+    setBusy(true);
     try {
-      await updateAppointment(a.id, { ...a.raw, done: !a.done });
-      await reload();
-    } catch (e) {
-      setLoadErr(String(e?.message || e));
+      await updateAppointment(ev.id, { ...raw, done: !raw.done });
+      flash(t.updatedOk);
+    } catch (err) {
+      flash(`${t.errorPrefix} ${err?.message || err}`);
+    } finally {
+      setBusy(false);
+      reload();
     }
   };
 
-  const removeAppt = async (a) => {
-    if (!window.confirm(t.delConfirm)) return;
+  const removeVisit = async (ev) => {
+    if (!ev.id || !window.confirm(t.deleteConfirm)) return;
+    setBusy(true);
     try {
-      await deleteAppointment(a.id);
-      await reload();
-    } catch (e) {
-      setLoadErr(String(e?.message || e));
+      await deleteAppointment(ev.id);
+      setDrawerKey("");
+      flash(t.deletedOk);
+    } catch (err) {
+      flash(`${t.errorPrefix} ${err?.message || err}`);
+    } finally {
+      setBusy(false);
+      reload();
+    }
+  };
+
+  // ----- forms and drawer ----------------------------------------------------
+  const openNew = (day = selected) => {
+    setFormError("");
+    setDrawerKey("");
+    setForm({
+      mode: "new",
+      id: null,
+      raw: null,
+      values: blankValues(day, branchF, inspF && inspF !== NONE ? inspF : ""),
+    });
+  };
+  const openConfirm = (ev, overrides = {}) => {
+    setFormError("");
+    setDrawerKey("");
+    setForm({ mode: "confirm", id: null, raw: null, values: proposalValues(ev, overrides) });
+  };
+  const openEdit = (ev) => {
+    const raw = ev.meta?.raw;
+    if (!ev.id || !raw) return;
+    setFormError("");
+    setDrawerKey("");
+    setForm({ mode: "edit", id: ev.id, raw, values: valuesFromRaw(raw) });
+  };
+  const openDrawer = (ev) => setDrawerKey(ev.key);
+
+  /** A chip dropped on a day (and optionally a timeline row). */
+  const dropOn = (day, row) => {
+    const ev = dragRef.current;
+    dragRef.current = null;
+    if (!ev) return;
+    const inspectorDrop = row && resource === "inspector" ? (row.key === UNASSIGNED ? "" : row.key) : undefined;
+    if (ev.movable && ev.id) {
+      const sameInspector = inspectorDrop === undefined || inspectorDrop === (ev.inspector || "");
+      if (ev.date === day && sameInspector) return;
+      moveMany([{ ev, date: day, inspector: inspectorDrop }]);
+      return;
+    }
+    if (ev.dashed) {
+      const branchDrop = row && resource === "branch" && !row.group && row.key !== NO_BRANCH ? row.key : undefined;
+      openConfirm(ev, {
+        date: day,
+        ...(inspectorDrop !== undefined ? { inspector: inspectorDrop } : {}),
+        ...(branchDrop !== undefined ? { branch: branchDrop } : {}),
+      });
+    }
+  };
+
+  const startInspection = (ev) => {
+    const route = checklistRoute(ev.meta?.raw?.visitType || "periodic", ev.branch);
+    if (!route) {
+      flash(t.drawer.noChecklist);
+      return;
+    }
+    navigate(route);
+  };
+
+  const openMail = (ev) => {
+    const branch = branchLabel(ev.branch);
+    const subject = fill(t.mailSubject, { title: ev.title, branch, date: ev.date });
+    const body = fill(t.mailBody, { title: ev.title, branch, date: ev.date, time: ev.time || "" });
+    window.location.href = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  };
+  const openWhatsapp = (ev) => {
+    const text = fill(t.waText, { title: ev.title, branch: branchLabel(ev.branch), date: ev.date, time: ev.time || "" });
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");
+  };
+  const icsOne = (ev) => downloadIcs([ev], `visit-${ev.date}-${String(ev.key).replace(/[^a-z0-9]+/gi, "-")}.ics`);
+  const icsVisible = () => downloadIcs(shown, `compliance-${anchor.slice(0, 7)}.ics`);
+
+  const pdfMonth = async () => {
+    const grid = monthGridDays(anchor);
+    const weeks = [];
+    for (let i = 0; i < grid.length; i += 7) weeks.push(grid.slice(i, i + 7));
+    const from = grid[0];
+    const to = grid[grid.length - 1];
+    const inGrid = events.filter((e) => e.date >= from && e.date <= to && matches(e, kinds, branchF, inspF));
+    try {
+      await exportMonthPdf({
+        monthTitle: periodLabel("month", anchor, "en"),
+        weeks,
+        byDay: groupByDay(inGrid),
+        anchorMonth: anchor.slice(0, 7),
+        fileName: `compliance-${anchor.slice(0, 7)}.pdf`,
+      });
+    } catch (err) {
+      flash(`${t.errorPrefix} ${err?.message || err}`);
     }
   };
 
   const enableAlerts = async () => {
     if (typeof Notification === "undefined") return;
-    const res = await Notification.requestPermission();
-    setAlertsState(res);
+    try {
+      setNotice(await Notification.requestPermission());
+    } catch {
+      setNotice(Notification.permission);
+    }
   };
 
-  const branchName = (code) => {
-    const label = getInspectionBranchLabel(code, lang);
-    return label && label !== code ? `${code} · ${label}` : code || "—";
+  // ----- navigation and filters ---------------------------------------------
+  const goToday = () => {
+    const k = ymd(new Date());
+    setAnchor(k);
+    setSelected(k);
+  };
+  const step = (dir) => setAnchor((a) => shiftAnchor(view, a, dir));
+  const selectDay = (day) => {
+    setSelected(day);
+    if (view === "month" && !inMonthOf(day, anchor)) setAnchor(day);
+  };
+  const toggleKind = (k) => setKinds((cur) => (cur.includes(k) ? cur.filter((x) => x !== k) : [...cur, k]));
+  const resetFilters = () => {
+    setBranchF("");
+    setInspF("");
+    setKinds(ALL_KINDS);
   };
 
-  const catLabel = (c) => t.cat[c] || t.cat.other;
+  // ----- planning suggestions -----------------------------------------------
+  const suggestionRows = [];
+  for (const w of model?.workload || []) {
+    suggestionRows.push({
+      key: `w:${w.inspector}:${w.date}`,
+      text: fill(t.workload, { inspector: w.inspector, count: w.count, limit: w.limit, date: w.date }),
+      action: w.suggestion
+        ? {
+            label: fill(t.moveTo, { date: w.suggestion.to }),
+            run: () => moveMany([{ ev: byId.get(w.suggestion.id), date: w.suggestion.to }]),
+          }
+        : null,
+    });
+  }
+  for (const c of model?.clusters || []) {
+    suggestionRows.push({
+      key: `c:${c.inspector}:${c.area}`,
+      text: fill(t.cluster, { inspector: c.inspector, area: c.area, count: c.dates.length, date: c.targetDate }),
+      action: c.ids.length
+        ? {
+            label: fill(t.moveTo, { date: c.targetDate }),
+            run: () => moveMany(c.ids.map((id) => ({ ev: byId.get(id), date: c.targetDate }))),
+          }
+        : null,
+    });
+  }
+
+  const showSide = view === "month" || view === "week" || view === "day";
 
   return (
-    <div className="cal-wrap">
+    <div className="cal2" dir={isAr ? "rtl" : "ltr"} lang={lang}>
       <style>{CSS}</style>
 
-      <div className="cal-head">
-        <div>
-          <h1>🗓️ {t.title}</h1>
-          <p>{t.sub}</p>
-        </div>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <button type="button" className="cal-btn" onClick={() => navigate("/named-dashboard")}>
-            {isAr ? "→" : "←"} {t.back}
+      <header className="cal2-head">
+        <div className="cal2-row">
+          <button type="button" className="cal2-btn cal2-btn-ghost" onClick={() => navigate("/named-dashboard")}>
+            {isAr ? <LuChevronRight /> : <LuChevronLeft />} {t.back}
           </button>
-          {alertsState === "granted" ? (
-            <span className="cal-btn" style={{ cursor: "default" }}>{t.alertsOn}</span>
-          ) : alertsState === "denied" || alertsState === "unsupported" ? (
-            <span className="cal-btn" style={{ cursor: "default", color: "#b91c1c" }}>{t.alertsBlocked}</span>
+        </div>
+        <div>
+          <h1>{t.title}</h1>
+          <p>{t.subtitle}</p>
+        </div>
+        <div className="cal2-row">
+          <button type="button" className="cal2-btn" onClick={goToday}>
+            {t.today}
+          </button>
+          <button type="button" className="cal2-btn cal2-btn-primary" onClick={() => openNew()}>
+            <LuCalendarPlus /> {t.newVisit}
+          </button>
+          <button type="button" className="cal2-btn" onClick={icsVisible}>
+            <LuDownload /> {t.exportIcs}
+          </button>
+          <button type="button" className="cal2-btn" onClick={pdfMonth}>
+            <LuFileText /> {t.exportPdf}
+          </button>
+          {notice === "default" ? (
+            <button type="button" className="cal2-btn" onClick={enableAlerts}>
+              <LuBell /> {t.alertsEnable}
+            </button>
+          ) : null}
+          {notice === "denied" ? <span className="cal2-note">{t.alertsBlocked}</span> : null}
+        </div>
+      </header>
+
+      <section className="cal2-kpis" aria-label={t.title}>
+        <KpiCard
+          tone="ok"
+          label={t.kpi.compliance}
+          value={period.compliancePct == null ? "—" : `${period.compliancePct}%`}
+          sub={fill(t.kpiDue, { done: period.doneCount, count: period.dueCount })}
+        />
+        <KpiCard tone="bad" label={t.kpi.overdue} value={live.overdueCount} />
+        <KpiCard tone="warn" label={t.kpi.expiring} value={live.expiringCount} />
+        <KpiCard tone="sched" label={t.kpi.today} value={live.todayCount} />
+      </section>
+
+      {error ? (
+        <div className="cal2-err" role="alert">
+          {t.loadFailed} <button type="button" className="cal2-btn" onClick={reload}>{t.retry}</button>
+        </div>
+      ) : null}
+      {loading && !model && !error ? <p className="cal2-note">{t.loading}</p> : null}
+
+      <div className="cal2-two">
+        <section className="cal2-panel cal2-urgent" aria-label={t.urgent}>
+          <h2>{t.urgent}</h2>
+          {urgent.length === 0 ? (
+            <p className="cal2-note">{t.urgentNone}</p>
           ) : (
-            <button type="button" className="cal-btn" onClick={enableAlerts}>{t.enableAlerts}</button>
+            <ul className="cal2-mini">
+              {urgent.slice(0, 5).map((ev) => (
+                <li key={ev.key}>
+                  <span className="cal2-ttl2">
+                    <b>{ev.title}</b>
+                    <br />
+                    <small>
+                      {ev.date} · {h.statusText(ev.status)}
+                    </small>
+                  </span>
+                  <button type="button" className="cal2-btn" onClick={() => openDrawer(ev)}>
+                    {t.open}
+                  </button>
+                </li>
+              ))}
+            </ul>
           )}
-        </div>
+        </section>
+
+        <section className="cal2-panel cal2-sug" aria-label={t.suggestions}>
+          <h2>{t.suggestions}</h2>
+          {suggestionRows.length === 0 ? (
+            <p className="cal2-note">{t.noSuggestions}</p>
+          ) : (
+            suggestionRows.slice(0, 6).map((row) => (
+              <div key={row.key} className="cal2-sug-row">
+                <span>{row.text}</span>
+                {row.action ? (
+                  <button type="button" className="cal2-btn" disabled={busy} onClick={row.action.run}>
+                    {row.action.label}
+                  </button>
+                ) : null}
+              </div>
+            ))
+          )}
+        </section>
       </div>
 
-      {loadErr && (
-        <div className="cal-err">
-          {loadErr}{" "}
-          <button type="button" className="cal-btn" onClick={() => reload()}>{t.retry}</button>
+      <div className="cal2-toolbar">
+        <div className="cal2-tabs" role="tablist" aria-label={t.title}>
+          {VIEWS.map((v) => (
+            <button
+              key={v}
+              type="button"
+              role="tab"
+              aria-selected={view === v}
+              className={view === v ? "on" : ""}
+              onClick={() => setView(v)}
+            >
+              {t.views[v]}
+            </button>
+          ))}
         </div>
-      )}
-
-      <div className="cal-grid-wrap">
-        <div className="cal-card">
-          <div className="cal-month">
-            <button type="button" className="cal-btn" onClick={() => shift(-1)} aria-label="previous">{isAr ? "›" : "‹"}</button>
-            <strong>{monthLabel}</strong>
-            <div style={{ display: "flex", gap: 6 }}>
-              <button type="button" className="cal-btn" onClick={() => { setCursor(new Date(new Date().getFullYear(), new Date().getMonth(), 1)); setSelected(todayKey); }}>{t.today}</button>
-              <button type="button" className="cal-btn" onClick={() => shift(1)} aria-label="next">{isAr ? "‹" : "›"}</button>
-            </div>
-          </div>
-
-          <div className="cal-dow">
-            {weekdays.map((w) => <div key={w}>{w}</div>)}
-          </div>
-
-          <div className="cal-days" style={{ marginTop: 6 }}>
-            {!records && !loadErr && <div className="cal-empty" style={{ gridColumn: "1 / -1" }}>{t.loading}</div>}
-            {records && cells.map((c) => {
-              const s = daySummary(index[c.key]);
-              const classes = ["cal-cell"];
-              if (!c.inMonth) classes.push("out");
-              if (c.key === todayKey) classes.push("today");
-              if (c.key === selected) classes.push("sel");
-              return (
-                <button type="button" key={c.key} className={classes.join(" ")} onClick={() => setSelected(c.key)}>
-                  <span className="cal-num">{c.date.getDate()}</span>
-                  <div className="cal-chips">
-                    {s.branchVisits > 0 && <span className="cal-chip">🏢 {s.branchVisits}</span>}
-                    {s.trainings > 0 && <span className="cal-chip train">🎓 {s.trainings}</span>}
-                    {s.ncrs > 0 && <span className="cal-chip ncr">⚠️ {s.ncrs}</span>}
-                    {s.dubai > 0 && <span className="cal-chip dm">🏛️ DM {s.dubai}</span>}
-                    {s.municipal > s.dubai && <span className="cal-chip">🏛️ {s.municipal - s.dubai}</span>}
-                    {s.emailCats.disposal > 0 && <span className="cal-chip disp">🗑️ {s.emailCats.disposal}</span>}
-                    {s.emailCats.receiving > 0 && <span className="cal-chip recv">📥 {s.emailCats.receiving}</span>}
-                    {s.emails > 0 && <span className="cal-chip mail">✉️ {s.emails}</span>}
-                    {s.openNotes > 0 && <span className="cal-chip note">📝 {s.openNotes}</span>}
-                    {s.openAppts > 0 && <span className="cal-chip appt">⏰ {s.openAppts}</span>}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-          <div className="cal-legend">
-            🏢 {t.inspections} · 🎓 {t.training} · ⚠️ {t.ncr} · 🏛️ {t.municipal} · 🗑️ {t.mailDisposal} · 📥 {t.mailReceiving} · ✉️ {t.mailsAll} · 📝 {t.notes} · ⏰ {t.appts} — {t.legendNote}
-          </div>
+        <div className="cal2-nav">
+          <button type="button" className="cal2-btn" onClick={() => step(-1)} aria-label={t.prev}>
+            {isAr ? <LuChevronRight /> : <LuChevronLeft />}
+          </button>
+          <span className="cal2-period">{periodLabel(view, anchor, lang)}</span>
+          <button type="button" className="cal2-btn" onClick={() => step(1)} aria-label={t.next}>
+            {isAr ? <LuChevronLeft /> : <LuChevronRight />}
+          </button>
         </div>
-
-        <aside className="cal-card cal-side">
-          <h2>{dayLabel(selected)}</h2>
-
-          <div className="cal-sec">
-            <h3>📊 {t.summary}</h3>
-            <div className="cal-tiles">
-              <div className="cal-tile"><b>{sum.branchVisits}</b><span>🏢 {t.inspections}</span></div>
-              <div className="cal-tile"><b>{sum.trainings}</b><span>🎓 {t.training}</span></div>
-              <div className="cal-tile"><b>{sum.ncrs}</b><span>⚠️ {t.ncr} ({sum.openNcrs} {t.open})</span></div>
-              <div className={`cal-tile${sum.dubai ? " dm" : ""}`}><b>{sum.municipal}</b><span>🏛️ {t.municipal}{sum.dubai ? ` · ${t.dubai}: ${sum.dubai}` : ""}</span></div>
-              <div className="cal-tile"><b>{sum.emailCats.disposal}</b><span>🗑️ {t.mailDisposal}</span></div>
-              <div className="cal-tile"><b>{sum.emailCats.receiving}</b><span>📥 {t.mailReceiving}</span></div>
-              <div className="cal-tile"><b>{sum.emails}</b><span>✉️ {t.mailsAll}</span></div>
-              <div className="cal-tile"><b>{sum.openNotes}</b><span>📝 {t.notes}</span></div>
-            </div>
+        {view === "timeline" ? (
+          <div className="cal2-tabs" role="group" aria-label={t.rowsBy}>
+            <button type="button" className={resource === "branch" ? "on" : ""} onClick={() => setResource("branch")}>
+              {t.byBranch}
+            </button>
+            <button type="button" className={resource === "inspector" ? "on" : ""} onClick={() => setResource("inspector")}>
+              {t.byInspector}
+            </button>
           </div>
-
-          <div className="cal-sec">
-            <h3>🏢 {t.branchVisits} ({sum.branchVisits})</h3>
-            {!day?.audits.length && <div className="cal-empty">{t.none}</div>}
-            {(day?.audits || []).map((a, i) => (
-              <div className="cal-row" key={a.id || i}>
-                <strong>{branchName(a.branch)}</strong>
-                <div><small>{t.by}: {a.auditBy || "—"} · {a.findings} {t.findings} · {a.open} {t.open}{a.reportNo ? ` · ${a.reportNo}` : ""}</small></div>
-              </div>
-            ))}
-          </div>
-
-          <div className="cal-sec">
-            <h3>🎓 {t.trainingSec} ({sum.trainings})</h3>
-            {!day?.trainings.length && <div className="cal-empty">{t.none}</div>}
-            {(day?.trainings || []).map((tr, i) => (
-              <div className="cal-row" key={tr.id || i}>
-                <strong>{tr.module || tr.title || "—"}</strong>
-                <div><small>{branchName(tr.branch)}{tr.conductedBy ? ` · ${t.by}: ${tr.conductedBy}` : ""} · {tr.participants} {t.participants}</small></div>
-              </div>
-            ))}
-          </div>
-
-          <div className="cal-sec">
-            <h3>⚠️ {t.ncrSec} ({sum.ncrs})</h3>
-            {!day?.ncrs.length && <div className="cal-empty">{t.none}</div>}
-            {(day?.ncrs || []).map((n, i) => (
-              <div className="cal-row" key={n.id || i}>
-                <strong>{branchName(n.branch)}</strong>
-                <div><small>{n.ref ? `${t.ref}: ${n.ref} · ` : ""}{n.status}{n.title ? ` · ${n.title}` : ""}</small></div>
-              </div>
-            ))}
-          </div>
-
-          <div className="cal-sec">
-            <h3>🏛️ {t.municipal} ({sum.municipal})</h3>
-            {!day?.visits.length && <div className="cal-empty">{t.none}</div>}
-            {(day?.visits || []).map((v, i) => (
-              <div className={`cal-row${v.isDubai ? " dm" : ""}`} key={v.id || i}>
-                <strong>{v.isDubai ? `🏛️ ${t.dubai}` : v.municipality || "—"}</strong>
-                {v.branch && <div><small>{t.branch}: {v.branch}</small></div>}
-                <div><small>{v.visitType || ""}{v.outcome ? ` · ${t.outcome}: ${v.outcome}` : ""}{v.inspector ? ` · ${t.inspector}: ${v.inspector}` : ""}</small></div>
-                {v.openFindings.map((f) => (
-                  <div key={f.id}><small>📝 {f.text || "—"}{f.action ? ` → ${f.action}` : ""}</small></div>
-                ))}
-              </div>
-            ))}
-          </div>
-
-          <div className="cal-sec">
-            <h3>✉️ {t.emails} ({sum.emails})</h3>
-            {!day?.emails.length && <div className="cal-empty">{t.none}</div>}
-            {(day?.emails || []).map((e, i) => (
-              <div className="cal-row" key={e.id || i}>
-                <div><span className="cal-tag">{catLabel(e.cat)}</span><strong>{e.subject || "—"}</strong></div>
-                <div><small>{e.sentBy || "—"} · {e.recipients} {t.recipients}{e.at ? ` · ${pad(e.at.getHours())}:${pad(e.at.getMinutes())}` : ""}</small></div>
-              </div>
-            ))}
-          </div>
-
-          <div className="cal-sec">
-            <h3>📝 {t.notes} ({sum.openNotes})</h3>
-            {sum.openNotes === 0 && <div className="cal-empty">{t.none}</div>}
-            {(day?.audits || []).filter((a) => a.open > 0).map((a, i) => (
-              <div className="cal-row" key={`a${a.id || i}`}>
-                <strong>{branchName(a.branch)}</strong>
-                <div><small>{a.open} {t.open} {t.findings}</small></div>
-              </div>
-            ))}
-          </div>
-
-          <div className="cal-sec">
-            <h3>⏰ {t.appts} ({sum.openAppts} {t.openAppts})</h3>
-            {!day?.appointments.length && <div className="cal-empty">{t.none}</div>}
-            {(day?.appointments || []).map((a) => (
-              <div className={`cal-row${a.done ? " done" : ""}`} key={a.id}>
-                <strong>{a.time} · {a.title}</strong>
-                {a.notes && <div><small>{a.notes}</small></div>}
-                <div className="cal-row-actions">
-                  <button type="button" className="cal-btn" onClick={() => toggleDone(a)}>{a.done ? t.undo : t.done}</button>
-                  <button type="button" className="cal-btn cal-btn-danger" onClick={() => removeAppt(a)}>{t.del}</button>
-                </div>
-              </div>
-            ))}
-
-            {!form && (
-              <button type="button" className="cal-btn cal-btn-primary" style={{ marginTop: 8, width: "100%" }} onClick={openForm}>
-                {t.newAppt}
-              </button>
-            )}
-            {form && (
-              <div className="cal-form">
-                <label>{t.apTitle}
-                  <input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} autoFocus />
-                </label>
-                <label>{t.apTime}
-                  <input type="time" value={form.time} onChange={(e) => setForm({ ...form, time: e.target.value })} />
-                </label>
-                <label>{t.apRemind}
-                  <input type="number" min="0" value={form.remind} onChange={(e) => setForm({ ...form, remind: e.target.value })} />
-                </label>
-                <label>{t.apNotes}
-                  <textarea rows={2} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
-                </label>
-                <div className="cal-form-actions">
-                  <button type="button" className="cal-btn" onClick={() => setForm(null)}>{t.cancel}</button>
-                  <button type="button" className="cal-btn cal-btn-primary" disabled={busy} onClick={saveAppt}>{t.save}</button>
-                </div>
-              </div>
-            )}
-          </div>
-        </aside>
+        ) : (
+          <span />
+        )}
       </div>
+
+      <div className="cal2-filters">
+        <select value={branchF} onChange={(e) => setBranchF(e.target.value)} aria-label={t.form.branch}>
+          <option value="">{t.allBranches}</option>
+          {INSPECTION_BRANCHES.map((b) => (
+            <option key={b.code} value={b.code}>
+              {branchLabel(b.code)}
+            </option>
+          ))}
+        </select>
+        <select value={inspF} onChange={(e) => setInspF(e.target.value)} aria-label={t.form.inspector}>
+          <option value="">{t.allInspectors}</option>
+          <option value={NONE}>{t.unassigned}</option>
+          {inspectorNames.map((n) => (
+            <option key={n} value={n}>
+              {n}
+            </option>
+          ))}
+        </select>
+        <button type="button" className="cal2-btn cal2-btn-ghost" onClick={resetFilters}>
+          {t.reset}
+        </button>
+      </div>
+      <div className="cal2-types">
+        {ALL_KINDS.map((k) => (
+          <button
+            key={k}
+            type="button"
+            className={`cal2-type${kinds.includes(k) ? " on" : ""}`}
+            aria-pressed={kinds.includes(k)}
+            onClick={() => toggleKind(k)}
+          >
+            {t.kindLabel[k]}
+          </button>
+        ))}
+      </div>
+
+      <div className={`cal2-main${showSide ? "" : " solo"}`}>
+        <div className="cal2-view">
+          {view === "month" || view === "week" ? (
+            <MonthGrid
+              days={days}
+              anchor={anchor}
+              byDay={byDay}
+              selected={selected}
+              today={today}
+              weekdays={weekdays}
+              dense={view === "week"}
+              t={t}
+              tipOf={tipOf}
+              onSelect={selectDay}
+              onOpen={openDrawer}
+              onDragStart={(ev) => {
+                dragRef.current = ev;
+              }}
+              onDrop={(day) => dropOn(day, null)}
+            />
+          ) : null}
+          {view === "day" ? (
+            <DayList
+              days={days}
+              byDay={byDay}
+              today={today}
+              t={t}
+              h={h}
+              dayTitle={dayTitle}
+              onOpen={openDrawer}
+              onDone={toggleDone}
+              onStart={startInspection}
+            />
+          ) : null}
+          {view === "agenda" ? (
+            <DayList
+              days={days}
+              byDay={byDay}
+              today={today}
+              t={t}
+              h={h}
+              dayTitle={dayTitle}
+              skipEmpty
+              onOpen={openDrawer}
+              onDone={toggleDone}
+              onStart={startInspection}
+            />
+          ) : null}
+          {view === "timeline" ? (
+            <ResourceTimeline
+              days={days}
+              rows={rows}
+              byCell={byCell}
+              today={today}
+              t={t}
+              corner={resource === "inspector" ? t.byInspector : t.byBranch}
+              tipOf={tipOf}
+              onOpen={openDrawer}
+              onDragStart={(ev) => {
+                dragRef.current = ev;
+              }}
+              onDrop={(row, day) => dropOn(day, row)}
+            />
+          ) : null}
+        </div>
+        {showSide ? (
+          <aside className="cal2-side">
+            <DayPanel
+              day={selected}
+              events={selectedEvents}
+              index={model?.index || {}}
+              t={t}
+              h={h}
+              lang={lang}
+              onOpen={openDrawer}
+              onNew={() => openNew(selected)}
+            />
+          </aside>
+        ) : null}
+      </div>
+
+      <div className="cal2-legend">
+        <span>
+          <i className="cal2-c-ok" />
+          {t.legend.ok}
+        </span>
+        <span>
+          <i className="cal2-c-sched" />
+          {t.legend.sched}
+        </span>
+        <span>
+          <i className="cal2-c-warn" />
+          {t.legend.warn}
+        </span>
+        <span>
+          <i className="cal2-c-bad" />
+          {t.legend.bad}
+        </span>
+        <span>
+          <i className="cal2-c-info" />
+          {t.legend.info}
+        </span>
+        <span>
+          <i style={{ background: "transparent", border: "1px dashed #64748b" }} />
+          {t.legend.proposed}
+        </span>
+        <span>{t.hintDrag}</span>
+      </div>
+
+      {drawerEv ? (
+        <EventDrawer
+          ev={drawerEv}
+          audits={model?.audits || []}
+          ccp={model?.ccp || []}
+          today={today}
+          t={t}
+          h={h}
+          lang={lang}
+          onClose={() => setDrawerKey("")}
+          onStart={startInspection}
+          onMail={openMail}
+          onWhatsapp={openWhatsapp}
+          onIcs={icsOne}
+          onConfirm={(ev) => openConfirm(ev)}
+          onEdit={openEdit}
+          onDone={toggleDone}
+          onDelete={removeVisit}
+        />
+      ) : null}
+
+      {form ? (
+        <VisitForm
+          mode={form.mode}
+          initial={form.values}
+          branches={INSPECTION_BRANCHES}
+          inspectors={inspectorNames}
+          t={t}
+          lang={lang}
+          branchText={branchLabel}
+          busy={busy}
+          error={formError}
+          onSave={saveVisit}
+          onClose={() => {
+            setForm(null);
+            setFormError("");
+          }}
+        />
+      ) : null}
+
+      <Toast text={toast} />
     </div>
   );
 }
