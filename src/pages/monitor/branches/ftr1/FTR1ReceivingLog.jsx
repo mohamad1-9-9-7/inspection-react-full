@@ -3,7 +3,7 @@
 // header, guidance, delivery blocks with supplier / invoice / receiver /
 // vehicle °C above each table). See _shared/ReceivingLogForm.jsx.
 import React from "react";
-import ReceivingLogForm from "../_shared/ReceivingLogForm";
+import ReceivingLogForm, { FTR_REQUIRED_LINE_COLS } from "../_shared/ReceivingLogForm";
 import { useStaffDirectory } from "../_shared/staffRegistry";
 import { useFtrSignatures, FtrSignatureBlock } from "./ftr1Signatures";
 
@@ -30,6 +30,8 @@ export default function FTR1ReceivingLog() {
       rowPhotos
       productWidth={420}
       hideCols={["countryOfOrigin"]}
+      requiredLineCols={FTR_REQUIRED_LINE_COLS}
+      remarksIfNC
       defaultSupplier={DEFAULT_SUPPLIER}
       signatures={{ ...sig, render: () => <FtrSignatureBlock sig={sig} /> }}
     />

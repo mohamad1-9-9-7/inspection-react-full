@@ -31,6 +31,15 @@ import useShipmentLotIndex from "../../../traceability/useShipmentLotIndex";
 import { resolveLot } from "../../../traceability/shipmentLots";
 import { notify } from '../../../../utils/notify';
 
+/* FTR receiving sheets: every line must carry these before the sheet saves.
+   Remarks is also required on any line with a NC tick (remarksIfNC). Lot No. is
+   never typed, so it is not listed. A column the branch hides is skipped. */
+export const FTR_REQUIRED_LINE_COLS = [
+  "itemCode", "foodItem", "netWeight", "foodTemp",
+  "vehicleClean", "handlerHygiene", "appearanceOK", "firmnessOK", "smellOK", "packagingGood",
+  "countryOfOrigin", "productionDate", "expiryDate",
+];
+
 /* Columns judged C / NC on arrival. */
 const TICK_COLS = [
   { key: "vehicleClean",   label: "Vehicle clean",    w: 104 },
@@ -196,6 +205,8 @@ const STYLES = `
   .rl-lot { min-height:42px; display:flex; align-items:center; gap:6px; padding:0 10px; border-radius:9px; background:#f1f5f9; border:1px solid #e2e8f0; font-weight:800; cursor:not-allowed; user-select:all; white-space:nowrap; overflow:hidden; }
   .rl-lot-more { font-size:11px; background:#fef3c7; color:#92400e; border-radius:999px; padding:1px 6px; }
   .rl-remark-hint-warn { color:#b45309; }
+  .rl-table thead th.rl-req-col::after { content:"*"; color:#fca5a5; font-weight:900; margin-inline-start:3px; }
+  .rl-table thead th.rl-req-cond::after { color:#fdba74; }
 `;
 
 const L = (isAr, en, ar) => (isAr ? ar : en);
@@ -247,14 +258,16 @@ export default function ReceivingLogForm({
     }
     return miss;
   };
-  /* Red * after a column title: always on a required field, on Remarks only when remarksIfNC. */
-  const headMark = (key) => {
-    if (requiredSet.has(key)) return <span className="ph-req"> *</span>;
-    if (remarksIfNC && key === "remarks" && !hideCols.includes(key)) {
-      return <span className="ph-req" title={L(isAr, "Required when any line is NC", "مطلوب إذا أي سطر فيه NC")}> *</span>;
-    }
-    return null;
+  /* Required-column marker: a CSS ::after star on the header cell (no extra node
+     inside the title, so the header text and column widths stay untouched). */
+  const condRemarks = remarksIfNC && !hideCols.includes("remarks");
+  const headCls = (key) => {
+    if (requiredSet.has(key)) return "rl-req-col";
+    if (condRemarks && key === "remarks") return "rl-req-col rl-req-cond";
+    return "";
   };
+  const headTitle = (key) => (condRemarks && key === "remarks" && !requiredSet.has(key)
+    ? L(isAr, "Required when any line is NC", "مطلوب إذا أي سطر فيه NC") : undefined);
   const newDelivery = (rows) => ({ ...emptyDelivery(rows), supplier: defaultSupplier });
   const { t, dir, isAr } = useLang();
 
@@ -726,9 +739,9 @@ Save anyway?`,
                 <thead>
                   <tr>
                     <th {...stickyCell("no")}>{t("ph_col_no")}</th>
-                    {textCols.map((c) => <th key={c.key} {...stickyCell(c.key)}>{c.label}{headMark(c.key)}</th>)}
-                    {TICK_COLS.map((c) => <th key={c.key}>{c.label}{headMark(c.key)}</th>)}
-                    {tailCols.map((c) => <th key={c.key} style={{ textAlign: alignStart }}>{c.label}{headMark(c.key)}</th>)}
+                    {textCols.map((c) => <th key={c.key} {...stickyCell(c.key, headCls(c.key))} title={headTitle(c.key)}>{c.label}</th>)}
+                    {TICK_COLS.map((c) => <th key={c.key} className={headCls(c.key) || undefined} title={headTitle(c.key)}>{c.label}</th>)}
+                    {tailCols.map((c) => <th key={c.key} className={headCls(c.key) || undefined} title={headTitle(c.key)} style={{ textAlign: alignStart }}>{c.label}</th>)}
                     <th title={L(isAr, "Filled automatically from the QCS shipments — cannot be edited", "يتعبّى تلقائياً من شحنات القصيص — ما بينعدّل")}>🔒 Lot No.</th>
                     {rowPhotos && <th>{L(isAr, "Photo", "صورة")}</th>}
                     <th className="no-print" />
