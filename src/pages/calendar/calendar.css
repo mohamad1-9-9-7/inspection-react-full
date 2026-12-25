@@ -1,0 +1,243 @@
+/* src/pages/calendar/calendar.css
+   Styles of the compliance calendar: an ultra-clean enterprise look. Slate surfaces,
+   1px hairlines, a very soft shadow, pastel event pills with a 3px side bar.
+   The palette is fixed on purpose: the calendar stays light in every app theme.
+
+   Tailwind CSS (v3, see tailwind.config.js) supplies the utilities used below. They are
+   scoped under #root .cal2. Colour, radius and weight names come from Tailwind; the
+   values stay in the --c-*, --r-* variables declared on #root .cal2 here, so this file
+   is the single source of the palette.
+
+   Sizes, spacing, shadows, transitions and keyframes stay as plain CSS on purpose.
+   globals.css forces every font size inside #root with !important, so each size here
+   uses a more specific selector with !important, scaled by --app-fs (the Aa menu). */
+
+@tailwind utilities;
+
+#root .cal2{
+  --c-page:#F8FAFC;--c-surface:#FFFFFF;--c-line:#E2E8F0;--c-line-2:#F1F5F9;
+  --c-ink:#0F172A;--c-ink-2:#64748B;--c-ink-3:#94A3B8;
+  --c-brand:#2563EB;--c-brand-soft:#EFF6FF;
+  --c-ok-bg:#ECFDF5;--c-ok-ink:#065F46;--c-ok-bar:#10B981;
+  --c-sched-bg:#EFF6FF;--c-sched-ink:#1E40AF;--c-sched-bar:#3B82F6;
+  --c-warn-bg:#FFFBEB;--c-warn-ink:#92400E;--c-warn-bar:#F59E0B;
+  --c-bad-bg:#FEF2F2;--c-bad-ink:#991B1B;--c-bad-bar:#EF4444;
+  --c-info-bg:#F1F5F9;--c-info-ink:#334155;--c-info-bar:#64748B;
+  --r-card:16px;--r-ctl:8px;--r-evt:6px;
+  --sh-card:0 1px 3px rgba(0,0,0,0.04);
+  @apply bg-page text-ink;
+  box-sizing:border-box;min-height:100vh;padding:58px 24px 32px;color-scheme:light;
+  font-family:"IBM Plex Sans Arabic","Cairo","Inter","Segoe UI",Tahoma,sans-serif;
+  font-size:calc(13px * var(--app-fs,1)) !important;line-height:1.5;
+  -webkit-font-smoothing:antialiased;
+}
+#root .cal2 *{box-sizing:border-box;font-size:inherit !important;}
+#root .cal2 button,#root .cal2 input,#root .cal2 select,#root .cal2 textarea{font-family:inherit;color:inherit;}
+#root .cal2 :focus-visible{outline:2px solid var(--c-brand);outline-offset:2px;}
+
+/* Header */
+#root .cal2 .cal2-head{@apply flex items-end justify-between flex-wrap;gap:16px;margin-bottom:24px;}
+#root .cal2 .cal2-head h1{@apply font-semibold text-ink;margin:0;font-size:calc(22px * var(--app-fs,1)) !important;letter-spacing:-0.02em;line-height:1.25;}
+#root .cal2 .cal2-head p{@apply text-ink-2;margin:4px 0 0;font-size:calc(13px * var(--app-fs,1)) !important;}
+#root .cal2 .cal2-row{@apply flex items-center flex-wrap;gap:8px;}
+
+/* Buttons: 8px radius, hairline border, Slate-900 primary */
+#root .cal2 .cal2-btn{@apply inline-flex items-center justify-center rounded-ctl border border-solid border-line bg-surface text-ink font-medium cursor-pointer whitespace-nowrap;gap:6px;min-height:36px;padding:0 14px;text-decoration:none;box-shadow:0 1px 2px rgba(15,23,42,0.03);transition:background .15s ease,border-color .15s ease,color .15s ease;}
+#root .cal2 .cal2-btn:hover{background:#F8FAFC;border-color:#CBD5E1;}
+#root .cal2 .cal2-btn:disabled{@apply cursor-default;opacity:.5;}
+#root .cal2 .cal2-btn svg{width:16px;height:16px;flex:0 0 auto;}
+#root .cal2 .cal2-btn-primary{@apply bg-ink border-ink;color:#FFFFFF;}
+#root .cal2 .cal2-btn-primary:hover{background:#1E293B;border-color:#1E293B;}
+#root .cal2 .cal2-btn-ghost{@apply text-ink-2;background:transparent;border-color:transparent;box-shadow:none;}
+#root .cal2 .cal2-btn-ghost:hover{@apply bg-line-2 text-ink;border-color:transparent;}
+#root .cal2 .cal2-btn-danger{color:#B91C1C;}
+#root .cal2 .cal2-btn-danger:hover{@apply bg-bad-soft;border-color:#FECACA;}
+#root .cal2 .cal2-agenda .cal2-btn{min-height:40px;}
+
+/* Segmented control: active item in the brand blue */
+#root .cal2 .cal2-tabs{@apply inline-flex bg-line-2 rounded-ctl;gap:2px;padding:3px;}
+#root .cal2 .cal2-tabs button{@apply text-ink-2 font-medium cursor-pointer;min-height:30px;padding:0 12px;border:0;border-radius:6px;background:transparent;}
+#root .cal2 .cal2-tabs button:hover{@apply text-ink;}
+#root .cal2 .cal2-tabs button.on{@apply bg-surface text-brand font-semibold;box-shadow:0 1px 2px rgba(15,23,42,0.08);}
+
+/* KPI header: white cards, soft icon disc, big number, small change */
+#root .cal2 .cal2-kpis{@apply grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-bottom:16px;}
+#root .cal2 .cal2-kpi{@apply flex flex-col bg-surface border border-solid border-line rounded-card;gap:14px;min-width:0;padding:24px;box-shadow:var(--sh-card);}
+#root .cal2 .cal2-kpi-top{@apply flex items-center;gap:10px;min-width:0;}
+#root .cal2 .cal2-kpi-ico{@apply inline-flex items-center justify-center;flex:0 0 auto;width:36px;height:36px;border-radius:999px;}
+#root .cal2 .cal2-kpi-ico svg{width:18px;height:18px;}
+#root .cal2 .cal2-kpi-ico.ok{@apply bg-ok-soft;color:#059669;}
+#root .cal2 .cal2-kpi-ico.sched{@apply bg-sched-soft;color:#2563EB;}
+#root .cal2 .cal2-kpi-ico.warn{@apply bg-warn-soft;color:#B45309;}
+#root .cal2 .cal2-kpi-ico.bad{@apply bg-bad-soft;color:#DC2626;}
+#root .cal2 .cal2-kpi-label{@apply font-medium text-ink-2;min-width:0;font-size:calc(13px * var(--app-fs,1)) !important;}
+#root .cal2 .cal2-kpi-value{@apply font-semibold text-ink;margin:0;font-family:"Inter",system-ui,sans-serif;font-size:calc(28px * var(--app-fs,1)) !important;line-height:1.1;letter-spacing:-0.02em;font-variant-numeric:tabular-nums;}
+#root .cal2 .cal2-kpi-foot{@apply flex items-center flex-wrap text-ink-2;gap:8px;font-size:calc(12px * var(--app-fs,1)) !important;}
+#root .cal2 .cal2-kpi-sub{@apply text-ink-2;font-size:calc(12px * var(--app-fs,1)) !important;}
+#root .cal2 .cal2-delta{@apply inline-flex items-center font-semibold;gap:4px;font-family:"Inter",system-ui,sans-serif;font-size:calc(12px * var(--app-fs,1)) !important;font-variant-numeric:tabular-nums;}
+#root .cal2 .cal2-delta svg{width:14px;height:14px;}
+#root .cal2 .cal2-delta.up{color:#047857;}
+#root .cal2 .cal2-delta.down{color:#B91C1C;}
+#root .cal2 .cal2-delta.flat{@apply text-ink-2;}
+
+/* Panels: urgent list and planning suggestions */
+#root .cal2 .cal2-two{@apply grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-bottom:16px;}
+#root .cal2 .cal2-panel{@apply bg-surface border border-solid border-line rounded-card;min-width:0;padding:20px;box-shadow:var(--sh-card);}
+#root .cal2 .cal2-panel h2,#root .cal2 .cal2-day-head h2{@apply font-semibold text-ink;margin:0 0 12px;font-size:calc(14px * var(--app-fs,1)) !important;}
+#root .cal2 .cal2-mini{@apply flex flex-col;list-style:none;margin:0;padding:0;}
+#root .cal2 .cal2-mini li{@apply flex items-center justify-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--c-line-2);}
+#root .cal2 .cal2-mini li:first-child{padding-top:0;}
+#root .cal2 .cal2-mini li:last-child{padding-bottom:0;border-bottom:0;}
+#root .cal2 .cal2-mini .cal2-btn{flex:0 0 auto;min-height:32px;}
+#root .cal2 .cal2-ttl2{@apply text-ink;flex:1;min-width:0;overflow-wrap:anywhere;font-size:calc(13px * var(--app-fs,1)) !important;}
+#root .cal2 .cal2-ttl2 small{@apply block text-ink-2;margin-top:2px;font-size:calc(12px * var(--app-fs,1)) !important;}
+#root .cal2 .cal2-sug-row{@apply flex items-center justify-between flex-wrap;gap:12px;padding:12px 0;border-top:1px solid var(--c-line-2);}
+#root .cal2 .cal2-sug-row:first-of-type{padding-top:0;border-top:0;}
+
+/* Toolbar, filters, kind chips */
+#root .cal2 .cal2-toolbar{@apply flex items-center justify-between flex-wrap;gap:12px;margin-bottom:12px;}
+#root .cal2 .cal2-nav{@apply inline-flex items-center;gap:8px;}
+#root .cal2 .cal2-period{@apply text-center font-semibold text-ink;min-width:180px;font-family:"Inter",system-ui,sans-serif;font-size:calc(15px * var(--app-fs,1)) !important;font-variant-numeric:tabular-nums;}
+#root .cal2 .cal2-filters{@apply flex items-center flex-wrap;gap:8px;margin-bottom:10px;}
+#root .cal2 .cal2-filters select,#root .cal2 .cal2-form input,#root .cal2 .cal2-form select{@apply border border-solid border-line rounded-ctl bg-surface text-ink;min-height:36px;padding:0 10px;font-size:calc(13px * var(--app-fs,1)) !important;}
+#root .cal2 .cal2-form textarea{@apply border border-solid border-line rounded-ctl bg-surface text-ink;min-height:72px;padding:8px 10px;font-size:calc(13px * var(--app-fs,1)) !important;}
+#root .cal2 input:focus,#root .cal2 select:focus,#root .cal2 textarea:focus{@apply border-brand;outline:none;box-shadow:0 0 0 3px rgba(37,99,235,0.15);}
+#root .cal2 .cal2-types{@apply flex flex-wrap;gap:6px;margin-bottom:20px;}
+#root .cal2 .cal2-type{@apply border border-solid border-line bg-surface text-ink-2 font-medium cursor-pointer;min-height:28px;padding:0 12px;border-radius:999px;font-size:calc(12px * var(--app-fs,1)) !important;}
+#root .cal2 .cal2-type:hover{@apply text-ink;border-color:#CBD5E1;}
+#root .cal2 .cal2-type.on{@apply bg-brand-soft font-semibold;border-color:#BFDBFE;color:#1D4ED8;}
+
+/* Layout: calendar area and day panel */
+#root .cal2 .cal2-main{@apply grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start;}
+#root .cal2 .cal2-main.solo{grid-template-columns:minmax(0,1fr);}
+#root .cal2 .cal2-view{min-width:0;}
+#root .cal2 .cal2-side{@apply flex flex-col;gap:16px;min-width:0;}
+
+/* Month and week grids: one hairline frame, 1px cell dividers */
+#root .cal2 .cal2-month{@apply overflow-hidden bg-surface border border-solid border-line rounded-card;min-width:0;box-shadow:var(--sh-card);}
+#root .cal2 .cal2-dow{@apply grid;grid-template-columns:repeat(7,minmax(0,1fr));border-bottom:1px solid var(--c-line);}
+#root .cal2 .cal2-dow>div{@apply text-center font-medium text-ink-2;padding:12px 8px;font-size:calc(12px * var(--app-fs,1)) !important;}
+#root .cal2 .cal2-grid{@apply grid bg-line-2;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;}
+#root .cal2 .cal2-cell{@apply relative flex flex-col bg-surface text-ink cursor-pointer;gap:6px;min-width:0;min-height:112px;padding:14px;border:0;text-align:start;transition:background .15s ease;}
+#root .cal2 .cal2-cell:hover{background:#FBFCFE;}
+#root .cal2 .cal2-cell.out{background:#FAFBFC;}
+#root .cal2 .cal2-cell.out .cal2-num{@apply text-ink-3;}
+#root .cal2 .cal2-cell.today{background:rgba(248,250,252,0.6);}
+#root .cal2 .cal2-cell.sel{box-shadow:inset 0 0 0 2px rgba(37,99,235,0.35);}
+#root .cal2 .cal2-cell.cal2-dropover{background:var(--c-brand-soft) !important;box-shadow:inset 0 0 0 2px rgba(37,99,235,0.35) !important;}
+#root .cal2 .cal2-num{@apply inline-flex items-center justify-center font-medium text-ink;width:26px;height:26px;border-radius:999px;font-family:"Inter",system-ui,sans-serif;font-size:calc(13px * var(--app-fs,1)) !important;font-variant-numeric:tabular-nums;}
+#root .cal2 .cal2-cell.today .cal2-num{@apply bg-brand font-semibold;color:#FFFFFF;}
+#root .cal2 .cal2-stack{@apply flex flex-col;gap:4px;min-width:0;}
+#root .cal2 .cal2-more{@apply font-medium text-ink-2;padding-inline-start:2px;font-size:calc(12px * var(--app-fs,1)) !important;}
+#root .cal2 .cal2-week .cal2-cell{min-height:280px;}
+
+/* Event pills: pastel fill, 3px side bar (inline-start), 6px radius */
+#root .cal2 .cal2-chip{@apply flex items-center rounded-evt bg-info-soft text-info-ink cursor-pointer;gap:6px;width:100%;min-width:0;min-height:24px;padding:3px 8px;border:0;border-inline-start:3px solid var(--c-ink-3);text-align:start;font-size:calc(12px * var(--app-fs,1)) !important;line-height:1.35;font-variant-numeric:tabular-nums;}
+#root .cal2 .cal2-chip:hover{filter:brightness(0.98);}
+#root .cal2 .cal2-chip .cal2-ttl{@apply overflow-hidden whitespace-nowrap;min-width:0;text-overflow:ellipsis;}
+#root .cal2 .cal2-chip .cal2-time{@apply font-semibold;flex:0 0 auto;}
+#root .cal2 .cal2-chip[draggable="true"]{@apply cursor-grab;}
+#root .cal2 .cal2-chip.cal2-c-ok{@apply bg-ok-soft text-ok-ink;border-inline-start-color:var(--c-ok-bar);}
+#root .cal2 .cal2-chip.cal2-c-sched{@apply bg-sched-soft text-sched-ink;border-inline-start-color:var(--c-sched-bar);}
+#root .cal2 .cal2-chip.cal2-c-warn{@apply bg-warn-soft text-warn-ink;border-inline-start-color:var(--c-warn-bar);}
+#root .cal2 .cal2-chip.cal2-c-bad{@apply bg-bad-soft text-bad-ink;border-inline-start-color:var(--c-bad-bar);}
+#root .cal2 .cal2-chip.cal2-c-info{@apply bg-info-soft text-info-ink;border-inline-start-color:var(--c-info-bar);}
+#root .cal2 .cal2-chip.dashed{border:1px dashed #CBD5E1;border-inline-start:3px dashed currentColor;}
+#root .cal2 .cal2-chip.flash{animation:cal2-flash 2.4s ease-in-out infinite;}
+@keyframes cal2-flash{0%,100%{background:var(--c-bad-bg);}50%{background:#FEE2E2;}}
+
+/* Agenda and day cards */
+#root .cal2 .cal2-day-list{@apply flex flex-col;gap:8px;}
+#root .cal2 .cal2-day-head{@apply flex items-center justify-between flex-wrap;gap:8px;margin-bottom:12px;}
+#root .cal2 .cal2-card{@apply flex flex-col rounded-evt bg-info-soft text-info-ink;gap:6px;min-width:0;padding:12px 14px;border:0;border-inline-start:3px solid var(--c-ink-3);}
+#root .cal2 .cal2-card.ok{@apply bg-ok-soft text-ok-ink;border-inline-start-color:var(--c-ok-bar);}
+#root .cal2 .cal2-card.sched{@apply bg-sched-soft text-sched-ink;border-inline-start-color:var(--c-sched-bar);}
+#root .cal2 .cal2-card.warn{@apply bg-warn-soft text-warn-ink;border-inline-start-color:var(--c-warn-bar);}
+#root .cal2 .cal2-card.bad{@apply bg-bad-soft text-bad-ink;border-inline-start-color:var(--c-bad-bar);}
+#root .cal2 .cal2-card.info{@apply bg-info-soft text-info-ink;border-inline-start-color:var(--c-info-bar);}
+#root .cal2 .cal2-card-title{@apply font-semibold;font-size:calc(14px * var(--app-fs,1)) !important;}
+#root .cal2 .cal2-card small{font-size:calc(12px * var(--app-fs,1)) !important;opacity:.8;}
+#root .cal2 .cal2-agenda .cal2-card{padding:14px 16px;gap:8px;}
+#root .cal2 .cal2-badge{@apply inline-flex items-center justify-center bg-line-2 text-ink-2 font-semibold;min-width:22px;height:20px;padding:0 7px;margin-inline-start:8px;border-radius:999px;font-family:"Inter",system-ui,sans-serif;font-size:calc(12px * var(--app-fs,1)) !important;font-variant-numeric:tabular-nums;}
+#root .cal2 .cal2-pill{@apply inline-flex items-center bg-info-soft text-info-ink font-medium whitespace-nowrap;height:22px;padding:0 8px;border-radius:999px;font-size:calc(12px * var(--app-fs,1)) !important;}
+#root .cal2 .cal2-pill.cal2-c-ok{@apply bg-ok-soft text-ok-ink;}
+#root .cal2 .cal2-pill.cal2-c-sched{@apply bg-sched-soft text-sched-ink;}
+#root .cal2 .cal2-pill.cal2-c-warn{@apply bg-warn-soft text-warn-ink;}
+#root .cal2 .cal2-pill.cal2-c-bad{@apply bg-bad-soft text-bad-ink;}
+#root .cal2 .cal2-pill.cal2-c-info{@apply bg-info-soft text-info-ink;}
+
+/* Day summary tiles */
+#root .cal2 .cal2-tiles{@apply grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+#root .cal2 .cal2-tile{@apply flex flex-col bg-surface border border-solid border-line;gap:2px;min-width:0;padding:12px 14px;border-radius:12px;}
+#root .cal2 .cal2-tile b{@apply font-semibold text-ink;font-family:"Inter",system-ui,sans-serif;font-size:calc(20px * var(--app-fs,1)) !important;letter-spacing:-0.01em;font-variant-numeric:tabular-nums;}
+#root .cal2 .cal2-tile span{@apply text-ink-2;font-size:calc(12px * var(--app-fs,1)) !important;}
+#root .cal2 .cal2-tile small{@apply text-ink-3;font-size:calc(11px * var(--app-fs,1)) !important;}
+#root .cal2 .cal2-tile.hot{@apply bg-bad-soft;border-color:#FECACA;}
+#root .cal2 .cal2-tile.hot b{@apply text-bad-ink;}
+
+/* Resource timeline */
+#root .cal2 .cal2-tl{@apply overflow-auto bg-surface border border-solid border-line rounded-card;box-shadow:var(--sh-card);}
+#root .cal2 .cal2-tl table{width:100%;min-width:760px;border-collapse:separate;border-spacing:0;}
+#root .cal2 .cal2-tl th,#root .cal2 .cal2-tl td{padding:8px;vertical-align:top;border-bottom:1px solid var(--c-line-2);border-inline-end:1px solid var(--c-line-2);font-size:calc(12px * var(--app-fs,1)) !important;}
+#root .cal2 .cal2-tl th{@apply sticky bg-surface text-ink-2 font-medium;top:0;z-index:1;text-align:start;}
+#root .cal2 .cal2-tl td.lab{@apply sticky bg-surface text-ink font-medium whitespace-nowrap;inset-inline-start:0;z-index:1;width:200px;}
+#root .cal2 .cal2-tl tr.city td{@apply text-ink-2 font-semibold uppercase;background:#F8FAFC;font-size:calc(11px * var(--app-fs,1)) !important;letter-spacing:.04em;}
+#root .cal2 .cal2-tl td.drop{@apply text-center;min-width:38px;}
+#root .cal2 .cal2-tl td.drop.over{@apply bg-brand-soft;}
+#root .cal2 .cal2-tl th.today,#root .cal2 .cal2-tl td.today{background:rgba(248,250,252,0.6);}
+#root .cal2 .cal2-tl th.today{@apply text-brand font-semibold;}
+#root .cal2 .cal2-tl td.drop .cal2-chip{@apply justify-center;min-height:22px;padding:2px;}
+
+/* Drop feedback */
+#root .cal2 .cal2-dropover{background:var(--c-brand-soft) !important;box-shadow:inset 0 0 0 2px rgba(37,99,235,0.35) !important;}
+
+/* Slide-over drawer: blurred backdrop, hairline sections */
+#root .cal2 .cal2-drawer-bg{@apply fixed;inset:0;z-index:9998;background:rgba(15,23,42,0.2);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);animation:cal2-fade .18s ease-out;}
+#root .cal2 .cal2-drawer{@apply fixed flex flex-col overflow-auto bg-surface;top:0;bottom:0;inset-inline-end:0;z-index:9999;width:min(440px,100%);border-inline-start:1px solid var(--c-line);box-shadow:0 0 32px rgba(15,23,42,0.08);}
+#root .cal2[dir="ltr"] .cal2-drawer{animation:cal2-slide-ltr .22s ease-out;}
+#root .cal2[dir="rtl"] .cal2-drawer{animation:cal2-slide-rtl .22s ease-out;}
+#root .cal2 .cal2-drawer>*{flex:0 0 auto;margin:0;padding:16px 20px;border-bottom:1px solid var(--c-line-2);}
+#root .cal2 .cal2-drawer>*:last-child{border-bottom:0;}
+#root .cal2 .cal2-drawer h3{@apply font-semibold text-ink;margin:0;font-size:calc(17px * var(--app-fs,1)) !important;letter-spacing:-0.01em;}
+#root .cal2 .cal2-drawer h4{@apply font-semibold text-ink-2;margin:0 0 10px;font-size:calc(12px * var(--app-fs,1)) !important;}
+#root .cal2 .cal2-kv{@apply grid;grid-template-columns:120px minmax(0,1fr);gap:8px 12px;font-size:calc(13px * var(--app-fs,1)) !important;}
+#root .cal2 .cal2-kv b{@apply font-medium text-ink-2;}
+#root .cal2 .cal2-kv span{@apply text-ink;overflow-wrap:anywhere;}
+#root .cal2 .cal2-list{@apply flex flex-col;list-style:none;margin:0;padding:0;}
+#root .cal2 .cal2-list li{padding:10px 0;border-bottom:1px solid var(--c-line-2);font-size:calc(13px * var(--app-fs,1)) !important;}
+#root .cal2 .cal2-list li:last-child{border-bottom:0;}
+@keyframes cal2-fade{from{opacity:0;}to{opacity:1;}}
+@keyframes cal2-slide-ltr{from{transform:translateX(100%);}to{transform:none;}}
+@keyframes cal2-slide-rtl{from{transform:translateX(-100%);}to{transform:none;}}
+
+/* Modal form */
+#root .cal2 .cal2-modal-bg{@apply fixed flex items-center justify-center;inset:0;z-index:9998;padding:16px;background:rgba(15,23,42,0.2);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);animation:cal2-fade .18s ease-out;}
+#root .cal2 .cal2-modal{@apply overflow-auto bg-surface border border-solid border-line rounded-card;width:min(520px,100%);max-height:92vh;padding:24px;box-shadow:0 20px 40px -16px rgba(15,23,42,0.22);}
+#root .cal2 .cal2-modal h3{@apply font-semibold text-ink;margin:0 0 16px;font-size:calc(17px * var(--app-fs,1)) !important;}
+#root .cal2 .cal2-form{@apply grid;gap:14px;}
+#root .cal2 .cal2-form label{@apply grid font-medium text-ink-2;gap:6px;font-size:calc(13px * var(--app-fs,1)) !important;}
+#root .cal2 .cal2-form .two{@apply grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;}
+@media (max-width:560px){#root .cal2 .cal2-form .two{grid-template-columns:minmax(0,1fr);}}
+
+/* Messages */
+#root .cal2 .cal2-err{@apply rounded-ctl bg-bad-soft text-bad-ink;padding:10px 12px;border:1px solid #FECACA;font-size:calc(13px * var(--app-fs,1)) !important;}
+#root .cal2 .cal2-hint{@apply rounded-ctl bg-brand-soft;margin:0;padding:10px 12px;color:#1E3A8A;font-size:calc(12px * var(--app-fs,1)) !important;}
+#root .cal2 .cal2-note{@apply text-ink-2;font-size:calc(12px * var(--app-fs,1)) !important;}
+#root .cal2 .cal2-empty{@apply text-center text-ink-2 bg-surface rounded-card;margin:0;padding:24px;border:1px dashed var(--c-line);}
+#root .cal2 .cal2-toast{@apply fixed bg-surface text-ink border border-solid border-line rounded-ctl font-medium;left:50%;bottom:24px;transform:translateX(-50%);z-index:10000;max-width:90vw;padding:10px 16px;box-shadow:0 8px 24px rgba(15,23,42,0.12);font-size:calc(13px * var(--app-fs,1)) !important;}
+
+/* Legend */
+#root .cal2 .cal2-legend{@apply flex items-center flex-wrap text-ink-2;gap:16px;margin-top:16px;font-size:calc(12px * var(--app-fs,1)) !important;}
+#root .cal2 .cal2-legend span{@apply inline-flex items-center;gap:6px;}
+#root .cal2 .cal2-legend i{@apply inline-block bg-ink-3;width:10px;height:10px;border-radius:3px;}
+#root .cal2 .cal2-legend i.cal2-c-ok{@apply bg-ok-bar;}
+#root .cal2 .cal2-legend i.cal2-c-sched{@apply bg-sched-bar;}
+#root .cal2 .cal2-legend i.cal2-c-warn{@apply bg-warn-bar;}
+#root .cal2 .cal2-legend i.cal2-c-bad{@apply bg-bad-bar;}
+#root .cal2 .cal2-legend i.cal2-c-info{@apply bg-info-bar;}
+
+/* Responsive */
+@media (max-width:1100px){#root .cal2 .cal2-kpis{grid-template-columns:repeat(2,minmax(0,1fr));}}
+@media (max-width:1000px){#root .cal2 .cal2-main{grid-template-columns:minmax(0,1fr);}#root .cal2 .cal2-two{grid-template-columns:minmax(0,1fr);}}
+@media (max-width:560px){#root .cal2{padding:58px 12px 24px;}#root .cal2 .cal2-kpis{grid-template-columns:minmax(0,1fr);}#root .cal2 .cal2-period{min-width:0;}}
+@media (prefers-reduced-motion:reduce){#root .cal2 *{animation:none !important;transition:none !important;}}
