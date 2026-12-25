@@ -24,7 +24,13 @@ export async function loadCalendarRecords(signal) {
   const [audits, visits, emails, appointments, trainings, ncrParts] = await Promise.all([
     getRows(`${REPORTS}?type=${AUDIT_TYPE}`, signal),
     getRows(`${REPORTS}?type=${VISIT_TYPE}`, signal),
-    getRows(`${API_BASE}/api/email-history?limit=500`, signal),
+    /* The e-mail log answers { ok, logs: [...] }, not a bare list. */
+    fetch(`${API_BASE}/api/email-history?limit=500`, { cache: "no-store", signal, headers: { Accept: "application/json" } })
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json().catch(() => null);
+      })
+      .then((d) => (Array.isArray(d?.logs) ? d.logs : rowsOf(d))),
     getRows(`${REPORTS}?type=${APPOINTMENT_TYPE}`, signal),
     optional(TRAINING_TYPE),
     Promise.all(NCR_TYPES.map(optional)),
