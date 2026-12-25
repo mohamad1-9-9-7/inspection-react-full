@@ -18,6 +18,7 @@ import { isPendingRef } from "../../../utils/reportRef";
 import { qcsEmailConfig } from "../../monitor/branches/shipment_recc/qcsEmailConfig";
 import { isDeleteAllowedForBranch } from "../../settings/SecurityControlsTab";
 import { notify } from '../../../utils/notify';
+import { useReportFormRef } from "../../monitor/branches/_shared/reportRules";
 
 /* ── Security settings helper ── */
 function getSecSetting(key) {
@@ -258,6 +259,8 @@ export default function ReportDetails({
   const [emailOpen, setEmailOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [selectedImages, setSelectedImages] = useState(new Set());
+  /* Form number from Settings → Report rules; a saved record keeps its own first. */
+  const ruleDocNo = useReportFormRef("qcs_raw_material", defaultDocMeta.documentNo);
 
   // حفظ التعديلات على السيرفر (نفس مسار الصور/الشهادات)
   const handleSaveEdits = async (nextReport) => {
@@ -1075,7 +1078,7 @@ statusCellStyle(shipTone);
                 <td>{selectedReport?.docMeta?.documentTitle || defaultDocMeta.documentTitle}</td>
                 <td style={{ border: "none", background: "transparent", padding: 0 }} />
                 <th>Document No</th>
-                <td>{selectedReport?.docMeta?.documentNo || defaultDocMeta.documentNo}</td>
+                <td>{selectedReport?.docMeta?.documentNo || ruleDocNo}</td>
               </tr>
               <tr>
                 <th>Issue Date</th>

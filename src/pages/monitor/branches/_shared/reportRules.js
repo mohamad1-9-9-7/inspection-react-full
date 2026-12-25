@@ -74,6 +74,7 @@ export const RULE_HEADER_FIELDS = [
    Keep in step with the hook calls. Every other report is listed in Settings and
    keeps its own printed header until its page is wired. */
 const WIRED_EXTRA = [
+  "cars_loading_inspection",
   "ftr1_cooking_temperature_log",
   "ftr1_oil_calibration",
   "ftr1_preloading_inspection",
@@ -84,6 +85,7 @@ const WIRED_EXTRA = [
   "ftr2_preloading_inspection",
   "ftr2_receiving_log_butchery",
   "ftr2_temperature",
+  "hse_evacuation_drills",
   "pos10_personal_hygiene",
   "pos10_pest_control",
   "pos10_receiving_log_butchery",
@@ -97,6 +99,7 @@ const WIRED_EXTRA = [
   "pos11_temperature",
   "pos11_traceability_log",
   "pos15_equipment_inspection",
+  "pos15_personal_hygiene",
   "pos15_pest_control",
   "pos15_receiving_log_butchery",
   "pos15_sanitizer_concentration",
@@ -125,20 +128,26 @@ const WIRED_EXTRA = [
   "pos19_veg_sanitation_ccp",
   "pos19_wooden_items_condition",
   "pos6_receiving_log_butchery",
+  "pos_al_qusais_fresh_chicken_receiving",
   "prd_traceability_log",
   "prod_personal_hygiene",
   "prod_receiving_log_butchery",
   "prod_sanitizer_concentration",
   "prod_veg_sanitation_ccp",
   "qcs-coolers",
+  "qcs-ph",
   "qcs_corrective_action",
   "qcs_employee_return_to_work",
   "qcs_internal_audit",
+  "qcs_raw_material",
   "qcs_staff_sickness",
   "qcs_visitor_checklist",
   "sweets_internal_audit",
   "sweets_staff_sickness",
+  "sweets_training_session",
   "sweets_visitor_checklist",
+  "training_session",
+  "truck_daily_cleaning",
 ];
 export const WIRED_TYPES = [...new Set([...RULE_REPORTS.map((r) => r.type), ...WIRED_EXTRA])];
 
@@ -268,7 +277,7 @@ export function useReportFormRef(type, fallback) {
    (documentNo / docNo, revisionNo / revision, documentTitle / docTitle / title),
    so a key is overridden only when the page declares it. */
 const DOC_KEYS = {
-  formRef: ["documentNo", "docNo", "formNo", "formRef", "no"],
+  formRef: ["documentNo", "documentNumber", "docNumber", "docNo", "formNo", "formRef", "no"],
   revision: ["revisionNo", "revision"],
   issueDate: ["issueDate"],
   issuedBy: ["issuedBy"],

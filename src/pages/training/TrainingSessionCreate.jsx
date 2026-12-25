@@ -7,6 +7,7 @@ import TrainingReferenceModal, { MODULE_DETAILS_BI } from './TrainingReferenceMo
 import { getModuleName } from './TrainingSessionsList.helpers';
 import { loadTrainingCatalog, catalogModules, catalogQuestions, catalogContent, catalogLinks } from './trainingCatalog';
 import { notify } from '../../utils/notify';
+import { useDocMeta } from "../monitor/branches/_shared/reportRules";
 
 /* ===================== API base ===================== */
 const API_ROOT_DEFAULT = "https://inspection-server-4nvj.onrender.com";
@@ -121,7 +122,7 @@ const textareaSt = {
 };
 
 /* ===================== Defaults ===================== */
-const DEFAULT_DOC = {
+const BASE_DOC = {
   documentTitle: "Training Record",
   documentNumber: "FS-QM/REC/TR/1",
   issueDate: "05/02/2020",
@@ -251,6 +252,7 @@ const FieldLabel = ({ children }) => (
 
 /* ===================== Component ===================== */
 export default function TrainingSessionCreate() {
+  const DEFAULT_DOC = useDocMeta("training_session", BASE_DOC);
   const nav = useNavigate();
   const [saving, setSaving] = useState(false);
   const [loadingConfig, setLoadingConfig] = useState(false);

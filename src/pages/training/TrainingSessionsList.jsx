@@ -36,6 +36,7 @@ import { getPublicOrigin } from "../../config/publicOrigin";
 import { loadTrainingCatalog, catalogBankMap, catalogContent, catalogLinks, catalogModules } from "./trainingCatalog";
 import { uploadImageToServer } from "../monitor/branches/shipment_recc/qcsRawApi";
 import { notify } from '../../utils/notify';
+import { useReportFormRef } from "../monitor/branches/_shared/reportRules";
 
 /* ===================== ✅ Participant images (Cloudinary, max 2/each) ===================== */
 const MAX_PARTICIPANT_IMAGES = 2;
@@ -362,7 +363,6 @@ function issueTone(issue) {
 const totalModules = () => Math.max(1, catalogModules().length);
 // Default QA signatory (same as the training record's "Approved By" in TrainingSessionCreate)
 const DEFAULT_QA_MANAGER = "Hussam O.Sarhan";
-const TRAINING_DOC_NO = "FS-QM/REC/TR/1";
 const TRAINING_DOC_REV = "0";
 const TRAINING_DOC_ISSUE = "05/02/2020";
 
@@ -413,6 +413,7 @@ const ATT = {
 
 /* ===================== Certificate card (shared by the modal and the PDF export) ===================== */
 function CertificateCard({ participant, session, moduleName, branch, date, conductedBy, verifiedBy, withPrintIds = false }) {
+  const TRAINING_DOC_NO = useReportFormRef("training_session", "FS-QM/REC/TR/1");
   if (!participant) return null;
 
   const name     = String(participant.name        || '').trim();
@@ -947,6 +948,7 @@ function CertificateModal({ open, onClose, participant, session, moduleName, bra
 
 /* ===================== Component ===================== */
 export default function TrainingSessionsList() {
+  const TRAINING_DOC_NO = useReportFormRef("training_session", "FS-QM/REC/TR/1");
   const nav = useNavigate();
 
   const [rows, setRows] = useState([]);

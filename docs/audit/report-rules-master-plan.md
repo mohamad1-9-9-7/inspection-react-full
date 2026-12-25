@@ -87,3 +87,85 @@ A report type has more than one screen. Each screen must read the same settings:
 - Changing the Excel template layouts themselves (only their header values).
 - Re-numbering existing records.
 - Changing the permission model.
+
+## Status — 25 Dec 2026
+
+Commits are local only (nothing pushed). Server: `6952516`, `91ed9b9`,
+`1828246`, `6bebcdd`. Client: `22c90e4`, `4fa8e66`, `0cb6e98`, `a595851`,
+`4ed198e` (Daily Monitor sheets), `01ff677` (Excel backup headers).
+
+**Done**
+- Phase 0: server rules and reference settings, enforced on every gated
+  write (POST, PUT upsert, PUT /:type, PUT/PATCH /:id, meat returns and qcs).
+  Server tests: 34 run, 32 pass, 2 skipped (pre-existing), 0 fail.
+- Phase 2 (settings and server): header required fields are chosen in
+  Settings → Report rules; the line-rule editor covers the 8 receiving logs.
+- Phase 4 (Excel): the backup builder tags each workbook with its type and
+  record; `addDocHeader` writes the saved form number, then the current rule,
+  then the exporter's literal. Register exports use the current rule.
+- Phase 5 (names, part): English and Arabic names are in Settings and merged
+  into printed titles (`mergeDocMeta`). Catalog and permission labels are not
+  renamed yet.
+- Phase 6 (numbering): `GET/PUT /api/reports/ref-config` and the Settings tab
+  "Reference numbers" (brand mark and each prefix).
+- Phase 1, Daily Monitor: most sheets read their number through the hooks
+  (`useReportFormRef`, `useDocMeta`, `useRecordDocMeta`, `useRecordFormRef`,
+  or a sheet that receives its payload). `WIRED_TYPES` lists the 74 slugs that
+  read the rules (all branches); Settings marks the others "not connected".
+
+**Not done — Daily Monitor (Phase 1)**
+- Quick-entry blank forms: `pos19/Pos19QuickForms.jsx`,
+  `pos19/Pos19KitchenQuick.jsx` (literal `formRef` in module-level blanks).
+- Exported constants used by other modules: `qcs/employeeWarningCore.js`
+  (`DOC_META`), `production/prdFreezing.js` (`DOC_NO`, read by
+  `PRDFreezingRecordView.jsx`), `ftr1/ftr1Tasting.js` (`TASTING_DOC_NO`),
+  `qcs/internalAuditChecklist.js` (`AUDIT_DOC`).
+- `_shared/BranchPestControlInput.jsx` (printed `FS-QM/REC/PC`).
+- Internal audit e-mail and report list: `internalAuditEmailConfig.js`,
+  `InternalAuditReportsView.jsx`; QCS reports list `qcs/QCSReportsView.jsx`.
+- `pages/Inspection.jsx` (`FS-QM/REC/CA/1`): the type it belongs to is not
+  settled (it is not `qcs_corrective_action`, whose number is different).
+
+**Not done — other branches (Phase 3)**
+- HACCP trend reports (`CCPTrendReport`, `CustomerComplaintTrendReport`,
+  `MockRecallTrendReport`, `ProductWithdrawalTrendReport`,
+  `RealRecallTrendReport`): they have no catalog type yet.
+- Supplier forms (`SupplierPerformance`, `halalDeclaration.js`,
+  `supplierAsl.js`): no catalog type yet.
+- Manuals and document lists (`FSMSManual`, `SOP`, `HalalAssurance`,
+  `Kitchen/HaccpManual`, `DocumentRegister`, `FoodSafetyPolicy`): controlled
+  documents, not reports; decide whether they belong in Report rules.
+- `car/pages/CleaningReports.jsx` (fallback literal only).
+- Other HSE forms have no literal form number in the page.
+
+**Not done — other phases**
+- Phase 2: the client shows the server's `RULE_VIOLATION` text through the
+  save error (`reportOutbox.send` throws the server message); not every page
+  was checked to display it.
+- Phase 4: PDF and print builders that do not go through the header hooks
+  (`utils/` PDF helpers) were not checked one by one.
+- Phase 5: catalog labels and permission labels still use the old names.
+
+**Known limits (documented in the server rules code)**
+- Meat quick-reading (cooler) writes, cold-room stock writes, butcher-day
+  writes, `routes/alerts.cjs`, `supplierPublic.cjs`, `tastingPublic.cjs`,
+  `trainingSessions.cjs` and `supplierDocs.cjs` are not gated by the rules.
+- `requiredFields` is skipped when a form does not save the key at all; an
+  empty string counts as blank.
+- A record keeps the number it was saved under; a rule change applies to new
+  saves and to the printed header of records saved without a stamp.
+
+**Checks run**
+- `npx eslint --ext .js,.jsx` on `src/pages/monitor`, `src/pages/settings`,
+  `src/companies`, `src/pages/car`, `src/pages/hse`, `src/pages/training`,
+  `src/pages/admin/QCSRawMaterialView`: exit 0.
+- Server `npm test`: 32 pass, 0 fail, 2 skipped (pre-existing).
+- Not run: the browser (the owner runs `npm start`), and the CRA build
+  (memory: the build runs out of memory on this machine).
+
+**Open questions for the owner**
+- Do FTR 1 and FTR 2 really share `TELT/QC/RECLOG/01`?
+- Does a revision bump on every save, or only when marked?
+- Should old incomplete records be blocked, or only flagged?
+- Should line rules apply to every receiving log, or only the wired ones?
+- Should the controlled manuals and SOP lists be in Report rules?

@@ -1,5 +1,6 @@
 // src/pages/car/pages/Cleaning.jsx
 import React, { useEffect, useMemo, useState } from "react";
+import { useReportFormRef } from "../../monitor/branches/_shared/reportRules";
 
 /* ================= API base (CRA + Vite + window override) ================= */
 const API_ROOT_DEFAULT = "https://inspection-server-4nvj.onrender.com";
@@ -111,9 +112,11 @@ function uniqSorted(arr) {
 
 export default function Cleaning() {
   /* ====== Header ====== */
+  /* Form number from Settings → Report rules (the literal is the fallback). */
+  const RULE_NO = useReportFormRef("truck_daily_cleaning", "TELT/SAN/TDCL/1");
   const [hdr, setHdr] = useState({
     documentTitle: "TRUCK DAILY CLEANING CHECKLIST",
-    documentNo: "TELT/SAN/TDCL/1",
+    documentNo: RULE_NO,
     issueDate: "2025-04-12",
     revisionNo: "1",
     area: "QA",
@@ -121,6 +124,9 @@ export default function Cleaning() {
     controllingOfficer: "Online Quality Controller",
     approvedBy: "ALTAF KHAN",
   });
+  useEffect(() => {
+    setHdr((h) => (h.documentNo === RULE_NO ? h : { ...h, documentNo: RULE_NO }));
+  }, [RULE_NO]);
 
   /* ====== Body ====== */
   const [date, setDate] = useState(todayYMD());

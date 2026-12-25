@@ -11,6 +11,7 @@ import { ItemCodeInput, ItemNameInput } from "../../monitor/branches/_shared/Cod
 import MultiDateField from "../../monitor/branches/_shared/MultiDateField";
 import { computeLots } from "../../traceability/shipmentLots";
 import { notify } from '../../../utils/notify';
+import { useReportFormRef } from "../../monitor/branches/_shared/reportRules";
 
 /* ── numeric helper (same behaviour as ReportDetails) ── */
 const toNum = (v) => {
@@ -75,6 +76,7 @@ const btn = (bg, color, border) => ({
 
 export default function EditReportModal({ report, onClose, onSave }) {
   const generalFields = useMemo(buildGeneralFields, []);
+  const ruleDocNo = useReportFormRef("qcs_raw_material", defaultDocMeta.documentNo);
 
   // ── local editable copies ──
   const [shipmentType, setShipmentType] = useState(report?.shipmentType || "");
@@ -101,7 +103,7 @@ export default function EditReportModal({ report, onClose, onSave }) {
     report?.verifiedBy || report?.auditorName || report?.generalInfo?.auditorName || ""
   );
   const [notes, setNotes] = useState(report?.notes || report?.generalInfo?.notes || "");
-  const [docMeta, setDocMeta] = useState(() => ({ ...defaultDocMeta, ...(report?.docMeta || {}) }));
+  const [docMeta, setDocMeta] = useState(() => ({ ...defaultDocMeta, documentNo: ruleDocNo, ...(report?.docMeta || {}) }));
   const [saving, setSaving] = useState(false);
 
   // ── live totals from product lines ──

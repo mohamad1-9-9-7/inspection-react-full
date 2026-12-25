@@ -3,6 +3,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { IsoShell, ISO_UI } from "../../monitor/branches/_shared/branchViewKit";
 import { BlankFormPrintButton } from "../../monitor/branches/_shared/blankFormPrint";
 import { DESTINATIONS, LOOKUP_VEHICLES_TYPE, LOOKUP_DRIVERS_TYPE } from "../carConstants";
+import { useDocMeta } from "../../monitor/branches/_shared/reportRules";
 
 /**
  * VISUAL INSPECTION (OUTBOUND CHECKLIST) - English-only
@@ -123,7 +124,7 @@ const REQUIRED_FIELDS = {
   ppeAvailable: "PPE AVAILABLE",
 };
 
-const HEAD_DEFAULT = {
+const BASE_HEAD = {
   documentTitle: "OUTBOUND CHECKLIST",
   documentNo: "FSM-QM/REC/OCL",
   issueDate: "24/04/2025",
@@ -186,6 +187,7 @@ function uniqueSorted(values) {
 }
 
 export default function LoadingLog() {
+  const HEAD_DEFAULT = useDocMeta("cars_loading_inspection", BASE_HEAD);
   // Controlled document header — fixed values, not editable by the user
   const header = HEAD_DEFAULT;
   const [reportDate, setReportDate] = useState(new Date().toISOString().slice(0, 10));

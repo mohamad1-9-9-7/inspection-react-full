@@ -24,6 +24,7 @@ import {
   deleteImage,
   getReporter,
 } from "./qcsRawApi";
+import { useDocMeta } from "../_shared/reportRules";
 
 /* ===== Helpers & Constants ===== */
 const LINE_GRID = "0.9fr 2fr 1.5fr 0.8fr 0.8fr auto";
@@ -342,7 +343,7 @@ function generalInfoReducer(state, action) {
     default: return state;
   }
 }
-const initialDocMeta = {
+const BASE_DOC_META = {
   documentTitle: "Raw Material Inspection Report",
   documentNo: "FS-QM/REC/RMB",
   issueDate: "2020-02-10",
@@ -627,6 +628,7 @@ function Loader({ show, text="جار التنفيذ..." }) {
 
 /* ===== Main ===== */
 export default function QCSRawMaterialForm() {
+  const initialDocMeta = useDocMeta("qcs_raw_material", BASE_DOC_META);
   const navigate = useNavigate();
   const imagesInputRef = useRef(null);
   const certificateInputRef = useRef(null);

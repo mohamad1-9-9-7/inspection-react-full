@@ -12,6 +12,7 @@ import {
 } from "./hseShared";
 import { HSEReportForm, HSEPanel, HSEField, useHSEValidation } from "./hseFormKit";
 import { notify } from '../../utils/notify';
+import { useDocMeta } from "../monitor/branches/_shared/reportRules";
 
 const STORAGE_KEY = "evacuation_drills";
 
@@ -73,7 +74,7 @@ const T = {
 };
 
 /* ---------------- Document Control (read-only constants) ---------------- */
-const DOC_CONTROL = {
+const BASE_CONTROL = {
   docNumber:          "FS-QM/REC/TR/MD/01",
   issueDate:          "03/04/24",
   revision:           "0",
@@ -262,6 +263,7 @@ const radioInner = (active) => ({
 
 /* ---------------- Document Control Header (modern card) ---------------- */
 function DocControlHeader({ pick }) {
+  const DOC_CONTROL = useDocMeta("hse_evacuation_drills", BASE_CONTROL);
   const fields = [
     { l: pick(T.docTitle),            v: pick(T.docTitleVal) },
     { l: pick(T.docNumber),           v: DOC_CONTROL.docNumber },
@@ -501,6 +503,7 @@ const EVAC_GUIDANCE = [
 ];
 
 export default function HSEEvacuationDrills() {
+  const DOC_CONTROL = useDocMeta("hse_evacuation_drills", BASE_CONTROL);
   const navigate = useNavigate();
   const { lang, toggle, dir, pick } = useHSELang();
   const [items, setItems] = useState([]);
@@ -618,7 +621,7 @@ export default function HSEEvacuationDrills() {
               🚨 {pick(T.pageTitle)}
             </div>
             <div style={{ fontSize: 12, color: HSE_COLORS.primaryDark, marginTop: 4 }}>
-              FS-QM/REC/TR/MD/01 · Rev 0 · {DOC_CONTROL.issueDate}
+              {DOC_CONTROL.docNumber} · Rev 0 · {DOC_CONTROL.issueDate}
             </div>
           </div>
           <div style={{ display: "flex", gap: 8, alignItems: "center" }}>

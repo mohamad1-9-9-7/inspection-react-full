@@ -9,6 +9,7 @@ import TrainingReferenceModal, { MODULE_DETAILS_BI } from './TrainingReferenceMo
 import { QUIZ_BANK } from './TrainingSessionsList.helpers';
 import API_BASE from "../../../config/api";
 import { notify } from '../../../utils/notify';
+import { useDocMeta } from "../../../pages/monitor/branches/_shared/reportRules";
 
 /* ===================== API base → src/config/api.js ===================== */
 
@@ -116,7 +117,7 @@ const textareaSt = {
 };
 
 /* ===================== Defaults ===================== */
-const DEFAULT_DOC = {
+const BASE_DOC = {
   documentTitle: "Training Record",
   documentNumber: "FS-QM/REC/TR/1",
   issueDate: "05/02/2020",
@@ -278,6 +279,7 @@ const FieldLabel = ({ children }) => (
 
 /* ===================== Component ===================== */
 export default function TrainingSessionCreate() {
+  const DEFAULT_DOC = useDocMeta("sweets_training_session", BASE_DOC);
   const nav = useNavigate();
   const [saving, setSaving] = useState(false);
   const [loadingConfig, setLoadingConfig] = useState(false);
