@@ -188,6 +188,8 @@ const BRANCHES = [
   { key: "POS 10 - Abu Dhabi Butchery", label: "POS 10 — Abu Dhabi",   icon: "🥩", aliases: ["POS 10", "POS10", "ABU DHABI", "POS 10 ABU DHABI"] },
   { key: "POS 11 - Al Ain Butchery",    label: "POS 11 — Al Ain",      icon: "🥩", aliases: ["POS 11", "POS11", "AL AIN", "POS 11 AL AIN"] },
   { key: "POS 15 - Al Barsha Butchery", label: "POS 15 — Al Barsha",   icon: "🥩", aliases: ["POS 15", "POS15", "AL BARSHA", "POS 15 AL BARSHA"] },
+  /* Before the FTR entries: "AL MUSHRIF" would otherwise match the Mushrif food truck. */
+  { key: "POS 17 - Al Mushrif Cooperative", label: "POS 17 — Al Mushrif", icon: "🏪", aliases: ["POS 17", "POS17", "AL MUSHRIF COOPERATIVE", "MUSHRIF COOPERATIVE", "AL MUSHRIF COOP", "POS 17 AL MUSHRIF"] },
   { key: "FTR 1 - MUSHRIF food truck",  label: "FTR 1 — Mushrif",      icon: "🚚", aliases: ["FTR 1", "FTR1", "MUSHRIF", "FTR 1 MUSHRIF", "FOOD TRUCK 1"] },
   { key: "FTR 2 - Mamzar food truck",   label: "FTR 2 — Mamzar",       icon: "🚚", aliases: ["FTR 2", "FTR2", "MAMZAR", "AL MAMZAR", "FTR 2 MAMZAR", "FOOD TRUCK 2"] },
 ];
