@@ -5,6 +5,8 @@ import { useNavigate } from "react-router-dom";
 import { QRCodeCanvas } from 'qrcode.react';
 import TrainingReferenceModal, { MODULE_DETAILS_BI, parseRefSections, LETTER_PALETTE, isImgLine } from './TrainingReferenceModal';
 import { exportNodeToPdf, safeFileName, pdfStageStyle } from "../../utils/nodeToPdf";
+import { phoneOf, saveEmployeePhone, useEmployeesVersion } from "../../utils/companyEmployees";
+import { currentUserName } from "../../utils/auditVerification";
 
 import {
   REPORTS_URL,
@@ -197,6 +199,7 @@ function cleanParticipant(p) {
     name: norm(p?.name),
     designation: norm(p?.designation),
     employeeId: norm(p?.employeeId),
+    phone: norm(p?.phone),
     result: norm(p?.result),
     score: norm(p?.score),
     lastQuizAt: norm(p?.lastQuizAt),
@@ -967,6 +970,8 @@ export default function TrainingSessionsList() {
 
   const [selected, setSelected] = useState(null);
   const [participants, setParticipants] = useState([]);
+  // Re-render when the Employees register changes (a phone saved once shows up everywhere).
+  useEmployeesVersion();
   const [savingParticipants, setSavingParticipants] = useState(false);
   const [sheetBusy, setSheetBusy] = useState(false);
   const attendanceRef = useRef(null);
@@ -1299,6 +1304,23 @@ export default function TrainingSessionsList() {
       renumberParticipants((prev || []).filter((_, i) => i !== idx))
     );
 
+  /* Phone numbers: an employee with no number in the Employees register is asked
+     once (the PHONE cell). The first value typed is saved to the register, and
+     from then on it shows automatically in every session. */
+  const savePhoneOnce = async (idx, value) => {
+    const row = participants[idx];
+    const phone = String(value || "").trim();
+    const empNo = String(row?.employeeId || "").trim();
+    if (!row || !phone || !empNo || phoneOf(empNo)) return;
+    try {
+      const r = await saveEmployeePhone(empNo, phone, currentUserName());
+      if (r.saved) notify(`Phone saved for ${row.name || empNo} ✅`);
+      else notify(`${empNo} is not in the Employees register — the phone is kept on this session only.`);
+    } catch (e) {
+      notify(`Phone save failed: ${String(e?.message || e)}`);
+    }
+  };
+
   const updateCell = (idx, key, value) => {
     setParticipants((prev) => {
       const copy = Array.isArray(prev) ? [...prev] : [];
@@ -1548,6 +1570,7 @@ export default function TrainingSessionsList() {
         name: String(p.name || "").trim(),
         designation: String(p.designation || "").trim(),
         employeeId: String(p.employeeId || "").trim(),
+        phone: String(p.phone || "").trim(),
         result: String(p.result || "").trim(),
         score: String(p.score || "").trim(),
         lastQuizAt: String(p.lastQuizAt || "").trim(),
@@ -1700,6 +1723,7 @@ export default function TrainingSessionsList() {
             name: String(p.name || "").trim(),
             designation: String(p.designation || "").trim(),
             employeeId: String(p.employeeId || "").trim(),
+            phone: String(p.phone || "").trim(),
             result: String(p.result || "").trim(),
             score: String(p.score || "").trim(),
             lastQuizAt: String(p.lastQuizAt || "").trim(),
@@ -3422,7 +3446,7 @@ useMemo(
                           style={{ width: 16, height: 16, cursor: certEligible.length ? "pointer" : "not-allowed" }}
                         />
                       </th>
-                      {["SL", "NAME", "DESIGNATION", "EMP ID", "SCORE", "RESULT", "LAST QUIZ", "CERT", ""].map(
+                      {["SL", "NAME", "DESIGNATION", "EMP ID", "PHONE", "SCORE", "RESULT", "LAST QUIZ", "CERT", ""].map(
                         (h) => (
                           <th
                             key={h}
@@ -3449,7 +3473,7 @@ useMemo(
                   <tbody>
                     {participants.length === 0 ? (
                       <tr>
-                        <td colSpan={10} style={{ padding: 14, color: THEME.muted, fontWeight: 900 }}>
+                        <td colSpan={11} style={{ padding: 14, color: THEME.muted, fontWeight: 900 }}>
                           No participants yet. Anyone who submits the session link will appear here automatically ✅
                         </td>
                       </tr>
@@ -3458,6 +3482,7 @@ useMemo(
                         const res = String(p.result || "").toUpperCase();
                         const hasAnswers = !!p?.quizAttempt?.answers?.length;
                         const canCert = res === "PASS" && !!String(p.name || "").trim();
+                        const regPhone = phoneOf(p.employeeId);
                         return (
                           <tr key={idx}>
                             <td
@@ -3517,6 +3542,30 @@ useMemo(
                                 placeholder="Employee ID"
                                 style={inputStyle}
                               />
+                            </td>
+
+                            <td style={{ padding: 12, borderBottom: `1px solid rgba(148,163,184,0.14)`, minWidth: 170 }}>
+                              {regPhone ? (
+                                <span
+                                  dir="ltr"
+                                  title="Saved in the Employees register — change it in Settings → Employees"
+                                  style={{ fontWeight: 800, color: THEME.text, whiteSpace: "nowrap" }}
+                                >
+                                  📱 {regPhone}
+                                </span>
+                              ) : (
+                                <input
+                                  dir="ltr"
+                                  inputMode="tel"
+                                  value={p.phone || ""}
+                                  onChange={(e) => updateCell(idx, "phone", e.target.value)}
+                                  onBlur={(e) => savePhoneOnce(idx, e.target.value)}
+                                  onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
+                                  placeholder={p.employeeId ? "Ask once — phone" : "Phone"}
+                                  title={p.employeeId ? "Type the phone once — it is saved to the Employees register and shows automatically from then on" : "No Employee ID — the phone stays on this session only"}
+                                  style={{ ...inputStyle, borderColor: p.phone ? undefined : "#fde68a", background: p.phone ? undefined : "#fffbeb" }}
+                                />
+                              )}
                             </td>
 
                             <td style={{ padding: 12, borderBottom: `1px solid rgba(148,163,184,0.14)`, whiteSpace: "nowrap" }}>

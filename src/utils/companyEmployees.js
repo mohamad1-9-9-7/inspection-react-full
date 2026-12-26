@@ -42,6 +42,7 @@ export const BASE_EMPLOYEES = Object.freeze(
     branch: clean(r?.branch),
     active: true,
     note: "",
+    phone: "",
   }))
 );
 
@@ -56,6 +57,7 @@ export function normalizeEmployee(raw) {
     branch: clean(raw.branch),
     active: raw.active === false ? false : true,
     note: clean(raw.note),
+    phone: clean(raw.phone),
   };
 }
 
@@ -161,7 +163,7 @@ export function diffEmployees(before, after, by = "") {
   next.forEach((e, no) => {
     const p = prev.get(no);
     if (!p) { out.push({ at, by, empNo: no, name: e.name, kind: "add" }); return; }
-    ["name", "job", "branch", "active", "note"].forEach((f) => {
+    ["name", "job", "branch", "active", "note", "phone"].forEach((f) => {
       if (String(p[f]) !== String(e[f])) {
         out.push({ at, by, empNo: no, name: e.name, kind: f === "branch" ? "transfer" : "edit", field: f, from: p[f], to: e[f] });
       }
@@ -195,6 +197,29 @@ export async function saveCompanyEmployees(list, by = "") {
   const applied = applyEmployees(rows, m);
   writeCache(applied, m);
   return { rows: applied, changes: changes.length };
+}
+
+/** Phone number kept in the register for this employee ("" when none). */
+export function phoneOf(empNo) {
+  const key = clean(empNo);
+  if (!key) return "";
+  return current.find((e) => e.empNo === key)?.phone || "";
+}
+
+/**
+ * Saves a phone number to the register for one employee. Called once, when the
+ * employee has no number yet; every later screen reads it through phoneOf().
+ * Reloads the server copy first so the whole-register save does not overwrite
+ * edits made by someone else since this browser last loaded it.
+ */
+export async function saveEmployeePhone(empNo, phone, by = "") {
+  await loadCompanyEmployees({ force: true });
+  const key = clean(empNo);
+  const list = getEmployees();
+  if (!list.some((e) => e.empNo === key)) return { saved: false, reason: "not_in_register" };
+  const next = list.map((e) => (e.empNo === key ? { ...e, phone: clean(phone) } : e));
+  await saveCompanyEmployees(next, by);
+  return { saved: true };
 }
 
 /** Re-renders a component whenever the register changes. */
