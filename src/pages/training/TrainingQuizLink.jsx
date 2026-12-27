@@ -74,6 +74,9 @@ function getInfoEndpoint(token) {
 function getSubmitEndpoint(token) {
   return `${API_BASE}/api/training-session/by-token/${encodeURIComponent(token)}/submit`;
 }
+function getPhoneStatusEndpoint(token) {
+  return `${API_BASE}/api/training-session/by-token/${encodeURIComponent(token)}/phone-status`;
+}
 
 export default function TrainingQuizLink() {
   const { token } = useParams();
@@ -99,6 +102,8 @@ export default function TrainingQuizLink() {
   const [pName, setPName] = useState("");
   const [pDesignation, setPDesignation] = useState("");
   const [pEmployeeId, setPEmployeeId] = useState("");
+  const [pPhone, setPPhone] = useState("");
+  const [phoneOnFile, setPhoneOnFile] = useState(false);
 
   // ✅ QR helpers
   const qrWrapRef = useRef(null);
@@ -215,14 +220,33 @@ export default function TrainingQuizLink() {
   );
 
   // ✅ عند إدخال الرقم الوظيفي نبحث في جدول الموظفين ونعبّي الاسم والمسمى تلقائياً (مثل مبدأ OHC)
+  // The number must match the register EXACTLY. An extra or missing character is no
+  // match, so the name, designation and phone stay empty until it matches.
+  const isRegisteredId = (key) => !!key && Object.prototype.hasOwnProperty.call(EMPLOYEES, key);
+  const employeeRegistered = isRegisteredId(norm(pEmployeeId));
+
   const handleEmployeeIdChange = (v) => {
     setPEmployeeId(v);
-    const emp = EMPLOYEES[norm(v)];
-    if (emp) {
-      setPName(emp.name || "");
-      setPDesignation(emp.job || "");
-    }
+    const key = norm(v);
+    const emp = isRegisteredId(key) ? EMPLOYEES[key] : null;
+    setPName(emp?.name || "");
+    setPDesignation(emp?.job || "");
+    setPPhone("");
+    setPhoneOnFile(false);
   };
+
+  // Once the number matches, ask the server whether a phone is already on file.
+  // Only a yes/no comes back; the number itself is never shown on this public page.
+  useEffect(() => {
+    const key = norm(pEmployeeId);
+    if (!token || !isRegisteredId(key)) return;
+    let cancelled = false;
+    fetch(`${getPhoneStatusEndpoint(token)}?employeeId=${encodeURIComponent(key)}`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => { if (!cancelled && j?.ok) setPhoneOnFile(!!j.hasPhone); })
+      .catch((err) => console.warn("TrainingQuizLink.jsx: phone status failed", err));
+    return () => { cancelled = true; };
+  }, [pEmployeeId, token]);
 
   // ✅ tolerate server shapes
   const quiz = useMemo(() => {
@@ -291,6 +315,11 @@ export default function TrainingQuizLink() {
       notify(tL("Please enter your Employee ID.", "يرجى إدخال الرقم الوظيفي.", "براہ کرم اپنا ملازم نمبر درج کریں۔"));
       return;
     }
+    // Registered employee with no phone on file yet: the phone is asked once, here.
+    if (employeeRegistered && !phoneOnFile && !norm(pPhone)) {
+      notify(tL("Please enter your phone number (first time only).", "يرجى إدخال رقم الهاتف (مرة واحدة فقط).", "براہ کرم اپنا فون نمبر درج کریں (صرف ایک بار)۔"));
+      return;
+    }
 
     // validate all answered
     for (let i = 0; i < questions.length; i++) {
@@ -310,7 +339,12 @@ export default function TrainingQuizLink() {
       const out = await fetchJsonNoThrow(getSubmitEndpoint(token), {
         method: "POST",
         body: JSON.stringify({
-          participant: { name, designation, employeeId },
+          participant: {
+            name,
+            designation,
+            employeeId,
+            ...(employeeRegistered && !phoneOnFile ? { phone: norm(pPhone) } : {}),
+          },
           answers: arr,
         }),
       });
@@ -559,6 +593,28 @@ export default function TrainingQuizLink() {
                 style={readOnlyInputStyle}
               />
             </div>
+
+            {employeeRegistered && (
+              <div>
+                <div style={{ fontWeight: 900, color: "#64748b", fontSize: 12, marginBottom: 6 }}>
+                  {tL("Phone", "رقم الهاتف", "فون نمبر")}
+                </div>
+                {phoneOnFile ? (
+                  <div style={{ ...readOnlyInputStyle, direction: "ltr" }}>
+                    {tL("On file ✓", "محفوظ ✓", "محفوظ ✓")}
+                  </div>
+                ) : (
+                  <input
+                    value={pPhone}
+                    onChange={(e) => setPPhone(e.target.value)}
+                    inputMode="tel"
+                    dir="ltr"
+                    placeholder={tL("Enter phone (first time only)", "اكتب رقم الهاتف (مرة واحدة)", "فون نمبر درج کریں (صرف ایک بار)")}
+                    style={inputStyle}
+                  />
+                )}
+              </div>
+            )}
 
             <div style={{ gridColumn: "1 / -1" }}>
               <div style={{ fontWeight: 900, color: "#64748b", fontSize: 12, marginBottom: 6 }}>

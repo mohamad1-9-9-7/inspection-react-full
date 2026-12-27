@@ -149,6 +149,7 @@ const BRANCHES = [
   "POS 11 - Al Ain Butchery",
   "POS 14",
   "POS 15 - Al Barsha Butchery",
+  "POS 17 - Al Mushrif Cooperative",
   "POS 18",
   "POS 16",
   "POS 38",

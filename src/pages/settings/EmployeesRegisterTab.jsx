@@ -265,7 +265,7 @@ export default function EmployeesRegisterTab() {
       if (fJob && e.job !== fJob) return false;
       if (onlyIssues && !issuesByNo.has(e.empNo)) return false;
       if (terms.length) {
-        const hay = `${e.empNo} ${e.name} ${e.job} ${e.branch} ${e.note}`.toLowerCase();
+        const hay = `${e.empNo} ${e.name} ${e.job} ${e.branch} ${e.note} ${e.phone || ""}`.toLowerCase();
         if (!terms.every((x) => hay.includes(x))) return false;
       }
       return true;
@@ -495,6 +495,7 @@ export default function EmployeesRegisterTab() {
                   <th style={th} onClick={() => sortBy("name")}>{t({ en: "Name", ar: "الاسم" })}{arrow("name")}</th>
                   <th style={th} onClick={() => sortBy("job")}>{t({ en: "Job title", ar: "المسمّى الوظيفي" })}{arrow("job")}</th>
                   <th style={th} onClick={() => sortBy("branch")}>{t({ en: "Place of work", ar: "مكان العمل" })}{arrow("branch")}</th>
+                  <th style={{ ...th, cursor: "default" }}>{t({ en: "Phone", ar: "رقم الهاتف" })}</th>
                   <th style={th} onClick={() => sortBy("active")}>{t({ en: "Status", ar: "الحالة" })}{arrow("active")}</th>
                   <th style={th} onClick={() => sortBy("issues")}>{t({ en: "Issues", ar: "الأخطاء" })}{arrow("issues")}</th>
                   <th style={{ ...th, cursor: "default" }} />
@@ -508,6 +509,7 @@ export default function EmployeesRegisterTab() {
                     <td style={td}><input value={adding.name} onChange={(e) => setAdding({ ...adding, name: e.target.value.toUpperCase() })} placeholder={t({ en: "FULL NAME", ar: "الاسم الكامل" })} style={{ ...input, width: "100%" }} /></td>
                     <td style={td}><input list="emp-jobs" value={adding.job} onChange={(e) => setAdding({ ...adding, job: e.target.value })} style={{ ...input, width: "100%" }} /></td>
                     <td style={td}><input list="emp-branches" value={adding.branch} onChange={(e) => setAdding({ ...adding, branch: e.target.value })} style={{ ...input, width: "100%" }} /></td>
+                    <td style={td}><input value={adding.phone || ""} onChange={(e) => setAdding({ ...adding, phone: e.target.value })} placeholder={t({ en: "Phone", ar: "رقم الهاتف" })} style={{ ...input, width: "100%" }} /></td>
                     <td style={td}><span style={chip(C.accent, "#fff")}>{t({ en: "New", ar: "جديد" })}</span></td>
                     <td style={td} />
                     <td style={{ ...td, whiteSpace: "nowrap" }}>
@@ -529,6 +531,7 @@ export default function EmployeesRegisterTab() {
                         <td style={td}><input autoFocus value={draft.name} onChange={(x) => setDraft({ ...draft, name: x.target.value.toUpperCase() })} style={{ ...input, width: "100%" }} /></td>
                         <td style={td}><input list="emp-jobs" value={draft.job} onChange={(x) => setDraft({ ...draft, job: x.target.value })} style={{ ...input, width: "100%" }} /></td>
                         <td style={td}><input list="emp-branches" value={draft.branch} onChange={(x) => setDraft({ ...draft, branch: x.target.value })} style={{ ...input, width: "100%" }} /></td>
+                        <td style={td}><input value={draft.phone || ""} onChange={(x) => setDraft({ ...draft, phone: x.target.value })} placeholder={t({ en: "Phone", ar: "رقم الهاتف" })} style={{ ...input, width: "100%" }} /></td>
                         <td style={td}>
                           <select value={draft.active ? "1" : "0"} onChange={(x) => setDraft({ ...draft, active: x.target.value === "1" })} style={input}>
                             <option value="1">{t({ en: "Active", ar: "على رأس العمل" })}</option>
@@ -558,6 +561,7 @@ export default function EmployeesRegisterTab() {
                           {labelConflict(e.branch) ? "⚠️ " : ""}{e.branch || "—"}
                         </button>
                       </td>
+                      <td style={td} onDoubleClick={() => startEdit(e)} dir="ltr">{e.phone || <span style={{ color: C.mid }}>—</span>}</td>
                       <td style={td}>
                         {e.active === false
                           ? <span style={chip(C.low, C.lowSoft)}>{t({ en: "Left", ar: "مغادر" })}</span>
@@ -778,7 +782,7 @@ function LogPanel({ history, pending = [], t }) {
     transfer: { en: "Moved", ar: "نقل", c: "#6d28d9" },
     delete: { en: "Deleted", ar: "حذف", c: C.high },
   };
-  const FIELD = { name: { en: "name", ar: "الاسم" }, job: { en: "job", ar: "المسمّى" }, branch: { en: "place of work", ar: "مكان العمل" }, active: { en: "status", ar: "الحالة" }, note: { en: "note", ar: "الملاحظة" } };
+  const FIELD = { name: { en: "name", ar: "الاسم" }, job: { en: "job", ar: "المسمّى" }, branch: { en: "place of work", ar: "مكان العمل" }, active: { en: "status", ar: "الحالة" }, note: { en: "note", ar: "الملاحظة" }, phone: { en: "phone", ar: "رقم الهاتف" } };
   const match = (h) => !q || `${h.empNo} ${h.name} ${h.by}`.toLowerCase().includes(q.toLowerCase());
   const list = [
     ...[...pending].reverse().map((h) => ({ ...h, pending: true })),
