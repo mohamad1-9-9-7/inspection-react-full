@@ -108,6 +108,7 @@ export const emptyTastingRow = () => ({
   texture: "",
   remarks: "",
   correctiveAction: "",
+  photos: [],
 });
 
 /** "" until all five senses are marked; then accept / reject. */
@@ -141,6 +142,7 @@ const TEXT = {
   allOk:          ["✓ All", "✓ الكل"],
   allOkTip:       ["Mark all five checks OK", "اجعل الفحوصات الخمسة سليمة"],
   removeRow:      ["Remove row", "حذف السطر"],
+  photos:         ["Photos", "الصور"],
   addRow:         ["➕ Add Row", "➕ إضافة سطر"],
   save:           ["💾 Save to Server", "💾 حفظ على السيرفر"],
   saving:         ["Saving…", "جاري الحفظ…"],

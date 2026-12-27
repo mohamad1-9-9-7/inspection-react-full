@@ -20,6 +20,8 @@ import {
 } from "./ftr1Tasting";
 import { notify } from '../../../../utils/notify';
 import { useReportFormRef } from "../_shared/reportRules";
+import { RowPhotosInput, photosOf } from "../pos19/_shared/rowPhotos";
+import { deleteImage } from "../../../../utils/imageUpload";
 
 /* Draft cache only — the server copy is the record. */
 const loadDraft = (key) => {
@@ -113,7 +115,12 @@ export default function FTR1FoodTastingInput({ site = "ftr1" }) {
     setRows((prev) => prev.map((r, j) => (j === i ? { ...r, itemCode: it ? it.code : "", productName: it ? it.name : "" } : r)));
   };
   const addRow = () => setRows((prev) => [...prev, emptyTastingRow()]);
-  const removeRow = (i) => setRows((prev) => (prev.length > 1 ? prev.filter((_, j) => j !== i) : prev));
+  /* A dropped row takes its photos off the server too, or they stay paid for. */
+  const removeRow = (i) => {
+    if (rows.length <= 1) return;
+    photosOf(rows[i]?.photos).forEach((u) => deleteImage(u).catch((err) => console.warn("FTR1FoodTastingInput.jsx: ignored error", err)));
+    setRows((prev) => (prev.length > 1 ? prev.filter((_, j) => j !== i) : prev));
+  };
   /* One click marks all five senses OK — the usual case. */
   const allOk = (i) =>
     setRows((prev) => prev.map((r, j) => (j === i ? { ...r, ...Object.fromEntries(SENSES.map((s) => [s.key, "ok"])) } : r)));
@@ -163,6 +170,7 @@ export default function FTR1FoodTastingInput({ site = "ftr1" }) {
         result: tastingResult(r).key,
         remarks: String(r.remarks || "").trim(),
         correctiveAction: String(r.correctiveAction || "").trim(),
+        photos: photosOf(r.photos),
         checkedBy: signed.checkedBy,
       })),
       ...signed,
@@ -255,6 +263,7 @@ export default function FTR1FoodTastingInput({ site = "ftr1" }) {
               <th style={thW(105)}>{T("result")}</th>
               <th style={thW(180)}>{T("remarks")}</th>
               <th style={thW(220)}>{T("corrective")}{"\n"}{T("ifRejected")}</th>
+              <th style={thW(240)}>📷 {T("photos")}</th>
               <th style={thW(100)}></th>
             </tr>
           </thead>
@@ -298,6 +307,9 @@ export default function FTR1FoodTastingInput({ site = "ftr1" }) {
                   </td>
                   <td style={tdCell}>
                     <input type="text" value={r.correctiveAction} onChange={(e) => updateRow(i, "correctiveAction", e.target.value)} style={inputStyle} placeholder={res.key === "reject" ? T("required") : ""} />
+                  </td>
+                  <td style={tdCell}>
+                    <RowPhotosInput value={r.photos} onChange={(urls) => updateRow(i, "photos", urls)} ar={ar} purpose="tasting_photo" />
                   </td>
                   <td style={tdCell}>
                     <div style={{ display: "flex", gap: 4, justifyContent: "center" }}>

@@ -15,7 +15,7 @@ export const MAX_ROW_PHOTOS = 2;
 /** The row's photo URLs (tolerates a missing / odd value). */
 export const photosOf = (v) => (Array.isArray(v) ? v : []).filter((u) => typeof u === "string" && /^https?:\/\//i.test(u));
 
-export function RowPhotosInput({ value, onChange, ar = false, max = MAX_ROW_PHOTOS }) {
+export function RowPhotosInput({ value, onChange, ar = false, max = MAX_ROW_PHOTOS, purpose = "pos19_phone_photo" }) {
   const urls = photosOf(value);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -30,7 +30,7 @@ export function RowPhotosInput({ value, onChange, ar = false, max = MAX_ROW_PHOT
     setBusy(true); setErr("");
     const added = [];
     try {
-      for (const f of files) added.push(await uploadImage(f, "pos19_phone_photo"));
+      for (const f of files) added.push(await uploadImage(f, purpose));
     } catch (x) {
       setErr(T("Upload failed: ", "فشل رفع الصورة: ") + (x?.message || x));
     } finally {

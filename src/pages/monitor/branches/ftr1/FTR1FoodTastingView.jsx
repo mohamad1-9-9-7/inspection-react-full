@@ -21,6 +21,7 @@ import {
 } from "./ftr1Tasting";
 import { notify } from '../../../../utils/notify';
 import { useReportFormRef } from "../_shared/reportRules";
+import { RowPhotosInput, RowPhotoThumbs, photosOf } from "../pos19/_shared/rowPhotos";
 
 const getId = (r) => r?.id || r?._id || r?.payload?.id || r?.payload?._id;
 
@@ -154,6 +155,7 @@ export default function FTR1FoodTastingView({ site = "ftr1" }) {
     draft.entries.forEach((e, i) => {
       const row = ar ? `سطر ${i + 1}` : `Row ${i + 1}`;
       const res = tastingResult(e);
+      if (!String(e.time || "").trim()) bad.push(ar ? `${row}: أدخل وقت التذوق.` : `${row}: enter the tasting time.`);
       if (!res.key) bad.push(ar ? `${row}: حدّد الفحوصات الخمسة.` : `${row}: mark all five checks.`);
       if (res.key === "reject" && !String(e.correctiveAction || "").trim())
         bad.push(ar ? `${row}: مرفوض — اكتب الإجراء التصحيحي.` : `${row}: rejected — write the corrective action.`);
@@ -410,6 +412,7 @@ useMemo(() => {
                     <th style={thW(95)}>{T("panelAvg")}</th>
                     <th style={thW(160)}>{T("remarks")}</th>
                     <th style={thW(190)}>{T("corrective")}</th>
+                    <th style={thW(editMode ? 230 : 120)}>📷 {T("photos")}</th>
                     <th style={thW(140)}>Checked by</th>
                   </tr>
                 </thead>
@@ -420,10 +423,18 @@ useMemo(() => {
                     return (
                       <tr key={i} style={{ background: res.key === "reject" ? "#fff5f5" : undefined }}>
                         <td style={tdC}>{i + 1}</td>
-                        <td style={tdC}>{e.time || ""}</td>
+                        <td style={tdC}>
+                          {editMode
+                            ? <input type="time" value={e.time || ""} onChange={(ev) => updateDraftRow(i, "time", ev.target.value)} style={input} />
+                            : (e.time || "")}
+                        </td>
                         <td style={tdL}>{[e.itemCode, e.productName].filter(Boolean).join(" — ")}</td>
                         <td style={tdC}>{dmy(e.receivedOn)}</td>
-                        <td style={tdC}>{e.temp || ""}</td>
+                        <td style={tdC}>
+                          {editMode
+                            ? <input type="number" step="0.1" value={e.temp || ""} onChange={(ev) => updateDraftRow(i, "temp", ev.target.value)} style={input} placeholder="°C" />
+                            : (e.temp || "")}
+                        </td>
                         {SENSES.map((s) => (
                           <td key={s.key} style={{ ...tdC, color: e[s.key] === "nok" ? "#b91c1c" : "#166534", fontWeight: 800 }}>
                             {editMode ? (
@@ -450,12 +461,17 @@ useMemo(() => {
                             ? <input value={e.correctiveAction || ""} onChange={(ev) => updateDraftRow(i, "correctiveAction", ev.target.value)} style={input} />
                             : (e.correctiveAction || "")}
                         </td>
+                        <td style={tdC}>
+                          {editMode
+                            ? <RowPhotosInput value={e.photos} onChange={(urls) => updateDraftRow(i, "photos", urls)} ar={ar} purpose="tasting_photo" />
+                            : <RowPhotoThumbs photos={photosOf(e.photos)} />}
+                        </td>
                         <td style={tdL}>{e.checkedBy || ""}</td>
                       </tr>
                     );
                   })}
                   {!entries.length && (
-                    <tr><td colSpan={11 + SENSES.length} style={{ ...tdC, fontStyle: "italic" }}>—</td></tr>
+                    <tr><td colSpan={12 + SENSES.length} style={{ ...tdC, fontStyle: "italic" }}>—</td></tr>
                   )}
                 </tbody>
               </table>
