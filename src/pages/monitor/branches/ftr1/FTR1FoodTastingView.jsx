@@ -21,7 +21,7 @@ import {
 } from "./ftr1Tasting";
 import { notify } from '../../../../utils/notify';
 import { useReportFormRef } from "../_shared/reportRules";
-import { RowPhotosInput, RowPhotoThumbs, photosOf } from "../pos19/_shared/rowPhotos";
+import { TastingPhotoInput, TastingPhotoGallery } from "./TastingPhotos";
 
 const getId = (r) => r?.id || r?._id || r?.payload?.id || r?.payload?._id;
 
@@ -412,7 +412,7 @@ useMemo(() => {
                     <th style={thW(95)}>{T("panelAvg")}</th>
                     <th style={thW(160)}>{T("remarks")}</th>
                     <th style={thW(190)}>{T("corrective")}</th>
-                    <th style={thW(editMode ? 340 : 160)}>📷 {T("photos")}</th>
+                    <th style={thW(editMode ? 380 : 330)}>📷 {T("photos")}</th>
                     <th style={thW(140)}>Checked by</th>
                   </tr>
                 </thead>
@@ -463,8 +463,8 @@ useMemo(() => {
                         </td>
                         <td style={tdC}>
                           {editMode
-                            ? <RowPhotosInput value={e.photos} onChange={(urls) => updateDraftRow(i, "photos", urls)} ar={ar} purpose="tasting_photo" max={MAX_TASTING_PHOTOS} />
-                            : <RowPhotoThumbs photos={photosOf(e.photos)} />}
+                            ? <TastingPhotoInput value={e.photos} onChange={(urls) => updateDraftRow(i, "photos", urls)} ar={ar} max={MAX_TASTING_PHOTOS} />
+                            : <TastingPhotoGallery photos={e.photos} title={e.productName || ""} ar={ar} />}
                         </td>
                         <td style={tdL}>{e.checkedBy || ""}</td>
                       </tr>
