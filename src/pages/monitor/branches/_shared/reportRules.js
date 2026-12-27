@@ -70,7 +70,7 @@ export const RULE_HEADER_FIELDS = [
 ];
 
 /* Pages whose printed header already reads these rules (useReportFormRef / useDocMeta /
-   useRecordFormRef / useRecordDocMeta, or the shared sanitizer and vegetable sheets).
+   useRecordFormRef / useRecordDocMeta / docMetaNow, or the shared sanitizer and vegetable sheets).
    Keep in step with the hook calls. Every other report is listed in Settings and
    keeps its own printed header until its page is wired. */
 const WIRED_EXTRA = [
@@ -88,6 +88,7 @@ const WIRED_EXTRA = [
   "ftr2_temperature",
   "hse_evacuation_drills",
   "internal_multi_audit",
+  "municipality_inspection",
   "pos10_personal_hygiene",
   "pos10_pest_control",
   "pos10_receiving_log_butchery",
@@ -348,6 +349,18 @@ export function useRecordDocMeta(type, payload, defaults) {
     if (!recorded.formRef && legacy) recorded.formRef = legacy;
     return mergeDocMeta(defaults, effectiveIdentity(rule, recorded), rule?.names);
   }, [defaults, rule, stamped, legacy]);
+}
+
+/** The printed header of one saved record, read from the rules already loaded (no hook):
+    the record's own identity first, then the current settings, then the page's defaults.
+    Call ensureReportRules() first. Same rule as useRecordDocMeta. */
+export function docMetaNow(type, payload, defaults) {
+  const rule = current?.rules?.[type] ?? null;
+  const stamped = payload?._form && typeof payload._form === "object" ? payload._form : null;
+  const recorded = { ...(stamped || {}) };
+  const legacy = recordFormRef(payload);
+  if (!recorded.formRef && legacy) recorded.formRef = legacy;
+  return mergeDocMeta(defaults, effectiveIdentity(rule, recorded), rule?.names);
 }
 
 /** The form number a saved record carries: the identity stamped at save (_form),

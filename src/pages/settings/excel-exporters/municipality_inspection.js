@@ -5,6 +5,37 @@ import {
   COLORS, BORDER_BLACK, fillSolid, center, left,
   addDocHeader, addFooter, formatDMY, extractDate,
   pageSetupPortrait, display, rowsOf } from "./_lib";
+import { docMetaNow } from "../../monitor/branches/_shared/reportRules";
+
+const TYPE = "municipality_inspection";
+/* The sheet's own header. Settings → Report rules replaces any of these (form number,
+   revision, issue date, issued by, name); a saved record keeps the identity it was saved under. */
+const HEADER_DEFAULTS = {
+  documentTitle: "Municipality Inspection Record",
+  documentNo:    "FS-HACCP/REC/MI",
+  issueDate:     "01/01/2026",
+  revisionNo:    "0",
+  issuedBy:      "MOHAMAD ABDULLAH",
+};
+
+/* The header of one visit's sheet (exported so it can be checked without a workbook). */
+export function municipalityHeader(record) {
+  const p = record?.payload || {};
+  const meta = docMetaNow(TYPE, p, HEADER_DEFAULTS);
+  return {
+    documentTitle: meta.documentTitle,
+    documentNo:    meta.documentNo,
+    issueDate:     meta.issueDate,
+    revisionNo:    meta.revisionNo,
+    area:          "QA",
+    issuedBy:      meta.issuedBy,
+    controllingOfficer: "Quality Manager",
+    approvedBy:    "Hussam O. Sarhan",
+    company:       "TRANS EMIRATES LIVESTOCK MEAT TRADING LLC",
+    reportTitle:   String(meta.documentTitle || "").toUpperCase(),
+    reportDate:    formatDMY(p.inspectionDate || extractDate(record)),
+  };
+}
 
 export default async function build(wb, record, ctx) {
   const { sheetName } = ctx;
@@ -17,20 +48,7 @@ export default async function build(wb, record, ctx) {
   pageSetupPortrait(ws);
   ws.columns = [{ width: 24 }, { width: 26 }, { width: 24 }, { width: 26 }];
 
-  addDocHeader(ws, {
-    documentTitle: "Municipality Inspection Record",
-    documentNo:    "FS-HACCP/REC/MI",
-    issueDate:     "01/01/2026",
-    revisionNo:    "0",
-    area:          "QA",
-    issuedBy:      "MOHAMAD ABDULLAH",
-    controllingOfficer: "Quality Manager",
-    approvedBy:    "Hussam O. Sarhan",
-    company:       "TRANS EMIRATES LIVESTOCK MEAT TRADING LLC",
-    reportTitle:   "MUNICIPALITY INSPECTION RECORD",
-    reportDate:    formatDMY(p.inspectionDate || extractDate(record)),
-    totalCols:     NC,
-  });
+  addDocHeader(ws, { ...municipalityHeader(record), totalCols: NC });
 
   let r = ws.lastRow.number + 1;
   const lblFont = { bold: true, size: 10, color: { argb: COLORS.NAVY } };
