@@ -437,19 +437,19 @@ export default function ReportRulesTab() {
                     {L("Form ref.", "رقم النموذج")}
                     <input value={rule.identity.formRef} maxLength={80}
                       onChange={(e) => patchIdentity({ formRef: e.target.value })}
-                      placeholder="FS-QM/REC/CAL" style={input} />
+                      placeholder={L("the sheet's own", "حسب الورقة")} style={input} />
                   </label>
                   <label style={label}>
                     {L("Revision", "المراجعة")}
                     <input value={rule.identity.revision} maxLength={16}
                       onChange={(e) => patchIdentity({ revision: e.target.value })}
-                      placeholder="0" style={input} />
+                      placeholder={L("the sheet's own", "حسب الورقة")} style={input} />
                   </label>
                   <label style={label}>
                     {L("Issue date", "تاريخ الإصدار")}
                     <input value={rule.identity.issueDate} maxLength={40}
                       onChange={(e) => patchIdentity({ issueDate: e.target.value })}
-                      placeholder="01/08/2021" style={input} />
+                      placeholder={L("the sheet's own", "حسب الورقة")} style={input} />
                   </label>
                 </div>
                 <div style={{ marginTop: 12, ...grid2 }}>
