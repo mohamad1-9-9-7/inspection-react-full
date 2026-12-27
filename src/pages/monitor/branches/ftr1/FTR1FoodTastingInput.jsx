@@ -16,7 +16,7 @@ import TastingQrPanel from "./TastingQrPanel";
 import {
   tastingSite, TASTING_DOC_NO, TASTING_TITLE,
   RECEIVED_DAYS, SENSES, senseName, senseOptions, emptyTastingRow, tastingResult,
-  shiftISO, productKey, dmy, t,
+  shiftISO, productKey, dmy, t, MAX_TASTING_PHOTOS,
 } from "./ftr1Tasting";
 import { notify } from '../../../../utils/notify';
 import { useReportFormRef } from "../_shared/reportRules";
@@ -263,7 +263,7 @@ export default function FTR1FoodTastingInput({ site = "ftr1" }) {
               <th style={thW(105)}>{T("result")}</th>
               <th style={thW(180)}>{T("remarks")}</th>
               <th style={thW(220)}>{T("corrective")}{"\n"}{T("ifRejected")}</th>
-              <th style={thW(240)}>📷 {T("photos")}</th>
+              <th style={thW(330)}>📷 {T("photos")}</th>
               <th style={thW(100)}></th>
             </tr>
           </thead>
@@ -309,7 +309,7 @@ export default function FTR1FoodTastingInput({ site = "ftr1" }) {
                     <input type="text" value={r.correctiveAction} onChange={(e) => updateRow(i, "correctiveAction", e.target.value)} style={inputStyle} placeholder={res.key === "reject" ? T("required") : ""} />
                   </td>
                   <td style={tdCell}>
-                    <RowPhotosInput value={r.photos} onChange={(urls) => updateRow(i, "photos", urls)} ar={ar} purpose="tasting_photo" />
+                    <RowPhotosInput value={r.photos} onChange={(urls) => updateRow(i, "photos", urls)} ar={ar} purpose="tasting_photo" max={MAX_TASTING_PHOTOS} />
                   </td>
                   <td style={tdCell}>
                     <div style={{ display: "flex", gap: 4, justifyContent: "center" }}>

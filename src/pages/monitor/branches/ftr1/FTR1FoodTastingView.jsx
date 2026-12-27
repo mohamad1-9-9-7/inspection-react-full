@@ -17,7 +17,7 @@ import { escapeHtml } from "../../../shared/emailReportUtils";
 import {
   tastingSite, TASTING_DOC_NO, TASTING_TITLE,
   RECEIVED_DAYS, SENSES, senseName, senseOptions, senseLabel, tastingResult, avgScore, scoreColor,
-  productKey, dmy, t,
+  productKey, dmy, t, MAX_TASTING_PHOTOS,
 } from "./ftr1Tasting";
 import { notify } from '../../../../utils/notify';
 import { useReportFormRef } from "../_shared/reportRules";
@@ -412,7 +412,7 @@ useMemo(() => {
                     <th style={thW(95)}>{T("panelAvg")}</th>
                     <th style={thW(160)}>{T("remarks")}</th>
                     <th style={thW(190)}>{T("corrective")}</th>
-                    <th style={thW(editMode ? 230 : 120)}>📷 {T("photos")}</th>
+                    <th style={thW(editMode ? 340 : 160)}>📷 {T("photos")}</th>
                     <th style={thW(140)}>Checked by</th>
                   </tr>
                 </thead>
@@ -463,7 +463,7 @@ useMemo(() => {
                         </td>
                         <td style={tdC}>
                           {editMode
-                            ? <RowPhotosInput value={e.photos} onChange={(urls) => updateDraftRow(i, "photos", urls)} ar={ar} purpose="tasting_photo" />
+                            ? <RowPhotosInput value={e.photos} onChange={(urls) => updateDraftRow(i, "photos", urls)} ar={ar} purpose="tasting_photo" max={MAX_TASTING_PHOTOS} />
                             : <RowPhotoThumbs photos={photosOf(e.photos)} />}
                         </td>
                         <td style={tdL}>{e.checkedBy || ""}</td>

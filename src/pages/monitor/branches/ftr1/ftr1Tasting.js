@@ -23,6 +23,9 @@ export const TASTING_TITLE = "Food Tasting Record";
 export const RECEIVING_TYPE = "ftr1_receiving_log_butchery";
 export const RECEIVED_DAYS = 3;
 
+/* Photos a product row may carry (the input and the saved-report edit share it). */
+export const MAX_TASTING_PHOTOS = 5;
+
 /* Every food-truck branch that keeps a tasting record. Each one has its own
    report types (sheets + taster ratings never mix between trucks), its own
    receiving log for the "received in the last 3 days" rule, and its own QR
