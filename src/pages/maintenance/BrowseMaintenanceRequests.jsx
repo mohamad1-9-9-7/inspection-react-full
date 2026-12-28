@@ -1,5 +1,5 @@
 // src/pages/maintenance/BrowseMaintenanceRequests.jsx
-// Password-gated workflow browser: dashboard, filters, status workflow,
+// Workflow browser: dashboard, filters, status workflow,
 // maintenance edit (comment/workshop/materials/cost), approvals, timeline, print/PDF.
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -10,9 +10,6 @@ import {
 } from "./maintenanceShared";
 import { uploadImageToServer } from "../monitor/branches/shipment_recc/qcsRawApi";
 import { useFontScale, FontScaleControl } from "./useFontScale";
-
-const GATE_PW = "9999";
-const GATE_KEY = "mnt_browse_gate_ok";
 
 // Urgent → High → Medium → Low (stored as English string from the form)
 const PRIORITY_RANK = { Urgent: 4, High: 3, Medium: 2, Low: 1 };
@@ -47,38 +44,6 @@ const fmtD = (v) => {
   const d = new Date(v);
   return isNaN(d) ? String(v) : d.toLocaleDateString("en-GB");
 };
-
-/* ===================== Password Gate ===================== */
-function Gate({ onOk }) {
-  const [pw, setPw] = useState("");
-  const [err, setErr] = useState("");
-  const submit = (e) => {
-    e.preventDefault();
-    if (pw === GATE_PW) {
-      try { sessionStorage.setItem(GATE_KEY, "1"); } catch (err) { console.warn("BrowseMaintenanceRequests.jsx: ignored error", err); }
-      onOk();
-    } else {
-      setErr("كلمة المرور غير صحيحة / Wrong password");
-      setPw("");
-    }
-  };
-  return (
-    <div style={g.wrap}>
-      <form onSubmit={submit} style={g.card}>
-        <div style={{ fontSize: 40 }}>🔒</div>
-        <h2 style={g.title}>تصفّح طلبات الصيانة</h2>
-        <div style={g.sub}>Browse Maintenance Requests — Protected</div>
-        <input
-          type="password" autoFocus value={pw}
-          onChange={(e) => { setPw(e.target.value); setErr(""); }}
-          placeholder="كلمة المرور / Password" style={g.input}
-        />
-        {err && <div style={g.err}>{err}</div>}
-        <button type="submit" style={g.btn}>دخول / Enter</button>
-      </form>
-    </div>
-  );
-}
 
 /* ===================== Image Lightbox (popup) ===================== */
 function ImageLightbox({ src, onClose }) {
@@ -370,9 +335,6 @@ function EditModal({ rec, onClose, onSaved, scale = 1 }) {
 /* ===================== Main ===================== */
 export default function BrowseMaintenanceRequests() {
   const navigate = useNavigate();
-  const [gated, setGated] = useState(() => {
-    try { return sessionStorage.getItem(GATE_KEY) === "1"; } catch { return false; }
-  });
   const [all, setAll] = useState([]);
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState("");
@@ -396,7 +358,7 @@ export default function BrowseMaintenanceRequests() {
     catch (e) { setErr("تعذّر الجلب / Fetch failed: " + (e?.message || e)); }
     finally { setLoading(false); }
   };
-  useEffect(() => { if (gated) load(); }, [gated]);
+  useEffect(() => { load(); }, []);
 
   const stats = useMemo(() => {
     const s = { total: all.length, new: 0, prog: 0, done: 0, rej: 0, overdue: 0 };
@@ -513,8 +475,6 @@ export default function BrowseMaintenanceRequests() {
       flash("❌ فشل الحذف / Delete failed: " + (e?.message || e));
     }
   };
-
-  if (!gated) return <Gate onOk={() => setGated(true)} />;
 
   return (
     <div style={s.page} dir="rtl">
@@ -802,15 +762,6 @@ const Stat = ({ label, value, c, bg, onClick }) => (
 );
 
 /* ===== styles ===== */
-const g = {
-  wrap: { minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", background: "linear-gradient(135deg,#1e1b4b,#3b0764)", fontFamily: "Cairo, system-ui" },
-  card: { background: "#fff", padding: 36, borderRadius: 20, textAlign: "center", width: "min(92vw,380px)", boxShadow: "0 24px 60px rgba(0,0,0,.4)" },
-  title: { margin: "10px 0 2px", fontSize: 20, fontWeight: 900, color: "#0f172a" },
-  sub: { color: "#64748b", fontSize: 12, marginBottom: 18 },
-  input: { width: "100%", padding: "12px 14px", border: "1px solid #cbd5e1", borderRadius: 12, fontSize: 16, textAlign: "center", boxSizing: "border-box" },
-  err: { color: "#dc2626", fontWeight: 700, marginTop: 8, fontSize: 13 },
-  btn: { marginTop: 14, width: "100%", padding: "12px", background: "linear-gradient(90deg,#7c3aed,#3b82f6)", color: "#fff", border: "none", borderRadius: 12, fontWeight: 900, fontSize: 15, cursor: "pointer" },
-};
 const s = {
   page: { minHeight: "100vh", background: "linear-gradient(135deg,#f1f5f9,#e0e7ff)", padding: 18, fontFamily: "Cairo, system-ui, sans-serif" },
   shell: { maxWidth: 1080, margin: "10px auto" },
