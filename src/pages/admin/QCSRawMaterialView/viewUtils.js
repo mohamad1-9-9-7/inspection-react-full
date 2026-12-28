@@ -586,21 +586,9 @@ async function _deleteImageCore(url) {
     if (data?.ok) return true;
   } catch (err) { console.warn("viewUtils.js: ignored error", err); }
 
-  // B) POST /api/images/delete  { url }
-  try {
-    const res2 = await fetch(`${API_BASE}/api/images/delete`, {
-      method: "POST",
-      mode: "cors",
-      cache: "no-store",
-      credentials: IS_SAME_ORIGIN ? "include" : "omit",
-      headers: { "Content-Type": "application/json", Accept: "application/json", ...getAuthHeaders() },
-      body: JSON.stringify({ url }),
-    });
-    if (res2.ok || res2.status === 404) return true;
-    const data2 = await res2.json().catch(() => ({}));
-    if (data2?.ok) return true;
-  } catch (err) { console.warn("viewUtils.js: ignored error", err); }
-
+  // The server has only DELETE /api/images?url=… (A). A fallback to a
+  // POST /api/images/delete route that does not exist used to 404 here, and
+  // that 404 was reported as "deleted" even when the real delete had failed.
   return false;
 }
 

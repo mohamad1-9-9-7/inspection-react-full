@@ -316,11 +316,9 @@ canvas.toDataURL("image/png");      const pdf = new jsPDF({ orientation: "landsc
   async function handleDelete() {
     if (!activeRecord?.id) { notify("Select a record to delete from the dropdown."); return; }
     if (!window.confirm(`Confirm delete report: ${activeRecord.id}?`)) return;
-    try {
-      await call(`/api/reports/${encodeURIComponent(activeRecord.id)}`, { method:"DELETE" });
-    } catch {
-      await call(`/api/reports?id=${encodeURIComponent(activeRecord.id)}`, { method:"DELETE" });
-    }
+    // Delete by id. (The old fallback to DELETE /api/reports?id= never existed on
+    // the server: it answered "type & reportDate required" and hid the real error.)
+    await call(`/api/reports/${encodeURIComponent(activeRecord.id)}`, { method:"DELETE" });
     await load();
     setActiveRecId(null);
     notify("Deleted.");

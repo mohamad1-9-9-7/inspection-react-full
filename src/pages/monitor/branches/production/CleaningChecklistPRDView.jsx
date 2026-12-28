@@ -185,11 +185,11 @@ export default function CleaningChecklistPRDView() {
 
     setLoading(true);
     let ok = false, errText = "";
+    // The one endpoint the server has for a day-keyed delete. (The other
+    // attempts used to be here, but no such route exists: their 404 replaced
+    // the real error message.)
     const tries = [
       { url: `${API_BASE}/api/reports?type=${encodeURIComponent(TYPE)}&reportDate=${encodeURIComponent(reportDateIso)}`, method: "DELETE" },
-      { url: `${API_BASE}/api/reports/${TYPE}?reportDate=${encodeURIComponent(reportDateIso)}`, method: "DELETE" },
-      { url: `${API_BASE}/api/reports/delete`, method: "POST", body: JSON.stringify({ type: TYPE, reportDate: reportDateIso }) },
-      { url: `${API_BASE}/api/reports/${TYPE}/delete`, method: "POST", body: JSON.stringify({ reportDate: reportDateIso }) },
     ];
     for (const t of tries) {
       try {
