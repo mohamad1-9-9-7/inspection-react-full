@@ -1,6 +1,7 @@
 // src/companies/exaltis/training/admin/ReferencesSection.jsx
 // Training admin — references tab.
 // (Split out of TrainingAdmin.jsx — the code is unchanged.)
+import { safeHref } from "../../../../utils/safeHref";
 import React from "react";
 import { getModuleName } from "../TrainingSessionsList.helpers";
 import { blankRef, COLORS, REF_TYPES, REF_TYPE_ICONS } from "./adminModel";
@@ -144,7 +145,7 @@ export function ReferencesSection({ T, theme, tt, isAr, lang, modules, reference
                     <div style={{ fontSize: 12, color: T.textMuted, lineHeight: 1.5, marginBottom: 8 }}>{p.description.slice(0, 120)}{p.description.length > 120 ? "…" : ""}</div>
                   )}
                   {p.url && (
-                    <a href={p.url} target="_blank" rel="noopener noreferrer" style={{ fontSize: 11, color: T.accent, textDecoration: "none", wordBreak: "break-all", display: "flex", alignItems: "center", gap: 4, marginBottom: 8, padding: "4px 8px", background: T.sectionBg, borderRadius: 6, border: `1px solid ${T.cardBorder}` }}>
+                    <a href={safeHref(p.url)} target="_blank" rel="noopener noreferrer" style={{ fontSize: 11, color: T.accent, textDecoration: "none", wordBreak: "break-all", display: "flex", alignItems: "center", gap: 4, marginBottom: 8, padding: "4px 8px", background: T.sectionBg, borderRadius: 6, border: `1px solid ${T.cardBorder}` }}>
                       🔗 <span style={{ textDecoration: "underline" }}>{p.url.slice(0, 50)}{p.url.length > 50 ? "…" : ""}</span>
                     </a>
                   )}

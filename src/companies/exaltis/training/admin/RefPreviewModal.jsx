@@ -8,6 +8,7 @@ import { companyLine } from "../brand";
 import { getModuleName } from "../TrainingSessionsList.helpers";
 import "./adminI18n";
 import { REF_TYPE_ICONS } from "./adminModel";
+import { safeHref } from "../../../../utils/safeHref";
 import { escapeHtml } from "../../../../utils/escapeHtml";
 import { notify } from '../../../../utils/notify';
 
@@ -198,7 +199,7 @@ canvas.toDataURL("image/png");      const pdf = new jsPDF({ orientation: "portra
         {p.url && (
           <div style={{ padding: "10px 28px", background: "#f8fafc", borderBottom: "1px solid #e5e7eb", display: "flex", alignItems: "center", gap: 8 }}>
             <span style={{ fontSize: 14 }}>🔗</span>
-            <a href={p.url} target="_blank" rel="noopener noreferrer" style={{ fontSize: 13, color: "#2563eb", textDecoration: "underline", wordBreak: "break-all" }}>{p.url}</a>
+            <a href={safeHref(p.url)} target="_blank" rel="noopener noreferrer" style={{ fontSize: 13, color: "#2563eb", textDecoration: "underline", wordBreak: "break-all" }}>{p.url}</a>
           </div>
         )}
 
