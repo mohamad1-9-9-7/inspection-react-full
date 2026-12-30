@@ -711,9 +711,12 @@ function SectionRoute({ section, branch, item, children }) {
  * من الشبكة، منستنّى جوابه بدل ما نرفض — الرفض قبل الجواب بيقفل الباب بوجه
  * صاحب الصلاحية أول مرّة بيفتح فيها النظام على جهاز جديد.
  */
-function InventoryRoute({ section, item, children }) {
+function InventoryRoute({ section, sections, item, children }) {
   const { officer, resolved } = useInventoryOfficer();
-  const byPerm = hasSection(section) && (!item || isItemAllowed(section, item));
+  // `sections` = a hub that opens if ANY of several cards is granted (the
+  // inventory hub: butcher / mrp / workforce / labels).
+  const list = sections || [section];
+  const byPerm = list.some((s) => hasSection(s)) && (!item || isItemAllowed(section, item));
 
   if (officer || byPerm) return <ProtectedRoute>{children}</ProtectedRoute>;
   if (!resolved) return <ProtectedRoute><BranchLoader /></ProtectedRoute>;
@@ -972,25 +975,25 @@ export default function App() {
         <Route
           path="/inspection"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="inspector">
               <InspectionHub />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
         <Route
           path="/inspection/new"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="inspector">
               <Inspection />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
         <Route
           path="/inspection/annual-plan"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="inspector">
               <InspectionAnnualPlan />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
         <Route path="/inspection/evidence/:token" element={<InspectionEvidencePublic />} />
@@ -999,9 +1002,9 @@ export default function App() {
         <Route
           path="/butcher"
           element={
-            <ProtectedRoute>
+            <InventoryRoute section="butcher">
               <ButcherHub />
-            </ProtectedRoute>
+            </InventoryRoute>
           }
         />
         {/* صفحة الإدخال — بدون تسجيل دخول، الرقم الوظيفي هو التعريف (جهاز مشترك) */}
@@ -1009,25 +1012,25 @@ export default function App() {
         <Route
           path="/butcher/view"
           element={
-            <ProtectedRoute>
+            <InventoryRoute section="butcher">
               <ButcherView />
-            </ProtectedRoute>
+            </InventoryRoute>
           }
         />
         <Route
           path="/butcher/my-work"
           element={
-            <ProtectedRoute>
+            <InventoryRoute section="butcher">
               <ButcherMyWork />
-            </ProtectedRoute>
+            </InventoryRoute>
           }
         />
         <Route
           path="/butcher/supervisor"
           element={
-            <ProtectedRoute>
+            <InventoryRoute section="butcher">
               <ButcherSupervisor />
-            </ProtectedRoute>
+            </InventoryRoute>
           }
         />
 
@@ -1045,9 +1048,9 @@ export default function App() {
         <Route
           path="/inventory"
           element={
-            <ProtectedRoute>
+            <InventoryRoute sections={["butcher", "mrp", "workforce", "labels"]}>
               <InventoryHub />
-            </ProtectedRoute>
+            </InventoryRoute>
           }
         />
 
@@ -1109,33 +1112,33 @@ export default function App() {
         <Route
           path="/mrp"
           element={
-            <ProtectedRoute>
+            <InventoryRoute section="mrp">
               <MrpHub />
-            </ProtectedRoute>
+            </InventoryRoute>
           }
         />
         <Route
           path="/mrp/items"
           element={
-            <ProtectedRoute>
+            <InventoryRoute section="mrp">
               <MrpItems />
-            </ProtectedRoute>
+            </InventoryRoute>
           }
         />
         <Route
           path="/mrp/bom"
           element={
-            <ProtectedRoute>
+            <InventoryRoute section="mrp">
               <MrpBom />
-            </ProtectedRoute>
+            </InventoryRoute>
           }
         />
         <Route
           path="/mrp/audit"
           element={
-            <ProtectedRoute>
+            <InventoryRoute section="mrp">
               <MrpAudit />
-            </ProtectedRoute>
+            </InventoryRoute>
           }
         />
 
@@ -1167,34 +1170,34 @@ export default function App() {
         <Route
           path="/training"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="internalTraining">
               <TrainingHome />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
         <Route
           path="/training/create"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="internalTraining">
               <TrainingSessionCreate />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
         <Route
           path="/training/sessions"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="internalTraining">
               <TrainingSessionsList />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
         {/* ✅🆕 خطة التدريب السنوية */}
         <Route
           path="/training/annual-plan"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="internalTraining">
               <TrainingAnnualPlan />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
 
@@ -1222,9 +1225,9 @@ export default function App() {
         <Route
           path="/training/gap-analysis"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="internalTraining">
               <TrainingGapAnalysis />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
 
@@ -1599,25 +1602,25 @@ export default function App() {
           <Route
             index
             element={
-              <ProtectedRoute>
+              <SectionRoute section="ohc">
                 <OHCHub />
-              </ProtectedRoute>
+              </SectionRoute>
             }
           />
           <Route
             path="upload"
             element={
-              <ProtectedRoute>
+              <SectionRoute section="ohc">
                 <OHCUploadPage />
-              </ProtectedRoute>
+              </SectionRoute>
             }
           />
           <Route
             path="view"
             element={
-              <ProtectedRoute>
+              <SectionRoute section="ohc">
                 <OHCViewPage />
-              </ProtectedRoute>
+              </SectionRoute>
             }
           />
         </Route>
@@ -1670,33 +1673,33 @@ export default function App() {
           <Route
             index
             element={
-              <ProtectedRoute>
+              <SectionRoute section="returns">
                 <Returns />
-              </ProtectedRoute>
+              </SectionRoute>
             }
           />
           <Route
             path="menu"
             element={
-              <ProtectedRoute>
+              <SectionRoute section="returns">
                 <ReturnsMenu />
-              </ProtectedRoute>
+              </SectionRoute>
             }
           />
           <Route
             path="view"
             element={
-              <ProtectedRoute>
+              <SectionRoute section="returns">
                 <ReturnView />
-              </ProtectedRoute>
+              </SectionRoute>
             }
           />
           <Route
             path="browse"
             element={
-              <ProtectedRoute>
+              <SectionRoute section="returns">
                 <BrowseReturns />
-              </ProtectedRoute>
+              </SectionRoute>
             }
           />
           {/* 📨 Quality Complaints — full page tree, no modals */}
@@ -1704,31 +1707,31 @@ export default function App() {
             {/* /returns/complaints → default is the Browse hub */}
             <Route
               index
-              element={<ProtectedRoute><ComplaintsHub action="browse" /></ProtectedRoute>}
+              element={<SectionRoute section="returns"><ComplaintsHub action="browse" /></SectionRoute>}
             />
             <Route
               path="browse"
-              element={<ProtectedRoute><ComplaintsHub action="browse" /></ProtectedRoute>}
+              element={<SectionRoute section="returns"><ComplaintsHub action="browse" /></SectionRoute>}
             />
             <Route
               path="new"
-              element={<ProtectedRoute><ComplaintsHub action="new" /></ProtectedRoute>}
+              element={<SectionRoute section="returns"><ComplaintsHub action="new" /></SectionRoute>}
             />
             <Route
               path="list/:target"
-              element={<ProtectedRoute><ComplaintsListPage /></ProtectedRoute>}
+              element={<SectionRoute section="returns"><ComplaintsListPage /></SectionRoute>}
             />
             <Route
               path="new/:target"
-              element={<ProtectedRoute><ComplaintFormPage mode="new" /></ProtectedRoute>}
+              element={<SectionRoute section="returns"><ComplaintFormPage mode="new" /></SectionRoute>}
             />
             <Route
               path="edit/:id"
-              element={<ProtectedRoute><ComplaintFormPage mode="edit" /></ProtectedRoute>}
+              element={<SectionRoute section="returns"><ComplaintFormPage mode="edit" /></SectionRoute>}
             />
             <Route
               path="view/:id"
-              element={<ProtectedRoute><ComplaintViewPage /></ProtectedRoute>}
+              element={<SectionRoute section="returns"><ComplaintViewPage /></SectionRoute>}
             />
           </Route>
         </Route>
@@ -1738,17 +1741,17 @@ export default function App() {
           <Route
             path="input"
             element={
-              <ProtectedRoute>
+              <SectionRoute section="returns">
                 <ENOCReturnsInput />
-              </ProtectedRoute>
+              </SectionRoute>
             }
           />
           <Route
             path="browse"
             element={
-              <ProtectedRoute>
+              <SectionRoute section="returns">
                 <ENOCReturnsBrowse />
-              </ProtectedRoute>
+              </SectionRoute>
             }
           />
 
@@ -1756,9 +1759,9 @@ export default function App() {
           <Route
             path="browse-view"
             element={
-              <ProtectedRoute>
+              <SectionRoute section="returns">
                 <ENOCReturnsBrowseMenuView />
-              </ProtectedRoute>
+              </SectionRoute>
             }
           />
         </Route>
@@ -1768,17 +1771,17 @@ export default function App() {
           <Route
             path="input"
             element={
-              <ProtectedRoute>
+              <SectionRoute section="returns">
                 <DestructionInput />
-              </ProtectedRoute>
+              </SectionRoute>
             }
           />
           <Route
             path="browse"
             element={
-              <ProtectedRoute>
+              <SectionRoute section="returns">
                 <DestructionBrowse />
-              </ProtectedRoute>
+              </SectionRoute>
             }
           />
         </Route>
@@ -1812,25 +1815,25 @@ export default function App() {
           <Route
             path="new"
             element={
-              <ProtectedRoute>
+              <SectionRoute section="returns">
                 <CustomerReturns />
-              </ProtectedRoute>
+              </SectionRoute>
             }
           />
           <Route
             path="view"
             element={
-              <ProtectedRoute>
+              <SectionRoute section="returns">
                 <CustomerReturnView />
-              </ProtectedRoute>
+              </SectionRoute>
             }
           />
           <Route
             path="browse"
             element={
-              <ProtectedRoute>
+              <SectionRoute section="returns">
                 <BrowseCustomerReturns />
-              </ProtectedRoute>
+              </SectionRoute>
             }
           />
         </Route>
@@ -1840,25 +1843,25 @@ export default function App() {
           <Route
             path="input"
             element={
-              <ProtectedRoute>
+              <SectionRoute section="returns">
                 <MeatDailyInput />
-              </ProtectedRoute>
+              </SectionRoute>
             }
           />
           <Route
             path="view"
             element={
-              <ProtectedRoute>
+              <SectionRoute section="returns">
                 <MeatDailyView />
-              </ProtectedRoute>
+              </SectionRoute>
             }
           />
           <Route
             path="browse"
             element={
-              <ProtectedRoute>
+              <SectionRoute section="returns">
                 <BrowseMeatDaily />
-              </ProtectedRoute>
+              </SectionRoute>
             }
           />
         </Route>
@@ -1868,17 +1871,17 @@ export default function App() {
           <Route
             path="input"
             element={
-              <ProtectedRoute>
+              <SectionRoute section="returns">
                 <InventoryDailyInput />
-              </ProtectedRoute>
+              </SectionRoute>
             }
           />
           <Route
             path="browse"
             element={
-              <ProtectedRoute>
+              <SectionRoute section="returns">
                 <InventoryDailyBrowse />
-              </ProtectedRoute>
+              </SectionRoute>
             }
           />
         </Route>
@@ -1887,9 +1890,9 @@ export default function App() {
         <Route
           path="/haccp-iso"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="iso">
               <HaccpIsoMenu />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
         <Route path="/iso-haccp" element={<Navigate to="/haccp-iso" replace />} />
@@ -1918,9 +1921,9 @@ export default function App() {
         <Route
           path="/haccp-iso/audit-trail"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="iso">
               <AuditTrailView />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
 
@@ -1928,9 +1931,9 @@ export default function App() {
         <Route
           path="/haccp-iso/haccp-manual"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="iso">
               <FSMSManualView />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
         {/* Backward-compat redirect */}
@@ -1943,9 +1946,9 @@ export default function App() {
         <Route
           path="/haccp-iso/haccp-dashboard"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="iso">
               <HaccpDashboard />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
 
@@ -1953,17 +1956,17 @@ export default function App() {
         <Route
           path="/haccp-iso/mrm"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="iso">
               <MRMInput />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
         <Route
           path="/haccp-iso/mrm/view"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="iso">
               <MRMView />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
 
@@ -1971,17 +1974,17 @@ export default function App() {
         <Route
           path="/haccp-iso/internal-audit"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="iso">
               <InternalAuditInput />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
         <Route
           path="/haccp-iso/internal-audit/view"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="iso">
               <InternalAuditView />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
 
@@ -1989,17 +1992,17 @@ export default function App() {
         <Route
           path="/haccp-iso/calibration"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="iso">
               <CalibrationInput />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
         <Route
           path="/haccp-iso/calibration/view"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="iso">
               <CalibrationView />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
 
@@ -2007,17 +2010,17 @@ export default function App() {
         <Route
           path="/haccp-iso/internal-calibration"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="iso">
               <InternalCalibrationInput />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
         <Route
           path="/haccp-iso/internal-calibration/view"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="iso">
               <InternalCalibrationView />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
 
@@ -2025,17 +2028,17 @@ export default function App() {
         <Route
           path="/haccp-iso/customer-complaints"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="iso">
               <CustomerComplaintInput />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
         <Route
           path="/haccp-iso/customer-complaints/view"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="iso">
               <CustomerComplaintView />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
 
@@ -2043,17 +2046,17 @@ export default function App() {
         <Route
           path="/haccp-iso/communication-log"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="iso">
               <CommunicationLogInput />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
         <Route
           path="/haccp-iso/communication-log/view"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="iso">
               <CommunicationLogView />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
 
@@ -2061,17 +2064,17 @@ export default function App() {
         <Route
           path="/haccp-iso/objectives"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="iso">
               <ObjectivesInput />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
         <Route
           path="/haccp-iso/objectives/view"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="iso">
               <ObjectivesView />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
 
@@ -2079,17 +2082,17 @@ export default function App() {
         <Route
           path="/haccp-iso/document-register"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="iso">
               <DocumentRegisterInput />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
         <Route
           path="/haccp-iso/document-register/view"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="iso">
               <DocumentRegisterView />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
 
@@ -2097,34 +2100,34 @@ export default function App() {
         <Route
           path="/haccp-iso/legal-register"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="iso">
               <LegalRegisterInput />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
         <Route
           path="/haccp-iso/legal-register/view"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="iso">
               <LegalRegisterView />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
         <Route
           path="/haccp-iso/external-documents/view"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="iso">
               <ExternalDocumentsView />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
 
         <Route
           path="/haccp-iso/food-safety-policy"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="iso">
               <FoodSafetyPolicyView />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
 
@@ -2132,17 +2135,17 @@ export default function App() {
         <Route
           path="/haccp-iso/real-recall"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="iso">
               <RealRecallInput />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
         <Route
           path="/haccp-iso/real-recall/view"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="iso">
               <RealRecallView />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
 
@@ -2150,17 +2153,17 @@ export default function App() {
         <Route
           path="/haccp-iso/product-withdrawal"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="iso">
               <ProductWithdrawalInput />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
         <Route
           path="/haccp-iso/product-withdrawal/view"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="iso">
               <ProductWithdrawalView />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
 
@@ -2168,17 +2171,17 @@ export default function App() {
         <Route
           path="/haccp-iso/continual-improvement"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="iso">
               <ContinualImprovementInput />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
         <Route
           path="/haccp-iso/continual-improvement/view"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="iso">
               <ContinualImprovementView />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
 
@@ -2186,17 +2189,17 @@ export default function App() {
         <Route
           path="/haccp-iso/glass-register"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="iso">
               <GlassRegisterInput />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
         <Route
           path="/haccp-iso/glass-register/view"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="iso">
               <GlassRegisterView />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
 
@@ -2215,17 +2218,17 @@ export default function App() {
         <Route
           path="/haccp-iso/water-testing"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="iso">
               <WaterTestingInput />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
         <Route
           path="/haccp-iso/water-testing/view"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="iso">
               <WaterTestingView />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
 
@@ -2233,17 +2236,17 @@ export default function App() {
         <Route
           path="/haccp-iso/risk-register"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="iso">
               <RiskRegisterView />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
         <Route
           path="/haccp-iso/risk-register/view"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="iso">
               <RiskRegisterView />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
 
@@ -2251,17 +2254,17 @@ export default function App() {
         <Route
           path="/haccp-iso/food-defense"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="iso">
               <FoodDefenseView />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
         <Route
           path="/haccp-iso/food-defense/view"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="iso">
               <FoodDefenseView />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
 
@@ -2269,17 +2272,17 @@ export default function App() {
         <Route
           path="/haccp-iso/opportunity-register"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="iso">
               <OpportunityRegisterView />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
         <Route
           path="/haccp-iso/opportunity-register/view"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="iso">
               <OpportunityRegisterView />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
 
@@ -2287,17 +2290,17 @@ export default function App() {
         <Route
           path="/haccp-iso/change-management"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="iso">
               <ChangeManagementLogView />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
         <Route
           path="/haccp-iso/change-management/view"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="iso">
               <ChangeManagementLogView />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
 
@@ -2305,25 +2308,25 @@ export default function App() {
         <Route
           path="/haccp-iso/kitchen"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="iso">
               <KitchenHub />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
         <Route
           path="/haccp-iso/kitchen/menu-nutrition"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="iso">
               <MenuNutritionHub />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
         <Route
           path="/haccp-iso/kitchen/menu-nutrition/input"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="iso">
               <MenuNutritionInput />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
         {/* 🍲 وصفات المطبخ — مربوطة بكتالوج المنتجات + حاسبة الدفعة */}
@@ -2346,9 +2349,9 @@ export default function App() {
         <Route
           path="/haccp-iso/kitchen/menu-nutrition/view"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="iso">
               <MenuNutritionView />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
 
@@ -2356,25 +2359,25 @@ export default function App() {
         <Route
           path="/haccp-iso/product-details"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="iso">
               <ProductDetailsHub />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
         <Route
           path="/haccp-iso/product-details/input"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="iso">
               <ProductDetailsInput />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
         <Route
           path="/haccp-iso/product-details/view"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="iso">
               <ProductDetailsView />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
 
@@ -2382,17 +2385,17 @@ export default function App() {
         <Route
           path="/haccp-iso/licenses-contracts"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="iso">
               <LicensesContractsInput />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
         <Route
           path="/haccp-iso/licenses-contracts/view"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="iso">
               <LicensesContractsView />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
 
@@ -2400,25 +2403,25 @@ export default function App() {
         <Route
           path="/haccp-iso/mock-recall"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="iso">
               <MockRecallInput />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
         <Route
           path="/haccp-iso/mock-recall/view"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="iso">
               <MockRecallView />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
         <Route
           path="/haccp-iso/mock-recall/settings"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="iso">
               <MockRecallSettings />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
 
@@ -2426,25 +2429,25 @@ export default function App() {
         <Route
           path="/haccp-iso/ccp-monitoring"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="iso">
               <CCPInput />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
         <Route
           path="/haccp-iso/ccp-monitoring/view"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="iso">
               <CCPView />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
         <Route
           path="/haccp-iso/ccp-monitoring/settings"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="iso">
               <CCPSettings />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
 
@@ -2452,17 +2455,17 @@ export default function App() {
         <Route
           path="/haccp-iso/dm-inspection"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="iso">
               <MunicipalityInspectionInput />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
         <Route
           path="/haccp-iso/dm-inspection/view"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="iso">
               <MunicipalityInspectionView />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
         <Route
@@ -2474,9 +2477,9 @@ export default function App() {
         <Route
           path="/haccp-iso/supplier-evaluation"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="iso">
               <SupplierEvaluationHub />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
 
@@ -2484,9 +2487,9 @@ export default function App() {
         <Route
           path="/haccp-iso/supplier-evaluation/create"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="iso">
               <SupplierEvaluationCreate />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
 
@@ -2494,9 +2497,9 @@ export default function App() {
         <Route
           path="/haccp-iso/supplier-evaluation/results"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="iso">
               <SupplierEvaluationResults />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
 
@@ -2504,9 +2507,9 @@ export default function App() {
         <Route
           path="/haccp-iso/supplier-evaluation/sent-links"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="iso">
               <SupplierSentLinks />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
 
@@ -2514,9 +2517,9 @@ export default function App() {
         <Route
           path="/haccp-iso/supplier-evaluation/performance"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="iso">
               <SupplierPerformance />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
 
@@ -2549,9 +2552,9 @@ export default function App() {
         <Route
           path="/haccp-iso/supplier-approval"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="iso">
               <SupplierApproval />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
 
@@ -2559,9 +2562,9 @@ export default function App() {
         <Route
           path="/haccp-iso/sop-ssop"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="iso">
               <SopSsopPage />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
 
@@ -2573,9 +2576,9 @@ export default function App() {
         <Route
           path="/kpi"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="kpi">
               <KPIDashboard />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
 
@@ -2584,17 +2587,17 @@ export default function App() {
           <Route
             path="entry"
             element={
-              <ProtectedRoute>
+              <SectionRoute section="finalProduct">
                 <FinishedProductEntry />
-              </ProtectedRoute>
+              </SectionRoute>
             }
           />
           <Route
             path="reports"
             element={
-              <ProtectedRoute>
+              <SectionRoute section="finalProduct">
                 <FinishedProductReports />
-              </ProtectedRoute>
+              </SectionRoute>
             }
           />
         </Route>
@@ -2603,55 +2606,55 @@ export default function App() {
         <Route
           path="/finished-product"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="finalProduct">
               <FinishedProductHub />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
         <Route
           path="/finished-product-reports"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="finalProduct">
               <FinishedProductReports />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
         <Route
           path="/finished-product-entry"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="finalProduct">
               <FinishedProductEntry />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
 
         {/* 🚚 Fleet Hub + sub-pages */}
-        <Route path="/cars" element={<ProtectedRoute><CarsHub /></ProtectedRoute>} />
-        <Route path="/car/loading" element={<ProtectedRoute><CarsLoadingPage /></ProtectedRoute>} />
-        <Route path="/car/cleaning" element={<ProtectedRoute><CarsCleaningPage /></ProtectedRoute>} />
-        <Route path="/car/loading-reports" element={<ProtectedRoute><CarsLoadingReports /></ProtectedRoute>} />
-        <Route path="/car/cleaning-reports" element={<ProtectedRoute><CarsCleaningReports /></ProtectedRoute>} />
-        <Route path="/car/fleet-kpi" element={<ProtectedRoute><CarsFleetKPI /></ProtectedRoute>} />
+        <Route path="/cars" element={<SectionRoute section="cars"><CarsHub /></SectionRoute>} />
+        <Route path="/car/loading" element={<SectionRoute section="cars"><CarsLoadingPage /></SectionRoute>} />
+        <Route path="/car/cleaning" element={<SectionRoute section="cars"><CarsCleaningPage /></SectionRoute>} />
+        <Route path="/car/loading-reports" element={<SectionRoute section="cars"><CarsLoadingReports /></SectionRoute>} />
+        <Route path="/car/cleaning-reports" element={<SectionRoute section="cars"><CarsCleaningReports /></SectionRoute>} />
+        <Route path="/car/fleet-kpi" element={<SectionRoute section="cars"><CarsFleetKPI /></SectionRoute>} />
         {/* 📱 Driver: scan the truck QR → temperatures, destinations, returns */}
-        <Route path="/car/driver" element={<ProtectedRoute><CarsDriverTrip /></ProtectedRoute>} />
-        <Route path="/car/driver/:vehicle" element={<ProtectedRoute><CarsDriverTrip /></ProtectedRoute>} />
-        <Route path="/car/driver-qr" element={<ProtectedRoute><CarsDriverQr /></ProtectedRoute>} />
+        <Route path="/car/driver" element={<SectionRoute section="cars"><CarsDriverTrip /></SectionRoute>} />
+        <Route path="/car/driver/:vehicle" element={<SectionRoute section="cars"><CarsDriverTrip /></SectionRoute>} />
+        <Route path="/car/driver-qr" element={<SectionRoute section="cars"><CarsDriverQr /></SectionRoute>} />
 
         {/* ✅✅✅ مسارات موافقات السيارات */}
         <Route
           path="/car/approvals"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="cars">
               <CarApprovalsInput />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
         <Route
           path="/car/approvals-view"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="cars">
               <CarApprovalsView />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
 
@@ -2659,25 +2662,25 @@ export default function App() {
         <Route
           path="/maintenance-requests"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="maintenance">
               <MaintenanceRequests />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
         <Route
           path="/maintenance-browse"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="maintenance">
               <BrowseMaintenanceRequests />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
         <Route
           path="/maintenance-home"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="maintenance">
               <MaintenanceHome />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
 
@@ -2686,27 +2689,27 @@ export default function App() {
         <Route
           path="/training-certificates"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="training">
               <TrainingCertHub />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
         {/* Upload new certificate */}
         <Route
           path="/training-certificates/upload"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="training">
               <TrainingCertificatesUpload />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
         {/* View / Browse certificates */}
         <Route
           path="/training-certificates/view"
           element={
-            <ProtectedRoute>
+            <SectionRoute section="training">
               <TrainingCertificatesView />
-            </ProtectedRoute>
+            </SectionRoute>
           }
         />
 
