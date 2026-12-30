@@ -8,6 +8,8 @@
 // 60% → one level up, 90%+ → one level down. QA can override the level
 // (payload.risk.level) with a reason; the override always wins.
 
+import { addMonthsClamped } from "../../../utils/dateMath";
+
 export const RISK_LEVELS = ["low", "medium", "high"];
 
 /** Months between evaluations per risk level. */
@@ -63,9 +65,9 @@ export function nextEvaluationDate(submittedAt, months) {
   if (!submittedAt || !months) return null;
   const d = new Date(submittedAt);
   if (isNaN(d)) return null;
-  d.setMonth(d.getMonth() + months);
-  d.setHours(0, 0, 0, 0);
-  return d;
+  const due = addMonthsClamped(d, months);
+  due.setHours(0, 0, 0, 0);
+  return due;
 }
 
 /** Whole days from today until `date` (negative = overdue). */

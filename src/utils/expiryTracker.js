@@ -4,6 +4,7 @@
 
 import API_BASE from "../config/api";
 import { getActiveCompany } from "./companyContext";
+import { addMonthsClamped } from "./dateMath";
 
 /* =================================================================
    عتبات افتراضية (يمكن تجاوزها من إعدادات الأدمن)
@@ -62,9 +63,7 @@ export function getStatus(dateStr, thresholds = DEFAULT_THRESHOLDS) {
 function addMonths(dateStr, months) {
   const d = parseDateOnly(dateStr);
   if (!d) return null;
-  const out = new Date(d);
-  out.setMonth(out.getMonth() + months);
-  return out.toISOString().slice(0, 10);
+  return addMonthsClamped(d, months).toISOString().slice(0, 10);
 }
 
 /* =================================================================

@@ -1,6 +1,7 @@
 import React from "react";
 import { getPublicOrigin, buildPublicUrl } from "../../config/publicOrigin";
 import { useLangState } from "../../utils/appLang";
+import { addMonthsClamped } from "../../utils/dateMath";
 
 /* ===================== API base ===================== */
 export const API_ROOT_DEFAULT = "https://inspection-server-4nvj.onrender.com";
@@ -159,8 +160,7 @@ export function certExpiryFor(dateStr, moduleName) {
   if (!dateStr) return "";
   const d = new Date(dateStr);
   if (Number.isNaN(d.getTime())) return "";
-  d.setMonth(d.getMonth() + getModuleSettings(moduleName).validityMonths);
-  return d.toISOString().split("T")[0];
+  return addMonthsClamped(d, getModuleSettings(moduleName).validityMonths).toISOString().split("T")[0];
 }
 
 /* ===================== Quiz languages ===================== */

@@ -13,6 +13,7 @@ import {
   loadTrainingCatalog, catalogModules, catalogContent, catalogQuestions, catalogLinks,
 } from "../../training/trainingCatalog";
 import { GAP_TRAININGS_AR, TRAINING_GOVERNING_SOP } from "./sopTrainingLinks";
+import { addMonthsClamped } from "../../../utils/dateMath";
 
 const TrainingReferenceModal = lazy(() => import("../../training/TrainingReferenceModal"));
 
@@ -32,8 +33,7 @@ function loadSessions() {
 function addMonths(iso, months) {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
-  d.setMonth(d.getMonth() + months);
-  return d.toISOString().slice(0, 10);
+  return addMonthsClamped(d, months).toISOString().slice(0, 10);
 }
 
 /** Per-module figures from the training sessions. */

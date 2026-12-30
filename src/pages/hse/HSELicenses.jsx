@@ -5,6 +5,7 @@ import { useNavigate } from "react-router-dom";
 import { pageStyle, containerStyle, headerBar, buttonGhost, buttonPrimary, cardStyle, inputStyle, HSE_COLORS, todayISO, apiList, apiSave, apiDelete, apiUpdate, tableStyle, thStyle, tdStyle, useHSELang, HSELangToggle, canDeleteHSE, HSE_DELETE_DENIED } from "./hseShared";
 import { HSEReportForm, HSEPanel, HSEField, useHSEValidation } from "./hseFormKit";
 import { notify } from '../../utils/notify';
+import { addMonthsClamped } from '../../utils/dateMath';
 
 const TYPE = "licenses_certs";
 
@@ -124,8 +125,7 @@ const LICENSE_RULES = [
     custom: (v, d) => {
       const months = CYCLE_MONTHS[d.renewalCycle];
       if (!v || !d.issueDate || !months) return null;
-      const limit = new Date(d.issueDate);
-      limit.setMonth(limit.getMonth() + months);
+      const limit = addMonthsClamped(new Date(d.issueDate), months);
       limit.setDate(limit.getDate() + 31);       // a month of grace for renewal paperwork
       return new Date(v) > limit
         ? { ar: "تاريخ الانتهاء أبعد مما تسمح به دورة التجديد", en: "The expiry is further away than the renewal cycle allows" } : null;

@@ -9,6 +9,7 @@ import "../FSMSManual/HaccpLinkBadge";
 import { useHaccpLang, HaccpLangToggle } from "../_shared/haccpI18n";
 import { branchLabel, canonBranch, loadLogUnits, logOfBranch } from "./calibrationLink";
 import { notify } from '../../../utils/notify';
+import { addMonthsClamped } from '../../../utils/dateMath';
 
 const TYPE = "calibration_record";
 
@@ -26,8 +27,7 @@ function addMonths(dateStr, months) {
   if (!dateStr) return "";
   const d = new Date(dateStr);
   if (isNaN(d.getTime())) return "";
-  d.setMonth(d.getMonth() + months);
-  return d.toISOString().slice(0, 10);
+  return addMonthsClamped(d, months).toISOString().slice(0, 10);
 }
 
 function isPdf(file) {

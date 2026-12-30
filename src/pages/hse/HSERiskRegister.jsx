@@ -18,6 +18,7 @@ import { exportNodeToPdf, safeFileName, pdfStageStyle, PDF_UI } from "./hsePdf";
 import { ISO_UI, UI } from "./hseIsoUi";
 import mawashiLogo from "../../assets/almawashi-logo.jpg";
 import { notify } from '../../utils/notify';
+import { addMonthsClamped } from '../../utils/dateMath';
 
 
 /* PDF exports are English-only: html2canvas cannot shape Arabic, so an Arabic
@@ -195,9 +196,7 @@ const blank = () => ({
 });
 
 function plusMonthsISO(months) {
-  const d = new Date();
-  d.setMonth(d.getMonth() + months);
-  return localISODate(d);
+  return localISODate(addMonthsClamped(new Date(), months));
 }
 
 /** يكمل الحقول الافتراضية قبل حفظ خطر من القائمة الجاهزة */
