@@ -65,9 +65,17 @@ function dubaiTodayISO() {
 export function cutoffISOForRule(rule) {
   const today = dubaiTodayISO();
   const [y, m, d] = today.split("-").map(Number);
+  if (rule.months) {
+    // Same day-of-month, `months` earlier, clamped to that month's last day.
+    // setUTCMonth alone rolls 31 Aug − 2 months into 1 Jul (one day too far back).
+    const first = new Date(Date.UTC(y, m - 1 - rule.months, 1));
+    const lastDay = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
+    return new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth(), Math.min(d, lastDay)))
+      .toISOString()
+      .slice(0, 10);
+  }
   const base = new Date(Date.UTC(y, m - 1, d));
-  if (rule.months) base.setUTCMonth(base.getUTCMonth() - rule.months);
-  else base.setUTCDate(base.getUTCDate() - (rule.days || 30));
+  base.setUTCDate(base.getUTCDate() - (rule.days || 30));
   return base.toISOString().slice(0, 10);
 }
 
