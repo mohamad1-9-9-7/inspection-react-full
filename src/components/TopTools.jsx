@@ -1,7 +1,7 @@
 // src/components/TopTools.jsx
 //
 // One small row at the TOP-RIGHT of every page for the global buttons:
-// alerts 🔔 · language ع/EN · text size Aa.
+// alerts 🔔 · language ع/EN · text size Aa · day/night switch.
 //
 // They used to be four round buttons stacked at the bottom-left, which sat
 // right on top of the side menus (POS sidebars, QCS hub…). The components
@@ -14,6 +14,7 @@
 import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import AccessibilityMenu from "./AccessibilityMenu";
+import ThemeToggle from "./ThemeToggle";
 import LanguageSwitcher from "./LanguageSwitcher";
 import { usePageLang, usePageLangSingle, setPageLang } from "../utils/pageLang";
 import AlertsBell from "./AlertsBell";
@@ -26,11 +27,12 @@ const CSS = `
   position: fixed; top: 8px; right: 10px; z-index: 9990;
   display: flex; align-items: center; gap: 6px;
   padding: 6px; border-radius: 14px;
-  background: #fff; border: 1px solid #d6e6f5;
-  box-shadow: 0 4px 14px rgba(14,116,144,.09);
+  background: var(--ios-elevated, #fff); border: 1px solid var(--ios-hairline, #d6e6f5);
+  box-shadow: var(--ios-shadow, 0 4px 14px rgba(14,116,144,.09));
   direction: ltr;
 }
-/* buttons: in the row, all the same size, shape and colours */
+/* buttons: in the row, all the same size, shape and colours (the mode's tokens) */
+#root .top-tools .theme-toggle-btn.theme-toggle-btn,
 #root .top-tools .lsw.lsw,
 #root .top-tools .a11y-fab,
 #root .top-tools .elb,
@@ -38,19 +40,20 @@ const CSS = `
   position: relative !important; top: auto !important; bottom: auto !important;
   left: auto !important; right: auto !important;
   width: 34px !important; height: 34px !important; min-width: 34px !important;
-  border-radius: 10px !important; border: 1px solid #e2edf7 !important;
-  background: #f5f9fd !important; color: #1e3a5f !important;
+  border-radius: 10px !important; border: 1px solid var(--ios-hairline, #e2edf7) !important;
+  background: var(--ios-fill, #f5f9fd) !important; color: var(--ios-label, #1e3a5f) !important;
   box-shadow: none !important; opacity: 1 !important; transform: none !important;
   font-size: 15px !important; line-height: 1 !important; margin: 0 !important;
   display: grid !important; place-items: center !important; padding: 0 !important;
   cursor: pointer; transition: background .15s, border-color .15s !important;
 }
+#root .top-tools .theme-toggle-btn.theme-toggle-btn:hover,
 #root .top-tools .lsw.lsw:hover,
 #root .top-tools .a11y-fab:hover,
 #root .top-tools .elb:hover,
 #root .top-tools .abl.abl:hover,
-#root .top-tools .a11y-fab[aria-expanded="true"] { background: #e8f2fc !important; border-color: #bcd6ef !important; }
-#root .top-tools .abl.abl.on { background: #fff1f2 !important; border-color: #fecaca !important; }
+#root .top-tools .a11y-fab[aria-expanded="true"] { background: var(--ios-hover-strong, #e8f2fc) !important; }
+#root .top-tools .abl.abl.on { background: rgba(255, 59, 48, .14) !important; border-color: rgba(255, 59, 48, .35) !important; }
 #root .top-tools .lsw.lsw, #root .top-tools .lsw.lsw[lang] { font-size: 15px !important; font-weight: 900 !important; }
 #root .top-tools .a11y-fab { font-size: 13px !important; font-weight: 900 !important; }
 
@@ -145,6 +148,7 @@ export default function TopTools() {
       <EntryLogButton />
       {pageLangSingle ? <PageLangToggle /> : <LanguageSwitcher />}
       <AccessibilityMenu />
+      <ThemeToggle />
     </div>
   );
   return dock ? createPortal(row, dock) : row;

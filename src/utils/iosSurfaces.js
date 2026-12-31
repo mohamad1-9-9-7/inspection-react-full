@@ -1,25 +1,29 @@
 // src/utils/iosSurfaces.js
-// The iOS look (utils/theme.js) on every page. Most pages paint their colours
-// inline, so a stylesheet alone cannot reach them. This pass walks the live DOM
-// and marks each element whose background is a grey or white surface, or a solid
-// accent, with the iOS colour for it (data-ios, --ios-bg). styles/theme-ios.css
-// paints the marks, under html[data-theme="ios"] only.
+// The iOS look (utils/theme.js) on every page, in light and dark. Most pages paint
+// their colours inline, so a stylesheet alone cannot reach them. This pass walks the
+// live DOM and marks each element whose background is a grey or white surface, a
+// solid accent, or a pale status tint, with its colour for the mode (data-ios,
+// --ios-bg). Outer cards are glass (data-ios-glass). In dark mode it also sets the
+// text colour (data-ios-ink) where the text would be unreadable on its surface.
+// styles/theme-ios.css paints the marks, under html[data-theme] only.
 //
 // What it changes:
-//   "p"  a page wrapper (covers the page): the grey system canvas
-//   "c"  a card, row, panel or control that is light and neutral: white
-//   "f"  a light grey fill inside a white card: the secondary grey
+//   "p"  a page wrapper (covers the page): the canvas
+//   "c"  a card, row, panel or control that is light and neutral: the card colour
+//   "f"  a light grey fill inside a card: the secondary fill
 //   "a"  a solid app blue (the sky and royal blues the buttons use): iOS blue
+//   "t"  (dark only) a pale status tint (amber, sky, red): its hue, dimmed
 //
-// What it leaves alone on purpose: coloured tints (red, green, amber, sky) because
-// they carry status, dark and mid-tone backgrounds, translucent colours, pictures
-// and gradients with a dark stop. Text colours are not touched.
-//
-// The rules are screen-only, so printing keeps the plain page. PDF and PNG exports
-// are captured from the screen (utils/html2canvasPlain.js) and carry the marks too.
+// What it leaves alone: dark and mid-tone backgrounds, translucent colours, and
+// pictures and gradients with a dark stop. In light mode the status tints keep their
+// colour. Printing keeps the plain page, because the rules are screen-only.
 
 export const IOS_ATTR = "data-ios";
+export const GLASS_ATTR = "data-ios-glass";
+export const INK_ATTR = "data-ios-ink";
 const BG_VAR = "--ios-bg";
+const INK_VAR = "--ios-ink";
+const MODES = ["light", "dark"];
 
 const XHTML_NS = "http://www.w3.org/1999/xhtml";
 const SKIP_TAGS = new Set([
@@ -27,12 +31,32 @@ const SKIP_TAGS = new Set([
   "VIDEO", "AUDIO", "CANVAS", "IFRAME", "OBJECT",
 ]);
 
-// iOS system colours.
-export const IOS = {
-  canvas: { r: 242, g: 242, b: 247, a: 1 }, // systemGroupedBackground #f2f2f7
-  card: { r: 255, g: 255, b: 255, a: 1 }, // secondarySystemGroupedBackground
-  fill: { r: 242, g: 242, b: 247, a: 1 }, // systemGray6, inside a white card
-  accent: { r: 0, g: 122, b: 255, a: 1 }, // systemBlue #007aff
+// The colours the pass reasons with (contrast, stacking). They mirror the --ios-*
+// tokens in styles/theme-ios.css; the page itself shows the tokens.
+export const PALETTE = {
+  light: {
+    canvas: { r: 242, g: 242, b: 247, a: 1 },
+    card: { r: 255, g: 255, b: 255, a: 1 },
+    glass: { r: 255, g: 255, b: 255, a: 0.72 },
+    fill: { r: 242, g: 242, b: 247, a: 1 },
+    accent: { r: 0, g: 122, b: 255, a: 1 },
+  },
+  dark: {
+    canvas: { r: 0, g: 0, b: 0, a: 1 },
+    card: { r: 28, g: 28, b: 30, a: 1 },
+    glass: { r: 28, g: 28, b: 30, a: 0.72 },
+    fill: { r: 44, g: 44, b: 46, a: 1 },
+    accent: { r: 10, g: 132, b: 255, a: 1 },
+  },
+};
+
+// What the page shows for each kind: a token (see theme-ios.css), so it follows the mode.
+const SHOW = {
+  canvas: "var(--ios-canvas)",
+  card: "var(--ios-card)",
+  glass: "var(--ios-card-glass)",
+  fill: "var(--ios-fill)",
+  accent: "var(--ios-accent)",
 };
 
 // The solid blues the app paints on buttons and bars. Matched exactly, so a tint
@@ -43,8 +67,6 @@ const ACCENT_SOURCES = ["#0ea5e9", "#0284c7", "#2563eb", "#1d4ed8"];
 // light. Tints such as sky-50 or red-50 are wider, so they keep their colour.
 const NEUTRAL_SPREAD = 14;
 const NEUTRAL_MIN_CHANNEL = 200;
-// A background at least this light, under a surface, means the surface sits on white.
-const WHITE_LUMINANCE = 0.95;
 // Pure white (every channel at least this) is a card already.
 const WHITE_MIN_CHANNEL = 250;
 // A page wrapper is a surface at most this deep, covering most of the view.
@@ -53,12 +75,18 @@ const PAGE_MIN_WIDTH = 0.6;
 const PAGE_MIN_HEIGHT = 0.5;
 // A colour with less alpha than this is see-through: it shows what is behind it.
 const OPAQUE_ALPHA = 0.9;
+// Dark mode: a pale status tint keeps its hue at this strength over the card.
+const TINT_ALPHA = 0.18;
+// Dark mode: text below this contrast on its surface gets the light or dark ink.
+const DARK_INK_CONTRAST = 4.5;
+const INK_LIGHT = { r: 255, g: 255, b: 255, a: 1 };
+const INK_DARK = { r: 0, g: 0, b: 0, a: 1 };
 
 // ── Colour reading (the computed colours of the page) ─────────────────────────
 
 const TRANSPARENT = { r: 0, g: 0, b: 0, a: 0 };
 const GRADIENT_STOP = /rgba?\([^)]*\)/g;
-// Relative luminance above which a gradient counts as a light one.
+// Relative luminance above which a colour or gradient counts as a light one.
 const LIGHT_LUMINANCE = 0.5;
 
 // "rgb(r, g, b)", "rgba(r, g, b, a)" or the same with % alpha. Null for anything else.
@@ -72,7 +100,7 @@ export function parseColor(value) {
   return { r: +m[1], g: +m[2], b: +m[3], a };
 }
 
-// The colour `top` (with its alpha) laid over the opaque colour `below`.
+// The colour `top` (with its alpha) laid over the colour `below`.
 export function over(top, below) {
   const a = top.a;
   return {
@@ -89,6 +117,12 @@ export function luminance({ r, g, b }) {
     return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
   };
   return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+}
+
+export function contrast(a, b) {
+  const x = luminance(a);
+  const y = luminance(b);
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 }
 
 // Colour from computed style: "" (not set, as in some DOMs) is transparent.
@@ -140,44 +174,72 @@ export function isWhite(c) {
   return Math.min(c.r, c.g, c.b) >= WHITE_MIN_CHANNEL;
 }
 
+function rgbaOf({ r, g, b, a }) {
+  return `rgba(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)}, ${a})`;
+}
+
+// The text colour for text on `bg` in dark mode, or null when the text already reads.
+// Only the two inks: the light token and black.
+export function inkFor(text, bg) {
+  if (!text) return null;
+  const shown = text.a < 1 ? over(text, bg) : text;
+  if (contrast(shown, bg) >= DARK_INK_CONTRAST) return null;
+  return contrast(INK_LIGHT, bg) >= contrast(INK_DARK, bg) ? "var(--ios-label)" : "#000000";
+}
+
 // What to paint one element's background with, or null to leave it alone.
+//   mode      "light" or "dark"
 //   color     the element's own colour ({r,g,b,a}), or null when unreadable
 //   picture   true when it has a picture or a gradient we cannot read
 //   position  computed position
 //   rect      its box, for the page-wrapper test (null when not measured)
-//   below     the opaque colour behind it, after the passes above it
-export function classifyIos({ color, picture, position, rect, depth, vw, vh, below }) {
+//   inside    true when an ancestor is a surface (a card, fill or tint)
+// Returns { kind, show, paint, glass, inside } or null. `show` is the CSS colour the
+// page shows; `paint` is the colour used to stack the element over what is behind it.
+export function classifyIos({ mode = "light", color, picture, position, rect, depth, vw, vh, inside }) {
+  const P = PALETTE[mode] || PALETTE.light;
   if (!color || picture || color.a < OPAQUE_ALPHA) return null;
-  if (isAccent(color)) return { kind: "a", color: IOS.accent };
-  if (!isNeutralLight(color)) return null;
+  if (isAccent(color)) return { kind: "a", show: SHOW.accent, paint: P.accent, glass: false, inside: true };
+  if (!isNeutralLight(color)) {
+    if (mode === "dark" && luminance(color) >= LIGHT_LUMINANCE) {
+      const tint = { r: color.r, g: color.g, b: color.b, a: TINT_ALPHA };
+      return { kind: "t", show: rgbaOf(tint), paint: tint, glass: false, inside: true };
+    }
+    return null;
+  }
   if (position === "fixed" || position === "sticky" || position === "absolute") {
-    return { kind: "c", color: IOS.card };
+    return cardHit(P, inside);
   }
   if (rect && depth <= PAGE_MAX_DEPTH && rect.width >= PAGE_MIN_WIDTH * vw && rect.height >= PAGE_MIN_HEIGHT * vh) {
-    return { kind: "p", color: IOS.canvas };
+    return { kind: "p", show: SHOW.canvas, paint: P.canvas, glass: false, inside: false };
   }
-  if (below && luminance(below) >= WHITE_LUMINANCE && !isWhite(color)) {
-    return { kind: "f", color: IOS.fill };
+  if (inside && !isWhite(color)) {
+    return { kind: "f", show: SHOW.fill, paint: P.fill, glass: false, inside: true };
   }
-  return { kind: "c", color: IOS.card };
+  return cardHit(P, inside);
 }
 
-function cssOf({ r, g, b }) {
-  return `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`;
+// A card: frosted glass when it is an outer one, the plain card colour inside another.
+function cardHit(P, inside) {
+  if (inside) return { kind: "c", show: SHOW.card, paint: P.card, glass: false, inside: true };
+  return { kind: "c", show: SHOW.glass, paint: P.glass, glass: true, inside: true };
 }
 
-function isIosOn() {
-  return document.documentElement.getAttribute("data-theme") === "ios";
+function currentMode() {
+  const m = document.documentElement.getAttribute("data-theme");
+  return MODES.includes(m) ? m : null;
 }
 
 function clearMark(el) {
-  if (!el.hasAttribute(IOS_ATTR)) return;
-  el.removeAttribute(IOS_ATTR);
+  if (el.hasAttribute(IOS_ATTR)) el.removeAttribute(IOS_ATTR);
+  if (el.hasAttribute(GLASS_ATTR)) el.removeAttribute(GLASS_ATTR);
+  if (el.hasAttribute(INK_ATTR)) el.removeAttribute(INK_ATTR);
   el.style.removeProperty(BG_VAR);
+  el.style.removeProperty(INK_VAR);
 }
 
 function clearAll() {
-  document.querySelectorAll(`[${IOS_ATTR}]`).forEach(clearMark);
+  document.querySelectorAll(`[${IOS_ATTR}], [${INK_ATTR}]`).forEach(clearMark);
 }
 
 // Number of elements between `el` and <body> (body itself is 0).
@@ -187,60 +249,89 @@ function depthOf(el) {
   return depth;
 }
 
-// The colour behind `el`: the canvas under the (already painted) backgrounds of its
-// ancestors. Ancestors with a picture are skipped.
-function belowOf(el) {
+function hasOwnText(el) {
+  for (const node of el.childNodes) {
+    if (node.nodeType === 3 && node.nodeValue.trim()) return true;
+  }
+  return false;
+}
+
+// What lies behind `el`: the canvas under the (already painted) backgrounds of its
+// ancestors, and whether an ancestor is a surface (so `el` sits inside a card).
+function stateAbove(el, mode) {
   const chain = [];
   for (let p = el.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
     chain.push(p);
   }
-  let bg = IOS.canvas;
+  let bg = PALETTE[mode].canvas;
+  let inside = false;
   for (let i = chain.length - 1; i >= 0; i -= 1) {
-    const { color, picture } = fillOf(getComputedStyle(chain[i]));
+    const anc = chain[i];
+    const { color, picture } = fillOf(getComputedStyle(anc));
     if (color && !picture) bg = over(color, bg);
+    const mark = anc.getAttribute(IOS_ATTR);
+    if (mark) inside = mark !== "p";
   }
-  return bg;
+  return { bg, inside };
 }
 
-function paint(el, below, vw, vh, depth) {
+function paint(el, state, ctx, depth) {
   if (el.namespaceURI !== XHTML_NS || SKIP_TAGS.has(el.tagName)) return;
   clearMark(el);
   const cs = getComputedStyle(el);
   if (cs.display === "none") return;
 
-  let next = below;
+  let next = state;
   if (el !== document.body) {
     const { color, picture } = fillOf(cs);
     const rect = color && !picture && depth <= PAGE_MAX_DEPTH ? el.getBoundingClientRect() : null;
-    const hit = classifyIos({ color, picture, position: cs.position, rect, depth, vw, vh, below });
+    const hit = classifyIos({
+      mode: ctx.mode, color, picture, position: cs.position, rect, depth, vw: ctx.vw, vh: ctx.vh, inside: state.inside,
+    });
     if (hit) {
       el.setAttribute(IOS_ATTR, hit.kind);
-      el.style.setProperty(BG_VAR, cssOf(hit.color));
-      next = hit.color;
+      if (hit.glass) el.setAttribute(GLASS_ATTR, "");
+      el.style.setProperty(BG_VAR, hit.show);
+      next = { bg: over(hit.paint, state.bg), inside: hit.inside };
     } else if (color) {
-      next = over(color, below);
+      next = { bg: over(color, state.bg), inside: state.inside };
     }
   }
-  for (const child of el.children) paint(child, next, vw, vh, depth + 1);
+
+  if (ctx.mode === "dark" && hasOwnText(el)) {
+    const ink = inkFor(parseColor(cs.color), next.bg);
+    if (ink) {
+      el.setAttribute(INK_ATTR, "");
+      el.style.setProperty(INK_VAR, ink);
+    }
+  }
+
+  for (const child of el.children) paint(child, next, ctx, depth + 1);
 }
 
 let observer = null;
 let started = false;
 
-// Marks everything under `el`. Does nothing outside the iOS look. The marks under
-// `el` are cleared first, so the colours read are the page's own.
+function ctxFor(mode) {
+  return { mode, vw: window.innerWidth, vh: window.innerHeight };
+}
+
+// Marks everything under `el` for the current mode. Does nothing without a mode. The
+// marks under `el` are cleared first, so the colours read are the page's own.
 export function paintIosTree(el) {
-  if (!el || !isIosOn() || !el.isConnected) return;
-  for (const n of el.querySelectorAll(`[${IOS_ATTR}]`)) clearMark(n);
-  paint(el, belowOf(el), window.innerWidth, window.innerHeight, depthOf(el));
+  const mode = currentMode();
+  if (!el || !mode || !el.isConnected) return;
+  for (const n of el.querySelectorAll(`[${IOS_ATTR}], [${INK_ATTR}]`)) clearMark(n);
+  paint(el, stateAbove(el, mode), ctxFor(mode), depthOf(el));
   // Our own style writes must not feed back into the observer.
   observer?.takeRecords();
 }
 
 function repaintAll() {
   clearAll();
-  if (!isIosOn()) return;
-  paint(document.body, IOS.canvas, window.innerWidth, window.innerHeight, 0);
+  const mode = currentMode();
+  if (!mode) return;
+  paint(document.body, { bg: PALETTE[mode].canvas, inside: false }, ctxFor(mode), 0);
   observer?.takeRecords();
 }
 
@@ -252,12 +343,12 @@ function hasAncestorIn(el, set) {
 }
 
 // Start once, after the app has mounted: marks the page now, keeps it marked as
-// React changes the DOM, and repaints when the look changes or the window resizes.
+// React changes the DOM, and repaints when the mode changes or the window resizes.
 export function startIosSurfaces() {
   if (started || typeof MutationObserver === "undefined" || !document.body) return;
   started = true;
   observer = new MutationObserver((records) => {
-    if (isIosOn()) {
+    if (currentMode()) {
       const roots = new Set();
       for (const r of records) {
         if (r.type === "childList") {
@@ -282,5 +373,6 @@ export function startIosSurfaces() {
     resizeTimer = window.setTimeout(repaintAll, 200);
   };
   window.addEventListener("resize", onResize);
+  window.addEventListener("app:theme-changed", repaintAll);
   repaintAll();
 }
