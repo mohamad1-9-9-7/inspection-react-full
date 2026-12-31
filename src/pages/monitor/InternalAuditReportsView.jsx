@@ -2192,7 +2192,14 @@ const IA_CSS = `
 #root .ia.ia .ia-tr.b-open .ia-num { box-shadow:inset 3px 0 0 var(--red); }
 #root .ia.ia .ia-tr.b-awaiting .ia-num { box-shadow:inset 3px 0 0 var(--blue); }
 #root .ia.ia .ia-tr.b-closed .ia-num { box-shadow:inset 3px 0 0 var(--green); }
+#root .ia.ia .ia-tr { transition:background-color .15s ease; }
 #root .ia.ia .ia-tr:hover { background:#fafafc; }
+/* The iOS pass paints marked rows and cells with !important, which hid the hover above.
+   These win over it, and only for the row under the pointer. */
+html[data-theme="light"] #root .ia.ia .ia-tr:hover { background-color:#f2f2f7 !important; }
+html[data-theme="light"] #root .ia.ia .ia-tr:hover > div { background-color:transparent !important; }
+html[data-theme="dark"] #root .ia.ia .ia-tr:hover { background-color:#2c2c2e !important; }
+html[data-theme="dark"] #root .ia.ia .ia-tr:hover > div { background-color:transparent !important; }
 #root .ia.ia .ia-thumbs { display:flex; gap:6px; flex-wrap:wrap; }
 #root .ia.ia .ia-thumbs img { width:56px; height:56px; object-fit:cover; border-radius:10px; border:.5px solid var(--line); cursor:zoom-in; }
 #root .ia.ia .ia-thumb-edit { position:relative; }
