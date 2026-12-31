@@ -1,5 +1,8 @@
-// src/pages/inspection/ranking/branchScoring.test.js
+// src/pages/inspection/branchScoring.test.js
 import {
+  isIncluded,
+  statusOfBranch,
+  withParticipation,
   DEFAULT_CRITERIA,
   DEFAULT_BONUSES,
   DEFAULT_PARAMS,
@@ -187,6 +190,45 @@ describe("bonuses and penalties", () => {
     const rows = scoreBranches({ codes: ["QCS"], metrics, criteria: copy(), bonuses: DEFAULT_BONUSES, params: DEFAULT_PARAMS, asOf });
     expect(rows[0].zeroTolerance).toBe(true);
     expect(rows[0].final).not.toBeNull();
+  });
+});
+
+describe("participation — excluded and closed branches", () => {
+  test("default: every branch is included; closed or excluded ones are not", () => {
+    expect(isIncluded({}, "QCS")).toBe(true);
+    const ex = withParticipation({}, "POS 6", { participating: false });
+    const cl = withParticipation(ex, "POS 7", { closed: true });
+    expect(isIncluded(cl, "POS 6")).toBe(false);
+    expect(isIncluded(cl, "POS 7")).toBe(false);
+    expect(statusOfBranch(cl, "POS 6")).toBe("excluded");
+    expect(statusOfBranch(cl, "POS 7")).toBe("closed");
+  });
+
+  test("restoring a branch to the default drops its entry", () => {
+    const ex = withParticipation({}, "POS 6", { participating: false });
+    const back = withParticipation(ex, "POS 6", { participating: true });
+    expect(back).toEqual({});
+  });
+
+  test("excluded branches do not move the returns average of the others", () => {
+    const metrics = {
+      QCS: { reports: { returns: 12 }, dailyLogs: { done: 1, expected: 1, byMonth: {} } },
+      "POS 10": { reports: { returns: 8 }, dailyLogs: { done: 1, expected: 1, byMonth: {} } },
+      "POS 6": { reports: { returns: 40 }, dailyLogs: { done: 1, expected: 1, byMonth: {} } },
+    };
+    const branchStatus = withParticipation({}, "POS 6", { participating: false });
+    const codes = ["QCS", "POS 10", "POS 6"];
+    const kept = codes.filter((c) => isIncluded(branchStatus, c));
+    const q = (rows) => rows.find((r) => r.code === "QCS").parts.find((p) => p.key === "returns").score;
+
+    // POS 6 excluded: average of QCS and POS 10 = 10 → QCS (12) is 20% above it → 80
+    const sub = scoreBranches({ codes: kept, metrics, criteria: copy(), bonuses: DEFAULT_BONUSES, params: DEFAULT_PARAMS, asOf });
+    expect(q(sub)).toBe(80);
+    expect(sub.find((r) => r.code === "POS 6")).toBeUndefined();
+
+    // POS 6 included (the bug this prevents): average = 20 → QCS is under it → 100
+    const all = scoreBranches({ codes, metrics, criteria: copy(), bonuses: DEFAULT_BONUSES, params: DEFAULT_PARAMS, asOf });
+    expect(q(all)).toBe(100);
   });
 });
 

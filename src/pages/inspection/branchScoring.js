@@ -1,4 +1,4 @@
-// src/pages/inspection/ranking/branchScoring.js
+// src/pages/inspection/branchScoring.js
 // Branch Ranking — the scoring engine. Pure functions only: no React, no network.
 //
 // Model
@@ -75,12 +75,46 @@ export const REPORT_SOURCES = [
   { id: "municipality_inspection", en: "Municipality inspections", ar: "تفتيش البلدية" },
 ];
 
+/* ===================== Participation ===================== */
+// branchStatus[code] = { participating, closed }. A branch with no entry is
+// participating and not closed. Only non-default entries are stored.
+// Included in the ranking ⇔ participating AND NOT closed. Data is never deleted.
+
+export function participationOf(branchStatus, code) {
+  const s = branchStatus?.[code];
+  return { participating: s?.participating !== false, closed: s?.closed === true };
+}
+
+export function isIncluded(branchStatus, code) {
+  const p = participationOf(branchStatus, code);
+  return p.participating && !p.closed;
+}
+
+/** "active" | "excluded" (temporarily left out) | "closed" (closed branch). Closed wins. */
+export function statusOfBranch(branchStatus, code) {
+  const p = participationOf(branchStatus, code);
+  if (p.closed) return "closed";
+  if (!p.participating) return "excluded";
+  return "active";
+}
+
+/** Store a branch's flags, dropping the entry when it is back to the default. */
+export function withParticipation(branchStatus, code, patch) {
+  const cur = participationOf(branchStatus, code);
+  const next = { ...cur, ...patch };
+  const out = { ...(branchStatus || {}) };
+  if (next.participating && !next.closed) delete out[code];
+  else out[code] = { participating: next.participating, closed: next.closed };
+  return out;
+}
+
 export function defaultConfig() {
   return {
     criteria: DEFAULT_CRITERIA.map((c) => ({ ...c })),
     bonuses: DEFAULT_BONUSES.map((b) => ({ ...b })),
     params: { ...DEFAULT_PARAMS },
     manualScores: {},
+    branchStatus: {},
     autoNormalize: true,
   };
 }

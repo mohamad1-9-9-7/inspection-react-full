@@ -18,7 +18,11 @@ import {
   criteriaWarnings,
   criterionName,
   defaultConfig,
+  isIncluded,
+  participationOf,
   removeCriterion,
+  statusOfBranch,
+  withParticipation,
   round1,
   scoreBranches,
   setEnabled,
@@ -29,7 +33,7 @@ import {
   totalOf,
 } from "./branchScoring";
 import { fetchRankingConfig, loadRankingMetrics, rangeFromFilter, saveRankingConfig } from "./rankingData";
-import { getInspectionBranchLabel, inspectionBranchIcon } from "./inspectionBranches";
+import { INSPECTION_BRANCHES, getInspectionBranchLabel, inspectionBranchIcon } from "./inspectionBranches";
 
 /* ===================== Config merge ===================== */
 
@@ -52,6 +56,7 @@ function mergeConfig(saved) {
     bonuses,
     params: { ...DEFAULT_PARAMS, ...(saved?.params || {}) },
     manualScores: saved?.manualScores || {},
+    branchStatus: saved?.branchStatus && typeof saved.branchStatus === "object" ? saved.branchStatus : {},
     autoNormalize: saved?.autoNormalize !== false,
   };
 }
@@ -127,9 +132,20 @@ export default function InspectionRanking() {
     return () => { alive = false; };
   }, [range.from, range.to, typesKey, now]);
 
+  // Excluded or closed branches leave the scoring entirely: podium, averages and the
+  // returns average (computed over `codes`) only see the branches that participate.
+  const activeCodes = useMemo(
+    () => (data ? data.codes.filter((c) => isIncluded(cfg.branchStatus, c)) : []),
+    [data, cfg.branchStatus]
+  );
+  const excludedKeys = useMemo(
+    () => Object.keys(cfg.branchStatus || {}).filter((c) => !isIncluded(cfg.branchStatus, c)).sort(),
+    [cfg.branchStatus]
+  );
+
   const rows = useMemo(
     () => (data ? scoreBranches({
-      codes: data.codes,
+      codes: activeCodes,
       metrics: data.metrics,
       criteria: cfg.criteria,
       bonuses: cfg.bonuses,
@@ -137,7 +153,7 @@ export default function InspectionRanking() {
       asOf: now,
       manualScores: cfg.manualScores,
     }) : []),
-    [data, cfg, now]
+    [data, cfg, now, activeCodes]
   );
 
   const cols = useMemo(() => cfg.criteria.filter((c) => c.enabled && c.weight > 0), [cfg.criteria]);
@@ -189,6 +205,12 @@ export default function InspectionRanking() {
         ? tr("Only an admin can save the criteria and grades. Your view is read-only.", "الحفظ للمدير فقط. عرضك للقراءة فقط.")
         : msg);
     }
+  };
+
+  const restoreBranch = (code) => {
+    const nextCfg = { ...cfg, branchStatus: withParticipation(cfg.branchStatus, code, { participating: true, closed: false }) };
+    setCfg(nextCfg);
+    persist(nextCfg);
   };
 
   const setManual = (critKey, code, value) => {
@@ -527,6 +549,41 @@ export default function InspectionRanking() {
             </table>
           )}
         </section>
+        <details className="ir-card ir-noprint" style={{ marginTop: 10 }}>
+          <summary style={{ cursor: "pointer", fontWeight: 1000 }}>
+            {tr("Excluded / closed branches", "فروع مستبعدة / مغلقة")} ({excludedKeys.length})
+          </summary>
+          {excludedKeys.length === 0 ? (
+            <div className="ir-note">{tr("None. Every branch takes part in the ranking.", "لا يوجد. كل الفروع تشارك في الترتيب.")}</div>
+          ) : (
+            <div className="ir-detailGrid" style={{ marginTop: 8 }}>
+              {excludedKeys.map((code) => {
+                const st = statusOfBranch(cfg.branchStatus, code);
+                const isClosed = st === "closed";
+                return (
+                  <div key={code} className="ir-detailRow">
+                    <div>{inspectionBranchIcon(code)} {getInspectionBranchLabel(code, isAr ? "ar" : "en")}</div>
+                    <div>
+                      <span className="ir-pill" style={{
+                        background: isClosed ? "rgba(107,114,128,.18)" : "rgba(217,119,6,.14)",
+                        color: isClosed ? "#4b5563" : "#b45309",
+                      }}>
+                        {isClosed ? tr("Closed", "مغلق") : tr("Excluded", "مستبعد مؤقتاً")}
+                      </span>
+                    </div>
+                    <div>
+                      <button type="button" className="ir-btn" onClick={() => restoreBranch(code)}>
+                        {tr("Return to ranking", "إعادة للتقييم")}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          <div className="ir-note">{tr("Excluded branches keep all their data; they only leave the scoring.", "الفروع المستبعدة تحتفظ ببياناتها كاملة، وتخرج من التقييم فقط.")}</div>
+        </details>
+
         <div className="ir-note">{tr("Click a branch for its full breakdown. N/A = no data for that criterion; its weight is shared by the rest.", "اضغط على الفرع لتفصيل كامل. N/A = لا بيانات لهذا المعيار، ويتوزع وزنه على الباقي.")}</div>
       </div>
 
@@ -674,6 +731,53 @@ export default function InspectionRanking() {
               </div>
             ))}
 
+            <div className="ir-section">{tr("Participating branches", "الفروع المشاركة في التقييم")}</div>
+            <div className="ir-btns" style={{ marginBottom: 6 }}>
+              <button type="button" className="ir-btn" onClick={() => setMgr((m) => ({
+                ...m,
+                branchStatus: Object.keys(m.branchStatus || {}).reduce((bs, code) => withParticipation(bs, code, { participating: true }), m.branchStatus || {}),
+              }))}>
+                {tr("Select all", "تحديد الكل")}
+              </button>
+              <button type="button" className="ir-btn" onClick={() => setMgr((m) => {
+                let bs = m.branchStatus || {};
+                for (const b of INSPECTION_BRANCHES) {
+                  if (participationOf(bs, b.code).closed) bs = withParticipation(bs, b.code, { participating: false });
+                }
+                return { ...m, branchStatus: bs };
+              })}>
+                {tr("Unselect closed branches", "إلغاء تحديد الفروع المغلقة")}
+              </button>
+            </div>
+            <div className="ir-note" style={{ marginTop: 0 }}>{tr("A closed branch stays out of the ranking until it is re-opened (un-tick “Closed”).", "الفرع المغلق يبقى خارج التقييم حتى تُلغِ علامة “مغلق”.")}</div>
+            <div className="ir-tablewrap" style={{ maxHeight: 300, overflowY: "auto" }}>
+              {INSPECTION_BRANCHES.map((b) => {
+                const p = participationOf(mgr.branchStatus, b.code);
+                const st = statusOfBranch(mgr.branchStatus, b.code);
+                return (
+                  <div key={b.code} className="ir-row" style={{ gridTemplateColumns: "minmax(0,1fr) auto auto auto", padding: "8px 12px" }}>
+                    <div>{b.icon} {isAr ? b.labelAr : b.labelEn}</div>
+                    <label style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 12, fontWeight: 800 }}>
+                      <input type="checkbox" checked={p.participating}
+                        onChange={(e) => setMgr((m) => ({ ...m, branchStatus: withParticipation(m.branchStatus, b.code, { participating: e.target.checked }) }))} />
+                      {tr("Participates", "يشارك")}
+                    </label>
+                    <label style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 12, fontWeight: 800 }}>
+                      <input type="checkbox" checked={p.closed}
+                        onChange={(e) => setMgr((m) => ({ ...m, branchStatus: withParticipation(m.branchStatus, b.code, { closed: e.target.checked }) }))} />
+                      {tr("Closed", "مغلق")}
+                    </label>
+                    <span className="ir-pill" style={{
+                      background: st === "active" ? "rgba(5,150,105,.14)" : st === "closed" ? "rgba(107,114,128,.18)" : "rgba(217,119,6,.14)",
+                      color: st === "active" ? "#059669" : st === "closed" ? "#4b5563" : "#b45309",
+                    }}>
+                      {st === "active" ? tr("Active", "مشارك") : st === "closed" ? tr("Closed", "مغلق") : tr("Excluded", "مستبعد")}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+
             <div className="ir-section">{tr("Add a criterion", "إضافة معيار")}</div>
             <div className="ir-grid2">
               <label className="ir-field">{tr("Name (English)", "الاسم بالإنجليزي")}
@@ -741,7 +845,7 @@ export default function InspectionRanking() {
             </div>
 
             <div className="ir-btns" style={{ justifyContent: "space-between", marginTop: 16 }}>
-              <button type="button" className="ir-btn" onClick={() => { setMgr({ ...defaultConfig(), manualScores: mgr.manualScores }); setMgrMsg(tr("Defaults restored — press Save to keep them.", "تمت استعادة الافتراضي — اضغط حفظ لتثبيته.")); }}>
+              <button type="button" className="ir-btn" onClick={() => { setMgr({ ...defaultConfig(), manualScores: mgr.manualScores, branchStatus: mgr.branchStatus }); setMgrMsg(tr("Defaults restored — press Save to keep them.", "تمت استعادة الافتراضي — اضغط حفظ لتثبيته.")); }}>
                 <FiRotateCcw size={14} /> {tr("Reset defaults", "إعادة الضبط للوضع الافتراضي")}
               </button>
               <div className="ir-btns">
