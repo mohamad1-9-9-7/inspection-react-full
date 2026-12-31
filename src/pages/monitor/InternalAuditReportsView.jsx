@@ -2203,8 +2203,8 @@ const IA_CSS = `
 #root .ia.ia .ia-error { color:var(--red); }
 
 #root .ia.ia .ia-cmp-tbl { min-width:760px; background:var(--card); border-radius:14px; overflow:hidden; box-shadow:0 1px 2px rgba(0,0,0,.05); }
-#root .ia.ia .ia-cmp-row { display:grid; grid-template-columns:minmax(200px,1.6fr) 90px minmax(160px,1.2fr) 120px 120px minmax(170px,1fr); align-items:center; width:100%; border:0; border-top:.5px solid var(--line); background:var(--card); padding:0; text-align:start; font-family:inherit; color:var(--ink); cursor:pointer; }
-#root .ia.ia .ia-cmp-row > * { padding:11px 14px; min-width:0; }
+#root .ia.ia .ia-cmp-row { display:grid; grid-template-columns:minmax(200px,1.5fr) 80px minmax(150px,1.2fr) 110px 110px minmax(236px,1fr); align-items:center; width:100%; border:0; border-top:.5px solid var(--line); background:var(--card); padding:0; text-align:start; font-family:inherit; color:var(--ink); cursor:pointer; }
+#root .ia.ia .ia-cmp-row > * { padding:10px 12px; min-width:0; }
 #root .ia.ia .ia-cmp-row:hover { background:#fafafc; }
 #root .ia.ia .ia-cmp-row.on { background:var(--accentSoft); box-shadow:inset 3px 0 0 var(--blue); }
 #root .ia.ia .ia-cmp-head { background:rgba(242,242,247,.92); border-top:0; cursor:default; }
@@ -2214,7 +2214,7 @@ const IA_CSS = `
 #root .ia.ia .ia-cmp-name { font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 #root .ia.ia .ia-cmp-closure { display:flex; align-items:center; gap:10px; }
 #root .ia.ia .ia-cmp-closure .ia-bar { flex:1; margin-top:0; }
-#root .ia.ia .ia-cmp-last { display:flex; align-items:center; gap:8px; flex-wrap:wrap; color:var(--ink2); }
+#root .ia.ia .ia-cmp-last { display:flex; align-items:center; gap:8px; flex-wrap:nowrap; white-space:nowrap; color:var(--ink2); }
 #root .ia.ia .ia-cmp-never { margin-top:12px; }
 #root .ia.ia .ia-cmp-never > button { border:0; background:transparent; color:var(--blue); cursor:pointer; font-family:inherit; font-weight:500; padding:0; }
 #root .ia.ia .ia-cmp-never > button:hover { opacity:.75; }
