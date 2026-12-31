@@ -1,5 +1,6 @@
 // src/pages/ohc/OHCView.jsx
 import React, { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import API_BASE from "../../config/api";
 import { uploadImage } from "../../utils/imageUpload";
 import {
@@ -2728,8 +2729,10 @@ export default function OHCView() {
             </table>
           </div>
 
-          {/* ===== Image modal ===== */}
-          {modalImage && (
+          {/* ===== Image modal =====
+              Portalled to <body>: the page's card is frosted glass (backdrop-filter),
+              which makes it the containing block of position:fixed children. */}
+          {modalImage && createPortal(
             <div
               onClick={closeModal}
               style={{
@@ -2882,7 +2885,8 @@ export default function OHCView() {
                   </button>
                 </div>
               </div>
-            </div>
+            </div>,
+            document.body
           )}
         </div>
       </div>
