@@ -31,6 +31,10 @@ body.sec-readonly-mode form input[type="submit"] {
 html, body, #root {
   max-width: 100vw;
   overflow-x: hidden;
+  /* clip clips the same way, but does not make these boxes scroll containers:
+     with "hidden" every position:sticky inside them (the global top bar) dies.
+     Older browsers ignore the second line and keep "hidden". */
+  overflow-x: clip;
 }
 
 table[style*="table-layout: fixed"],

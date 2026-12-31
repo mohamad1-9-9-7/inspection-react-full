@@ -15,7 +15,6 @@
 // hub's pins / closed sections / collapsed rail separate.
 import React, { useEffect, useState, useMemo, useRef, useCallback, Suspense } from "react";
 import { useSearchParams } from "react-router-dom";
-import { TopToolsDock } from "../../../../components/TopTools";
 
 /* ===== Icons (modern stroke icons) ===== */
 export const Icon = ({ children, size = 20 }) => (
@@ -305,10 +304,6 @@ function QcsSidebarHubInner({
     if (node) node.scrollIntoView({ block: "nearest" });
   }, []);
 
-  const today = new Date().toLocaleDateString("en-GB", {
-    weekday: "long", day: "2-digit", month: "short", year: "numeric",
-  });
-
   return (
     <div className={`qcs-hub ${sidebarCollapsed ? "collapsed" : ""} ${viewer ? "is-viewer" : ""}`}>
       <style>{STYLES}</style>
@@ -500,14 +495,6 @@ function QcsSidebarHubInner({
           </div>
           <div className="qcs-topbar-right">
             {topbarExtra ? topbarExtra(activeTab) : null}
-            <div className="qcs-date-chip">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <rect x="3" y="4" width="18" height="18" rx="2" />
-                <path d="M16 2v4M8 2v4M3 10h18" />
-              </svg>
-              {today}
-            </div>
-            <TopToolsDock />
           </div>
         </header>
 

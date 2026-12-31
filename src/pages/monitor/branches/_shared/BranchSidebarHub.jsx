@@ -10,14 +10,12 @@
 
 import React, { Suspense, useMemo, useState } from "react";
 import { reportTabFilter } from "../../../../utils/reportPerms";
-import { TopToolsDock } from "../../../../components/TopTools";
 import { hideSectionLangToggle } from "../../../../utils/appLang";
 
 export default function BranchSidebarHub({
   brandTitle,
   brandSubtitle,
   BrandIcon,
-  todayText = "",
   breadcrumb = [],
   tabs: allTabs = [],
   permBranch,       // branch id ("POS 10"): only the input forms this account was given
@@ -143,16 +141,6 @@ export default function BranchSidebarHub({
                 <span>{labels.langToggle}</span>
               </button>
             )}
-            {todayText && (
-              <div className="prd-date-chip">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <rect x="3" y="4" width="18" height="18" rx="2" />
-                  <path d="M16 2v4M8 2v4M3 10h18" />
-                </svg>
-                {todayText}
-              </div>
-            )}
-            <TopToolsDock />
           </div>
         </header>
 

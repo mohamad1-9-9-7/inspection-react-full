@@ -23,7 +23,6 @@ import { useDashboardLive, alertCardId } from "./dashboard/dashboardLive";
 import { useDashPrefs, toggleFav, pushRecent } from "./dashboard/dashboardPrefs";
 import { normText, matches, buildReportIndex } from "./dashboard/dashboardSearch";
 import { HUB_CSS } from "./dashboard/hubCss";
-import { TopToolsDock } from "../components/TopTools";
 import CalendarReminders from "./calendar/CalendarReminders";
 
 /* Every visible string, in both languages. The language is the ACCOUNT's
@@ -610,7 +609,6 @@ export default function NamedDashboard() {
         </div>
 
         <div className="ndx-hside">
-          <TopToolsDock />
           <div
             className={`ndx-net${!live.online ? " off" : live.waiting ? " wait" : ""}`}
             role="status"

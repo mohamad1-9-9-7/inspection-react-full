@@ -18,7 +18,6 @@ import { findReportType, canSeeCard } from "../../industries";
 import { openExternal } from "../../config/externalLinks";
 import { useCompanyManifest } from "../../companies";
 import CompanyBoundary from "../../companies/CompanyBoundary";
-import { TopToolsDock } from "../../components/TopTools";
 import ReportGuide from "./ReportGuide";
 import LockedCards, { LockedIsoSection, TRIAL_LOCKED_REPORT_KEYS } from "../trial/LockedCards";
 import DailyReportsSection from "./DailyReportsSection";
@@ -443,7 +442,6 @@ export default function GenericIndustryApp() {
               </div>
             </div>
             <div style={S.heroActions}>
-              {singleLang && <TopToolsDock />}
               <span style={S.clock}>{timeStr}</span>
               <button style={{ ...S.btn, ...S.btnLight }} onClick={() => go({})}>🏠 <Two en="Home" ar="الرئيسية" /></button>
               {isSuperAdmin && (
@@ -493,7 +491,6 @@ export default function GenericIndustryApp() {
                   </div>
                 </div>
                 <div style={S.actionRow}>
-                  {singleLang && <TopToolsDock />}
                   <button type="button" style={S.heroBtn} title={dateStr}>{timeStr}</button>
                   {isSuperAdmin && (
                     <button type="button" style={S.heroBtn} onClick={() => { clearActiveCompany(); navigate("/select-company"); }}>

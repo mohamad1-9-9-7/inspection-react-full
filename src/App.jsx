@@ -3,7 +3,7 @@ import { Routes, Route, Navigate, useParams, useLocation } from "react-router-do
 import { Suspense, lazy, useEffect } from "react";
 import GlobalDatePicker from "./components/GlobalDatePicker";
 import ScannedLinkOpener from "./components/ScannedLinkOpener";
-import TopTools from "./components/TopTools";
+import GlobalTopBar from "./components/TopTools";
 import RouteTitle from "./components/RouteTitle";
 import GlobalTimePicker from "./components/GlobalTimePicker";
 import OutboxBar from "./components/OutboxBar";
@@ -619,6 +619,22 @@ function getCurrentUser() {
 
 /* allowExpired: the page a lapsed company needs in order to pay (/my-billing)
    stays open to a session that is already signed in. */
+/* The one top bar (GlobalTopBar): shown on every page of a signed-in account,
+   never on the sign-in page (/). Mounted once here, so no page renders it. */
+function TopBarGate() {
+  const { pathname } = useLocation();
+  if (pathname === "/") return null;
+  let signedIn = false;
+  try {
+    const raw = localStorage.getItem("currentUser");
+    const user = raw ? JSON.parse(raw) : null;
+    signedIn = !!user && Date.now() - (user.loginAt || 0) < getSessionMaxMs(user);
+  } catch {
+    signedIn = false;
+  }
+  return signedIn ? <GlobalTopBar /> : null;
+}
+
 function ProtectedRoute({ children, allowExpired = false }) {
   const { pathname } = useLocation();
   let isAuthed = false;
@@ -952,8 +968,8 @@ export default function App() {
       <GlobalDatePicker />
       <ScannedLinkOpener />
       <GlobalTimePicker />
-      {/* alerts · language · text size · day/night — one row at the top-right */}
-      <TopTools />
+      {/* alerts · entry log · language · text size · day/night — one sticky bar on every signed-in page */}
+      <TopBarGate />
       <RouteTitle />
       <Routes>
         {/* الجذر */}

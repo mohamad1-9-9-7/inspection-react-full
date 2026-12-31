@@ -7,7 +7,6 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { branchAllowed, hasSection } from "../../utils/perms";
-import { TopToolsDock } from "../../components/TopTools";
 
 /* Branches with a real entry page behind them. POS 7/14/16/17/18/21/25/31/34/
    35/36/37/38/41/42/43/44/45 were listed here too, but /monitor/<slug> has no
@@ -210,9 +209,6 @@ export default function DailyMonitorDashboard() {
               🕒 {dubai({ hour: "2-digit", minute: "2-digit" })}
               {" · "}
               {isRestrictedToBranches ? `${visibleBranches.length} assigned branch${visibleBranches.length === 1 ? "" : "es"}` : `${visibleBranches.length} branches`}
-            </div>
-            <div className="dm-today-tools">
-              <TopToolsDock />
             </div>
           </div>
         </header>

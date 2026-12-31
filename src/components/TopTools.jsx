@@ -1,18 +1,16 @@
 // src/components/TopTools.jsx
 //
-// One small row at the TOP-RIGHT of every page for the global buttons:
-// alerts 🔔 · language ع/EN · text size Aa · day/night switch.
+// THE top bar of every signed-in page, mounted once in App.jsx (GlobalTopBar).
+// Five buttons, always in the same place and the same shape:
+// alerts 🔔 · entry log 🕒 · language ع/EN · text size Aa · day/night 🌙.
 //
-// They used to be four round buttons stacked at the bottom-left, which sat
-// right on top of the side menus (POS sidebars, QCS hub…). The components
-// themselves are unchanged — this wrapper only re-places them: the buttons
-// lose their own fixed position and line up here, and their pop-up panels
-// open just below the row.
+// It is sticky at the top of the page with an iOS-style glass surface that
+// follows the day / night mode. Pages do not render it themselves.
 //
-// Note: the bar must NOT get a transform / filter / backdrop-filter — that
-// would make it the containing block of the panels' `position: fixed`.
-import React, { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
+// Note: the blur lives on the bar's ::before pseudo-element, NOT on the bar.
+// A backdrop-filter / transform on the bar would make it the containing block
+// of the pop-up panels' `position: fixed`, and they would open in the wrong place.
+import React from "react";
 import AccessibilityMenu from "./AccessibilityMenu";
 import ThemeToggle from "./ThemeToggle";
 import LanguageSwitcher from "./LanguageSwitcher";
@@ -20,26 +18,43 @@ import { usePageLang, usePageLangSingle, setPageLang } from "../utils/pageLang";
 import AlertsBell from "./AlertsBell";
 import EntryLogButton from "./EntryLogButton";
 
+const BAR_H = 52; // px — fixed height of the global bar
+
 const CSS = `
-/* ONE look on every page (same as the "Today" card on /monitor):
-   a white card, and inside it identical soft square buttons. */
-.top-tools {
-  position: fixed; top: 8px; right: 10px; z-index: 9990;
-  display: flex; align-items: center; gap: 6px;
-  padding: 6px; border-radius: 14px;
-  background: var(--ios-elevated, #fff); border: 1px solid var(--ios-hairline, #d6e6f5);
-  box-shadow: var(--ios-shadow, 0 4px 14px rgba(14,116,144,.09));
-  direction: ltr;
+/* the bar: sticky at the top, fixed height, buttons at the end of the line
+   (right in Arabic / RTL, left in English / LTR — follows the page direction) */
+.global-top-bar {
+  position: sticky; top: 0; z-index: 100;
+  height: ${BAR_H}px; box-sizing: border-box;
+  display: flex; align-items: center; justify-content: flex-end;
+  padding: 8px 12px; isolation: isolate;
 }
-/* buttons: in the row, all the same size, shape and colours (the mode's tokens) */
-#root .top-tools .theme-toggle-btn.theme-toggle-btn,
-#root .top-tools .lsw.lsw,
-#root .top-tools .a11y-fab,
-#root .top-tools .elb,
-#root .top-tools .abl.abl {
+/* glass surface, under the buttons */
+.global-top-bar::before {
+  content: ""; position: absolute; inset: 0; z-index: -1;
+  background: rgba(255, 255, 255, .72);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  border-bottom: 1px solid rgba(15, 23, 42, .08);
+}
+html[data-theme="dark"] .global-top-bar::before {
+  background: rgba(28, 28, 30, .72);
+  border-bottom-color: rgba(255, 255, 255, .08);
+}
+
+/* the five buttons: one row, same gap, same size, same shape */
+.global-top-bar .top-tools {
+  display: flex; align-items: center; gap: 8px;
+  direction: inherit;
+}
+#root .global-top-bar .theme-toggle-btn.theme-toggle-btn,
+#root .global-top-bar .lsw.lsw,
+#root .global-top-bar .a11y-fab,
+#root .global-top-bar .elb,
+#root .global-top-bar .abl.abl {
   position: relative !important; top: auto !important; bottom: auto !important;
   left: auto !important; right: auto !important;
-  width: 34px !important; height: 34px !important; min-width: 34px !important;
+  width: 36px !important; height: 36px !important; min-width: 36px !important;
   border-radius: 10px !important; border: 1px solid var(--ios-hairline, #e2edf7) !important;
   background: var(--ios-fill, #f5f9fd) !important; color: var(--ios-label, #1e3a5f) !important;
   box-shadow: none !important; opacity: 1 !important; transform: none !important;
@@ -47,44 +62,34 @@ const CSS = `
   display: grid !important; place-items: center !important; padding: 0 !important;
   cursor: pointer; transition: background .15s, border-color .15s !important;
 }
-#root .top-tools .theme-toggle-btn.theme-toggle-btn:hover,
-#root .top-tools .lsw.lsw:hover,
-#root .top-tools .a11y-fab:hover,
-#root .top-tools .elb:hover,
-#root .top-tools .abl.abl:hover,
-#root .top-tools .a11y-fab[aria-expanded="true"] { background: var(--ios-hover-strong, #e8f2fc) !important; }
-#root .top-tools .abl.abl.on { background: rgba(255, 59, 48, .14) !important; border-color: rgba(255, 59, 48, .35) !important; }
-#root .top-tools .lsw.lsw, #root .top-tools .lsw.lsw[lang] { font-size: 15px !important; font-weight: 900 !important; }
-#root .top-tools .a11y-fab { font-size: 13px !important; font-weight: 900 !important; }
+#root .global-top-bar .theme-toggle-btn.theme-toggle-btn:hover,
+#root .global-top-bar .lsw.lsw:hover,
+#root .global-top-bar .a11y-fab:hover,
+#root .global-top-bar .elb:hover,
+#root .global-top-bar .abl.abl:hover,
+#root .global-top-bar .a11y-fab[aria-expanded="true"] { background: var(--ios-hover-strong, #e8f2fc) !important; }
+#root .global-top-bar .abl.abl.on { background: rgba(255, 59, 48, .14) !important; border-color: rgba(255, 59, 48, .35) !important; }
+#root .global-top-bar .lsw.lsw, #root .global-top-bar .lsw.lsw[lang] { font-size: 15px !important; font-weight: 900 !important; }
+#root .global-top-bar .a11y-fab { font-size: 13px !important; font-weight: 900 !important; }
 
 /* alerts count: a small tag on the corner, never over the bell */
-#root .top-tools .abl-badge.abl-badge {
+#root .global-top-bar .abl-badge.abl-badge {
   top: -7px !important; right: -9px !important; left: auto !important;
   min-width: 17px !important; height: 17px !important; padding: 0 4px !important;
   font-size: 10px !important; line-height: 17px !important; box-shadow: 0 0 0 2px #fff !important;
 }
 
-/* pop-ups: just under the row, on the right */
-#root .top-tools .a11y-panel,
-#root .top-tools .abl-panel.abl-panel {
-  position: fixed !important; top: 52px !important; bottom: auto !important;
+/* pop-ups: just under the bar, on the end side */
+#root .global-top-bar .a11y-panel,
+#root .global-top-bar .abl-panel.abl-panel {
+  position: fixed !important; top: ${BAR_H + 8}px !important; bottom: auto !important;
   right: 8px !important; left: auto !important;
 }
 
-/* docked: inside a page's own header (dashboard, report hubs) instead of
-   floating over the content */
-.top-tools.docked {
-  position: static; top: auto; right: auto; z-index: auto;
-  box-shadow: none; flex-shrink: 0;
-}
-#root .top-tools.docked .a11y-panel,
-#root .top-tools.docked .abl-panel.abl-panel { top: var(--tt-panel-top, 52px) !important; }
-.top-tools-dock { display: contents; }
-
-@media print { .top-tools { display: none !important; } }
+@media print { .global-top-bar { display: none !important; } }
 `;
 
-/* Companies with one language per page (EXALTIS): the same round button slot
+/* Companies with one language per page (EXALTIS): the same button slot
    switches the language of THIS page only. Same row, same size as the others. */
 function PageLangToggle() {
   const lang = usePageLang();
@@ -97,59 +102,18 @@ function PageLangToggle() {
   );
 }
 
-const DOCK_ID = "top-tools-dock";
-
-/* A page with its own header puts <TopToolsDock /> where the buttons should
-   sit; the row then lives there instead of floating over the content. */
-export function TopToolsDock() {
-  return <div id={DOCK_ID} className="top-tools-dock" />;
-}
-
-function useDock() {
-  const [dock, setDock] = useState(() => document.getElementById(DOCK_ID));
-  useEffect(() => {
-    let raf = 0;
-    const sync = () => {
-      raf = 0;
-      const el = document.getElementById(DOCK_ID);
-      setDock((cur) => (cur === el ? cur : el));
-      // pop-up panels open just under the docked row, wherever it is
-      if (el) {
-        const row = el.querySelector(".top-tools");
-        if (row) {
-          const top = Math.max(8, Math.round(row.getBoundingClientRect().bottom + 8));
-          document.documentElement.style.setProperty("--tt-panel-top", `${top}px`);
-        }
-      }
-    };
-    const schedule = () => { if (!raf) raf = requestAnimationFrame(sync); };
-    const mo = new MutationObserver(schedule);
-    mo.observe(document.body, { childList: true, subtree: true });
-    window.addEventListener("resize", schedule);
-    window.addEventListener("scroll", schedule, true);
-    sync();
-    return () => {
-      mo.disconnect();
-      window.removeEventListener("resize", schedule);
-      window.removeEventListener("scroll", schedule, true);
-      if (raf) cancelAnimationFrame(raf);
-    };
-  }, []);
-  return dock;
-}
-
-export default function TopTools() {
-  const dock = useDock();
+export default function GlobalTopBar() {
   const pageLangSingle = usePageLangSingle();
-  const row = (
-    <div className={`top-tools${dock ? " docked" : ""}`} role="toolbar" aria-label="Page tools">
+  return (
+    <div className="global-top-bar" role="toolbar" aria-label="Page tools">
       <style>{CSS}</style>
-      <AlertsBell />
-      <EntryLogButton />
-      {pageLangSingle ? <PageLangToggle /> : <LanguageSwitcher />}
-      <AccessibilityMenu />
-      <ThemeToggle />
+      <div className="top-tools">
+        <AlertsBell />
+        <EntryLogButton />
+        {pageLangSingle ? <PageLangToggle /> : <LanguageSwitcher />}
+        <AccessibilityMenu />
+        <ThemeToggle />
+      </div>
     </div>
   );
-  return dock ? createPortal(row, dock) : row;
 }
