@@ -231,6 +231,7 @@ html[data-theme="dark"] .ndx .ndx-card,
 html[data-theme="dark"] .ndx .ndx-hero,
 html[data-theme="dark"] .ndx .ndx-att,
 html[data-theme="dark"] .ndx .ndx-cmain { border-radius:20px !important; }
+html[data-theme="dark"] .ndx .ndx-ico { border-radius:clamp(10px,22%,14px) !important; }
 
 /* text */
 html[data-theme="dark"] .ndx .ndx-title { color:#ffffff !important; font-weight:700 !important; }
