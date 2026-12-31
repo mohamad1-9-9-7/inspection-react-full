@@ -196,6 +196,20 @@
     border-bottom-color: var(--ios-hairline) !important;
   }
 
+  /* Table rows: a soft hover in both modes. The header row (thead) is left alone,
+     and print is not affected (this whole block is screen only). */
+  html[data-theme] table tbody tr {
+    transition: background-color 0.15s ease;
+  }
+
+  html[data-theme="dark"] table tbody tr:hover {
+    background-color: #2c2c2e;
+  }
+
+  html[data-theme="light"] table tbody tr:hover {
+    background-color: #f2f2f7;
+  }
+
   /* Fields: rounded, with the iOS blue focus ring. */
   html[data-theme] input:not([type="checkbox"]):not([type="radio"]),
   html[data-theme] select,
