@@ -2,28 +2,33 @@
    iOS look, in two modes: <html data-theme="light|dark"> (utils/theme.js).
 
    Light: the grey system canvas, white cards, the iOS blue.
-   Dark:  the true black canvas, dark elevated cards, the iOS dark blue.
+   Dark:  Apple's dark system look (iOS Settings): a true black page, solid #1C1C1E
+          cards with no outline, #2C2C2E sub-surfaces, 0.5px hairlines only between
+          rows, Apple's semantic colours, and frosted glass only on floating controls.
 
    Three parts do the work:
-   1. Tokens: the --ios-* values for each mode below. The shared variables
-      (styles/variables.css) are set from them, so pages that read those follow.
-   2. Type: the system font stack for the body text.
-   3. Surfaces: utils/iosSurfaces.js marks each surface (data-ios) and sets its
-      colour (--ios-bg), with the text colour where dark mode needs one
-      (--ios-ink). The rules below paint those marks over the page's inline colours.
+   1. Tokens: the --ios-* values for each mode below. The shared variables are set from
+      them, so pages that read those follow.
+   2. Type: the system font stack. In dark, heavy text is lightened.
+   3. Surfaces: utils/iosSurfaces.js marks each surface, outline, tint and unreadable
+      text (data-ios*), and sets the colour or variable for it. The rules below paint
+      those marks over the page's own colours.
 
-   Screen only: printing keeps the plain page. The PDF / PNG exports are captured
-   from the screen (utils/html2canvasPlain.js), in the mode the screen is in.
+   Screen only: printing keeps the plain page. The PDF / PNG exports are captured from
+   the screen (utils/html2canvasPlain.js), in the mode the screen is in.
    ═══════════════════════════════════════════════════════════════ */
 @media screen {
   html[data-theme="light"] {
     --ios-canvas: #f2f2f7;
+    --ios-page: #f2f2f7;
     --ios-card: #ffffff;
     --ios-card-glass: rgba(255, 255, 255, 0.72);
     --ios-elevated: rgba(255, 255, 255, 0.88);
     --ios-fill: #f2f2f7;
+    --ios-button: #ffffff;
     --ios-hairline: rgba(60, 60, 67, 0.14);
     --ios-hover: rgba(0, 0, 0, 0.03);
+    --ios-hover-strong: rgba(0, 0, 0, 0.06);
     --ios-label: #000000;
     --ios-label-2: #3c3c43;
     --ios-label-3: rgba(60, 60, 67, 0.6);
@@ -38,21 +43,26 @@
 
   html[data-theme="dark"] {
     --ios-canvas: #000000;
+    --ios-page: transparent;
     --ios-card: #1c1c1e;
     --ios-card-glass: rgba(28, 28, 30, 0.72);
     --ios-elevated: rgba(44, 44, 46, 0.86);
     --ios-fill: #2c2c2e;
-    --ios-hairline: rgba(255, 255, 255, 0.14);
-    --ios-hover: rgba(255, 255, 255, 0.05);
+    --ios-button: rgba(255, 255, 255, 0.12);
+    --ios-hairline: rgba(255, 255, 255, 0.08);
+    --ios-hover: rgba(255, 255, 255, 0.06);
+    --ios-hover-strong: rgba(255, 255, 255, 0.1);
     --ios-label: #ffffff;
-    --ios-label-2: #ebebf5;
-    --ios-label-3: rgba(235, 235, 245, 0.6);
+    --ios-label-2: #8e8e93;
+    --ios-label-3: #8e8e93;
     --ios-accent: #0a84ff;
     --ios-success: #30d158;
     --ios-warning: #ff9f0a;
     --ios-danger: #ff453a;
     --ios-info: #64d2ff;
     --ios-shadow: 0 10px 32px rgba(0, 0, 0, 0.45);
+    --font-weight-bold: 600;
+    --font-weight-black: 700;
     color-scheme: dark;
   }
 
@@ -91,7 +101,7 @@
     --shadow-md: 0 1px 3px rgba(0, 0, 0, 0.08);
     --shadow-lg: 0 4px 16px rgba(0, 0, 0, 0.12);
     --shadow-xl: var(--ios-shadow);
-    --shadow-focus: 0 0 0 3px rgba(0, 122, 255, 0.25);
+    --shadow-focus: 0 0 0 3px rgba(10, 132, 255, 0.25);
 
     background: var(--ios-canvas);
   }
@@ -103,34 +113,87 @@
     font-family: var(--font-english);
   }
 
-  /* Every surface the pass marked takes its colour for the mode. Pictures and
-     gradients are not marked, so they keep theirs. */
+  /* Dark: a faint blue glow and a faint green glow behind the page, so the frosted
+     controls have something to blur. The page wrappers are transparent to show them. */
+  html[data-theme="dark"] body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(circle at 12% 8%, rgba(10, 132, 255, 0.08), transparent 42%),
+      radial-gradient(circle at 88% 92%, rgba(48, 209, 88, 0.08), transparent 42%);
+  }
+
+  /* Every surface the pass marked takes its colour for the mode. Pictures and gradients
+     the pass does not mark keep theirs. */
   html[data-theme] [data-ios] {
     background-color: var(--ios-bg) !important;
     background-image: none !important;
   }
 
-  /* Outer cards are frosted glass: translucent, with a blur behind. */
+  /* Frosted glass: a translucent panel with a blur behind it. */
   html[data-theme] [data-ios-glass] {
     -webkit-backdrop-filter: blur(22px) saturate(180%);
     backdrop-filter: blur(22px) saturate(180%);
   }
 
-  /* Dark mode: text that the pass found unreadable on its surface. */
+  html[data-theme="dark"] [data-ios-glass] {
+    -webkit-backdrop-filter: blur(20px) saturate(150%);
+    backdrop-filter: blur(20px) saturate(150%);
+  }
+
+  /* A transparent element (dark) stays transparent, whatever the page does on hover or
+     press. Its text was given a readable ink for the dark surface behind it. */
+  html[data-theme="dark"] [data-ios="x"] {
+    background-color: transparent !important;
+  }
+
+  /* Dark: a badge is fully rounded and has no outline. */
+  html[data-theme="dark"] [data-ios-pill] {
+    border-radius: 999px !important;
+    border-color: transparent !important;
+  }
+
+  /* Dark: an outline is the hairline, a tint, or none (the pass sets --ios-border). */
+  html[data-theme="dark"] [data-ios-border] {
+    border-color: var(--ios-border) !important;
+  }
+
+  /* Dark: heavy text is lightened (the pass marks it: 900 and up is the title). */
+  html[data-theme="dark"] [data-ios-w="title"] {
+    font-weight: 700 !important;
+  }
+
+  html[data-theme="dark"] [data-ios-w="strong"] {
+    font-weight: 600 !important;
+  }
+
+  /* Text the pass found unreadable on its surface. */
   html[data-theme] [data-ios-ink] {
     color: var(--ios-ink) !important;
   }
 
-  /* Hover on a card or a fill: a faint wash, since the colour is set with !important. */
+  /* Hover on a card, a fill or a button: a faint wash, since the colour is set with !important. */
   html[data-theme] [data-ios="c"]:hover,
   html[data-theme] [data-ios="f"]:hover {
     background-image: linear-gradient(var(--ios-hover), var(--ios-hover)) !important;
   }
 
-  /* Table rules are iOS hairlines. */
-  html[data-theme] table td,
-  html[data-theme] table th {
+  html[data-theme="dark"] [data-ios="b"]:hover {
+    background-image: linear-gradient(var(--ios-hover), var(--ios-hover)) !important;
+  }
+
+  /* Tables, light: a hairline grid. Dark: horizontal rules only, between rows. */
+  html[data-theme="light"] table td,
+  html[data-theme="light"] table th {
     border-color: var(--ios-hairline) !important;
+  }
+
+  html[data-theme="dark"] table :is(td, th) {
+    border-color: transparent !important;
+    border-bottom-color: var(--ios-hairline) !important;
   }
 
   /* Fields: rounded, with the iOS blue focus ring. */
@@ -140,14 +203,24 @@
     border-radius: 10px !important;
   }
 
+  html[data-theme="dark"] input[type="search"] {
+    border-radius: 14px !important;
+  }
+
   html[data-theme] input:not([type="checkbox"]):not([type="radio"]):focus,
   html[data-theme] select:focus,
   html[data-theme] textarea:focus {
     border-color: var(--ios-accent) !important;
-    box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.2) !important;
+    box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.2) !important;
   }
 
   html[data-theme] :focus-visible {
     outline-color: var(--ios-accent);
+  }
+
+  /* The top bar's fixed panels must not sit under a backdrop blur: it would trap them. */
+  html[data-theme] .top-tools[data-ios-glass] {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
   }
 }

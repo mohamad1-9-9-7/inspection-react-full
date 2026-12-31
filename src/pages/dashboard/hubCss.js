@@ -8,7 +8,7 @@
    live here (doubled class beats `#root *`) and follow the Aa text-size
    slider via --app-fs. Light "Soft Sky" surfaces; hover is plain CSS. */
 export const fs = (px) => `calc(${px}px * var(--app-fs, 1)) !important`;
-export const HUB_CSS = `
+const HUB_LIGHT_CSS = `
 .ndx { min-height:100vh; box-sizing:border-box; display:flex; flex-direction:column;
   padding:16px clamp(12px,1.6vw,26px) 14px; background:linear-gradient(180deg,#f3f8fe 0%,#eef6fb 50%,#f6f9fd 100%);
   color:#0f172a; font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
@@ -206,3 +206,97 @@ export const HUB_CSS = `
   .ndx-count { display:none; }
 }
 `;
+
+// Dark: the iOS Settings look. A true black page; cards are solid #1C1C1E with no outline;
+// sub-surfaces are #2C2C2E; separators are 0.5px hairlines between rows only; badges are
+// tints with no outline, in Apple's colours; floating controls are pills with frosted
+// glass. Text is #FFF (700 for the page title, 600 for card titles); descriptions are
+// #8E8E93 at 400. Every rule starts with html[data-theme="dark"] .ndx, so it wins over the
+// light rules above, and the colour rules use !important to win over the #root ones.
+const HUB_DARK_CSS = `
+html[data-theme="dark"] .ndx { background:#000000 !important; color:#ffffff; }
+html[data-theme="dark"] .ndx .ndx-hero,
+html[data-theme="dark"] .ndx .ndx-att,
+html[data-theme="dark"] .ndx .ndx-card,
+html[data-theme="dark"] .ndx .ndx-tool,
+html[data-theme="dark"] .ndx .ndx-empty { background:#1c1c1e !important; border:0 !important; box-shadow:none !important; }
+html[data-theme="dark"] .ndx .ndx-card:hover,
+html[data-theme="dark"] .ndx .ndx-card:focus-within,
+html[data-theme="dark"] .ndx .ndx-tool:hover { background:#2c2c2e !important; border:0 !important; box-shadow:0 10px 30px rgba(0,0,0,.45) !important; }
+html[data-theme="dark"] .ndx .ndx-rrow { background:#2c2c2e !important; border:0 !important; box-shadow:none !important; }
+html[data-theme="dark"] .ndx .ndx-rrow:hover { background:#3a3a3c !important; border:0 !important; }
+html[data-theme="dark"] .ndx .ndx-logo { background:#2c2c2e !important; border:0 !important; }
+html[data-theme="dark"] .ndx .ndx-actions { background:#2c2c2e !important; border:0 !important; box-shadow:0 18px 40px rgba(0,0,0,.5) !important; }
+html[data-theme="dark"] .ndx .ndx-card,
+html[data-theme="dark"] .ndx .ndx-hero,
+html[data-theme="dark"] .ndx .ndx-att,
+html[data-theme="dark"] .ndx .ndx-cmain { border-radius:20px !important; }
+
+/* text */
+html[data-theme="dark"] .ndx .ndx-title { color:#ffffff !important; font-weight:700 !important; }
+html[data-theme="dark"] .ndx .ndx-eyebrow,
+html[data-theme="dark"] .ndx .ndx-gtitle { color:#8e8e93 !important; font-weight:600 !important; }
+html[data-theme="dark"] .ndx .ndx-sub,
+html[data-theme="dark"] .ndx .ndx-att-s,
+html[data-theme="dark"] .ndx .ndx-csub,
+html[data-theme="dark"] .ndx .ndx-tool-s,
+html[data-theme="dark"] .ndx .ndx-foot { color:#8e8e93 !important; font-weight:400 !important; }
+html[data-theme="dark"] .ndx .ndx-att-title,
+html[data-theme="dark"] .ndx .ndx-att-t,
+html[data-theme="dark"] .ndx .ndx-ctitle,
+html[data-theme="dark"] .ndx .ndx-tool-t,
+html[data-theme="dark"] .ndx .ndx-empty .ndx-empty-t { color:#ffffff !important; font-weight:600 !important; }
+html[data-theme="dark"] .ndx .ndx-empty { color:#8e8e93; font-weight:400; }
+html[data-theme="dark"] .ndx .ndx-kicker { color:#ffb340 !important; }
+html[data-theme="dark"] .ndx .ndx-gtitle::after { background:rgba(255,255,255,.08) !important; }
+html[data-theme="dark"] .ndx .ndx-clock { color:#ffffff !important; font-weight:600 !important; border:0 !important; }
+html[data-theme="dark"] .ndx .ndx-cfoot { color:#0a84ff !important; border-top:.5px solid rgba(255,255,255,.08) !important; }
+html[data-theme="dark"] .ndx .ndx-arrow,
+html[data-theme="dark"] .ndx .ndx-tool .ndx-arrow { color:#0a84ff !important; }
+html[data-theme="dark"] .ndx .ndx-x,
+html[data-theme="dark"] .ndx .ndx-star { color:#8e8e93 !important; }
+html[data-theme="dark"] .ndx .ndx-star:hover { background:rgba(255,255,255,.08) !important; color:#ffd60a !important; }
+html[data-theme="dark"] .ndx .ndx-star.on { color:#ffd60a !important; }
+
+/* status: tints at 18%, no outline, Apple's colours for the words */
+html[data-theme="dark"] .ndx .ndx-badge,
+html[data-theme="dark"] .ndx .ndx-tag,
+html[data-theme="dark"] .ndx .ndx-net,
+html[data-theme="dark"] .ndx .ndx-count,
+html[data-theme="dark"] .ndx .ndx-clear-ok { border:0 !important; border-radius:999px !important; }
+html[data-theme="dark"] .ndx .ndx-badge.green,
+html[data-theme="dark"] .ndx .ndx-net,
+html[data-theme="dark"] .ndx .ndx-clear-ok { background:rgba(48,209,88,.18) !important; color:#30d158 !important; }
+html[data-theme="dark"] .ndx .ndx-badge.blue,
+html[data-theme="dark"] .ndx .ndx-count { background:rgba(10,132,255,.18) !important; color:#64d2ff !important; }
+html[data-theme="dark"] .ndx .ndx-badge.amber,
+html[data-theme="dark"] .ndx .ndx-net.wait,
+html[data-theme="dark"] .ndx .ndx-tag { background:rgba(255,159,10,.18) !important; color:#ffb340 !important; }
+html[data-theme="dark"] .ndx .ndx-badge.red,
+html[data-theme="dark"] .ndx .ndx-net.off { background:rgba(255,69,58,.18) !important; color:#ff6961 !important; }
+
+/* buttons and the search bar: floating pills with frosted glass, no white frame */
+html[data-theme="dark"] .ndx .ndx-hbtn,
+html[data-theme="dark"] .ndx .ndx-more,
+html[data-theme="dark"] .ndx .ndx-back,
+html[data-theme="dark"] .ndx .ndx-chip,
+html[data-theme="dark"] .ndx .ndx-search {
+  background:rgba(44,44,46,.72) !important; border:.5px solid rgba(255,255,255,.12) !important;
+  border-radius:999px !important; box-shadow:none !important; color:#ffffff;
+  -webkit-backdrop-filter:blur(20px) saturate(150%); backdrop-filter:blur(20px) saturate(150%);
+}
+html[data-theme="dark"] .ndx .ndx-hbtn:hover,
+html[data-theme="dark"] .ndx .ndx-back:hover,
+html[data-theme="dark"] .ndx .ndx-chip:hover { background:rgba(72,72,74,.8) !important; border-color:rgba(255,255,255,.12) !important; }
+html[data-theme="dark"] .ndx .ndx-hbtn.danger { background:rgba(255,69,58,.18) !important; border-color:transparent !important; color:#ff6961 !important; }
+html[data-theme="dark"] .ndx .ndx-chip { color:#ebebf5 !important; }
+html[data-theme="dark"] .ndx .ndx-chip.on { background:#0a84ff !important; border-color:transparent !important; color:#ffffff !important; }
+html[data-theme="dark"] .ndx .ndx-search input { color:#ffffff !important; background:transparent !important; }
+html[data-theme="dark"] .ndx .ndx-search:focus-within { border-color:rgba(10,132,255,.6) !important; box-shadow:0 0 0 3px rgba(10,132,255,.25) !important; }
+html[data-theme="dark"] .ndx .ndx-sbtn { background:#0a84ff !important; border:0 !important; border-radius:999px !important; color:#ffffff !important; }
+html[data-theme="dark"] .ndx .ndx-sbtn:hover { background:#2a95ff !important; border:0 !important; }
+html[data-theme="dark"] .ndx .ndx-add { background:rgba(10,132,255,.18) !important; border:0 !important; border-radius:999px !important; color:#64d2ff !important; }
+html[data-theme="dark"] .ndx .ndx-add:hover { background:rgba(10,132,255,.28) !important; }
+`;
+
+export const HUB_CSS = HUB_LIGHT_CSS + HUB_DARK_CSS;
