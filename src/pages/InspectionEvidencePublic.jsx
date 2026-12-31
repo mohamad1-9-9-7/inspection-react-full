@@ -179,7 +179,11 @@ function resolveSupervisor(empNoInput) {
   if (!no) return null;
   const hit = lookupByEmpNo(loadStaffCache(), no) || companyEntry(no);
   if (!hit || hit.active === false || !String(hit.name || "").trim()) return null;
-  return { empNo: String(hit.empNo).trim(), name: String(hit.name).trim() };
+  return {
+    empNo: String(hit.empNo).trim(),
+    name: String(hit.name).trim(),
+    job: String(hit.job || "").trim(),
+  };
 }
 
 /* Employee number for a saved name (older submissions only stored the name). */
@@ -361,6 +365,9 @@ const S = {
   head: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 14, flexWrap: "wrap", marginBottom: 12, padding: "14px 16px", borderRadius: 12, background: "#fff", color: "#0f172a", border: "1px solid #dbe4e2" },
   summaryLine: { marginBottom: 12, padding: "0 4px", fontSize: 14, fontWeight: 800, color: "#475569", lineHeight: 1.6 },
   supOk: { marginTop: 6, fontSize: 14, fontWeight: 900, color: "#15803d" },
+  lockedGrid: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 10, marginTop: 10 },
+  lockedLabel: { fontSize: 13, fontWeight: 900, color: "#475569", marginBottom: 4 },
+  lockedBox: { minHeight: 44, display: "flex", alignItems: "center", padding: "8px 12px", borderRadius: 10, border: "1px solid #cbd5e1", background: "#f1f5f9", color: "#0f172a", fontSize: 16, fontWeight: 800 },
   supMissing: { marginTop: 6, fontSize: 13, fontWeight: 900, color: "#b91c1c" },
   brand: { display: "flex", alignItems: "center", gap: 14, minWidth: "min(260px, 100%)", flex: "1 1 520px" },
   logo: { width: 52, height: 52, objectFit: "contain", borderRadius: 6, background: "#fff", padding: 4 },
@@ -916,35 +923,41 @@ export default function InspectionEvidencePublic() {
                   <label htmlFor="uploadedBy" style={S.uploaderLabel}>
                     Supervisor employee no. / الرقم الوظيفي للمشرف {!done && <span style={S.req}>*</span>}
                   </label>
-                  {done ? (
-                    <div style={S.uploaderValue}>
-                      {supervisor ? `${supervisor.name} (${supervisor.empNo})` : safe(submittedByName(payload) || uploadedBy, "-")}
+                  {!done && (
+                    <input
+                      id="uploadedBy"
+                      ref={nameRef}
+                      inputMode="numeric"
+                      style={{ ...S.uploaderInput, ...(supervisor ? null : S.uploaderInputMissing) }}
+                      value={uploadedBy}
+                      onChange={(e) => {
+                        setUploadedBy(e.target.value);
+                        setFlag((prev) => (prev?.key === "name" ? null : prev));
+                      }}
+                      placeholder="e.g. 1234 / مثال: 1234"
+                      autoComplete="off"
+                    />
+                  )}
+                  <div style={S.lockedGrid}>
+                    <div>
+                      <div style={S.lockedLabel}>Name / الاسم</div>
+                      <div style={S.lockedBox}>{supervisor?.name || (done ? safe(submittedByName(payload), "-") : "—")}</div>
                     </div>
-                  ) : (
-                    <>
-                      <input
-                        id="uploadedBy"
-                        ref={nameRef}
-                        inputMode="numeric"
-                        style={{ ...S.uploaderInput, ...(supervisor ? null : S.uploaderInputMissing) }}
-                        value={uploadedBy}
-                        onChange={(e) => {
-                          setUploadedBy(e.target.value);
-                          setFlag((prev) => (prev?.key === "name" ? null : prev));
-                        }}
-                        placeholder="e.g. 1234 / مثال: 1234"
-                        autoComplete="off"
-                      />
-                      <div style={supervisor ? S.supOk : S.supMissing}>
-                        {supervisor
-                          ? `✔ ${supervisor.name}`
-                          : uploadedBy.trim()
-                          ? "Number not found — check it with QA. / الرقم غير موجود، تحقق منه مع الجودة."
-                          : flag?.key === "name"
-                          ? `⬆ ${flag.text}`
-                          : "Required before saving or sending. / مطلوب قبل الحفظ أو الإرسال."}
-                      </div>
-                    </>
+                    <div>
+                      <div style={S.lockedLabel}>Position / المنصب</div>
+                      <div style={S.lockedBox}>{supervisor?.job || "—"}</div>
+                    </div>
+                  </div>
+                  {!done && (
+                    <div style={supervisor ? S.supOk : S.supMissing}>
+                      {supervisor
+                        ? "✔ Found in the company register / تم العثور عليه في سجل الشركة"
+                        : uploadedBy.trim()
+                        ? "Number not found — check it with QA. / الرقم غير موجود، تحقق منه مع الجودة."
+                        : flag?.key === "name"
+                        ? `⬆ ${flag.text}`
+                        : "Required before saving or sending. / مطلوب قبل الحفظ أو الإرسال."}
+                    </div>
                   )}
                 </div>
               )}
