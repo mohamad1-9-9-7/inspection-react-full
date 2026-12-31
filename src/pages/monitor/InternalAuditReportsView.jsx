@@ -2221,6 +2221,12 @@ const IA_CSS = `
 #root .ia.ia .ia-cmp-never > button { border:0; background:transparent; color:var(--blue); cursor:pointer; font-family:inherit; font-weight:500; padding:0; }
 #root .ia.ia .ia-cmp-never > button:hover { opacity:.75; }
 
+/* The findings table (right side) is marked as a card by the iOS pass, and the card
+   hover wash would light the whole table up when the pointer is on one row. The row
+   shows its own hover instead. The left list is not changed. */
+#root .ia.ia .ia-tbl:hover,
+#root .ia.ia .ia-cmp-tbl:hover { background-image:none !important; }
+
 /* ── Dark, report list only (the left sidebar). Its colours come from the variables
    set on the sidebar, so the report view on the right keeps its own look. The light
    hovers and the white segment are replaced here too. */
