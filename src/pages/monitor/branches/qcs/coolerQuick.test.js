@@ -1,6 +1,6 @@
-jest.mock("../../../../config/api", () => ({ __esModule: true, default: "", API_BASE: "", IMAGE_API_BASE: "" }));
 import { mergeServerDay } from "./coolerQuick";
 
+jest.mock("../../../../config/api", () => ({ __esModule: true, default: "", API_BASE: "", IMAGE_API_BASE: "" }));
 
 /* The unit pattern had lost a backslash, so a phone reading of a cooler never
    reached the open sheet, and saving the sheet wiped it from the record. */
