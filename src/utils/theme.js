@@ -4,7 +4,8 @@
 //
 // The look is one attribute on <html>: data-theme="ios". The styles
 // (styles/theme-ios.css) and the surface pass (utils/iosSurfaces.js) work under it.
-// Printing and the PDF / PNG exports (utils/html2canvasPlain.js) take a plain light copy.
+// The PDF / PNG exports are captured from the screen, so they carry it too
+// (utils/html2canvasPlain.js). Printing keeps the plain page (the rules are screen-only).
 
 export const THEME = "ios";
 

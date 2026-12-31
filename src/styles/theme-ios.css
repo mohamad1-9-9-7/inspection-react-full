@@ -13,8 +13,8 @@
       each solid accent, and sets its colour (--ios-bg). The rule below paints
       that colour over the page's own inline colour.
 
-   Screen only. Printing and the PDF / PNG exports (utils/html2canvasPlain.js)
-   use the plain light page, so the records stay as they were.
+   Screen only: printing keeps the plain page. The PDF / PNG exports are captured
+   from the screen (utils/html2canvasPlain.js), so they carry this look too.
    ═══════════════════════════════════════════════════════════════ */
 @media screen {
   html[data-theme="ios"] {

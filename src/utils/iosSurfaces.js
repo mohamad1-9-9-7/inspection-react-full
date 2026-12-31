@@ -15,8 +15,8 @@
 // they carry status, dark and mid-tone backgrounds, translucent colours, pictures
 // and gradients with a dark stop. Text colours are not touched.
 //
-// Printing and the html2canvas copies (utils/html2canvasPlain.js) carry a light
-// data-theme, so the rules never reach them.
+// The rules are screen-only, so printing keeps the plain page. PDF and PNG exports
+// are captured from the screen (utils/html2canvasPlain.js) and carry the marks too.
 
 export const IOS_ATTR = "data-ios";
 const BG_VAR = "--ios-bg";
