@@ -1,5 +1,5 @@
 /* eslint-disable testing-library/no-unnecessary-act -- plain React act(), no Testing Library here */
-// The Themes card lists day, night, glass, frosted ice and deep crystal, and picks the one clicked.
+// The Themes card lists day, night, glass, frosted ice, deep crystal and iOS, and picks the one clicked.
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { act } from "react";
@@ -28,10 +28,10 @@ afterEach(() => {
   document.documentElement.removeAttribute(GLASS_LOOK_ATTR);
 });
 
-test("the card lists day, night, glass, frosted ice and deep crystal, and picks the one clicked", () => {
+test("the card lists day, night, glass, frosted ice, deep crystal and iOS, and picks the one clicked", () => {
   mount();
   const tiles = host.querySelectorAll("button[aria-pressed]");
-  expect(tiles.length).toBe(5);
+  expect(tiles.length).toBe(6);
 
   act(() => {
     tiles[2].click();
@@ -66,6 +66,18 @@ test("Deep Crystal is a glass look with the crystal variant", () => {
   expect(document.documentElement.getAttribute("data-theme")).toBe("glass");
   expect(document.documentElement.getAttribute(GLASS_LOOK_ATTR)).toBe("crystal");
   expect(host.querySelector('button[aria-pressed="true"]').textContent).toContain("Deep Crystal");
+});
+
+test("iOS is a look of its own, with no glass variant", () => {
+  mount();
+  act(() => {
+    host.querySelectorAll("button[aria-pressed]")[5].click();
+  });
+
+  expect(localStorage.getItem(THEME_KEY)).toBe("ios");
+  expect(document.documentElement.getAttribute("data-theme")).toBe("ios");
+  expect(document.documentElement.hasAttribute(GLASS_LOOK_ATTR)).toBe(false);
+  expect(host.querySelector('button[aria-pressed="true"]').textContent).toContain("iOS");
 });
 
 test("day is the default, and night can be picked back", () => {

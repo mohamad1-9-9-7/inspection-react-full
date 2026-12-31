@@ -5,6 +5,7 @@
 //   Glass       the warm frosted look (styles/theme-glass.css), on every page
 //   Frosted Ice the cool frosted look (styles/theme-ice.css), on every page
 //   Deep Crystal the dark frosted look (styles/theme-crystal.css), on every page
+//   iOS         the iPhone look (styles/theme-ios.css, utils/iosSurfaces.js), on every page
 // The choice is saved in this browser (utils/theme.js), as night mode already was.
 import React, { useEffect, useState } from "react";
 import { ui } from "../_shared/SettingsUIKit";
@@ -72,6 +73,13 @@ const OPTIONS = [
       border: "1px solid rgba(255,255,255,.18)",
       boxShadow: "0 6px 14px rgba(0,0,0,.45)",
     },
+  },
+  {
+    id: "ios",
+    title: "iOS",
+    desc: "iPhone look: grey background, white rounded cards, iOS blue.",
+    preview: { background: "#f2f2f7" },
+    sample: { background: "#ffffff", border: "1px solid rgba(60,60,67,.12)", borderRadius: 12 },
   },
 ];
 

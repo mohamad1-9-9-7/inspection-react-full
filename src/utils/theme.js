@@ -9,12 +9,14 @@
 //   "glass"   Glass: a warm frosted look, see styles/theme-glass.css.
 //   "ice"     Frosted Ice: a cool frosted look, see styles/theme-ice.css.
 //   "crystal" Deep Crystal: a dark frosted look, see styles/theme-crystal.css.
+//   "ios"     iPhone look: grey canvas, white rounded cards, iOS blue, see
+//             styles/theme-ios.css and utils/iosSurfaces.js.
 // The three glass looks paint <html data-theme="glass"> with <html data-glass-look>
 // set to "warm", "ice" or "crystal", so one set of glass rules serves them all.
 // Printing and the PDF exports always use the plain light page (utils/html2canvasPlain.js).
 
 export const THEME_KEY = "ui_theme";
-export const THEMES = ["light", "dark", "glass", "ice", "crystal"];
+export const THEMES = ["light", "dark", "glass", "ice", "crystal", "ios"];
 
 // The glass looks: the chosen theme -> the look attribute on <html>.
 const GLASS_LOOKS = { glass: "warm", ice: "ice", crystal: "crystal" };

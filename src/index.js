@@ -9,9 +9,11 @@ import './styles/theme-ice.css';
 import './styles/theme-crystal.css';
 import './styles/theme-crystal-map.css';
 import './styles/theme-glass-auto.css';
+import './styles/theme-ios.css';
 import './utils/authFetch';
 import { applyTheme } from './utils/theme';
 import { startGlassSurfaces } from './utils/glassSurfaces';
+import { startIosSurfaces } from './utils/iosSurfaces';
 import { applyFontStep } from './utils/fontScale';
 import { installNativeDownloads } from './utils/nativeDownloads';
 import { Toaster } from 'react-hot-toast';
@@ -46,3 +48,7 @@ root.render(
 // Glass looks on every page: marks the light surfaces that the page's own styles
 // paint (see utils/glassSurfaces.js). Does nothing in day and night mode.
 startGlassSurfaces();
+
+// iOS look on every page: the same kind of pass, for the iPhone palette. Does
+// nothing unless the iOS look is chosen.
+startIosSurfaces();

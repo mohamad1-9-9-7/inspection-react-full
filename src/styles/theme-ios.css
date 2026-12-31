@@ -1,0 +1,101 @@
+/* ═══════════════════════════════════════════════════════════════
+   iOS look: <html data-theme="ios"> (utils/theme.js).
+
+   The look of an iPhone app: a grey system canvas, white rounded cards,
+   hairline separators, the iOS system blue for every accent, and the
+   system type stack.
+
+   Three parts do the work:
+   1. Tokens: the shared variables (styles/variables.css) get iOS values, so
+      everything that reads them follows.
+   2. Type: the system font stack for the body text.
+   3. Surfaces: utils/iosSurfaces.js marks each light surface (data-ios) and
+      each solid accent, and sets its colour (--ios-bg). The rule below paints
+      that colour over the page's own inline colour.
+
+   Screen only. Printing and the PDF / PNG exports (utils/html2canvasPlain.js)
+   use the plain light page, so the records stay as they were.
+   ═══════════════════════════════════════════════════════════════ */
+@media screen {
+  html[data-theme="ios"] {
+    --bg-page: #f2f2f7;
+    --bg-card: #ffffff;
+    --bg-card-hover: #f2f2f7;
+    --bg-input: #ffffff;
+    --border-color: rgba(60, 60, 67, 0.18);
+    --border-color-focus: #007aff;
+    --text-primary: #000000;
+    --text-secondary: #3c3c43;
+    --text-muted: #8e8e93;
+    --text-link: #007aff;
+
+    --color-primary: #007aff;
+    --color-primary-dark: #0062cc;
+    --color-primary-light: #5ac8fa;
+    --color-success: #34c759;
+    --color-warning: #ff9500;
+    --color-danger: #ff3b30;
+    --color-info: #007aff;
+
+    /* SF Pro on Apple devices; Segoe UI and system-ui elsewhere. */
+    --font-english: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+
+    --radius-sm: 8px;
+    --radius-md: 10px;
+    --radius-lg: 12px;
+    --radius-xl: 14px;
+    --radius-2xl: 18px;
+
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+    --shadow-md: 0 1px 3px rgba(0, 0, 0, 0.08);
+    --shadow-lg: 0 4px 16px rgba(0, 0, 0, 0.12);
+    --shadow-xl: 0 10px 30px rgba(0, 0, 0, 0.16);
+    --shadow-focus: 0 0 0 3px rgba(0, 122, 255, 0.25);
+
+    background: #f2f2f7;
+    color-scheme: light;
+  }
+
+  html[data-theme="ios"] body {
+    background: #f2f2f7;
+    color: #000000;
+    font-family: var(--font-english);
+  }
+
+  /* Every surface the pass marked takes its iOS colour, over the page's own
+     inline colour. Pictures and gradients are not marked, so they keep theirs. */
+  html[data-theme="ios"] [data-ios] {
+    background-color: var(--ios-bg) !important;
+    background-image: none !important;
+  }
+
+  /* Hover on a card or a grey fill: a faint wash, since the colour is set with !important. */
+  html[data-theme="ios"] [data-ios="c"]:hover,
+  html[data-theme="ios"] [data-ios="f"]:hover {
+    background-image: linear-gradient(rgba(0, 0, 0, 0.03), rgba(0, 0, 0, 0.03)) !important;
+  }
+
+  /* Table rules are iOS hairlines. */
+  html[data-theme="ios"] table td,
+  html[data-theme="ios"] table th {
+    border-color: rgba(60, 60, 67, 0.14) !important;
+  }
+
+  /* Fields: rounded, with the iOS blue focus ring. */
+  html[data-theme="ios"] input:not([type="checkbox"]):not([type="radio"]),
+  html[data-theme="ios"] select,
+  html[data-theme="ios"] textarea {
+    border-radius: 10px !important;
+  }
+
+  html[data-theme="ios"] input:not([type="checkbox"]):not([type="radio"]):focus,
+  html[data-theme="ios"] select:focus,
+  html[data-theme="ios"] textarea:focus {
+    border-color: #007aff !important;
+    box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.2) !important;
+  }
+
+  html[data-theme="ios"] :focus-visible {
+    outline-color: #007aff;
+  }
+}

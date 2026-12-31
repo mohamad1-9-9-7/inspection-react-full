@@ -15,12 +15,13 @@ beforeEach(() => {
   document.documentElement.removeAttribute(GLASS_LOOK_ATTR);
 });
 
-test("only the five looks are accepted; anything else is day", () => {
+test("only the six looks are accepted; anything else is day", () => {
   expect(normalizeTheme("light")).toBe("light");
   expect(normalizeTheme("dark")).toBe("dark");
   expect(normalizeTheme("glass")).toBe("glass");
   expect(normalizeTheme("ice")).toBe("ice");
   expect(normalizeTheme("crystal")).toBe("crystal");
+  expect(normalizeTheme("ios")).toBe("ios");
   expect(normalizeTheme("neon")).toBe("light");
   expect(normalizeTheme(undefined)).toBe("light");
 });
@@ -63,6 +64,15 @@ test("Deep Crystal is the glass theme with the crystal look", () => {
   expect(getTheme()).toBe("crystal");
   expect(document.documentElement.getAttribute("data-theme")).toBe("glass");
   expect(document.documentElement.getAttribute(GLASS_LOOK_ATTR)).toBe("crystal");
+});
+
+test("iOS is its own look on <html data-theme=\"ios\">, with no glass look attribute", () => {
+  setTheme("crystal");
+  setTheme("ios");
+  expect(getTheme()).toBe("ios");
+  expect(isGlassTheme("ios")).toBe(false);
+  expect(document.documentElement.getAttribute("data-theme")).toBe("ios");
+  expect(document.documentElement.hasAttribute(GLASS_LOOK_ATTR)).toBe(false);
 });
 
 test("a night choice saved earlier still works; a bad stored value falls back to day", () => {
