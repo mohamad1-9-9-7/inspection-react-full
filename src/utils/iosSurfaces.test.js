@@ -4,7 +4,7 @@
 import {
   appleFillFor, appleTextFor, classifyIos, contrast, fillOf, hexToRgb, hueFamily, inkFor,
   isAccent, isNeutralLight, isWhite, lightForPrint, paintIosTree, paintLightCopy, PALETTE,
-  parseColor, restoreAfterPrint, tintOf,
+  parseColor, restoreAfterPrint, tintOf, withoutColour,
 } from "./iosSurfaces";
 
 const BIG = { rect: { width: 1200, height: 900 }, depth: 2, vw: 1280, vh: 900, position: "static" };
@@ -373,4 +373,18 @@ test("a print with nothing to restore changes nothing, and a light page is not s
   expect(document.documentElement.getAttribute("data-theme")).toBe("light");
   restoreAfterPrint();
   expect(document.documentElement.getAttribute("data-theme")).toBe("light");
+});
+
+test("colour transitions are held while the pass reads, movement is not, and both come back", () => {
+  expect(withoutColour("all")).toMatch(/^transform/);
+  expect(withoutColour("all")).not.toMatch(/background|color/);
+  expect(withoutColour("transform, background-color, opacity")).toBe("transform, --ios-still, opacity");
+  expect(withoutColour("transform")).toBeNull();
+
+  document.documentElement.setAttribute("data-theme", "dark");
+  document.body.innerHTML = `<div id="a" style="background-color: #ffffff; transition-property: background-color; transition-duration: 0.3s">x</div>`;
+  const a = sized(document.getElementById("a"), 300, 120);
+  paintIosTree(a);
+  expect(a.getAttribute("data-ios")).toBe("c");
+  expect(a.style.getPropertyValue("transition-property")).toBe("background-color");
 });

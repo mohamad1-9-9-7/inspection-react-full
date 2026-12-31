@@ -554,6 +554,7 @@ function paint(el, state, ctx, depth) {
   clearMark(el);
   const cs = ctx.win.getComputedStyle(el);
   if (cs.display === "none") return;
+  holdColour(el, cs, ctx);
   const dark = ctx.mode === "dark";
 
   let next = state;
@@ -606,6 +607,42 @@ function paint(el, state, ctx, depth) {
   for (const child of el.children) paint(child, next, ctx, depth + 1);
 }
 
+// A surface with a colour transition is read in the middle of it: clearing its mark starts the
+// transition back to the page's own colour, so the computed value is still the dark one, the
+// element looks dark already, and it is left white. So while the pass reads and marks, colours
+// do not transition. Movement (transform, opacity, size) keeps running.
+const MOVEMENT = "transform, translate, rotate, scale, opacity, width, height, max-width, max-height, "
+  + "top, right, bottom, left, inset, margin, padding, flex-basis, grid-template-rows, box-shadow, visibility";
+const COLOUR_PROPERTY = /^(all|background.*|color|border.*|fill|stroke|outline.*|text-decoration.*)$/;
+
+export function withoutColour(property) {
+  const list = String(property || "all").split(",").map((p) => p.trim());
+  if (list.length === 1 && list[0] === "all") return MOVEMENT;
+  if (!list.some((p) => COLOUR_PROPERTY.test(p))) return null;
+  // Same length and order, so each property keeps its own duration.
+  return list.map((p) => (COLOUR_PROPERTY.test(p) ? "--ios-still" : p)).join(", ");
+}
+
+function holdColour(el, cs, ctx) {
+  if (!/[1-9]/.test(cs.transitionDuration || "")) return;
+  const still = withoutColour(cs.transitionProperty);
+  if (!still) return;
+  ctx.held.push([el, el.style.getPropertyValue("transition-property"), el.style.getPropertyPriority("transition-property")]);
+  el.style.setProperty("transition-property", still, "important");
+}
+
+// Lets the held elements go, once the new colours are in place (reading a layout value applies
+// them), so putting the transition back does not start one.
+function releaseColours(ctx) {
+  if (!ctx.held.length) return;
+  void ctx.body.offsetHeight;
+  for (const [el, value, priority] of ctx.held) {
+    if (value) el.style.setProperty("transition-property", value, priority);
+    else el.style.removeProperty("transition-property");
+  }
+  ctx.held = [];
+}
+
 let observer = null;
 let started = false;
 
@@ -613,7 +650,7 @@ let started = false;
 // the live window. An export's copy is sized by the live viewport, so its page-sized surfaces
 // are the ones the user sees on screen.
 function ctxFor(mode, doc = document, viewWin = window) {
-  return { mode, win: doc.defaultView, body: doc.body, vw: viewWin.innerWidth, vh: viewWin.innerHeight };
+  return { mode, win: doc.defaultView, body: doc.body, vw: viewWin.innerWidth, vh: viewWin.innerHeight, held: [] };
 }
 
 // Marks everything under `el` for the mode of its document. Does nothing without a mode. The
@@ -624,7 +661,9 @@ export function paintIosTree(el) {
   const mode = currentMode(doc);
   if (!mode) return;
   el.querySelectorAll(MARK_SELECTOR).forEach(clearMark);
-  paint(el, stateAbove(el, mode), ctxFor(mode, doc), depthOf(el));
+  const ctx = ctxFor(mode, doc);
+  paint(el, stateAbove(el, mode), ctx, depthOf(el));
+  releaseColours(ctx);
   // Our own writes must not feed back into the observer, which watches the live page only.
   if (doc === document) observer?.takeRecords();
 }
@@ -633,7 +672,9 @@ function repaintAll() {
   clearAll();
   const mode = currentMode();
   if (!mode) return;
-  paint(document.body, { bg: PALETTE[mode].canvas, inside: false }, ctxFor(mode), 0);
+  const ctx = ctxFor(mode);
+  paint(document.body, { bg: PALETTE[mode].canvas, inside: false }, ctx, 0);
+  releaseColours(ctx);
   observer?.takeRecords();
 }
 
@@ -647,7 +688,9 @@ export function paintLightCopy(doc) {
   if (currentMode(doc) !== "dark") return;
   doc.documentElement.setAttribute("data-theme", "light");
   doc.querySelectorAll(MARK_SELECTOR).forEach(clearMark);
-  paint(doc.body, { bg: PALETTE.light.canvas, inside: false }, ctxFor("light", doc), 0);
+  const ctx = ctxFor("light", doc);
+  paint(doc.body, { bg: PALETTE.light.canvas, inside: false }, ctx, 0);
+  releaseColours(ctx);
 }
 
 // Printing is light too: the browser prints the live page as it is, so a dark page would print
