@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { getRowVerification, isClosedStatus, verificationTone } from "../utils/auditVerification";
+import { COMPANY_DIRECTORY, companyEntry, lookupByEmpNo, loadStaffCache, normalizeName } from "./monitor/branches/_shared/staffRegistry";
 
 const API_ROOT_DEFAULT = "https://inspection-server-4nvj.onrender.com";
 const API_BASE = String(
@@ -171,10 +172,34 @@ function submittedByName(payload) {
   return String(payload?.fields?.closedEvidenceUploadedBy || payload?.public?.submission?.closedEvidenceUploadedBy || "").trim();
 }
 
-/* What the name box starts with: whoever saved last, else the supervisor QA
-   wrote on the report (Inspection.jsx → header.branchSupervisor). */
-function defaultUploaderName(payload) {
-  return submittedByName(payload) || String(payload?.header?.branchSupervisor || "").trim();
+/* The supervisor is identified ONLY by employee number. The name is never typed:
+   it comes from the Staff Directory (device cache) or the company register. */
+function resolveSupervisor(empNoInput) {
+  const no = String(empNoInput ?? "").trim();
+  if (!no) return null;
+  const hit = lookupByEmpNo(loadStaffCache(), no) || companyEntry(no);
+  if (!hit || hit.active === false || !String(hit.name || "").trim()) return null;
+  return { empNo: String(hit.empNo).trim(), name: String(hit.name).trim() };
+}
+
+/* Employee number for a saved name (older submissions only stored the name). */
+function empNoForName(name) {
+  const key = normalizeName(name);
+  if (!key) return "";
+  const hit = COMPANY_DIRECTORY.find((d) => normalizeName(d.name) === key);
+  return hit ? String(hit.empNo).trim() : "";
+}
+
+/* What the number box starts with: the number saved last, else the number of
+   the supervisor QA wrote on the report (Inspection.jsx → header.branchSupervisor). */
+function defaultSupervisorEmpNo(payload) {
+  const saved = String(
+    payload?.fields?.closedEvidenceUploadedByEmpNo ||
+      payload?.public?.submission?.closedEvidenceUploadedByEmpNo ||
+      ""
+  ).trim();
+  if (saved) return saved;
+  return empNoForName(submittedByName(payload) || payload?.header?.branchSupervisor || "");
 }
 
 function imageSrc(img) {
@@ -207,7 +232,7 @@ function normalizeEvidenceImage(img) {
   return { url };
 }
 
-function mergeClosedEvidenceIntoPayload(payload, closedEvidenceUpdates, token, final, uploadedBy, savedAt) {
+function mergeClosedEvidenceIntoPayload(payload, closedEvidenceUpdates, token, final, uploadedBy, savedAt, uploadedByEmpNo = "") {
   const existingFields = payload.fields && typeof payload.fields === "object" ? payload.fields : {};
   const nextTable = Array.isArray(payload.table) ? payload.table.map((row, i) => {
     /* Rows carry their original position once the server has filtered the
@@ -235,6 +260,7 @@ function mergeClosedEvidenceIntoPayload(payload, closedEvidenceUpdates, token, f
       closedEvidenceProgressSavedAt: savedAt,
       closedEvidenceSubmittedAt: final ? savedAt : existingFields.closedEvidenceSubmittedAt || null,
       closedEvidenceUploadedBy: uploadedBy.trim(),
+      closedEvidenceUploadedByEmpNo: uploadedByEmpNo,
       submittedBy: safe(reportBranchName({ payload }), "branch"),
       submissionType: "inspection_closed_evidence",
     },
@@ -332,27 +358,30 @@ function collectLegacyEvidenceItems(container) {
 const S = {
   page: { minHeight: "100vh", padding: "clamp(10px, 1.4vw, 22px)", background: "#f4f8f7", color: "#0f172a", fontFamily: 'system-ui,-apple-system,"Segoe UI",sans-serif', boxSizing: "border-box" },
   wrap: { width: "100%", maxWidth: "none", margin: 0 },
-  head: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 18, flexWrap: "wrap", marginBottom: 16, padding: "clamp(16px, 1.8vw, 28px)", borderRadius: 6, background: "linear-gradient(135deg,#123a49 0%,#0f766e 48%,#2aa8c4 100%)", color: "#fff", boxShadow: "0 22px 50px rgba(15,23,42,.18)" },
+  head: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 14, flexWrap: "wrap", marginBottom: 12, padding: "14px 16px", borderRadius: 12, background: "#fff", color: "#0f172a", border: "1px solid #dbe4e2" },
+  summaryLine: { marginBottom: 12, padding: "0 4px", fontSize: 14, fontWeight: 800, color: "#475569", lineHeight: 1.6 },
+  supOk: { marginTop: 6, fontSize: 14, fontWeight: 900, color: "#15803d" },
+  supMissing: { marginTop: 6, fontSize: 13, fontWeight: 900, color: "#b91c1c" },
   brand: { display: "flex", alignItems: "center", gap: 14, minWidth: "min(260px, 100%)", flex: "1 1 520px" },
   logo: { width: 52, height: 52, objectFit: "contain", borderRadius: 6, background: "#fff", padding: 4 },
-  title: { fontSize: 16, fontWeight: 950, color: "#fff", letterSpacing: 0 },
-  sub: { marginTop: 5, color: "#e0f2fe", fontSize: 14, fontWeight: 800, maxWidth: 640 },
+  title: { fontSize: 16, fontWeight: 950, color: "#0f172a", letterSpacing: 0 },
+  sub: { marginTop: 4, color: "#64748b", fontSize: 14, fontWeight: 700, maxWidth: 640 },
   topActions: { display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", justifyContent: "flex-end", flex: "1 1 260px" },
-  account: { display: "flex", alignItems: "center", gap: 10, minHeight: 48, padding: "9px 12px", borderRadius: 6, background: "rgba(255,255,255,.16)", border: "1px solid rgba(255,255,255,.22)" },
-  accountMark: { width: 36, height: 36, display: "grid", placeItems: "center", borderRadius: 5, background: "rgba(255,255,255,.18)", fontWeight: 1000 },
+  account: { display: "flex", alignItems: "center", gap: 10, minHeight: 44, padding: "8px 12px", borderRadius: 10, background: "#f1f5f9", border: "1px solid #e2e8f0" },
+  accountMark: { width: 34, height: 34, display: "grid", placeItems: "center", borderRadius: 8, background: "#dbeafe", color: "#1e3a8a", fontWeight: 1000 },
   accountText: { fontSize: 14, fontWeight: 900, lineHeight: 1.25 },
   infoBand: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 8, alignItems: "center", marginBottom: 12 },
   searchLike: { minHeight: 42, display: "flex", alignItems: "center", padding: "0 14px", borderRadius: 6, background: "#fff", border: "1px solid #dbe4e2", boxShadow: "0 8px 18px rgba(15,23,42,.06)", fontSize: 14, fontWeight: 850, color: "#334155" },
   statChip: { minHeight: 42, display: "grid", placeItems: "center", padding: "0 14px", borderRadius: 6, background: "#fff", border: "1px solid #dbe4e2", boxShadow: "0 8px 18px rgba(15,23,42,.06)", fontSize: 14, fontWeight: 950, color: "#0f172a", whiteSpace: "nowrap" },
-  card: { background: "#fff", border: "1px solid #dbe4e2", borderRadius: 6, padding: "clamp(12px, 1.2vw, 18px)", marginBottom: 12, boxShadow: "0 12px 28px rgba(15,23,42,.07)" },
-  reportCard: { background: "#fff", border: "1px solid #dbe4e2", borderRadius: 6, padding: "clamp(12px, 1.2vw, 18px)", marginBottom: 12, boxShadow: "0 12px 28px rgba(15,23,42,.07)" },
+  card: { background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: "clamp(12px, 1.2vw, 16px)", marginBottom: 12 },
+  reportCard: { background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: "clamp(12px, 1.2vw, 16px)", marginBottom: 12 },
   meta: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 8, color: "#475569", fontSize: 14, fontWeight: 800 },
   sectionHead: { display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center", flexWrap: "wrap", marginBottom: 4 },
   sectionTitle: { fontSize: 16, fontWeight: 1000, color: "#0f172a" },
-  row: { border: "1px solid #dbe4e2", borderRadius: 6, padding: "clamp(12px, 1.1vw, 18px)", marginTop: 10, background: "#fff" },
+  row: { borderWidth: 1, borderStyle: "solid", borderColor: "#e2e8f0", borderRadius: 12, padding: "clamp(12px, 1.1vw, 16px)", marginTop: 10, background: "#fff" },
   rowTop: { display: "flex", justifyContent: "space-between", gap: 10, alignItems: "flex-start", marginBottom: 8 },
   rowIdentity: { display: "flex", gap: 10, alignItems: "center", minWidth: 0 },
-  rowIcon: (closed) => ({ width: 38, height: 38, borderRadius: 6, display: "grid", placeItems: "center", flex: "0 0 auto", background: closed ? "linear-gradient(135deg,#16a34a,#0f766e)" : "linear-gradient(135deg,#f97316,#dc2626)", color: "#fff", fontWeight: 1000, boxShadow: closed ? "0 8px 18px rgba(22,163,74,.22)" : "0 8px 18px rgba(249,115,22,.22)" }),
+  rowIcon: (closed) => ({ width: 34, height: 34, borderRadius: 10, display: "grid", placeItems: "center", flex: "0 0 auto", background: closed ? "#16a34a" : "#ea580c", color: "#fff", fontWeight: 900 }),
   rowTitle: { fontSize: 16, fontWeight: 1000, color: "#0f172a" },
   rowSub: { marginTop: 2, fontSize: 14, fontWeight: 850, color: "#64748b" },
   label: { display: "block", marginTop: 8, marginBottom: 4, fontSize: 14, fontWeight: 950, color: "#334155" },
@@ -369,13 +398,13 @@ const S = {
   removeThumb: { position: "absolute", top: 6, right: 6, width: 28, height: 28, borderRadius: 999, border: "1px solid rgba(15,23,42,.18)", background: "rgba(255,255,255,.94)", color: "#b91c1c", fontWeight: 1000, cursor: "pointer", boxShadow: "0 4px 12px rgba(15,23,42,.18)" },
   /* Supervisor name: it is required for every save, so it gets its own block
      instead of looking like one more read-only line in the report card. */
-  uploaderCard: { marginTop: 14, padding: "clamp(12px, 1.2vw, 18px)", borderRadius: 8, border: "2px solid #0f766e", background: "linear-gradient(135deg,#ecfeff 0%,#f0fdfa 100%)", boxShadow: "0 10px 24px rgba(15,118,110,.12)" },
-  uploaderCardMissing: { borderColor: "#dc2626", background: "linear-gradient(135deg,#fef2f2 0%,#fff7ed 100%)", boxShadow: "0 10px 24px rgba(220,38,38,.12)" },
+  uploaderCard: { marginTop: 12, padding: "clamp(12px, 1.2vw, 16px)", borderRadius: 12, borderWidth: 1, borderStyle: "solid", borderColor: "#99d5cf", background: "#f0fdfa" },
+  uploaderCardMissing: { borderColor: "#fca5a5", background: "#fef2f2" },
   uploaderTop: { display: "flex", alignItems: "center", gap: 10, marginBottom: 10 },
   uploaderIcon: { width: 40, height: 40, borderRadius: 8, display: "grid", placeItems: "center", background: "#0f766e", color: "#fff", fontSize: 19, fontWeight: 1000, flex: "0 0 auto" },
   uploaderLabel: { fontSize: 16, fontWeight: 1000, color: "#0f172a", lineHeight: 1.3 },
   uploaderHint: { fontSize: 13, fontWeight: 800, color: "#475569", marginTop: 3, lineHeight: 1.5 },
-  uploaderInput: { width: "100%", minHeight: 54, padding: "12px 14px", border: "2px solid #0f766e", borderRadius: 8, fontFamily: "inherit", fontSize: 17, fontWeight: 850, background: "#fff", color: "#0f172a", boxShadow: "inset 0 1px 3px rgba(15,23,42,.07)" },
+  uploaderInput: { width: "100%", minHeight: 50, padding: "10px 14px", borderWidth: 1.5, borderStyle: "solid", borderColor: "#cbd5e1", borderRadius: 10, fontFamily: "inherit", fontSize: 17, fontWeight: 800, background: "#fff", color: "#0f172a", letterSpacing: 1 },
   uploaderInputMissing: { borderColor: "#dc2626" },
   uploaderValue: { padding: "12px 14px", background: "#fff", border: "2px solid #cbd5e1", borderRadius: 8, fontSize: 17, fontWeight: 900, color: "#0f172a" },
   req: { color: "#dc2626", fontWeight: 1000 },
@@ -472,6 +501,7 @@ export default function InspectionEvidencePublic() {
   const [saving, setSaving] = useState(false);
   const [uploads, setUploads] = useState({});
   const [notes, setNotes] = useState({});
+  /* Holds the supervisor's EMPLOYEE NUMBER (not a name). See `supervisor`. */
   const [uploadedBy, setUploadedBy] = useState("");
   /* Legacy lock: reports written before per-finding verification existed only
      record "the branch pressed Send once". Used as a fallback below. */
@@ -491,6 +521,7 @@ export default function InspectionEvidencePublic() {
   const [showMissing, setShowMissing] = useState(false);
   const nameRef = useRef(null);
   const rowRefs = useRef({});
+  const supervisor = useMemo(() => resolveSupervisor(uploadedBy), [uploadedBy]);
 
   const jumpTo = useCallback((key, text) => {
     setFlag({ key, text });
@@ -531,7 +562,7 @@ export default function InspectionEvidencePublic() {
         setRecord(rep);
         const p = rep?.payload || {};
         setNotes(submittedNoteMap(p));
-        setUploadedBy(defaultUploaderName(p));
+        setUploadedBy(defaultSupervisorEmpNo(p));
         setSubmittedFlag(
           !!p?.public?.submission?.closedEvidenceSubmittedAt ||
           !!p?.fields?.closedEvidenceSubmittedAt ||
@@ -633,7 +664,7 @@ export default function InspectionEvidencePublic() {
   const hasPendingChanges =
     Object.values(uploads).some((images) => Array.isArray(images) && images.length > 0) ||
     Object.keys(notes).some((idx) => String(notes[idx] || "") !== String(submittedNoteMap(payload)[idx] || "")) ||
-    uploadedBy.trim() !== defaultUploaderName(payload);
+    uploadedBy.trim() !== defaultSupervisorEmpNo(payload);
   const unsentCount = Object.values(uploads).reduce(
     (n, images) => n + (Array.isArray(images) ? images.filter((img) => img?.pending).length : 0),
     0
@@ -744,8 +775,8 @@ export default function InspectionEvidencePublic() {
     /* Every refusal below takes the user TO the thing that is missing. */
     setErr("");
     setMsg("");
-    if (!uploadedBy.trim()) {
-      jumpTo("name", "Write the supervisor name here first. / اكتب اسم المشرف هنا أولاً.");
+    if (!supervisor) {
+      jumpTo("name", "Enter a valid supervisor employee number first. / أدخل الرقم الوظيفي للمشرف أولاً.");
       return;
     }
     if (!hasAnythingToSave) {
@@ -775,11 +806,12 @@ export default function InspectionEvidencePublic() {
         body: JSON.stringify({
           submissionType: "inspection_closed_evidence",
           closedEvidenceUpdates,
-          uploadedBy: uploadedBy.trim(),
+          uploadedBy: supervisor.name,
+          uploadedByEmpNo: supervisor.empNo,
           final,
         }),
       });
-      const nextPayload = data?.report?.payload || mergeClosedEvidenceIntoPayload(payload, closedEvidenceUpdates, token, final, uploadedBy, savedAt);
+      const nextPayload = data?.report?.payload || mergeClosedEvidenceIntoPayload(payload, closedEvidenceUpdates, token, final, supervisor.name, savedAt, supervisor.empNo);
       setRecord((prev) => ({ ...(prev || {}), payload: nextPayload }));
       Object.values(uploads).flat().forEach((img) => {
         if (img?.previewUrl) URL.revokeObjectURL(img.previewUrl);
@@ -855,12 +887,12 @@ export default function InspectionEvidencePublic() {
 
         {!loading && !deadLink && record && (
           <>
-            <div style={S.infoBand}>
-              <div style={S.searchLike}>Evidence link / رابط الصور: {safe(branchName, "selected branch")}</div>
-              <div style={S.statChip}>{totalFindings} Items / بنود</div>
-              <div style={S.statChip}>{openRowIndexes.length} Open / مفتوح</div>
-              <div style={S.statChip}>{completedOpenRows} Ready / جاهز</div>
-              <div style={S.statChip}>{listedClosedCount + hiddenClosedCount} Closed / مغلق</div>
+            <div style={S.summaryLine}>
+              <strong>{safe(branchName, "—")}</strong>
+              {" · "}{totalFindings} Items / بنود
+              {" · "}{openRowIndexes.length} Open / مفتوح
+              {" · "}{completedOpenRows} Ready / جاهز
+              {" · "}{listedClosedCount + hiddenClosedCount} Closed / مغلق
             </div>
 
             <section style={S.reportCard}>
@@ -873,47 +905,45 @@ export default function InspectionEvidencePublic() {
                 <div>Report No: {safe(header.reportNo)}</div>
                 <div>Audited By: {safe(header.auditConductedBy)}</div>
               </div>
-              {(!nothingPending || uploadedBy.trim()) && (
+              {(!nothingPending || supervisor) && (
                 <div
                   style={{
                     ...S.uploaderCard,
-                    ...(!done && !uploadedBy.trim() ? S.uploaderCardMissing : null),
-                    ...(flag?.key === "name" && !uploadedBy.trim() ? S.flagged : null),
+                    ...(!done && !supervisor ? S.uploaderCardMissing : null),
+                    ...(flag?.key === "name" && !supervisor ? S.flagged : null),
                   }}
                 >
-                  <div style={S.uploaderTop}>
-                    <div style={{ ...S.uploaderIcon, ...(!done && !uploadedBy.trim() ? { background: "#dc2626" } : null) }}>👤</div>
-                    <div style={{ minWidth: 0 }}>
-                      <label htmlFor="uploadedBy" style={S.uploaderLabel}>
-                        Supervisor Name / اسم المشرف {!done && <span style={S.req}>*</span>}
-                      </label>
-                      <div style={S.uploaderHint}>
-                        Write the full name of the person uploading these photos — it is saved with the evidence. /
-                        {" "}اكتب الاسم الكامل للشخص الذي يقوم برفع الصور، يتم حفظه مع الأدلة.
-                      </div>
-                    </div>
-                  </div>
+                  <label htmlFor="uploadedBy" style={S.uploaderLabel}>
+                    Supervisor employee no. / الرقم الوظيفي للمشرف {!done && <span style={S.req}>*</span>}
+                  </label>
                   {done ? (
-                    <div style={S.uploaderValue}>{safe(uploadedBy, "-")}</div>
+                    <div style={S.uploaderValue}>
+                      {supervisor ? `${supervisor.name} (${supervisor.empNo})` : safe(submittedByName(payload) || uploadedBy, "-")}
+                    </div>
                   ) : (
                     <>
                       <input
                         id="uploadedBy"
                         ref={nameRef}
-                        style={{ ...S.uploaderInput, ...(uploadedBy.trim() ? null : S.uploaderInputMissing) }}
+                        inputMode="numeric"
+                        style={{ ...S.uploaderInput, ...(supervisor ? null : S.uploaderInputMissing) }}
                         value={uploadedBy}
                         onChange={(e) => {
                           setUploadedBy(e.target.value);
                           setFlag((prev) => (prev?.key === "name" ? null : prev));
                         }}
-                        placeholder="e.g. Ahmad Ali / مثال: أحمد علي"
-                        autoComplete="name"
+                        placeholder="e.g. 1234 / مثال: 1234"
+                        autoComplete="off"
                       />
-                      {!uploadedBy.trim() && (
-                        <div style={{ marginTop: 6, fontSize: 13, fontWeight: 900, color: "#b91c1c" }}>
-                          {flag?.key === "name" ? `⬆ ${flag.text}` : "Required before saving or sending. / مطلوب قبل الحفظ أو الإرسال."}
-                        </div>
-                      )}
+                      <div style={supervisor ? S.supOk : S.supMissing}>
+                        {supervisor
+                          ? `✔ ${supervisor.name}`
+                          : uploadedBy.trim()
+                          ? "Number not found — check it with QA. / الرقم غير موجود، تحقق منه مع الجودة."
+                          : flag?.key === "name"
+                          ? `⬆ ${flag.text}`
+                          : "Required before saving or sending. / مطلوب قبل الحفظ أو الإرسال."}
+                      </div>
                     </>
                   )}
                 </div>
