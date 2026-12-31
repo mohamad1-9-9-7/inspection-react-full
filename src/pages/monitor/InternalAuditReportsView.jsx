@@ -2181,9 +2181,9 @@ const IA_CSS = `
 #root .ia.ia .ia-count { background:var(--fill); color:var(--ink2); border-radius:99px; padding:1px 9px; font-size:${fs(13)}; font-weight:600; }
 #root .ia.ia .ia-tbl-scroll { overflow-x:auto; -webkit-overflow-scrolling:touch; }
 #root .ia.ia .ia-tbl { min-width:760px; background:var(--card); border-radius:14px; overflow:hidden; box-shadow:0 1px 2px rgba(0,0,0,.05); }
-#root .ia.ia .ia-tr { display:grid; grid-template-columns:34px minmax(120px,1.5fr) minmax(110px,1.2fr) minmax(130px,1.5fr) minmax(90px,1fr) minmax(90px,1fr) 88px minmax(120px,1.1fr); border-top:.5px solid var(--line); }
-#root .ia.ia .ia-tbl.editing .ia-tr { grid-template-columns:34px minmax(120px,1.5fr) minmax(110px,1.2fr) minmax(130px,1.5fr) minmax(90px,1fr) minmax(90px,1fr) 88px minmax(120px,1.1fr) 44px; }
-#root .ia.ia .ia-tr .ia-pill { white-space:normal; overflow:visible; text-overflow:clip; line-height:1.3; text-align:start; }
+#root .ia.ia .ia-tr { display:grid; grid-template-columns:34px minmax(112px,1.5fr) minmax(104px,1.2fr) minmax(124px,1.5fr) minmax(88px,1fr) minmax(88px,1fr) minmax(104px,1fr) minmax(116px,1.1fr); border-top:.5px solid var(--line); }
+#root .ia.ia .ia-tbl.editing .ia-tr { grid-template-columns:34px minmax(112px,1.5fr) minmax(104px,1.2fr) minmax(124px,1.5fr) minmax(88px,1fr) minmax(88px,1fr) minmax(104px,1fr) minmax(116px,1.1fr) 44px; }
+#root .ia.ia .ia-tr .ia-pill { white-space:normal; overflow:visible; text-overflow:clip; line-height:1.3; text-align:start; word-break:normal; overflow-wrap:normal; }
 #root .ia.ia .ia-tr > div { padding:10px; font-size:${fs(13.5)}; white-space:pre-wrap; word-break:break-word; line-height:1.45; min-width:0; }
 #root .ia.ia .ia-tr > div + div { border-inline-start:.5px solid var(--line); }
 #root .ia.ia .ia-th { background:rgba(242,242,247,.92); border-top:0; }
