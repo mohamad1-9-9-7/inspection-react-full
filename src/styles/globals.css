@@ -71,20 +71,25 @@ html {
   scroll-behavior: smooth;
 }
 
-html,
-body,
-#root,
-#root *,
-#root *::before,
-#root *::after {
-  font-size: calc(14px * var(--app-fs, 1)) !important;
+/* Base size: the Aa text-size setting (--app-fs). Nothing else is forced: headings,
+   card titles and small badges keep their own size and hierarchy (rem, or
+   calc(… * var(--app-fs)) in their own rules), and inline font sizes apply.
+   Form controls take the base size, since browsers give them their own default. */
+body {
+  font-size: calc(14px * var(--app-fs, 1));
 }
 
+button,
+input,
+select,
+textarea {
+  font-size: inherit;
+}
+
+/* Tables keep the smaller table size, scaled by the same setting. */
 #root table,
-#root table *,
-#root .qms-table,
-#root .qms-table * {
-  font-size: calc(12px * var(--app-fs, 1)) !important;
+#root .qms-table {
+  font-size: calc(12px * var(--app-fs, 1));
 }
 
 /* Paper keeps the designed size whatever the screen text size is. */
@@ -278,8 +283,6 @@ body {
 
 /* ── Tablet (≤ 768px) ──────────────────────────────────── */
 @media (max-width: 768px) {
-  html { font-size: 14px; }
-
   .qms-card {
     padding: var(--space-4);
   }
@@ -296,8 +299,6 @@ body {
 
 /* ── Mobile (≤ 480px) ──────────────────────────────────── */
 @media (max-width: 480px) {
-  html { font-size: 14px; }
-
   .qms-card {
     padding: var(--space-3) var(--space-4);
     border-radius: var(--radius-md);
@@ -334,8 +335,6 @@ body {
 
 /* ── Small phones (≤ 360px) ────────────────────────────── */
 @media (max-width: 360px) {
-  html { font-size: 14px; }
-
   .qms-card {
     padding: var(--space-3);
   }

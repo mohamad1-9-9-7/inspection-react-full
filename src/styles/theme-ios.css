@@ -224,3 +224,28 @@
     backdrop-filter: none !important;
   }
 }
+
+/* Print: white paper, black text, no glass and no shadows. The top bar is hidden
+   (components/TopTools.jsx), and a dark page is turned light before it prints
+   (utils/iosSurfaces.js). Tables keep a visible grid so they read on paper. */
+@media print {
+  html,
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+
+  table th,
+  table td {
+    border-color: #888888 !important;
+  }
+}

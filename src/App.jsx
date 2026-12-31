@@ -619,11 +619,25 @@ function getCurrentUser() {
 
 /* allowExpired: the page a lapsed company needs in order to pay (/my-billing)
    stays open to a session that is already signed in. */
-/* The one top bar (GlobalTopBar): shown on every page of a signed-in account,
-   never on the sign-in page (/). Mounted once here, so no page renders it. */
+/* The one top bar (GlobalTopBar): shown on every page of a signed-in account.
+   Never on the sign-in page (/), on the public pages (demo request, inspector
+   week, supplier and training links, certificate checks) or on the printed
+   driver QR sheet. Mounted once here, so no page renders it. */
+const NO_TOP_BAR_PATHS = [
+  /^\/$/,
+  /^\/demo(\/|$)/,
+  /^\/inspector\//,
+  /^\/inspection\/evidence\//,
+  /^\/t\//,
+  /^\/training\/(quiz\/[^/]+|verify)$/,
+  /^\/sweets-training\/(quiz\/[^/]+|verify)$/,
+  /^\/supplier-approval\//,
+  /^\/supplier-evaluation\//,
+  /^\/car\/driver-qr$/,
+];
 function TopBarGate() {
   const { pathname } = useLocation();
-  if (pathname === "/") return null;
+  if (NO_TOP_BAR_PATHS.some((re) => re.test(pathname))) return null;
   let signedIn = false;
   try {
     const raw = localStorage.getItem("currentUser");
