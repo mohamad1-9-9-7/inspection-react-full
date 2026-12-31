@@ -1,5 +1,6 @@
 // src/companies/exaltis/ohc/OHCView.jsx
 import React, { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import API_BASE from "../../../config/api";
 import { TYPE, jsonFetch, getCertStatus, STATUS_FILTERS, escapeHTML, downloadCSV, extractReportsList } from "./view/ohcViewModel";
 import { ImageModal } from "./view/ImageModal";
@@ -703,9 +704,13 @@ export default function OHCView() {
             </table>
           </div>
 
-          {/* ===== Image modal ===== */}
-          {modalImage && (
-            <ImageModal closeModal={closeModal} modalImage={modalImage} handleDeleteImage={handleDeleteImage} />
+          {/* ===== Image modal =====
+              Portalled to <body>: the card above is frosted glass (backdrop-filter),
+              which turns it into the containing block of any position:fixed child,
+              so an inline modal would only cover that card, not the screen. */}
+          {modalImage && createPortal(
+            <ImageModal closeModal={closeModal} modalImage={modalImage} handleDeleteImage={handleDeleteImage} />,
+            document.body
           )}
         </div>
       </div>
