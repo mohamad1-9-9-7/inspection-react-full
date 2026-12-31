@@ -305,7 +305,7 @@ export default function InspectionRanking() {
           --ir-bg:transparent; --ir-card:#1C1C1E; --ir-fill:#2C2C2E; --ir-line:rgba(255,255,255,.10);
           --ir-ink:#F5F5F7; --ir-sub:#A1A1A6; --ir-hover:rgba(255,255,255,.06); --ir-accent:#5ac8fa;
         }
-        .ir-shell{width:min(1200px,100%);margin:0 auto}
+        .ir-shell{width:100%;max-width:none;margin:0}
         .ir-top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
         .ir-title{margin:0;font-size:18px;font-weight:1000;line-height:1.3}
         .ir-sub{margin:2px 0 0;color:var(--ir-sub);font-size:13px;font-weight:700}
