@@ -45,38 +45,92 @@ const LINK_MESSAGES = {
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/* The server allows 30 uploads a minute per IP, and branch phones sit on weak
-   signal. A 429, a 5xx or a dropped connection is retried with a growing wait
-   instead of failing the whole save — that failure used to land in a banner at
-   the top of the page that nobody scrolled up to read. */
-async function uploadImage(file) {
-  if (!file || !file.type?.startsWith("image/")) throw new Error("Only image files are allowed.");
-  if (file.size > MAX_IMAGE_BYTES) throw new Error(`${file.name} is larger than 15 MB.`);
+/* Phone cameras produce 4–12 MB originals. On a weak branch signal those take
+   minutes and drop mid-way, and every retry re-sends the whole file. Shrink
+   them on the device first (longest side 1600px, JPEG 0.8). The server already
+   caps stored photos at 1280px, so what is kept does not get worse. Anything the
+   browser cannot decode (HEIC, odd formats) is sent untouched. */
+const UPLOAD_MAX_SIDE = 1600;
+const UPLOAD_JPEG_QUALITY = 0.8;
+const COMPRESS_SKIP_BYTES = 800 * 1024;
+const UPLOAD_TIMEOUT_MS = 90 * 1000;
+
+async function compressImageForUpload(file) {
+  try {
+    if (!file || file.size <= COMPRESS_SKIP_BYTES) return file;
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return file;
+    const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+    const scale = Math.min(1, UPLOAD_MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+    const w = Math.max(1, Math.round(bitmap.width * scale));
+    const h = Math.max(1, Math.round(bitmap.height * scale));
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) {
+      bitmap.close?.();
+      return file;
+    }
+    /* White behind the photo: PNG transparency would otherwise turn black in JPEG. */
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(bitmap, 0, 0, w, h);
+    bitmap.close?.();
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", UPLOAD_JPEG_QUALITY));
+    if (!blob || blob.size >= file.size) return file;
+    const base = String(file.name || "photo").replace(/\.[^.]+$/, "") || "photo";
+    return new File([blob], `${base}.jpg`, { type: "image/jpeg", lastModified: Date.now() });
+  } catch {
+    return file;
+  }
+}
+
+/* The server allows 100 uploads a minute per IP, and branch phones sit on weak
+   signal. A 429, a 5xx, a dropped connection or a timeout is retried with a
+   growing wait instead of failing the whole save — that failure used to land in a
+   banner at the top of the page that nobody scrolled up to read. */
+async function uploadImage(originalFile) {
+  if (!originalFile || !originalFile.type?.startsWith("image/")) throw new Error("Only image files are allowed.");
+  if (originalFile.size > MAX_IMAGE_BYTES) throw new Error(`${originalFile.name} is larger than 15 MB.`);
+  const file = await compressImageForUpload(originalFile);
   const waits = [3000, 10000, 25000];
   let res = null;
   let data = {};
+  const timeout = { hit: false };
   for (let attempt = 0; ; attempt++) {
     const fd = new FormData();
     fd.append("file", file);
+    const controller = new AbortController();
+    timeout.hit = false;
+    const timer = setTimeout(() => {
+      timeout.hit = true;
+      controller.abort();
+    }, UPLOAD_TIMEOUT_MS);
     try {
-      res = await fetch(`${API_BASE}/api/images`, { method: "POST", body: fd });
+      res = await fetch(`${API_BASE}/api/images`, { method: "POST", body: fd, signal: controller.signal });
       data = await res.json().catch(() => ({}));
     } catch {
       res = null;
       data = {};
+    } finally {
+      clearTimeout(timer);
     }
     const retryable = !res || res.status === 429 || res.status >= 500;
     if (!retryable || attempt >= waits.length) break;
     await sleep(waits[attempt]);
   }
-  if (!res) throw new Error(`${file.name}: no internet connection. / لا يوجد اتصال بالإنترنت.`);
+  if (!res) {
+    throw new Error(timeout.hit
+      ? `${originalFile.name}: upload timed out, the connection is too slow. / انتهت مهلة رفع الصورة، الاتصال بطيء.`
+      : `${originalFile.name}: no internet connection. / لا يوجد اتصال بالإنترنت.`);
+  }
   if (!res.ok || !data.ok || !(data.optimized_url || data.url)) {
     throw new Error(`${file.name}: ${res.status === 429 ? "too many photos at once, wait a minute" : data?.error || "upload failed"}. / فشل رفع الصورة.`);
   }
   return {
     url: data.optimized_url || data.url,
     originalUrl: data.url || data.optimized_url,
-    name: file.name,
+    name: originalFile.name,
     size: file.size,
     type: file.type,
     uploadedAt: new Date().toISOString(),
