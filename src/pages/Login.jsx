@@ -11,7 +11,6 @@ import { applyAccountLang } from "../utils/appLang";
 
 // Per-viewer conveniences only (never a source of truth).
 const PREF_LANG = "lp_lang";
-const PREF_THEME = "lp_theme";
 const PREF_USER = "lp_remember_user";
 
 function readPref(key, fallback) {
@@ -85,7 +84,7 @@ const T = {
     newTitle: "New to INSPECT PRO?",
     newText: "Get a personal walkthrough for your company — free.",
     demo: "Request a free demo",
-    pickLang: "Select language", themeDark: "Dark mode", themeLight: "Light mode",
+    pickLang: "Select language",
     built: "Built by Eng. Mohammed Abdullah",
     err: {
       empty: "Please enter username and password",
@@ -124,7 +123,7 @@ const T = {
     newTitle: "جديد على INSPECT PRO؟",
     newText: "احصل على عرض شخصي مجاني لشركتك.",
     demo: "اطلب عرضاً مجانياً",
-    pickLang: "اختر اللغة", themeDark: "الوضع الداكن", themeLight: "الوضع الفاتح",
+    pickLang: "اختر اللغة",
     built: "تطوير م. محمد عبدالله",
     err: {
       empty: "الرجاء إدخال اسم المستخدم وكلمة المرور",
@@ -252,7 +251,6 @@ function Login() {
   usePublicTitle("/", lang);
   // Visitor stats: only people who are NOT signed in are counted (see utils/siteStats.js).
   const stat = useSiteStats("login", lang);
-  const [theme, setTheme] = useState(() => (readPref(PREF_THEME, "light") === "dark" ? "dark" : "light"));
   const [username, setUsername] = useState(() => readPref(PREF_USER, ""));
   const [remember, setRemember] = useState(() => !!readPref(PREF_USER, ""));
   const [password, setPassword] = useState("");
@@ -284,11 +282,6 @@ function Login() {
     setLang(next);
     setError("");
     writePref(PREF_LANG, next);
-  };
-  const switchTheme = () => {
-    const next = theme === "light" ? "dark" : "light";
-    setTheme(next);
-    writePref(PREF_THEME, next);
   };
 
   // Cursor spotlight on the brand side - CSS vars only, no re-render.
@@ -403,7 +396,7 @@ function Login() {
   const rtl = lang === "ar";
 
   return (
-    <main className="lp" dir={rtl ? "rtl" : "ltr"} lang={lang} data-theme={theme}>
+    <main className="lp" dir={rtl ? "rtl" : "ltr"} lang={lang}>
       <style>{LP_CSS}{SC_CSS}</style>
 
       {/* ============ brand / marketing side ============ */}
@@ -466,20 +459,11 @@ function Login() {
               </ul>
             )}
           </div>
-          <button
-            type="button"
-            className="lp-tool lp-tool-icon"
-            onClick={switchTheme}
-            aria-label={theme === "light" ? t.themeDark : t.themeLight}
-            title={theme === "light" ? t.themeDark : t.themeLight}
-          >
-            <Ico name={theme === "light" ? "moon" : "sun"} />
-          </button>
         </div>
 
         <div className="lp-card">
           <div className="lp-card-brand">
-            <ScanRing className={`lp-card-mark${done ? " is-done" : ""}`} ring={theme === "dark" ? "#fff" : "#0B1E3F"} />
+            <ScanRing className={`lp-card-mark${done ? " is-done" : ""}`} ring="#0B1E3F" />
             <span className="lp-card-word" dir="ltr">INSPECT <b>PRO</b></span>
           </div>
 

@@ -3,7 +3,6 @@
 
 import React, { useState } from "react";
 import { Button, ConfirmModal, PageHeader, StatusMessage, ui } from "../_shared/SettingsUIKit";
-import ThemeCard from "./ThemeCard";
 
 // All language-related localStorage keys used across the app
 const LANG_KEYS = [
@@ -95,8 +94,6 @@ export default function AppearanceAndLanguage() {
       />
 
       <StatusMessage message={msg ? { kind: msg.startsWith("❌") ? "err" : "ok", text: msg } : null} />
-
-      <ThemeCard />
 
       {/* LANGUAGE — global */}
       <section style={ui.card}>

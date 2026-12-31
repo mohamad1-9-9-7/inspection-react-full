@@ -1,6 +1,22 @@
 // The iOS pass: which colours it moves, and to what. The DOM pass itself runs in the
 // browser; these tests cover the rules it decides with.
-import { classifyIos, hexToRgb, IOS, isAccent, isNeutralLight, isWhite } from "./iosSurfaces";
+import { classifyIos, fillOf, hexToRgb, IOS, isAccent, isNeutralLight, isWhite, parseColor } from "./iosSurfaces";
+
+test("computed colours are read: rgb and rgba, a pale gradient averages, a picture or dark gradient is skipped", () => {
+  expect(parseColor("rgb(242, 242, 247)")).toEqual({ r: 242, g: 242, b: 247, a: 1 });
+  expect(parseColor("rgba(255, 255, 255, 0.5)").a).toBe(0.5);
+  expect(parseColor("transparent")).toBeNull();
+
+  const pale = fillOf({ backgroundColor: "rgba(0, 0, 0, 0)", backgroundImage: "linear-gradient(rgb(250, 250, 250), rgb(240, 240, 240))" });
+  expect(pale.picture).toBe(false);
+  expect(pale.color.r).toBe(245);
+
+  const dark = fillOf({ backgroundColor: "rgba(0, 0, 0, 0)", backgroundImage: "linear-gradient(rgb(15, 23, 42), rgb(250, 250, 250))" });
+  expect(dark.picture).toBe(true);
+
+  const photo = fillOf({ backgroundColor: "rgb(255, 255, 255)", backgroundImage: 'url("a.png")' });
+  expect(photo.picture).toBe(true);
+});
 
 const WHITE = { r: 255, g: 255, b: 255, a: 1 };
 const CANVAS = IOS.canvas;

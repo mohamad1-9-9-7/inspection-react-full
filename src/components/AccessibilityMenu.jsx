@@ -1,5 +1,5 @@
 // src/components/AccessibilityMenu.jsx
-// "Aa" button, fixed bottom-left just above the day/night toggle, on every
+// "Aa" button, in the top tools row, on every
 // page. Opens a small accessibility panel with a 5-stop text-size slider.
 // Mounted once in App.jsx. The scaling itself: utils/fontScale.js + globals.css.
 import React, { useCallback, useEffect, useRef, useState } from "react";
@@ -7,7 +7,7 @@ import { useLocation } from "react-router-dom";
 import { FONT_STEPS, DEFAULT_STEP, getFontStep, setFontStep } from "../utils/fontScale";
 import { isUnifiedLang, getAppLang, onAppLang } from "../utils/appLang";
 
-// Public sales pages carry their own design (same list as ThemeToggle).
+// Public sales pages carry their own design.
 const PUBLIC_PAGES = ["/demo", "/readiness"];
 
 const TXT = {

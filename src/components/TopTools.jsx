@@ -1,7 +1,7 @@
 // src/components/TopTools.jsx
 //
 // One small row at the TOP-RIGHT of every page for the global buttons:
-// alerts 🔔 · language ع/EN · text size Aa · day/night 🌙.
+// alerts 🔔 · language ع/EN · text size Aa.
 //
 // They used to be four round buttons stacked at the bottom-left, which sat
 // right on top of the side menus (POS sidebars, QCS hub…). The components
@@ -13,7 +13,6 @@
 // would make it the containing block of the panels' `position: fixed`.
 import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import ThemeToggle from "./ThemeToggle";
 import AccessibilityMenu from "./AccessibilityMenu";
 import LanguageSwitcher from "./LanguageSwitcher";
 import { usePageLang, usePageLangSingle, setPageLang } from "../utils/pageLang";
@@ -31,10 +30,7 @@ const CSS = `
   box-shadow: 0 4px 14px rgba(14,116,144,.09);
   direction: ltr;
 }
-html[data-theme="dark"] .top-tools { background: #0f172a; border-color: rgba(255,255,255,.14); }
-
 /* buttons: in the row, all the same size, shape and colours */
-#root .top-tools .theme-toggle-btn.theme-toggle-btn,
 #root .top-tools .lsw.lsw,
 #root .top-tools .a11y-fab,
 #root .top-tools .elb,
@@ -49,21 +45,14 @@ html[data-theme="dark"] .top-tools { background: #0f172a; border-color: rgba(255
   display: grid !important; place-items: center !important; padding: 0 !important;
   cursor: pointer; transition: background .15s, border-color .15s !important;
 }
-#root .top-tools .theme-toggle-btn.theme-toggle-btn:hover,
 #root .top-tools .lsw.lsw:hover,
 #root .top-tools .a11y-fab:hover,
 #root .top-tools .elb:hover,
 #root .top-tools .abl.abl:hover,
 #root .top-tools .a11y-fab[aria-expanded="true"] { background: #e8f2fc !important; border-color: #bcd6ef !important; }
 #root .top-tools .abl.abl.on { background: #fff1f2 !important; border-color: #fecaca !important; }
-html[data-theme="dark"] #root .top-tools .theme-toggle-btn.theme-toggle-btn,
-html[data-theme="dark"] #root .top-tools .lsw.lsw,
-html[data-theme="dark"] #root .top-tools .a11y-fab,
-html[data-theme="dark"] #root .top-tools .elb,
-html[data-theme="dark"] #root .top-tools .abl.abl { background: rgba(255,255,255,.06) !important; border-color: rgba(255,255,255,.14) !important; color: #e2e8f0 !important; }
 #root .top-tools .lsw.lsw, #root .top-tools .lsw.lsw[lang] { font-size: 15px !important; font-weight: 900 !important; }
 #root .top-tools .a11y-fab { font-size: 13px !important; font-weight: 900 !important; }
-#root .top-tools .theme-toggle-btn.theme-toggle-btn { font-size: 14px !important; }
 
 /* alerts count: a small tag on the corner, never over the bell */
 #root .top-tools .abl-badge.abl-badge {
@@ -156,7 +145,6 @@ export default function TopTools() {
       <EntryLogButton />
       {pageLangSingle ? <PageLangToggle /> : <LanguageSwitcher />}
       <AccessibilityMenu />
-      <ThemeToggle />
     </div>
   );
   return dock ? createPortal(row, dock) : row;

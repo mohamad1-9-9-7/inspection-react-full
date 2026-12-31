@@ -18,8 +18,6 @@
 // Printing and the html2canvas copies (utils/html2canvasPlain.js) carry a light
 // data-theme, so the rules never reach them.
 
-import { fillOf, luminance, over } from "./glassSurfaces";
-
 export const IOS_ATTR = "data-ios";
 const BG_VAR = "--ios-bg";
 
@@ -55,6 +53,65 @@ const PAGE_MIN_WIDTH = 0.6;
 const PAGE_MIN_HEIGHT = 0.5;
 // A colour with less alpha than this is see-through: it shows what is behind it.
 const OPAQUE_ALPHA = 0.9;
+
+// ── Colour reading (the computed colours of the page) ─────────────────────────
+
+const TRANSPARENT = { r: 0, g: 0, b: 0, a: 0 };
+const GRADIENT_STOP = /rgba?\([^)]*\)/g;
+// Relative luminance above which a gradient counts as a light one.
+const LIGHT_LUMINANCE = 0.5;
+
+// "rgb(r, g, b)", "rgba(r, g, b, a)" or the same with % alpha. Null for anything else.
+export function parseColor(value) {
+  const m = /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?\s*\)$/.exec(
+    String(value ?? "").trim()
+  );
+  if (!m) return null;
+  let a = 1;
+  if (m[4] !== undefined) a = m[4].endsWith("%") ? parseFloat(m[4]) / 100 : parseFloat(m[4]);
+  return { r: +m[1], g: +m[2], b: +m[3], a };
+}
+
+// The colour `top` (with its alpha) laid over the opaque colour `below`.
+export function over(top, below) {
+  const a = top.a;
+  return {
+    r: top.r * a + below.r * (1 - a),
+    g: top.g * a + below.g * (1 - a),
+    b: top.b * a + below.b * (1 - a),
+    a: 1,
+  };
+}
+
+export function luminance({ r, g, b }) {
+  const lin = (c) => {
+    const v = c / 255;
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+}
+
+// Colour from computed style: "" (not set, as in some DOMs) is transparent.
+function bgOf(cs) {
+  return cs.backgroundColor === "" ? TRANSPARENT : parseColor(cs.backgroundColor);
+}
+
+// What an element's background is, for the pass: its own colour, or, for a
+// gradient whose opaque colours are all light (a pale header), their average.
+// Null color for pictures and for gradients with a dark or unreadable stop.
+export function fillOf(cs) {
+  const own = bgOf(cs);
+  const image = cs.backgroundImage;
+  if (!image || image === "none") return { color: own, picture: false };
+  if (/url\(/.test(image) || !/gradient\(/.test(image)) return { color: null, picture: true };
+  const stops = (image.match(GRADIENT_STOP) || []).map(parseColor).filter((c) => c && c.a >= 0.5);
+  if (stops.length === 0 || stops.some((c) => luminance(c) < LIGHT_LUMINANCE)) {
+    return { color: null, picture: true };
+  }
+  const n = stops.length;
+  const avg = stops.reduce((s, c) => ({ r: s.r + c.r / n, g: s.g + c.g / n, b: s.b + c.b / n }), { r: 0, g: 0, b: 0 });
+  return { color: { ...avg, a: 1 }, picture: false };
+}
 
 export function hexToRgb(hex) {
   const m = /^#([0-9a-f]{6})$/i.exec(hex);
@@ -225,6 +282,5 @@ export function startIosSurfaces() {
     resizeTimer = window.setTimeout(repaintAll, 200);
   };
   window.addEventListener("resize", onResize);
-  window.addEventListener("app:theme-changed", repaintAll);
   repaintAll();
 }
