@@ -11,7 +11,7 @@ import { useReportFormRef } from "../_shared/reportRules";
 import { localDate } from "../qcs/coolerQuick";
 import useCoolerStatus from "../_shared/coolerStatus/useCoolerStatus";
 import { CoolerStatusBar } from "../_shared/coolerStatus/CoolerStatusUI";
-import { isIdleDay, isOffSlot, withAdded } from "../_shared/coolerStatus/coolerStatusCore";
+import { isIdleDay, isOffSlot, isOut, isChillerName } from "../_shared/coolerStatus/coolerStatusCore";
 
 const CALIB_BRANCH = "Abu Dhabi Butchery";
 
@@ -56,22 +56,19 @@ const defaultRows = [
 ];
 
 // Row classifiers (used by KPI)
-const isFreezer = (name = "") => /freezer/i.test(String(name).trim());
-const isRoom = (name = "") => /production\s*room/i.test(String(name).trim());
-const isChiller = (name = "") => /(cooler|chiller)/i.test(String(name).trim());
 
 // KPI helper (chillers/coolers only, 0–5°C)
 function calculateKPI(rows) {
   const all = [];
   let out = 0;
   for (const r of rows) {
-    if (!isChiller(r.name) || isFreezer(r.name) || isRoom(r.name)) continue;
+    if (!isChillerName(r.name)) continue;
     for (const [key, v] of Object.entries(r.temps || {})) {
       if (key === "Corrective Action" || isOffSlot(r, key)) continue;
       const n = Number(v);
       if (v !== "" && !isNaN(n)) {
         all.push(n);
-        if (n < 0 || n > 5) out += 1;
+        if (isOut(r, n, { min: 0, max: 5 })) out += 1;
       }
     }
   }
@@ -91,6 +88,9 @@ const toISODate = (s) => {
     return "";
   }
 };
+
+/** The row of a unit added from the app. */
+const blankRow = (a) => ({ name: a.label, temps: {}, remarks: "" });
 
 export default function POS10TemperatureInput() {
   const FORM_NO = useReportFormRef("pos10_temperature", "FS-QM/REC/TMP");
@@ -124,9 +124,11 @@ export default function POS10TemperatureInput() {
   const cs = useCoolerStatus("pos10_temperature");
   const day = toISODate(reportDate) || localDate();
   const live = useMemo(() => cs.withStatus(coolers, day, gridTimes), [cs, coolers, day]);
-  useEffect(() => {
-    setCoolers((prev) => withAdded(prev, cs.added, day, (a) => ({ name: a.label, temps: {}, remarks: "" })));
-  }, [cs.added, coolers, day]);
+  // Renamed units take their new name, units added from the app join the sheet.
+  const { sync } = cs;
+  useEffect(() => { setCoolers((prev) => sync(prev, day, blankRow)); }, [sync, coolers, day]);
+  const sameUnit = useRef(cs.same);
+  sameUnit.current = cs.same;
 
   const kpi = useMemo(() => calculateKPI(live), [live]);
 
@@ -146,7 +148,7 @@ export default function POS10TemperatureInput() {
       localStorage.setItem(
         DRAFT_KEY,
         JSON.stringify({
-          coolers: stripSavedRows("grid", coolers, savedRef.current),
+          coolers: stripSavedRows("grid", coolers, savedRef.current, sameUnit.current),
           productVerifications: stripSavedList(productVerifications, savedRef.current?.productVerifications),
           reportDate,
           checkedBy: stripSavedValue(checkedBy, savedRef.current?.checkedBy),
@@ -197,7 +199,7 @@ export default function POS10TemperatureInput() {
     const prevDay = savedRef.current;
     savedRef.current = null;
     if (prevDay) {
-      setCoolers((prev) => stripSavedRows("grid", prev, prevDay));
+      setCoolers((prev) => stripSavedRows("grid", prev, prevDay, sameUnit.current));
       setProductVerifications((prev) => stripSavedList(prev, prevDay.productVerifications));
       setCheckedBy((prev) => stripSavedValue(prev, prevDay.checkedBy));
       setVerifiedBy((prev) => stripSavedValue(prev, prevDay.verifiedBy));
@@ -231,7 +233,7 @@ export default function POS10TemperatureInput() {
             seenRef.current = quickIdsOf(p);
             savedRef.current = p;
             setCoolers((prev) => {
-              const { rows } = loadDay("grid", prev, p);
+              const { rows } = loadDay("grid", prev, p, sameUnit.current);
               return rows.length ? rows : prev;
             });
             setProductVerifications((prev) => (prev.length ? prev : Array.isArray(p.productVerifications) ? p.productVerifications : []));
@@ -268,11 +270,12 @@ export default function POS10TemperatureInput() {
     try {
       setOpMsg("⏳ Saving...");
 
+      const now = await cs.latest(); // a unit may have been renamed or paused meanwhile
       const payload = {
         branch: "POS 10",
         reportDate: d,
         date: d,
-        coolers: cs.withStatus(coolers, day, gridTimes, { until: Date.now() }),
+        coolers: now.withStatus(now.sync(coolers, day, blankRow), day, gridTimes, { until: Date.now() }),
         productVerifications,
         times,
         checkedBy,
@@ -286,7 +289,7 @@ export default function POS10TemperatureInput() {
       // The day's record is updated when it exists (phone readings merged in).
       const r = await saveBranchDay({
         shape: "grid", type: "pos10_temperature", reporter: "pos10", reportDate: d, payload,
-        seenIds: seenRef.current, label: `POS 10 Temperature ${d}`,
+        seenIds: seenRef.current, sameUnit: now.same, label: `POS 10 Temperature ${d}`,
       });
       seenRef.current = r.seenIds;
       savedRef.current = { ...payload, coolers: Array.isArray(r.rows) ? r.rows : payload.coolers };

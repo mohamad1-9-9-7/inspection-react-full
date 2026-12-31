@@ -11,7 +11,8 @@
 // its View page and its exports all show them.
 //
 // Units are the rows of today's record, or of the newest record, or the
-// sheet's default rows, plus the ones added from the app (cooler status log). Limits are the ones printed on the sheets:
+// sheet's default rows, plus the ones added from the app (cooler status log).
+// A unit's own limits come from that log; otherwise the ones printed on the sheets:
 //   POS 10/11/15 — chiller ≤ 5°C · freezer -25…-12°C · preparation ≤ 10°C · loading ≤ 16°C
 //   POS 19       — same grid limits as POS 10/11/15 (Al Warqa Kitchen: 3 coolers + 1 freezer)
 //   FTR 1        — by the row's type (its unit editor): chiller 0…5°C · freezer -20…-16°C
@@ -25,8 +26,7 @@ import { getLatestReport, getReportRowByDate, payloadOf } from "../_shared/repor
 import { BRANCH_READING_KIND, postBranchReading } from "../../../../utils/reportOutbox";
 import { buildPublicUrl } from "../../../../config/publicOrigin";
 import { canReport } from "../../../../utils/reportPerms";
-import { addedUnits } from "../_shared/coolerStatus/useCoolerStatus";
-import { withAdded } from "../_shared/coolerStatus/coolerStatusCore";
+import { readCoolerStatus } from "../_shared/coolerStatus/useCoolerStatus";
 import { CALIB_LOGS, branchOfLog } from "../../../haccp-iso/Calibration/calibrationLink";
 import { GRID_TIMES as FTR1_TIMES, DEFAULT_UNITS as FTR1_UNITS, UNIT_TYPES as FTR1_TYPES, unitTypeOf as ftr1TypeOf } from "../ftr1/ftr1TempUnits";
 
@@ -112,6 +112,7 @@ function rowsOf(cfg, payload) {
       .map((c, i) => ({
         name: String(c?.name || "").trim(),
         ...(cfg.typed ? { unitType: ftr1TypeOf(c, i, list.length) } : {}),
+        ...(c?.limits ? { limits: c.limits } : {}),
       }))
       .filter((r) => r.name);
   }
@@ -119,10 +120,10 @@ function rowsOf(cfg, payload) {
     .map((e) => ({ name: String(e?.equipment || "").trim(), unitType: e?.unitType || "chiller" })).filter((r) => r.name);
 }
 
-function rowOf(cfg, payload, name) {
+function rowOf(cfg, payload, name, same) {
   if (!payload) return null;
   const list = cfg.shape === "grid" ? payload.coolers : payload.entries;
-  return (Array.isArray(list) ? list : []).find((r) => sameName(cfg.shape === "grid" ? r?.name : r?.equipment, name)) || null;
+  return (Array.isArray(list) ? list : []).find((r) => same(cfg.shape === "grid" ? r?.name : r?.equipment, name)) || null;
 }
 
 /** "08:05" in UAE time — POS 19 keeps the time of each reading next to it. */
@@ -134,9 +135,14 @@ function uaeHM(d = new Date()) {
 export function makeBranchTempAdapter(code) {
   const cfg = BRANCH_TEMP[code];
   if (!cfg) return null;
-  const defOf = (row) =>
-    cfg.typed ? ftr1Def(row.name, row.unitType)
+  const defOf = (row) => {
+    const d = cfg.typed ? ftr1Def(row.name, row.unitType)
       : cfg.shape === "grid" ? gridDef(row.name) : pos19Def(row.name, row.unitType);
+    return row.limits ? { ...d, min: row.limits.min ?? NO_MIN, max: row.limits.max } : d;
+  };
+  // A renamed unit answers to all its names: an old sticker, an earlier day's row.
+  let log = null;
+  const same = (a, b) => (log ? log.same(a, b) : sameName(a, b));
   return {
     label: cfg.branch,
     type: cfg.type,
@@ -157,7 +163,8 @@ export function makeBranchTempAdapter(code) {
       return best;
     },
     async load(date) {
-      const [row, added] = await Promise.all([getReportRowByDate(cfg.type, date), addedUnits(cfg.type)]);
+      const [row, status] = await Promise.all([getReportRowByDate(cfg.type, date), readCoolerStatus(cfg.type)]);
+      log = status;
       const payload = row ? payloadOf(row) : null;
       let rows = rowsOf(cfg, payload);
       if (!rows.length) {
@@ -165,23 +172,30 @@ export function makeBranchTempAdapter(code) {
         rows = rowsOf(cfg, last ? payloadOf(last) || last.payload : null);
       }
       if (!rows.length) rows = cfg.defaults.map((name) => ({ name, ...(cfg.defaultTypes ? { unitType: cfg.defaultTypes[name] } : {}) }));
-      // Units added from the app are on the sheet before its first save.
-      rows = withAdded(rows, added, date, (a) => ({ name: a.label, ...(cfg.typed ? { unitType: a.unitType } : {}) }));
+      // Today's names; units added from the app are on the sheet before its first save.
+      rows = log.sync(rows, date, (a) => ({ name: a.label, ...(cfg.typed ? { unitType: a.unitType } : {}) }))
+        .map(({ limits: _old, type, ...r }) => ({ ...r, ...(type ? { unitType: type } : {}), limits: log.limitsOn(r.name, date) || undefined }));
       return { payload, units: rows.map((r) => ({ key: r.name, def: defOf(r), unitType: r.unitType })), extra: { rows } };
     },
     readingsOf(payload, key) {
-      const r = rowOf(cfg, payload, key);
+      const r = rowOf(cfg, payload, key, same);
       if (!r) return {};
       if (cfg.shape === "grid") return r.temps || {};
       return { am: r.am_temp, pm: r.pm_temp, ev: r.ev_temp };
     },
     remarksOf(payload, key) {
-      const r = rowOf(cfg, payload, key);
+      const r = rowOf(cfg, payload, key, same);
       return (cfg.shape === "grid" ? r?.remarks : r?.correctiveAction) || "";
     },
     namesOf: (payload) => rowsOf(cfg, payload).map((r) => r.name),
-    defOf: (key, payload) => defOf(rowsOf(cfg, payload).find((r) => sameName(r.name, key)) || { name: key }),
-    sameUnit: sameName,
+    defOf: (key, payload) => defOf(rowsOf(cfg, payload).find((r) => same(r.name, key)) || { name: key }),
+    /** The limits that day's row was judged by. */
+    dayDef: (key, payload, def) => {
+      const r = rowsOf(cfg, payload).find((x) => same(x.name, key));
+      return r ? { ...defOf(r), label: def.label } : def;
+    },
+    kinds: cfg.typed ? Object.entries(FTR1_TYPES).map(([k, x]) => ({ key: k, ...x.range })) : undefined,
+    sameUnit: same,
     inRange: (d, v) => {
       const n = Number(v);
       return Number.isFinite(n) && n >= d.min && n <= d.max;
@@ -191,7 +205,7 @@ export function makeBranchTempAdapter(code) {
     qrUrl: (key) => buildPublicUrl(`${BRANCH_TEMP_PATH}/${code}/${encodeURIComponent(key)}`),
     save(common, data) {
       const rows = data?.extra?.rows || [];
-      const me = rows.find((r) => sameName(r.name, common.unit));
+      const me = rows.find((r) => same(r.name, common.unit));
       return saveReadingWith(postBranchReading, BRANCH_READING_KIND, {
         ...common,
         type: cfg.type,

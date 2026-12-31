@@ -9,7 +9,7 @@ import { buildPos6Sheet } from "./_pos6";
 // The single definition of what a passing reading is — the input screen and the
 // viewer read the same file, so a backup can never grade a chiller differently
 // from the sheet the branch filled in.
-import { RANGES, isOutOfRange } from "../../monitor/branches/pos6/pos6CoolerRanges";
+import { RANGES, isOutOfRange, rangeFor } from "../../monitor/branches/pos6/pos6CoolerRanges";
 import { rowsOf } from "./_lib";
 import { isOffSlot } from "../../monitor/branches/_shared/coolerStatus/coolerStatusCore";
 
@@ -27,7 +27,8 @@ const rowsFor = (p) =>
       sNo: i + 1,
       kind: u.kind,
       unitStatus: u.unitStatus,
-      kindLabel: u.kind === "freezer" ? "Freezer" : "Chiller",
+      limits: u.limits,
+      kindLabel: `${u.kind === "freezer" ? "Freezer" : "Chiller"}${u.limits ? ` (${rangeFor(u.kind, u.limits).label})` : ""}`,
       name: u.name,
       remarks: u.remarks,
     };
@@ -52,7 +53,7 @@ export default async function build(wb, record, ctx) {
       if (!String(key).startsWith("slot_")) return undefined;
       if (value === "" || value === undefined) return undefined;
       if (isOffSlot(row, String(key).slice(5))) return undefined;
-      return isOutOfRange(row.kind, value) ? "red" : "green";
+      return isOutOfRange(row.kind, value, row.limits) ? "red" : "green";
     },
   });
 }

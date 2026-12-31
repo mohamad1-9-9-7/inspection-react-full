@@ -15,7 +15,7 @@ import { createPortal } from "react-dom";
 import { useLangState } from "../../../../../utils/appLang";
 import { uploadImage, thumbUrl } from "../../../../../utils/imageUpload";
 import { localDate, timeLabel } from "../../qcs/coolerQuick";
-import { REASONS_FOR, reasonText, unitNameFor } from "./coolerStatusCore";
+import { REASONS_FOR, STATUS_LOGS, limitsText, reasonText, unitNameFor } from "./coolerStatusCore";
 
 /* ══════════════════════════════════════ Words */
 const T = {
@@ -35,6 +35,11 @@ const T = {
     by: "By", since: "Since", backBy: "Expected back", overdue: "Return overdue", added: "Added to the sheet",
     add: "Add cooler", addTitle: "Add a cooler", name: "Name", kind: "Type", addBtn: "Add", namePh: "e.g. Display Chiller 5",
     out: "Decommissioned coolers",
+    change: "Change name or limits…", changeHint: "Kept in the log. Old reports stay as they were filed.",
+    changeTitle: "Name and limits", limits: "Allowed limits °C", min: "Lowest", max: "Highest", noMin: "No limit", save: "Save",
+    minHint: "Leave the lowest empty when there is no lower limit.",
+    qrHint: "The printed QR sticker still works. Print it again to show the new name.",
+    allowed: "Allowed", nameWas: "Name", limitsWas: "Limits", kindWas: "Type",
     kinds: { chiller: "Chiller", freezer: "Freezer", production: "Production room" },
     err: {
       reason_required: "Pick a reason first.", note_required: "Write the reason in the note.",
@@ -42,6 +47,8 @@ const T = {
       supervisor_required: "Only a supervisor or an admin can do this.", not_allowed: "Your account may not change this cooler.",
       name_required: "Type the cooler's name.", unit_exists: "A cooler with this name already exists.",
       name_kind: "The name says another type. Change the name or the type.", unit_limit: "The sheet is full.",
+      no_change: "Nothing was changed.", limits_required: "Type the highest temperature allowed.", min_required: "Type both limits.",
+      bad_limits: "Check the limits: the lowest must be below the highest.",
       other: "Could not save. Check the connection and try again.",
     },
   },
@@ -61,6 +68,11 @@ const T = {
     by: "بواسطة", since: "منذ", backBy: "العودة المتوقعة", overdue: "تأخر موعد العودة", added: "أُضيف إلى السجل",
     add: "إضافة مبرد جديد", addTitle: "إضافة مبرد جديد", name: "الاسم", kind: "النوع", addBtn: "إضافة", namePh: "مثال: Display Chiller 5",
     out: "مبردات معطّلة",
+    change: "تغيير الاسم أو الحدود…", changeHint: "يُحفظ في السجل، وتبقى التقارير القديمة كما هي.",
+    changeTitle: "الاسم والحدود", limits: "الحدود المسموحة °م", min: "الأدنى", max: "الأعلى", noMin: "بلا حد", save: "حفظ",
+    minHint: "اترك الأدنى فارغاً إذا لا يوجد حد أدنى.",
+    qrHint: "ملصق QR المطبوع يبقى يعمل. اطبعه من جديد ليظهر الاسم الجديد.",
+    allowed: "المسموح", nameWas: "الاسم", limitsWas: "الحدود", kindWas: "النوع",
     kinds: { chiller: "مبرد", freezer: "فريزر", production: "غرفة إنتاج" },
     err: {
       reason_required: "اختر السبب أولاً.", note_required: "اكتب السبب في الملاحظة.",
@@ -68,6 +80,8 @@ const T = {
       supervisor_required: "هذا الإجراء للمشرف أو المدير فقط.", not_allowed: "حسابك غير مسموح له بتغيير هذا المبرد.",
       name_required: "اكتب اسم المبرد.", unit_exists: "يوجد مبرد بهذا الاسم.",
       name_kind: "الاسم يدل على نوع آخر. غيّر الاسم أو النوع.", unit_limit: "السجل ممتلئ.",
+      no_change: "لم يتغيّر شيء.", limits_required: "اكتب أعلى حرارة مسموحة.", min_required: "اكتب الحدّين.",
+      bad_limits: "تأكد من الحدود: الأدنى يجب أن يكون أقل من الأعلى.",
       other: "تعذر الحفظ. تأكد من الاتصال وحاول مرة أخرى.",
     },
   },
@@ -218,6 +232,26 @@ function Sheet({ title, lang, onClose, onBack, children }) {
   );
 }
 
+const QCS_KIND_WORDS = {
+  chilled: { en: "Chilled", ar: "تبريد" }, frozen: { en: "Freezer", ar: "تجميد" }, production: { en: "Production", ar: "إنتاج" },
+  dry: { en: "Dry store", ar: "مخزن جاف" }, ambient: { en: "Loading / ambient", ar: "تحميل / حرارة الجو" },
+};
+/** What an "edited" event changed, one line per field: before → after. */
+function Changes({ detail, lang }) {
+  const t = T[lang];
+  const show = {
+    name: (v) => v,
+    limits: (v) => (v ? limitsText(v, lang) : "—"),
+    kind: (v) => t.kinds[v] || QCS_KIND_WORDS[v]?.[lang] || v,
+  };
+  const title = { name: t.nameWas, limits: t.limitsWas, kind: t.kindWas };
+  return ["name", "limits", "kind"].filter((f) => Array.isArray(detail?.[f])).map((f) => (
+    <span key={f} style={{ display: "block" }}>
+      {title[f]}: <bdi>{show[f](detail[f][0])}</bdi> <span aria-hidden="true">{lang === "ar" ? "←" : "→"}</span> <bdi>{show[f](detail[f][1])}</bdi>
+    </span>
+  ));
+}
+
 function History({ list, lang, showUnit }) {
   const t = T[lang];
   if (!list.length) return <div className="cst-group"><div className="cst-ev cst-sub">{t.noHistory}</div></div>;
@@ -227,7 +261,8 @@ function History({ list, lang, showUnit }) {
         <div className="cst-ev" key={e.id}>
           <div className="cst-strong">
             {showUnit ? `${e.label} · ` : ""}
-            {e.event === "added" ? t.added : `${t[e.status]}${e.reason ? ` — ${reasonText(e.reason, lang)}` : ""}`}
+            {e.event === "edited" ? <Changes detail={e.detail} lang={lang} />
+              : e.event === "added" ? t.added : `${t[e.status]}${e.reason ? ` — ${reasonText(e.reason, lang)}` : ""}`}
           </div>
           <div className="cst-sub">{when(e.at, lang)} · {t.by}: {e.byName || e.by || "—"}</div>
           {e.note && <div className="cst-sub">{e.note}</div>}
@@ -316,10 +351,84 @@ function StatusForm({ status, cur, lang, onSave }) {
   );
 }
 
-function StatusSheet({ cs, unit, label, lang, onClose }) {
+/** Name and limits (and the kind, where the row keeps one). */
+function EditForm({ label, setup, qr, lang, onSave }) {
+  const t = T[lang];
+  const txt = (v) => (v == null || !Number.isFinite(Number(v)) ? "" : String(v));
+  const [name, setName] = useState(label);
+  const [kind, setKind] = useState(setup.kind || "");
+  const [min, setMin] = useState(txt(setup.limits?.min));
+  const [max, setMax] = useState(txt(setup.limits?.max));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const kinds = setup.kinds || [];
+  const pickKind = (k) => {
+    setKind(k.key);
+    setMin(txt(k.min));
+    setMax(txt(k.max));
+    setError("");
+  };
+  const save = async () => {
+    const [a, b] = [min.trim(), max.trim()];
+    if (!name.trim()) return setError(t.err.name_required);
+    if (b === "") return setError(t.err.limits_required);
+    if (setup.needMin && a === "") return setError(t.err.min_required);
+    if (!Number.isFinite(Number(b)) || (a !== "" && !(Number(a) < Number(b)))) return setError(t.err.bad_limits);
+    // Only what was touched: the server compares with the unit as it is now.
+    const change = {};
+    if (name.trim() !== label) change.name = name.trim();
+    if (kinds.length && kind !== setup.kind) change.kind = kind;
+    if (a !== txt(setup.limits?.min) || b !== txt(setup.limits?.max) || change.kind) change.limits = { min: a, max: b };
+    if (!Object.keys(change).length) return setError(t.err.no_change);
+    setBusy(true);
+    setError("");
+    try { await onSave({ ...change, ...(setup.kind ? { kindHint: setup.kind } : {}) }); }
+    catch (e) { setError(errText(t, e)); setBusy(false); }
+    return undefined;
+  };
+  const limit = (id, title, v, set, ph) => (
+    <div>
+      <label className="cst-lbl" style={{ marginTop: 6 }} htmlFor={id}>{title}</label>
+      <input id={id} type="number" step="0.5" className="cst-in" dir="ltr" value={v} placeholder={ph} onChange={(e) => { set(e.target.value); setError(""); }} />
+    </div>
+  );
+  return (
+    <>
+      <label className="cst-lbl" htmlFor="cst-ename">{t.name}</label>
+      <input id="cst-ename" className="cst-in" dir="auto" value={name} maxLength={60} onChange={(e) => { setName(e.target.value); setError(""); }} />
+      {kinds.length > 0 && (
+        <>
+          <span className="cst-lbl">{t.kind}</span>
+          <div className="cst-group" role="radiogroup" aria-label={t.kind}>
+            {kinds.map((k) => (
+              <button key={k.key} type="button" className="cst-item" role="radio" aria-checked={kind === k.key} onClick={() => pickKind(k)}>
+                <span>{t.kinds[k.key] || k.key}</span>
+                {kind === k.key && <span className="cst-check" aria-hidden="true">✓</span>}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      <span className="cst-lbl">{t.limits}</span>
+      <div className="cst-two">
+        {limit("cst-min", t.min, min, setMin, setup.needMin ? "" : t.noMin)}
+        {limit("cst-max", t.max, max, setMax, "")}
+      </div>
+      <div className="cst-sub" style={{ padding: "10px 4px 0" }}>
+        {!setup.needMin && <div>{t.minHint}</div>}
+        {qr && <div>{t.qrHint}</div>}
+        <div>{t.changeHint}</div>
+      </div>
+      {error && <div className="cst-err" role="alert">{error}</div>}
+      <button type="button" className="cst-main" onClick={save} disabled={busy}>{busy ? t.saving : t.save}</button>
+    </>
+  );
+}
+
+function StatusSheet({ cs, unit, label, setup, lang, onClose }) {
   const t = T[lang];
   const cur = cs.of(unit);
-  const [form, setForm] = useState(null); // null | "paused" | "disabled"
+  const [form, setForm] = useState(null); // null | "paused" | "disabled" | "edit"
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const restart = async () => {
@@ -328,6 +437,14 @@ function StatusSheet({ cs, unit, label, lang, onClose }) {
     try { await cs.setStatus(unit, label, { status: "active" }); onClose(); }
     catch (e) { setError(errText(t, e)); setBusy(false); }
   };
+  if (form === "edit") {
+    return (
+      <Sheet title={t.changeTitle} lang={lang} onClose={onClose} onBack={() => setForm(null)}>
+        <EditForm label={label} setup={setup} qr={STATUS_LOGS[cs.type]?.qr !== false} lang={lang}
+          onSave={async (x) => { const out = await cs.editUnit(unit, x); setup.onEdited?.(out); onClose(); }} />
+      </Sheet>
+    );
+  }
   if (form) {
     return (
       <Sheet title={form === "paused" ? t.pauseTitle : t.disableTitle} lang={lang} onClose={onClose} onBack={() => setForm(null)}>
@@ -355,6 +472,7 @@ function StatusSheet({ cs, unit, label, lang, onClose }) {
           {cur.expectedBack && cur.status === "paused" && (
             <div className={cur.overdue ? "cst-late" : "cst-sub"}>{cur.overdue ? t.overdue : t.backBy}: {backText(cur.expectedBack)}</div>
           )}
+          {setup?.limits && <div className="cst-sub">{t.allowed}: {limitsText(setup.limits, lang)}</div>}
         </div>
       </div>
       {(mayRestart || cs.canManage) && (
@@ -362,6 +480,7 @@ function StatusSheet({ cs, unit, label, lang, onClose }) {
           {mayRestart && item("go", busy ? t.saving : t.restart, t.restartHint, restart, "go")}
           {cs.canManage && cur.status === "active" && item("pause", t.pause, t.pauseHint, () => setForm("paused"), "")}
           {cs.canManage && cur.status === "paused" && item("edit", t.edit, t.pauseHint, () => setForm("paused"), "")}
+          {cs.canManage && setup?.limits && item("change", t.change, t.changeHint, () => setForm("edit"), "")}
           {cs.canManage && cur.status !== "disabled" && item("off", t.disable, t.disableHint, () => setForm("disabled"), "bad")}
         </div>
       )}
@@ -373,7 +492,10 @@ function StatusSheet({ cs, unit, label, lang, onClose }) {
 }
 
 /* ══════════════════════════════════════ Beside a unit */
-export function CoolerStatusControl({ cs, unit, label, lang: langProp }) {
+/* `setup` = { limits, kind?, kinds?, needMin?, onEdited? }: what the unit is
+   judged by now; with it the dialog also offers a new name and new limits.
+   kinds = [{ key, min, max }] where the row itself says what the unit is. */
+export function CoolerStatusControl({ cs, unit, label, setup, lang: langProp }) {
   const [lang, t] = useLang(langProp);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -404,7 +526,7 @@ export function CoolerStatusControl({ cs, unit, label, lang: langProp }) {
       )}
       {cur.overdue && <span className="cst-late">{t.overdue}: {backText(cur.expectedBack)}</span>}
       {error && <span className="cst-late" role="alert">{error}</span>}
-      {open && <StatusSheet cs={cs} unit={unit} label={name} lang={lang} onClose={() => setOpen(false)} />}
+      {open && <StatusSheet cs={cs} unit={unit} label={name} setup={setup} lang={lang} onClose={() => setOpen(false)} />}
     </span>
   );
 }
@@ -461,6 +583,7 @@ export function CoolerStatusBar({ cs, units, lang: langProp, kinds, onAdd }) {
   const list = (kinds || ["chiller", "freezer", "production"]).map((k) => (typeof k === "string" ? { key: k } : k));
   const add = async (kind, raw) => {
     const labels = units.map((u) => u.label);
+    if (cs.known(raw)) throw fail("unit_exists"); // also a name a unit had before
     if (onAdd) {
       const same = raw.toLowerCase();
       if (labels.some((l) => String(l || "").trim().toLowerCase() === same)) throw fail("unit_exists");

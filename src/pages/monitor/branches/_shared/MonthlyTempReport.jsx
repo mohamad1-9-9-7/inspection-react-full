@@ -38,11 +38,12 @@ function unitMonth(A, unit, days, ym, lastDay, cs) {
   days.forEach(({ day, payload }) => {
     const readings = A.readingsOf(payload, unit.key) || {};
     const log = Array.isArray(payload?.quickReadings) ? payload.quickReadings : [];
+    const def = A.dayDef ? A.dayDef(unit.key, payload, unit.def) : unit.def; // its limits that day
     A.slots.forEach((sl, si) => {
       const v = num(readings[sl.key]);
       if (v == null) return;
       const x = day - 1 + si / A.slots.length;
-      const ok = A.inRange(unit.def, v) || cs.offAt(unit.key, `${ym}-${pad(day)}`, sl.key);
+      const ok = A.inRange(def, v) || cs.offAt(unit.key, `${ym}-${pad(day)}`, sl.key);
       points.push({ x, v, ok });
       taken.add(`${day}|${sl.key}`);
       if (!ok) {
@@ -53,7 +54,7 @@ function unitMonth(A, unit, days, ym, lastDay, cs) {
           slot: sl.label,
           value: v,
           action: q?.correctiveAction || A.remarksOf?.(payload, unit.key) || "",
-          recheck: recheck ? `${recheck.value}°C${A.inRange(unit.def, recheck.value) ? " ✓" : " ✗"}` : "",
+          recheck: recheck ? `${recheck.value}°C${A.inRange(def, recheck.value) ? " ✓" : " ✗"}` : "",
           by: q?.byName || "",
         });
       }

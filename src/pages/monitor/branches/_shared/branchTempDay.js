@@ -17,24 +17,26 @@ import { isTransient } from "../../../../utils/offlineOutbox";
 
 export { quickIdsOf };
 
+/* `sameUnit` in the functions below: useCoolerStatus().same — a renamed unit
+   answers to all its names. Without it, the names are compared. */
 const sameName = (a, b) => String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
 const filled = (v) => v !== "" && v != null && String(v).trim() !== "";
 const hasAnyGrid = (rows) => (rows || []).some((r) => Object.entries(r?.temps || {}).some(([k, v]) => k !== "Corrective Action" && filled(v)));
 const hasAnyPos19 = (rows) => (rows || []).some((r) => ["am", "pm", "ev"].some((k) => filled(r?.[`${k}_temp`])));
 
 /* ── phone readings → sheet rows (only ids not in `seen`) ─────────────── */
-export function mergePhone(shape, rows, server, seen = new Set()) {
+export function mergePhone(shape, rows, server, seen = new Set(), sameUnit = sameName) {
   const log = Array.isArray(server?.quickReadings) ? server.quickReadings : [];
   const out = (rows || []).map((r) => (shape === "grid" ? { ...r, temps: { ...(r?.temps || {}) } } : { ...r }));
   let changed = 0;
   log.forEach((q) => {
     if (!q || !q.id || seen.has(q.id)) return;
     const nameKey = shape === "grid" ? "name" : "equipment";
-    let row = out.find((r) => sameName(r[nameKey], q.unit));
+    let row = out.find((r) => sameUnit(r[nameKey], q.unit));
     if (!row) {
       // A unit the phone added: copy the server's row (it has the right shape).
       const list = shape === "grid" ? server?.coolers : server?.entries;
-      const src = (Array.isArray(list) ? list : []).find((r) => sameName(r?.[nameKey], q.unit));
+      const src = (Array.isArray(list) ? list : []).find((r) => sameUnit(r?.[nameKey], q.unit));
       if (!src) return;
       row = shape === "grid" ? { ...src, temps: {} , remarks: "" } : { ...src, am_temp: "", pm_temp: "", ev_temp: "", correctiveAction: "" };
       out.push(row);
@@ -66,13 +68,13 @@ export function mergePhone(shape, rows, server, seen = new Set()) {
  * values fill the gaps; with nothing typed the saved rows are used as-is.
  * Returns { rows, fields } — fields = the saved top-level values (checkedBy…).
  */
-export function loadDay(shape, localRows, server) {
+export function loadDay(shape, localRows, server, sameUnit = sameName) {
   const savedRows = (shape === "grid" ? server?.coolers : server?.entries) || [];
   const typed = shape === "grid" ? hasAnyGrid(localRows) : hasAnyPos19(localRows);
   if (!typed) return { rows: savedRows, typed };
   const nameKey = shape === "grid" ? "name" : "equipment";
   const out = (localRows || []).map((r) => {
-    const s = savedRows.find((x) => sameName(x?.[nameKey], r?.[nameKey]));
+    const s = savedRows.find((x) => sameUnit(x?.[nameKey], r?.[nameKey]));
     if (!s) return r;
     if (shape === "grid") {
       const temps = { ...(s.temps || {}) };
@@ -83,7 +85,7 @@ export function loadDay(shape, localRows, server) {
     Object.entries(r).forEach(([k, v]) => { if (filled(v)) merged[k] = v; });
     return merged;
   });
-  savedRows.forEach((s) => { if (!out.some((r) => sameName(r?.[nameKey], s?.[nameKey]))) out.push(s); });
+  savedRows.forEach((s) => { if (!out.some((r) => sameUnit(r?.[nameKey], s?.[nameKey]))) out.push(s); });
   return { rows: out, typed };
 }
 
@@ -107,12 +109,12 @@ const POS19_READING_KEYS = ["am", "pm", "ev"]
   .flatMap((k) => [`${k}_temp`, `${k}_time`])
   .concat(["correctiveAction", "checkedBy"]);
 
-export function stripSavedRows(shape, rows, saved) {
+export function stripSavedRows(shape, rows, saved, sameUnit = sameName) {
   const savedRows = (shape === "grid" ? saved?.coolers : saved?.entries) || [];
   if (!savedRows.length) return rows;
   const nameKey = shape === "grid" ? "name" : "equipment";
   return (rows || []).map((r) => {
-    const s = savedRows.find((x) => sameName(x?.[nameKey], r?.[nameKey]));
+    const s = savedRows.find((x) => sameUnit(x?.[nameKey], r?.[nameKey]));
     if (!s) return r;
     if (shape === "grid") {
       const temps = {};
@@ -142,7 +144,7 @@ export function stripSavedList(list, savedList) {
  * `payload[rowsKey]` holds the sheet rows. Returns
  * { queued, rows, seenIds, updated } — `rows` = what was saved (show it).
  */
-export async function saveBranchDay({ shape, type, reporter, reportDate, payload, seenIds, label }) {
+export async function saveBranchDay({ shape, type, reporter, reportDate, payload, seenIds, label, sameUnit }) {
   const rowsKey = shape === "grid" ? "coolers" : "entries";
   let row = null;
   try {
@@ -158,7 +160,7 @@ export async function saveBranchDay({ shape, type, reporter, reportDate, payload
     return { ...r, rows: payload[rowsKey], seenIds, updated: false };
   }
   const server = payloadOf(row) || {};
-  const m = mergePhone(shape, payload[rowsKey], server, seenIds);
+  const m = mergePhone(shape, payload[rowsKey], server, seenIds, sameUnit);
   const merged = {
     ...server,
     ...payload,

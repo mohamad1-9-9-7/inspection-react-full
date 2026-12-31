@@ -59,6 +59,9 @@ const QCS_ADAPTER = {
   readingsOf: (payload, key) => unitBlock(payload, key)?.temps || {},
   remarksOf: (payload, key) => unitBlock(payload, key)?.remarks || "",
   sameUnit: (a, b) => a === b,
+  needMin: true, // every QCS unit has both limits
+  /** The limits that day's record was judged by. */
+  dayDef: (key, payload, def) => (Array.isArray(payload?.coolerDefs) || payload?.loadingDef ? unitDef(key, payload.coolerDefs, payload.loadingDef) || def : def),
   inRange,
   emoji: emojiOf,
   rangeLabel,

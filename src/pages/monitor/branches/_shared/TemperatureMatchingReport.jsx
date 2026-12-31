@@ -16,11 +16,13 @@
 // (_shared/coolerStatus): its switched-off hours are not judged and need no
 // reading, and a retired unit leaves the cards for a closed list at the end.
 // Its row stays in `units`, because the product matches count by index.
+//
+// A row with its own `limits` is judged by them; the others by classify().
 
 import React, { useMemo } from "react";
 import ProductPicker from "./ProductPicker";
 import { CoolerStatusControl, CoolerStatusTag, DecommissionedCoolers } from "./coolerStatus/CoolerStatusUI";
-import { isOffSlot, isRetired } from "./coolerStatus/coolerStatusCore";
+import { isOffSlot, isOut, isRetired, limitsOf, limitsText } from "./coolerStatus/coolerStatusCore";
 
 const productLimit = (type) =>
   type === "frozen"
@@ -47,7 +49,8 @@ export default function TemperatureMatchingReport({
   classify = defaultClassify,
   readOnly = false,
   unitBadge, // optional (unit, index) => node shown beside the unit's name (e.g. calibration expiry)
-  cs, // optional useCoolerStatus(type): the pause / restart controls (input pages)
+  cs, // optional useCoolerStatus(type): the pause / restart / edit controls (input pages)
+  kinds, // optional [{ key, min, max }]: the sheet's rows carry their kind and it may be changed
   onTemp,
   onRemarks,
   onAddPV,
@@ -86,7 +89,7 @@ export default function TemperatureMatchingReport({
       : { text: "FAIL", color: "#991b1b", bg: "#fee2e2", limit: limit.label };
   };
 
-  const sectionStatus = (unit, range) => {
+  const sectionStatus = (unit, standard) => {
     let filled = 0, out = 0;
     times.forEach((t) => {
       if (isOffSlot(unit, t)) return;
@@ -94,7 +97,7 @@ export default function TemperatureMatchingReport({
       const n = Number(v);
       if (v !== "" && v != null && !Number.isNaN(n)) {
         filled += 1;
-        if (n < range.min || n > range.max) out += 1;
+        if (isOut(unit, n, standard)) out += 1;
       }
     });
     if (!filled) return { text: unit?.unitStatus?.allDay ? "No reading needed" : "No data", color: "#475569", bg: "#f1f5f9" };
@@ -110,8 +113,8 @@ export default function TemperatureMatchingReport({
     const t = Number(val);
     if (off) return { ...base, background: "#f1f5f9", border: "1.7px solid #e2e8f0", color: "#64748b" };
     if (val === "" || val == null || Number.isNaN(t)) return base;
-    if (t < range.min || t > range.max) return { ...base, background: "#fee2e2", borderColor: "#ef4444", color: "#991b1b", fontWeight: 700 };
-    if (t >= range.max - (range.max - range.min <= 6 ? 1 : 2)) return { ...base, background: "#e0f2fe", borderColor: "#38bdf8", color: "#075985" };
+    if (t < range.min || t > range.max) return { ...base, background: "#fee2e2", border: "1.7px solid #ef4444", color: "#991b1b", fontWeight: 700 };
+    if (t >= range.max - (range.max - range.min <= 6 ? 1 : 2)) return { ...base, background: "#e0f2fe", border: "1.7px solid #38bdf8", color: "#075985" };
     return base;
   };
 
@@ -246,20 +249,20 @@ export default function TemperatureMatchingReport({
         if (retiredAt.has(i)) return null;
         const info = classify(unit?.name, i);
         const accent = info.accent;
-        const range = info.range;
-        const status = sectionStatus(unit, range);
+        const range = limitsOf(unit, info.range);
+        const status = sectionStatus(unit, info.range);
         return (
           <div key={i} style={{ marginBottom: "1.1rem", padding: "1rem 1.1rem", background: "#fff", borderRadius: 14, border: "1px solid #e2e8f0", borderLeft: `5px solid ${accent}`, boxShadow: "0 4px 16px rgba(2,132,199,.06)", breakInside: "avoid" }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap", marginBottom: ".85rem" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
                 <span style={{ fontSize: "1.15rem" }}>{info.icon}</span>
                 <strong style={{ fontSize: "1.08rem", color: "#0f172a" }}>{nameOf(unit, i)}</strong>
-                <span style={rangeBadge}>{`${range.min}°C to ${range.max}°C`}</span>
+                <span style={rangeBadge}>{limitsText(range)}</span>
                 {unitBadge ? unitBadge(unit, i) : null}
                 {!cs && unit?.unitStatus ? <CoolerStatusTag status={unit.unitStatus.status} reason={unit.unitStatus.reason} /> : null}
               </div>
               <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-                {cs && unit?.name ? <CoolerStatusControl cs={cs} unit={unit.name} label={unit.name} /> : null}
+                {cs && unit?.name ? <CoolerStatusControl cs={cs} unit={unit.name} label={unit.name} setup={{ limits: range, kind: info.kind, kinds }} /> : null}
                 <span style={statusChip(status)}>{status.text}</span>
               </div>
             </div>

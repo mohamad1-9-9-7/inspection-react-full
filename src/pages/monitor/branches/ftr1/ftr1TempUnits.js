@@ -7,7 +7,7 @@
 // have none, so the type falls back to the name ("FREEZER 1" → freezer) and,
 // for the original 8-row sheet, to rows 7 and 8.
 
-import { isOffSlot } from "../_shared/coolerStatus/coolerStatusCore";
+import { isOffSlot, isOut, limitsOf } from "../_shared/coolerStatus/coolerStatusCore";
 
 export const TYPE = "ftr1_temperature";
 
@@ -55,12 +55,11 @@ const filled = (v) => v !== "" && v != null && !Number.isNaN(Number(v));
 export function outOfRange(units, times = GRID_TIMES) {
   const out = [];
   (units || []).forEach((u, i) => {
-    const { range } = UNIT_TYPES[unitTypeOf(u, i, units.length)];
+    const standard = UNIT_TYPES[unitTypeOf(u, i, units.length)].range; // unless the unit has its own limits
     times.forEach((t) => {
       const v = u?.temps?.[t];
       if (!filled(v) || isOffSlot(u, t)) return;
-      const n = Number(v);
-      if (n < range.min || n > range.max) out.push({ unit: u, index: i, time: t, value: n, range });
+      if (isOut(u, v, standard)) out.push({ unit: u, index: i, time: t, value: Number(v), range: limitsOf(u, standard) });
     });
   });
   return out;

@@ -2,7 +2,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import API_BASE from "../../../../config/api";
 import SignatureName from "../../../shared/SignatureName";
-import { isOffSlot } from "../_shared/coolerStatus/coolerStatusCore";
+import { isChillerName, isOffSlot, isOut } from "../_shared/coolerStatus/coolerStatusCore";
 import TemperatureMatchingReport from "../_shared/TemperatureMatchingReport";
 import {
   safe,
@@ -26,21 +26,18 @@ const BRANCH = "POS 11";
 const ADMIN_PIN = "9999";
 
 /* ===== Domain helpers ===== */
-const isFreezer = (name = "") => /freezer/i.test(String(name).trim());
-const isRoom    = (name = "") => /production\s*room/i.test(String(name).trim());
-const isChiller = (name = "") => /(cooler|chiller)/i.test(String(name).trim());
 
 function calculateKPI(rows = []) {
   const all = [];
   let out = 0;
   for (const r of rows) {
-    if (!isChiller(r.name) || isFreezer(r.name) || isRoom(r.name)) continue;
+    if (!isChillerName(r.name)) continue;
     for (const [k, v] of Object.entries(r.temps || {})) {
       if (k === "Corrective Action" || isOffSlot(r, k)) continue;
       const n = Number(v);
       if (v !== "" && !isNaN(n)) {
         all.push(n);
-        if (n < 0 || n > 5) out += 1;
+        if (isOut(r, n, { min: 0, max: 5 })) out += 1;
       }
     }
   }

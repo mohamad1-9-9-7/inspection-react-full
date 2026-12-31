@@ -11,19 +11,26 @@
 // at 10:10 does not excuse yesterday's empty cells, and restarting today does
 // not bring them back. The server applies the same rule to the alerts and the
 // branch ranking (utils/coolerStatus.cjs) — keep the two in step.
+//
+// The log also holds the changes of a unit's name, limits and kind (event
+// "edited", detail = { field: [before, after] }). A renamed unit answers to
+// every name it has had, and a day keeps the name and the limits it was
+// recorded with.
 
 import { LATE_GRACE_MIN, localDate } from "../../qcs/coolerQuick";
 
 /* type → the branch and report id its permission is checked under */
 export const STATUS_LOGS = {
   "qcs-coolers": { branch: "QCS", byName: false },
-  pos6_coolers_temperature: { branch: "POS 6", byName: true },
+  // qr: false = the sheet has no phone page, so no sticker is printed for it
+  pos6_coolers_temperature: { branch: "POS 6", byName: true, qr: false },
   pos10_temperature: { branch: "POS 10", byName: true },
   pos11_temperature: { branch: "POS 11", byName: true },
   pos15_temperature: { branch: "POS 15", byName: true },
   pos19_temperature_monitoring: { branch: "POS 19", byName: true },
-  ftr1_temperature: { branch: "FTR 1", byName: true },
-  ftr2_temperature: { branch: "FTR 2", byName: true },
+  // typed = the row says chiller / freezer; on the other sheets the name does
+  ftr1_temperature: { branch: "FTR 1", byName: true, typed: true },
+  ftr2_temperature: { branch: "FTR 2", byName: true, typed: true, qr: false },
 };
 
 export const REASONS = {
@@ -57,10 +64,18 @@ export function slotMs(day, slot) {
   return base + (h - 4) * 3600000 + Number(m[2]) * 60000;
 }
 
-/** Log events (oldest first) → { unitKey: [event] }. */
+/** Log events (oldest first) → { unitKey: [event] }. All the names a unit has
+    had lead to the same list; `list.key` is the newest. */
 export function groupEvents(events) {
   const out = Object.create(null);
-  (events || []).forEach((e) => { (out[e.unit] = out[e.unit] || []).push(e); });
+  (events || []).forEach((e) => {
+    const had = (e.event === "edited" && e.detail?.key) || e.unit;
+    const line = out[had] || out[e.unit] || [];
+    out[had] = line;
+    out[e.unit] = line;
+    line.key = e.unit;
+    line.push(e);
+  });
   return out;
 }
 
@@ -69,13 +84,45 @@ export function stateAt(line, ms) {
   let event = null;
   for (const e of line || []) {
     if (new Date(e.at).getTime() > ms) break;
-    event = e;
+    if (e.event !== "edited") event = e;
   }
   if (event) return { status: event.status, event };
   return { status: line?.[0]?.event === "added" ? "absent" : "active", event: null };
 }
 
 const filled = (v) => v !== "" && v != null && String(v).trim() !== "";
+
+/* ── limits ──
+   A row carries `limits: { min, max }` when the branch set its own for the
+   unit (min null = no lower limit); otherwise the sheet's standard ones apply. */
+export const limitsOf = (row, standard) => {
+  const l = row?.limits || standard;
+  return { min: l.min ?? -Infinity, max: l.max ?? Infinity };
+};
+export const isOut = (row, value, standard) => {
+  const n = Number(value);
+  if (!filled(value) || Number.isNaN(n)) return false;
+  const { min, max } = limitsOf(row, standard);
+  return n < min || n > max;
+};
+export const limitsText = (l, lang = "en") => {
+  const noMin = l?.min == null || l.min === -Infinity;
+  // \u200e keeps a minus sign on the left of its number inside Arabic text
+  if (lang === "ar") return noMin ? `حتى \u200e${l?.max}\u200e°م` : `من \u200e${l.min}\u200e إلى \u200e${l.max}\u200e°م`;
+  return noMin ? `≤ ${l?.max}°C` : `${l.min}°C to ${l.max}°C`;
+};
+const sameLimits = (a, b) => (!a && !b) || (!!a && !!b && a.min === b.min && a.max === b.max);
+
+/** Two rows of one unit: the first wins, the second fills its gaps. null when both hold a different reading. */
+function joinRows(a, b) {
+  const temps = { ...(a.temps || {}) };
+  for (const [k, v] of Object.entries(b.temps || {})) {
+    if (!filled(v)) continue;
+    if (k !== "Corrective Action" && filled(temps[k]) && Number(temps[k]) !== Number(v)) return null;
+    if (!filled(temps[k])) temps[k] = v;
+  }
+  return { ...b, ...a, temps, remarks: a.remarks || b.remarks || "" };
+}
 
 /* ── a row carrying its own `unitStatus` (live on the sheet, or saved) ── */
 /** That hour the unit was switched off: its cell is not judged. */
@@ -95,7 +142,74 @@ const off = (status) => status === "paused" || status === "disabled";
  */
 export function statusReader(type, events) {
   const lines = groupEvents(events);
+  const { byName, typed } = STATUS_LOGS[type] || {};
   const lineOf = (unit) => lines[statusKey(type, unit)];
+  const all = [...new Set(Object.values(lines))];
+
+  /* What the unit was called, limited to and counted as on a given day: the
+     newest change by the end of that day, else what it was before the first. */
+  const dayOf = (e) => localDate(new Date(e.at));
+  const changeOn = (line, field, day) => {
+    const list = (line || []).filter((e) => Array.isArray(e.detail?.[field]));
+    if (!list.length) return undefined;
+    const past = list.filter((e) => dayOf(e) <= day);
+    return past.length ? past[past.length - 1].detail[field][1] : list[0].detail[field][0];
+  };
+  const nameOn = (unit, day) => (byName && changeOn(lineOf(unit), "name", day)) || unit;
+  /** The unit's own limits that day, or null = the standard ones. */
+  const limitsOn = (unit, day) => {
+    const set = (lineOf(unit) || []).filter((e) => Array.isArray(e.detail?.limits) && dayOf(e) <= day);
+    return set.length ? set[set.length - 1].detail.limits[1] || null : null;
+  };
+  /** The two names mean one unit (a renamed unit answers to all its names). */
+  const same = (a, b) => {
+    const [x, y] = [statusKey(type, a), statusKey(type, b)];
+    return byName ? x.toLowerCase() === y.toLowerCase() || (!!lines[x] && lines[x] === lines[y]) : x === y;
+  };
+  /** The row with the unit's limits (and kind) of that day. */
+  const dress = (r, unit, day) => {
+    if (!byName || !r || !lineOf(unit)) return r;
+    const limits = limitsOn(unit, day);
+    const kind = typed ? changeOn(lineOf(unit), "kind", day) : undefined;
+    if (sameLimits(r.limits, limits) && (!kind || kind === r.type)) return r;
+    const { limits: _old, ...rest } = r;
+    return { ...rest, ...(limits ? { limits } : {}), ...(kind ? { type: kind } : {}) };
+  };
+
+  /** Units added from the app: [{ key, label, unitType, day }]. */
+  const added = all.filter((l) => l[0].event === "added").map((l) => ({
+    key: l.key, label: l[0].label, unitType: changeOn(l, "kind", "9999") || l[0].unitType, day: dayOf(l[0]),
+  }));
+
+  /** The sheet's rows brought into line with the log for `day`: today's names,
+      one row per unit, and the units added by then. The same array comes back
+      when nothing changes. */
+  const sync = (rows, day, make) => {
+    const out = [];
+    const at = new Map();
+    let changed = false;
+    (rows || []).forEach((r) => {
+      const line = byName ? lineOf(r?.name) : null;
+      if (!line) { out.push(r); return; }
+      const name = nameOn(r.name, day);
+      const kind = (typed && changeOn(line, "kind", day)) || r.type;
+      const row = name === r.name && kind === r.type ? r : { ...r, name, ...(kind ? { type: kind } : {}) };
+      if (!at.has(line)) at.set(line, out.length);
+      else {
+        const joined = joinRows(out[at.get(line)], row);
+        if (joined) { out[at.get(line)] = joined; changed = true; } else out.push(r);
+        return;
+      }
+      if (row !== r) changed = true;
+      out.push(row);
+    });
+    added.forEach((a) => {
+      if (!make || !a.label || a.day > day || at.has(lines[a.key])) return;
+      out.push(make({ ...a, label: nameOn(a.label, day) }));
+      changed = true;
+    });
+    return changed ? out : rows;
+  };
 
   const of = (unit, now = Date.now()) => {
     const { status, event } = stateAt(lineOf(unit), now);
@@ -135,26 +249,25 @@ export function statusReader(type, events) {
   };
 
   return {
-    of, offAt, excused, snapshot,
+    of, offAt, excused, snapshot, same, sync, nameOn, limitsOn, added,
+    known: (unit) => !!lineOf(unit),
+    /** "Cooler 5": the first number from `n` up that no unit has, or had. */
+    freeName: (label, n, names) => {
+      for (let i = n; ; i += 1) {
+        const name = `${label} ${i}`;
+        if (!lineOf(name) && !names.some((x) => same(x, name))) return name;
+      }
+    },
     history: (unit) => [...(lineOf(unit) || [])].reverse(),
-    /** Units added from the app: [{ key, label, unitType, day }]. */
-    added: Object.values(lines).map((l) => l[0]).filter((e) => e.event === "added")
-      .map((e) => ({ key: e.unit, label: e.label, unitType: e.unitType, day: localDate(new Date(e.at)) })),
-    /** The rows, each with its `unitStatus` for the day (dropped when it ran all day). */
-    withStatus: (rows, day, slots, { keyOf = (r) => r?.name, until } = {}) => (rows || []).map((r, i) => {
+    /** The rows, each with its `unitStatus` for the day (dropped when it ran all day) and its limits. */
+    withStatus: (rows, day, slots, { keyOf = (r) => r?.name, until } = {}) => (rows || []).map((raw, i) => {
+      const r = dress(raw, keyOf(raw, i), day);
       const snap = snapshot(keyOf(r, i), day, slots, until);
       if (!snap && !r?.unitStatus) return r;
       const { unitStatus: _old, ...rest } = r;
       return snap ? { ...rest, unitStatus: snap } : rest;
     }),
   };
-}
-
-/** Rows of the sheet for `day` + units added from the app (by then) that are not on it yet. */
-export function withAdded(rows, added, day, make) {
-  const have = new Set((rows || []).map((r) => String(r?.name || "").trim().toLowerCase()));
-  const extra = (added || []).filter((a) => a.label && a.day <= day && !have.has(a.key));
-  return extra.length ? [...rows, ...extra.map(make)] : rows;
 }
 
 /** "2026-12-31" (end of that day) or "2026-12-31T14:30", UAE time. */
@@ -164,6 +277,9 @@ export function isOverdue(expectedBack, now = Date.now()) {
   const ms = slotMs(day, expectedBack.length > 10 ? expectedBack.slice(11, 16) : "23:59");
   return ms != null && ms < now;
 }
+
+/** Counted with the chillers: the name says no other kind (a renamed chiller need not say "chiller"). */
+export const isChillerName = (name) => !/freez|production|prep|loading/i.test(String(name || ""));
 
 /* ── names of new units on the sheets that tell the kind from the name ── */
 export const NAME_KINDS = ["chiller", "freezer", "production"];

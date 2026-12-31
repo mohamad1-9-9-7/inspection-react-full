@@ -299,7 +299,7 @@ function QrPrintSheet({ A, units }) {
           <div className="cell" key={key}>
             <QRCodeSVG value={A.qrUrl(key)} size={400} level="H" includeMargin style={{ width: `${g.qr}mm`, height: `${g.qr}mm` }} />
             <div className="cnm" style={{ fontSize: `${g.font}mm` }}>{A.emoji(def)} {def.label}</div>
-            <div className="crg" style={{ fontSize: `${g.font * 0.62}mm` }}>Allowed: {A.rangeLabel(def)}</div>
+            <div className="crg" style={{ fontSize: `${g.font * 0.62}mm` }}>Allowed: <bdi dir="ltr">{A.rangeLabel(def)}</bdi></div>
           </div>
         ))}
       </div>
@@ -318,7 +318,7 @@ function QrPrintPages({ A, units, layout = "page" }) {
             <div className="ttl">TEMPERATURE CHECK · {A.printTitle || A.label}</div>
             <div className="qrbox"><QRCodeSVG value={url} size={600} level="H" includeMargin /></div>
             <div className="nm">{A.emoji(def)} {def.label}</div>
-            <div className="rg">Allowed: {A.rangeLabel(def)}</div>
+            <div className="rg">Allowed: <bdi dir="ltr">{A.rangeLabel(def)}</bdi></div>
             <div className="hint">Scan with your phone camera to record the temperature</div>
             <div className="url">{url}</div>
           </div>
@@ -386,7 +386,7 @@ function useDayData(A) {
     }
   }, [A, date]);
 
-  useEffect(() => { reload(); }, [reload]);
+  useEffect(() => { reload(); }, [reload, cs.edits]); // also after a unit's name or limits changed here
 
   /* Keep the late list honest while the screen is open. Every 5 minutes and
      only while the tab is visible — a tighter poll keeps the database awake. */
@@ -405,6 +405,12 @@ const userName = () => {
   const u = getCurrentUser() || {};
   return String(u.displayName || u.name || u.username || "").trim();
 };
+
+/** What the status dialog needs to change a unit's limits (−60 stands for "no lower limit"). */
+const setupOf = (A, u) => ({
+  limits: { min: u.def.min <= -60 ? null : u.def.min, max: u.def.max },
+  needMin: A.needMin, kinds: A.kinds, kind: A.kinds ? u.unitType : undefined,
+});
 
 /* ══════════════════════════════════════ Hub */
 const slotLabel = (A, key) => A.slots.find((sl) => sl.key === key)?.label || key;
@@ -442,7 +448,7 @@ function Hub({ A, t, lang, toggleLang }) {
             <div className="qr" key={key}>
               <QRCodeSVG value={A.qrUrl(key)} size={170} level="H" includeMargin />
               <div className="name">{A.emoji(def)} {def.label}</div>
-              <div className="sm">{t.range}: {A.rangeLabel(def)}</div>
+              <div className="sm">{t.range}: <bdi dir="ltr">{A.rangeLabel(def)}</bdi></div>
             </div>
           ))}
         </div>
@@ -500,7 +506,7 @@ function Hub({ A, t, lang, toggleLang }) {
               <div>
                 <div className="t2">{A.emoji(s.def)} {s.def.label}</div>
                 <div className="sm">
-                  {t.range}: {A.rangeLabel(s.def)} ·{" "}
+                  {t.range}: <bdi dir="ltr">{A.rangeLabel(s.def)}</bdi> ·{" "}
                   {lastSlot ? `${t.last}: ${s.readings[lastSlot]}°C @ ${slotLabel(A, lastSlot)}` : t.noneYet}
                 </div>
                 {A.calib && (
@@ -535,7 +541,7 @@ function Hub({ A, t, lang, toggleLang }) {
           </Link>
           {s.state !== "active" && (
             <div style={{ margin: "-2px 0 14px" }}>
-              <CoolerStatusControl cs={cs} unit={s.unit} label={s.def.label} lang={lang} />
+              <CoolerStatusControl cs={cs} unit={s.unit} label={s.def.label} lang={lang} setup={setupOf(A, allUnits.find((u) => u.key === s.unit))} />
             </div>
           )}
           </div>
@@ -547,11 +553,14 @@ function Hub({ A, t, lang, toggleLang }) {
 }
 
 /* ══════════════════════════════════════ One unit */
-function UnitEntry({ A, unit, t, lang, toggleLang }) {
+function UnitEntry({ A, unit: scanned, t, lang, toggleLang }) {
   const navigate = useNavigate();
   const calibrations = useCalibrations();
   const { date, cs, data, units, payload, status, loading, reload } = useDayData(A);
-  const def = units.find((u) => u.key === unit)?.def || null;
+  // The sticker may still carry a name the unit had before.
+  const here = units.find((u) => u.key === scanned) || units.find((u) => A.sameUnit(u.key, scanned));
+  const unit = here?.key || scanned;
+  const def = here?.def || null;
   const st = status.find((s) => s.unit === unit);
 
   const [slot, setSlot] = useState(() => A.slotForNow(new Date()));
@@ -680,9 +689,9 @@ function UnitEntry({ A, unit, t, lang, toggleLang }) {
 
       <div className="card">
         <div className="t1">{A.emoji(def)} {def.label}</div>
-        <div className="sm">{A.label} · {date} · {t.range}: {A.rangeLabel(def)}</div>
+        <div className="sm">{A.label} · {date} · {t.range}: <bdi dir="ltr">{A.rangeLabel(def)}</bdi></div>
         <div style={{ marginTop: 10 }}>
-          <CoolerStatusControl cs={cs} unit={unit} label={def.label} lang={lang} />
+          <CoolerStatusControl cs={cs} unit={unit} label={def.label} lang={lang} setup={setupOf(A, here)} />
         </div>
         {A.calib && def && (
           <div style={{ marginTop: 8 }}>

@@ -31,7 +31,7 @@ import { useReportFormRef } from "../../_shared/reportRules";
 import { localDate } from "../../qcs/coolerQuick";
 import useCoolerStatus from "../../_shared/coolerStatus/useCoolerStatus";
 import { CoolerStatusBar } from "../../_shared/coolerStatus/CoolerStatusUI";
-import { isIdleDay, isOffSlot, withAdded } from "../../_shared/coolerStatus/coolerStatusCore";
+import { isIdleDay, isOffSlot, isOut } from "../../_shared/coolerStatus/coolerStatusCore";
 // Calibration records name this site "Al Warqa Kitchen" (old ones "Motor City", mapped in calibrationLink.js).
 const CALIB_BRANCH = "Al Warqa Kitchen";
 
@@ -70,7 +70,7 @@ function calculateKPI(coolers) {
       const n = Number(v);
       if (v !== "" && v != null && !isNaN(n)) {
         all.push(n);
-        if (n < 0 || n > 5) out += 1;
+        if (isOut(c, n, { min: 0, max: 5 })) out += 1;
       }
     }
   }
@@ -79,6 +79,9 @@ function calculateKPI(coolers) {
   const max = all.length ? Math.max(...all) : "—";
   return { avg, min, max, out, count: all.length };
 }
+
+/** The row of a unit added from the app. */
+const blankRow = (a) => ({ name: a.label, temps: {}, remarks: "" });
 
 export default function TemperatureMonitoringLogInput() {
   const FORM_REF = useReportFormRef("pos19_temperature_monitoring", "FS-QM/REC/TMP");
@@ -116,9 +119,11 @@ export default function TemperatureMonitoringLogInput() {
   const cs = useCoolerStatus(TYPE);
   const day = reportDate || localDate();
   const live = useMemo(() => cs.withStatus(coolers, day, POS19_TIMES), [cs, coolers, day]);
-  useEffect(() => {
-    setCoolers((prev) => withAdded(prev, cs.added, day, (a) => ({ name: a.label, temps: {}, remarks: "" })));
-  }, [cs.added, coolers, day]);
+  // Renamed units take their new name, units added from the app join the sheet.
+  const { sync } = cs;
+  useEffect(() => { setCoolers((prev) => sync(prev, day, blankRow)); }, [sync, coolers, day]);
+  const sameUnit = useRef(cs.same);
+  sameUnit.current = cs.same;
 
   const kpi = useMemo(() => calculateKPI(live), [live]);
 
@@ -131,7 +136,7 @@ export default function TemperatureMonitoringLogInput() {
     const prevDay = savedRef.current;
     savedRef.current = null;
     if (prevDay) {
-      setCoolers((prev) => stripSavedRows("grid", prev, prevDay));
+      setCoolers((prev) => stripSavedRows("grid", prev, prevDay, sameUnit.current));
       setProductVerifications((prev) => stripSavedList(prev, prevDay.productVerifications));
       sigRef.current.reset();
       setVerifiedBy((prev) => stripSavedValue(prev, prevDay.verifiedBy));
@@ -146,7 +151,7 @@ export default function TemperatureMonitoringLogInput() {
         // A day saved in the old layout (entries) has no grid to open.
         if (Array.isArray(p.coolers) && p.coolers.length) {
           setCoolers((prev) => {
-            const { rows } = loadDay("grid", prev, p);
+            const { rows } = loadDay("grid", prev, p, sameUnit.current);
             return rows.length ? rows : prev;
           });
         }
@@ -167,7 +172,7 @@ export default function TemperatureMonitoringLogInput() {
         DRAFT_KEY,
         JSON.stringify({
           reportDate,
-          coolers: stripSavedRows("grid", coolers, savedRef.current),
+          coolers: stripSavedRows("grid", coolers, savedRef.current, sameUnit.current),
           productVerifications: stripSavedList(productVerifications, savedRef.current?.productVerifications),
           verifiedBy: stripSavedValue(verifiedBy, savedRef.current?.verifiedBy),
           ts: Date.now(),
@@ -208,10 +213,7 @@ export default function TemperatureMonitoringLogInput() {
     for (const c of live) {
       const fz = isFreezer(c.name);
       const bad = POS19_TIMES.some((t) => {
-        const v = isOffSlot(c, t) ? "" : c.temps?.[t];
-        if (v === "" || v == null) return false;
-        const n = Number(v);
-        return Number.isFinite(n) && (fz ? n < -25 || n > -12 : n < 0 || n > 5);
+        return !isOffSlot(c, t) && isOut(c, c.temps?.[t], fz ? { min: -25, max: -12 } : { min: 0, max: 5 });
       });
       if (bad && !String(c.remarks || "").trim()) {
         notify(`⚠️ ${c.name}: a reading is out of range — write the corrective action in its remarks.`);
@@ -227,11 +229,12 @@ export default function TemperatureMonitoringLogInput() {
     setSaving(true);
     try {
       setOpMsg("⏳ Saving...");
+      const now = await cs.latest(); // a unit may have been renamed or paused meanwhile
       const payload = {
         branch: BRANCH,
         formRef: FORM_REF,
         layout: "grid",
-        coolers: cs.withStatus(coolers, day, POS19_TIMES, { until: Date.now() }),
+        coolers: now.withStatus(now.sync(coolers, day, blankRow), day, POS19_TIMES, { until: Date.now() }),
         productVerifications,
         times: TIMES,
         reportDate,
@@ -243,7 +246,7 @@ export default function TemperatureMonitoringLogInput() {
       };
       const r = await saveBranchDay({
         shape: "grid", type: TYPE, reporter: "pos19", reportDate, payload,
-        seenIds: seenRef.current, label: `Al Warqa Kitchen Temperature ${reportDate}`,
+        seenIds: seenRef.current, sameUnit: now.same, label: `Al Warqa Kitchen Temperature ${reportDate}`,
       });
       seenRef.current = r.seenIds;
       savedRef.current = { ...payload, coolers: Array.isArray(r.rows) ? r.rows : payload.coolers };

@@ -7,7 +7,7 @@ import BranchDailyView from "../_shared/BranchDailyView";
 import BranchDashboard from "../_shared/BranchDashboard";
 import POS6ReportView, { Reading } from "./POS6ReportView";
 import { DOCS, EQUIPMENT_SLOTS, TYPES, equipmentSlotLabel } from "./pos6Api";
-import { RANGES, isOutOfRange, readingVerdict } from "./pos6CoolerRanges";
+import { RANGES, isOutOfRange, rangeFor, readingVerdict } from "./pos6CoolerRanges";
 import { vehicleTempSummary } from "../_shared/vehicleTemp";
 import RemarkPhotos from "../_shared/RemarkPhotos";
 import { isOffSlot, reasonText } from "../_shared/coolerStatus/coolerStatusCore";
@@ -148,7 +148,7 @@ const coolerColumns = (payload) => [
   ...(payload.slots || []).map((s) => ({
     key: `slot_${s}`,
     label: s,
-    render: (v, row) => <Reading value={v} ok={isOffSlot(row, s) ? null : readingVerdict(row.kind, v)} />,
+    render: (v, row) => <Reading value={v} ok={isOffSlot(row, s) ? null : readingVerdict(row.kind, v, row.limits)} />,
   })),
   { key: "remarks", label: "Remarks", labelAr: "ملاحظات" },
 ];
@@ -158,8 +158,10 @@ const coolerRows = (payload) =>
     const row = {
       kind: u.kind,
       unitStatus: u.unitStatus,
+      limits: u.limits,
       kindLabel: [
         u.kind === "freezer" ? "Freezer" : "Chiller",
+        u.limits && rangeFor(u.kind, u.limits).label,
         u.unitStatus && (u.unitStatus.status === "disabled" ? "Out of service" : "Paused"),
         reasonText(u.unitStatus?.reason),
       ].filter(Boolean).join(" · "),
@@ -195,7 +197,7 @@ const coolerWriteBack = (payload, rowIndex, key, value) => {
       if (raw === "" || raw === undefined || raw === null || Number.isNaN(n)) return;
       readings += 1;
       sum += n;
-      if (isOutOfRange(u.kind, raw)) out += 1;
+      if (isOutOfRange(u.kind, raw, u.limits)) out += 1;
     });
   });
 

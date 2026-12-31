@@ -51,25 +51,27 @@ export async function fetchCoolerStatus(type) {
   writeCache(type, json.events);
   return json;
 }
-/** The same, or the last copy seen on this device when it cannot be read. */
-export async function addedUnits(type) {
+/** The log's reader (statusReader), from the last copy seen on this device when the server cannot be read. */
+export async function readCoolerStatus(type) {
   let events;
   try { events = (await fetchCoolerStatus(type)).events; } catch { events = readCache(type); }
-  return statusReader(type, events).added;
+  return statusReader(type, events);
 }
 
 export default function useCoolerStatus(type) {
-  const [state, setState] = useState(() => ({ events: readCache(type), canOperate: false, canManage: false, ready: false }));
+  const [state, setState] = useState(() => ({ events: readCache(type), canOperate: false, canManage: false, ready: false, edits: 0 }));
   const lastRead = useRef(0);
 
   const reload = useCallback(async () => {
     lastRead.current = Date.now();
     try {
       const j = await fetchCoolerStatus(type);
-      setState({ events: j.events, canOperate: !!j.canOperate, canManage: !!j.canManage, ready: true });
+      setState((s) => ({ ...s, events: j.events, canOperate: !!j.canOperate, canManage: !!j.canManage, ready: true }));
+      return j.events;
     } catch (e) {
       // Offline, or a server without this route yet: badges stay, buttons stay off.
       console.warn("[cooler-status] not loaded:", e?.message || e);
+      return null;
     }
   }, [type]);
 
@@ -102,13 +104,29 @@ export default function useCoolerStatus(type) {
     append((await post("/units", { type, unit, label, unitType })).event);
   }, [type, append]);
 
+  /** { name?, limits?: { min, max }, kind?, kindHint? } — logged, and matched on the server. */
+  const editUnit = useCallback(async (unit, change) => {
+    const json = await post("/edit", { type, unit, ...change });
+    append(json.event);
+    setState((s) => ({ ...s, edits: s.edits + 1 }));
+    // The unit's calibration certificates follow its new name on the server.
+    if (json.event.detail?.name) window.dispatchEvent(new Event("cooler-renamed"));
+    return json;
+  }, [type, append]);
+
   const reader = useMemo(() => {
     const r = statusReader(type, state.events);
     // Nothing known about the units: a saved record keeps the status it has.
     return state.ready || state.events.length ? r : { ...r, withStatus: (rows) => rows };
   }, [type, state.events, state.ready]);
+  /** The log as it is now, for a save: another screen may have renamed or
+      paused a unit since this one was opened. */
+  const latest = useCallback(async () => {
+    const events = await reload();
+    return events ? statusReader(type, events) : reader;
+  }, [type, reload, reader]);
   return useMemo(
-    () => ({ type, ...state, ...reader, reload, setStatus, addUnit, keyOf: (u) => statusKey(type, u) }),
-    [type, state, reader, reload, setStatus, addUnit]
+    () => ({ type, ...state, ...reader, reload, latest, setStatus, addUnit, editUnit, keyOf: (u) => statusKey(type, u) }),
+    [type, state, reader, reload, latest, setStatus, addUnit, editUnit]
   );
 }

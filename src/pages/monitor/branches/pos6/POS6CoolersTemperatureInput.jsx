@@ -13,11 +13,11 @@ import FormShell, { GuidanceNote, SaveBar, SignatureFooter } from "../_shared/Br
 import { GUIDANCE } from "./pos6Guidance";
 // The accepted ranges are shared with the viewer and the Excel backup, so all
 // three agree on what a failing reading is.
-import { RANGES, isOutOfRange } from "./pos6CoolerRanges";
+import { RANGES, isOutOfRange, rangeFor } from "./pos6CoolerRanges";
 import { notify } from '../../../../utils/notify';
 import useCoolerStatus from "../_shared/coolerStatus/useCoolerStatus";
 import { CoolerStatusBar, CoolerStatusControl, DecommissionedCoolers } from "../_shared/coolerStatus/CoolerStatusUI";
-import { isIdleDay, isOffSlot, isRetired, withAdded } from "../_shared/coolerStatus/coolerStatusCore";
+import { isIdleDay, isOffSlot, isRetired } from "../_shared/coolerStatus/coolerStatusCore";
 
 /** Document control for this sheet — shared with the viewer (pos6Api.DOCS). */
 const DOC = DOCS[TYPES.coolers];
@@ -59,6 +59,9 @@ const makeUnit = (kind, name) => ({
   temps: {},
   remarks: "",
 });
+
+/** The row of a unit added from the status bar. */
+const addedUnit = (a) => makeUnit(a.unitType === "freezer" ? "freezer" : "chiller", a.label);
 
 export default function POS6CoolersTemperatureInput() {
   const { t, dir, isAr } = useLang();
@@ -107,9 +110,9 @@ export default function POS6CoolersTemperatureInput() {
   /* ── units ── */
   const addUnit = (kind) =>
     setUnits((prev) => {
-      const n = prev.filter((u) => u.kind === kind).length + 1;
       const label = kind === "freezer" ? "Freezer" : "Chiller";
-      return [...prev, makeUnit(kind, `${label} ${n}`)];
+      const n = prev.filter((u) => u.kind === kind).length + 1;
+      return [...prev, makeUnit(kind, cs.freeName(label, n, prev.map((u) => u.name)))];
     });
 
   const removeUnit = (uid) => setUnits((prev) => prev.filter((u) => u.uid !== uid));
@@ -173,12 +176,14 @@ export default function POS6CoolersTemperatureInput() {
      status bar stays on every day's sheet; one from the toolbar is today's. */
   const cs = useCoolerStatus(TYPES.coolers);
   const live = useMemo(() => cs.withStatus(units, date, slots), [cs, units, date, slots]);
-  useEffect(() => {
-    setUnits((prev) => withAdded(prev, cs.added, date, (a) => makeUnit(a.unitType === "freezer" ? "freezer" : "chiller", a.label)));
-  }, [cs.added, units, date]);
+  /* Not while a name is being typed: it may pass through one a unit had before
+     ("Chiller 1" on the way to "Chiller 12"). */
+  const [typing, setTyping] = useState(null); // uid
+  const { sync } = cs;
+  useEffect(() => { if (!typing) setUnits((prev) => sync(prev, date, addedUnit)); }, [sync, units, date, typing]);
   const retired = live.filter((u) => isRetired(u, slots));
-  // The status log follows the unit's name, so a unit it knows keeps its name.
-  const isLocked = (u) => cs.of(u.name).status !== "active" || cs.added.some((a) => a.key === cs.keyOf(u.name));
+  // A unit the log knows is renamed from its status button, so the change is logged.
+  const isLocked = (u) => typing !== u.uid && cs.known(u.name);
 
   /* ── stats ── */
   const stats = useMemo(() => {
@@ -193,7 +198,7 @@ export default function POS6CoolersTemperatureInput() {
         if (v === "" || v === undefined || Number.isNaN(n)) return;
         readings += 1;
         sum += n;
-        if (isOutOfRange(u.kind, v)) out += 1;
+        if (isOutOfRange(u.kind, v, u.limits)) out += 1;
       });
     });
     return {
@@ -209,13 +214,14 @@ export default function POS6CoolersTemperatureInput() {
     if (!checkedBy.trim() || !verifiedBy.trim())
       return notify("⚠️ " + t("sig_checked_by") + " / " + t("sig_verified_by"));
 
+    const now = await cs.latest(); // a unit may have been renamed or paused meanwhile
     const ok = await save(TYPES.coolers, {
       branch: BRANCH,
       documentNo: DOC.documentNo,
       reportDate: date,
       slots,
       // uid is a client-side key only — it has no meaning once stored.
-      units: cs.withStatus(units, date, slots, { until: Date.now() }).map(({ uid, ...unit }) => unit),
+      units: now.withStatus(now.sync(units, date, addedUnit), date, slots, { until: Date.now() }).map(({ uid, ...unit }) => unit),
       summary: stats,
       checkedBy,
       verifiedBy,
@@ -346,12 +352,16 @@ export default function POS6CoolersTemperatureInput() {
                         type="text"
                         value={u.name}
                         onChange={(e) => setUnitField(u.uid, "name", e.target.value)}
+                        onFocus={() => setTyping(u.uid)}
+                        onBlur={() => setTyping(null)}
                         disabled={isLocked(u)}
                         className="ph-input"/>
                     </div>
                     {u.name.trim() && (
                       <div style={{ marginTop: 6 }}>
-                        <CoolerStatusControl cs={cs} unit={u.name} label={u.name} lang={isAr ? "ar" : "en"} />
+                        <CoolerStatusControl cs={cs} unit={u.name} label={u.name} lang={isAr ? "ar" : "en"}
+                          setup={{ limits: rangeFor(u.kind, u.limits), kind: u.kind }} />
+                        {u.limits && <span dir="ltr" style={{ margin: "0 8px", fontWeight: 700 }}>{rangeFor(u.kind, u.limits).label}</span>}
                       </div>
                     )}
                   </td>
@@ -359,7 +369,7 @@ export default function POS6CoolersTemperatureInput() {
                   {slots.map((slot, idx) => {
                     const v = u.temps[slot] ?? "";
                     const off = isOffSlot(u, slot);
-                    const bad = !off && isOutOfRange(u.kind, v);
+                    const bad = !off && isOutOfRange(u.kind, v, u.limits);
                     return (
                       <td key={idx}>
                         <input
@@ -369,7 +379,7 @@ export default function POS6CoolersTemperatureInput() {
                           disabled={off && v === ""}
                           onChange={(e) => setTemp(u.uid, slot, e.target.value)}
                           className={`ph-input ph-temp ${bad ? "ph-temp-bad" : ""}`}
-                          title={bad ? `${t("cl_out_of_range")} — ${RANGES[u.kind].label}` : ""}
+                          title={bad ? `${t("cl_out_of_range")} — ${rangeFor(u.kind, u.limits).label}` : ""}
                           placeholder={off ? "—" : "°C"}/>
                       </td>
                     );

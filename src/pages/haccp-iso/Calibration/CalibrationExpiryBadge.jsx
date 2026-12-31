@@ -6,13 +6,15 @@
 import React, { useEffect, useState } from "react";
 import { calibrationForUnit, expiryStatus, fetchCalibrations, fmtDay } from "./calibrationLink";
 
-/** Calibration records, fetched once per page; null while loading. */
+/** Calibration records, fetched once per page (again after a cooler is renamed); null while loading. */
 export function useCalibrations() {
   const [list, setList] = useState(null);
   useEffect(() => {
     const ctrl = new AbortController();
-    fetchCalibrations(ctrl.signal).then((l) => { if (!ctrl.signal.aborted) setList(l); });
-    return () => ctrl.abort();
+    const load = () => fetchCalibrations(ctrl.signal).then((l) => { if (!ctrl.signal.aborted) setList(l); });
+    load();
+    window.addEventListener("cooler-renamed", load);
+    return () => { ctrl.abort(); window.removeEventListener("cooler-renamed", load); };
   }, []);
   return list;
 }

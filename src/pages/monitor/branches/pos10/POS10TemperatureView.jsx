@@ -1,7 +1,7 @@
 // src/pages/monitor/branches/pos10/POS10TemperatureView.jsx
 import React, { useEffect, useState, useRef, useMemo } from "react";
 import SignatureName from "../../../shared/SignatureName";
-import { isOffSlot } from "../_shared/coolerStatus/coolerStatusCore";
+import { isOffSlot, isOut } from "../_shared/coolerStatus/coolerStatusCore";
 import TemperatureMatchingReport from "../_shared/TemperatureMatchingReport";
 import {
   getId,
@@ -46,7 +46,7 @@ function calculateKPI(coolers = []) {
       const n = Number(v);
       if (v !== "" && !isNaN(n)) {
         all.push(n);
-        if (n < 0 || n > 5) out++;
+        if (isOut(c, n, { min: 0, max: 5 })) out++;
       }
     }
   }

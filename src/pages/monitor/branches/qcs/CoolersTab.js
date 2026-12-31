@@ -22,6 +22,7 @@ import {
   rangeLabel,
   rangeOf,
   saveCoolerConfig,
+  saveDefsCache,
   storageOptions,
   storageType,
   warnBandOf,
@@ -81,6 +82,14 @@ const BASE_TMP_HEADER = {
 };
 
 /** The kinds a new unit can be (the loading area is its own fixed card). */
+/* Why the server refused a change of a unit's name or limits. */
+const SETUP_ERRORS = {
+  supervisor_required: "Only a supervisor or an admin can change a storage unit.",
+  unit_exists: "Another unit already has this name.",
+  bad_limits: "Check the limits: the minimum must be below the maximum.",
+  limits_required: "Type both limits.",
+  name_required: "Type the unit's name.",
+};
 const ADD_KINDS = STORAGE_TYPES.filter((t) => t.key !== "ambient");
 
 const makeDefaultCoolers = (count = COOLER_COUNT) =>
@@ -351,6 +360,14 @@ export default function CoolersTab(props) {
   const [savingSetup, setSavingSetup] = useState(false);
   const canEditSetup = canEdit("daily");
 
+  /** The setup as the server saved it (a new name or new limits). */
+  const setupSaved = (json) => {
+    if (!json?.defs) return;
+    const next = { coolerDefs: normalizeCoolerDefs(json.defs.coolerDefs), loadingDef: normalizeLoadingDef(json.defs.loadingDef) };
+    saveDefsCache(next.coolerDefs, next.loadingDef);
+    setDefs(next);
+  };
+
   /* Calibration records (HACCP ▸ Calibration Log) → expiry date beside each unit */
   const calibrations = useCalibrations();
 
@@ -363,8 +380,24 @@ export default function CoolersTab(props) {
     return () => ctrl.abort();
   }, []);
 
-  /** Applies one edited definition and writes the whole setup back. */
+  /** Applies one edited definition. The server logs it, updates the setup and
+      the day's record together, and hands the setup back. */
   async function applySetup(target, def) {
+    if (cs.ready) {
+      setSavingSetup(true);
+      try {
+        const d = target === "loading-area" ? normalizeLoadingDef(def) : normalizeCoolerDefs([def], 1)[0];
+        setupSaved(await cs.editUnit(target, { name: d.label, kind: d.type, limits: { min: d.min, max: d.max } }));
+        setSetupOpen(null);
+      } catch (e) {
+        if (e.code === "no_change") setSetupOpen(null);
+        else notify(`❌ ${SETUP_ERRORS[e.code] || `The setup could not be saved: ${e.message || e}`}`);
+      } finally {
+        setSavingSetup(false);
+      }
+      return;
+    }
+    // The log cannot be read (an older server, or offline): the setup alone.
     const nextCoolers =
       target === "loading-area"
         ? coolerDefs
@@ -1244,7 +1277,8 @@ export default function CoolersTab(props) {
                 <CalibrationExpiryBadge records={calibrations} branch={QCS_BRANCH} log={QCS_COOLERS_LOG} unitKey={`cooler-${i}`} label={def.label} />
               </div>
               <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                <CoolerStatusControl cs={cs} unit={`cooler-${i}`} label={def.label} />
+                <CoolerStatusControl cs={cs} unit={`cooler-${i}`} label={def.label}
+                  setup={{ limits: { min: def.min, max: def.max }, needMin: true, onEdited: setupSaved }} />
                 <span style={statusChip(status)}>{status.text}</span>
                 {canEditSetup ? setupBtn(`cooler-${i}`, accent) : null}
               </div>
@@ -1305,7 +1339,8 @@ export default function CoolersTab(props) {
                 <CalibrationExpiryBadge records={calibrations} branch={QCS_BRANCH} log={QCS_COOLERS_LOG} unitKey="loading-area" label={loadingDef.label} hideWhenNone />
               </div>
               <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                <CoolerStatusControl cs={cs} unit="loading-area" label={loadingDef.label} />
+                <CoolerStatusControl cs={cs} unit="loading-area" label={loadingDef.label}
+                  setup={{ limits: { min: loadingDef.min, max: loadingDef.max }, needMin: true, onEdited: setupSaved }} />
                 <span style={statusChip(status)}>{status.text}</span>
                 {canEditSetup ? setupBtn("loading-area", accent) : null}
               </div>

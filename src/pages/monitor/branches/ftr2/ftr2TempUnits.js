@@ -10,7 +10,7 @@
 // sheet; FTR 2's old sheet was all coolers, so that guess is not used here.)
 
 import { UNIT_TYPES } from "../ftr1/ftr1TempUnits";
-import { isOffSlot } from "../_shared/coolerStatus/coolerStatusCore";
+import { isOffSlot, isOut, limitsOf } from "../_shared/coolerStatus/coolerStatusCore";
 
 export { UNIT_TYPES };
 
@@ -45,12 +45,11 @@ const filled = (v) => v !== "" && v != null && !Number.isNaN(Number(v));
 export function outOfRange(units, times = GRID_TIMES) {
   const out = [];
   (units || []).forEach((u, i) => {
-    const { range } = UNIT_TYPES[unitTypeOf(u)];
+    const standard = UNIT_TYPES[unitTypeOf(u)].range; // unless the unit has its own limits
     times.forEach((t) => {
       const v = u?.temps?.[t];
       if (!filled(v) || isOffSlot(u, t)) return;
-      const n = Number(v);
-      if (n < range.min || n > range.max) out.push({ unit: u, index: i, time: t, value: n, range });
+      if (isOut(u, v, standard)) out.push({ unit: u, index: i, time: t, value: Number(v), range: limitsOf(u, standard) });
     });
   });
   return out;

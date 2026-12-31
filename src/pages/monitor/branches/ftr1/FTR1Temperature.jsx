@@ -33,8 +33,8 @@ import { notify } from '../../../../utils/notify';
 import { useReportFormRef } from "../_shared/reportRules";
 import { localDate } from "../qcs/coolerQuick";
 import useCoolerStatus from "../_shared/coolerStatus/useCoolerStatus";
-import { CoolerStatusBar } from "../_shared/coolerStatus/CoolerStatusUI";
-import { isIdleDay } from "../_shared/coolerStatus/coolerStatusCore";
+import { CoolerStatusBar, CoolerStatusControl } from "../_shared/coolerStatus/CoolerStatusUI";
+import { isIdleDay, limitsOf, limitsText } from "../_shared/coolerStatus/coolerStatusCore";
 
 /** Calibration records name this site "Supervisor Food Truck" (مشرف = Mushrif). */
 const CALIB_BRANCH = "Supervisor Food Truck";
@@ -64,6 +64,11 @@ const toISODate = (s) => (String(s || "").match(/^(\d{4}-\d{2}-\d{2})/) || [])[1
 const unitsFrom = (p) =>
   (Array.isArray(p?.coolers) ? p.coolers : [])
     .map((c, i, arr) => blankUnit(String(c?.name || `Unit ${i + 1}`), unitTypeOf(c, i, arr.length)));
+
+/** The kinds a unit may be, with their standard limits (the edit dialog). */
+const KINDS = Object.entries(UNIT_TYPES).map(([key, t]) => ({ key, ...t.range }));
+/** The row of a unit added from the app. */
+const addedUnit = (a) => blankUnit(a.label, a.unitType === "freezer" ? "freezer" : "chiller");
 
 export default function FTR1Temperature() {
   const FORM_NO = useReportFormRef("ftr1_temperature", "FS-QM/REC/TMP");
@@ -105,6 +110,13 @@ export default function FTR1Temperature() {
   const cs = useCoolerStatus(TYPE);
   const day = toISODate(reportDate) || localDate();
   const live = useMemo(() => cs.withStatus(units, day, GRID_TIMES), [cs, units, day]);
+  /* Renamed units take their new name. Not while a name is being typed: it may
+     pass through one a unit had before ("Cooler 1" on the way to "Cooler 12"). */
+  const [typing, setTyping] = useState(-1); // index in the unit editor
+  const { sync } = cs;
+  useEffect(() => { if (typing < 0) setUnits((prev) => sync(prev, day, addedUnit)); }, [sync, units, day, typing]);
+  const sameUnit = useRef(cs.same);
+  sameUnit.current = cs.same;
   const kpi = useMemo(() => calcKPI(live), [live]);
   const outs = useMemo(() => outOfRange(live), [live]);
 
@@ -126,7 +138,7 @@ export default function FTR1Temperature() {
   useEffect(() => {
     try {
       localStorage.setItem(DRAFT_KEY, JSON.stringify({
-        coolers: stripSavedRows("grid", units, savedRef.current),
+        coolers: stripSavedRows("grid", units, savedRef.current, sameUnit.current),
         productVerifications: stripSavedList(productVerifications, savedRef.current?.productVerifications),
         reportDate,
         ts: Date.now(),
@@ -140,7 +152,7 @@ export default function FTR1Temperature() {
     const prevDay = savedRef.current;
     savedRef.current = null;
     if (prevDay) {
-      setUnits((prev) => stripSavedRows("grid", prev, prevDay));
+      setUnits((prev) => stripSavedRows("grid", prev, prevDay, sameUnit.current));
       setProductVerifications((prev) => stripSavedList(prev, prevDay.productVerifications));
     }
     const d = toISODate(reportDate);
@@ -162,7 +174,7 @@ export default function FTR1Temperature() {
         seenRef.current = quickIdsOf(p);
         savedRef.current = p;
         setUnits((prev) => {
-          const { rows } = loadDay("grid", prev, p);
+          const { rows } = loadDay("grid", prev, p, sameUnit.current);
           return rows.length ? rows : prev;
         });
         setProductVerifications((prev) =>
@@ -188,11 +200,18 @@ export default function FTR1Temperature() {
   const retypeUnit = (i, type) => setUnits((prev) => prev.map((u, k) => (k === i ? { ...u, type } : u)));
   const addUnit = (type) =>
     setUnits((prev) => {
+      const label = type === "freezer" ? "FREEZER" : "Cooler";
       const n = prev.filter((u, i) => unitTypeOf(u, i, prev.length) === type).length + 1;
-      return [...prev, blankUnit(type === "freezer" ? `FREEZER ${n}` : `Cooler ${n}`, type)];
+      return [...prev, { ...blankUnit(cs.freeName(label, n, prev.map((u) => u.name)), type), isNew: true }];
     });
-  // The status log follows the unit's name, so a paused unit keeps its name.
   const isOff = (u) => cs.of(u.name).status !== "active";
+  // A unit on the sheet is changed from its status button, so the change is
+  // logged and matched everywhere; only one just added here is typed freely.
+  const isLocked = (u, i) => cs.ready && typing !== i && (!u.isNew || cs.known(u.name));
+  const setupOf = (u, i) => {
+    const kind = unitTypeOf(u, i, units.length);
+    return { limits: limitsOf(live[i], UNIT_TYPES[kind].range), kind, kinds: KINDS };
+  };
   const removeUnit = (i) => {
     const u = units[i];
     const hasData = GRID_TIMES.some((t) => String(u?.temps?.[t] ?? "").trim() !== "");
@@ -241,8 +260,10 @@ export default function FTR1Temperature() {
       return;
     }
     const d = toISODate(reportDate);
-    const coolers = cs.withStatus(units, d, GRID_TIMES, { until: Date.now() })
-      .map((u, i) => ({ ...u, type: unitTypeOf(u, i, units.length) }));
+    const now = await cs.latest(); // a unit may have been renamed or paused meanwhile
+    const rows = now.sync(units, d, addedUnit);
+    const coolers = now.withStatus(rows, d, GRID_TIMES, { until: Date.now() })
+      .map(({ isNew, ...u }, i) => ({ ...u, type: unitTypeOf(u, i, rows.length) }));
     const payload = {
       branch: "FTR 1",
       coolers,
@@ -259,7 +280,7 @@ export default function FTR1Temperature() {
     try {
       const r = await saveBranchDay({
         shape: "grid", type: TYPE, reporter: "ftr1", reportDate: d, payload,
-        seenIds: seenRef.current, label: `FTR 1 Temperature ${d}`,
+        seenIds: seenRef.current, sameUnit: now.same, label: `FTR 1 Temperature ${d}`,
       });
       seenRef.current = r.seenIds;
       savedRef.current = { ...payload, coolers: Array.isArray(r.rows) ? r.rows : coolers };
@@ -353,12 +374,24 @@ export default function FTR1Temperature() {
           {units.map((u, i) => (
             <div key={i} style={editorRow}>
               <span style={{ width: 26, color: "#64748b", fontWeight: 700 }}>{i + 1}</span>
-              <input value={u.name} onChange={(e) => renameUnit(i, e.target.value)} disabled={isOff(u)} title={isOff(u) ? "Restart the unit to rename it" : undefined} placeholder="Unit name" style={{ ...fieldInput, flex: 1, minWidth: 160 }} />
-              <select value={unitTypeOf(u, i, units.length)} onChange={(e) => retypeUnit(i, e.target.value)} style={fieldInput}>
-                {Object.entries(UNIT_TYPES).map(([k, t]) => (
-                  <option key={k} value={k}>{t.icon} {t.label} ({t.range.min}…{t.range.max}°C)</option>
-                ))}
-              </select>
+              {isLocked(u, i) ? (
+                <>
+                  <span style={{ flex: 1, minWidth: 160, fontWeight: 700 }}>
+                    {UNIT_TYPES[unitTypeOf(u, i, units.length)].icon} {u.name}{" "}
+                    <span style={{ color: "#64748b", fontWeight: 600 }}>{limitsText(limitsOf(live[i], UNIT_TYPES[unitTypeOf(u, i, units.length)].range))}</span>
+                  </span>
+                  <CoolerStatusControl cs={cs} unit={u.name} label={u.name} setup={setupOf(u, i)} />
+                </>
+              ) : (
+                <>
+                  <input value={u.name} onChange={(e) => renameUnit(i, e.target.value)} onFocus={() => setTyping(i)} onBlur={() => setTyping(-1)} placeholder="Unit name" style={{ ...fieldInput, flex: 1, minWidth: 160 }} />
+                  <select value={unitTypeOf(u, i, units.length)} onChange={(e) => retypeUnit(i, e.target.value)} style={fieldInput}>
+                    {Object.entries(UNIT_TYPES).map(([k, t]) => (
+                      <option key={k} value={k}>{t.icon} {t.label} ({t.range.min}…{t.range.max}°C)</option>
+                    ))}
+                  </select>
+                </>
+              )}
               <button type="button" onClick={() => removeUnit(i)} disabled={units.length <= 1 || isOff(u)} style={removeBtn} title="Remove unit">✖</button>
             </div>
           ))}
@@ -388,6 +421,7 @@ export default function FTR1Temperature() {
       <TemperatureMatchingReport
         units={live}
         cs={cs}
+        kinds={KINDS}
         times={GRID_TIMES}
         classify={classify}
         unitBadge={(unit) => (
