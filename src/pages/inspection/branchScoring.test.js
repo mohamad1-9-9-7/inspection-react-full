@@ -1,6 +1,7 @@
 // src/pages/inspection/branchScoring.test.js
 import {
   isIncluded,
+  participationOf,
   statusOfBranch,
   withParticipation,
   DEFAULT_CRITERIA,
@@ -202,6 +203,12 @@ describe("participation — excluded and closed branches", () => {
     expect(isIncluded(cl, "POS 7")).toBe(false);
     expect(statusOfBranch(cl, "POS 6")).toBe("excluded");
     expect(statusOfBranch(cl, "POS 7")).toBe("closed");
+  });
+
+  test("ticking Closed also unticks Participates (never both)", () => {
+    const closed = withParticipation({}, "POS 7", { closed: true });
+    expect(participationOf(closed, "POS 7")).toEqual({ participating: false, closed: true });
+    expect(statusOfBranch(closed, "POS 7")).toBe("closed");
   });
 
   test("restoring a branch to the default drops its entry", () => {

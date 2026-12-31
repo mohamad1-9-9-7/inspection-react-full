@@ -102,6 +102,8 @@ export function statusOfBranch(branchStatus, code) {
 export function withParticipation(branchStatus, code, patch) {
   const cur = participationOf(branchStatus, code);
   const next = { ...cur, ...patch };
+  // A closed branch can never be "participating": ticking Closed unticks it.
+  if (patch.closed === true) next.participating = false;
   const out = { ...(branchStatus || {}) };
   if (next.participating && !next.closed) delete out[code];
   else out[code] = { participating: next.participating, closed: next.closed };

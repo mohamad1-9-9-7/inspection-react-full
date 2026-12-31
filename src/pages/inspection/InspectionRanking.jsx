@@ -758,7 +758,7 @@ export default function InspectionRanking() {
                   <div key={b.code} className="ir-row" style={{ gridTemplateColumns: "minmax(0,1fr) auto auto auto", padding: "8px 12px" }}>
                     <div>{b.icon} {isAr ? b.labelAr : b.labelEn}</div>
                     <label style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 12, fontWeight: 800 }}>
-                      <input type="checkbox" checked={p.participating}
+                      <input type="checkbox" checked={p.participating} disabled={p.closed}
                         onChange={(e) => setMgr((m) => ({ ...m, branchStatus: withParticipation(m.branchStatus, b.code, { participating: e.target.checked }) }))} />
                       {tr("Participates", "يشارك")}
                     </label>
