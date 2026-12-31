@@ -21,8 +21,8 @@
 //   "i"  (dark) a small saturated gradient square (an icon): a solid Apple colour of its hue
 //   "x"  (dark) a transparent element, kept transparent: page hover and press colours cannot
 //        show through and leave light text unreadable on a light row
-// It leaves alone: translucent colours below 50%, pictures, and dark gradients. Printing
-// keeps the plain page, because the rules are screen-only.
+// It leaves alone: translucent colours below 50%, pictures, and dark gradients. Exports and
+// printing are always light, even when the page is dark: see paintLightCopy and lightForPrint.
 
 export const IOS_ATTR = "data-ios";
 export const GLASS_ATTR = "data-ios-glass";
@@ -426,8 +426,8 @@ function isIconRect(rect) {
 
 // ── The DOM pass ──────────────────────────────────────────────────────────────
 
-function currentMode() {
-  const m = document.documentElement.getAttribute("data-theme");
+function currentMode(doc = document) {
+  const m = doc.documentElement.getAttribute("data-theme");
   return MODES.includes(m) ? m : null;
 }
 
@@ -459,7 +459,8 @@ function clearAll() {
 // Number of elements between `el` and <body> (body itself is 0).
 function depthOf(el) {
   let depth = 0;
-  for (let p = el; p && p !== document.body; p = p.parentElement) depth += 1;
+  const body = el.ownerDocument.body;
+  for (let p = el; p && p !== body; p = p.parentElement) depth += 1;
   return depth;
 }
 
@@ -473,15 +474,16 @@ function hasOwnText(el) {
 // What lies behind `el`: the canvas under the (already painted) backgrounds of its
 // ancestors, and whether an ancestor is a surface (so `el` sits inside a card).
 function stateAbove(el, mode) {
+  const doc = el.ownerDocument;
   const chain = [];
-  for (let p = el.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
+  for (let p = el.parentElement; p && p !== doc.body && p !== doc.documentElement; p = p.parentElement) {
     chain.push(p);
   }
   let bg = PALETTE[mode].canvas;
   let inside = false;
   for (let i = chain.length - 1; i >= 0; i -= 1) {
     const anc = chain[i];
-    const { color, picture } = fillOf(getComputedStyle(anc));
+    const { color, picture } = fillOf(doc.defaultView.getComputedStyle(anc));
     if (color && !picture) bg = over(color, bg);
     const mark = anc.getAttribute(IOS_ATTR);
     if (mark && mark !== "x") inside = mark !== "p";
@@ -540,9 +542,9 @@ function markInk(el, cs, bg, kind) {
 }
 
 // True when some element inside `el` is position: fixed (a modal, popup or overlay).
-function hasFixedDescendant(el) {
+function hasFixedDescendant(el, win) {
   for (const node of el.getElementsByTagName("*")) {
-    if (getComputedStyle(node).position === "fixed") return true;
+    if (win.getComputedStyle(node).position === "fixed") return true;
   }
   return false;
 }
@@ -550,13 +552,13 @@ function hasFixedDescendant(el) {
 function paint(el, state, ctx, depth) {
   if (el.namespaceURI !== XHTML_NS || SKIP_TAGS.has(el.tagName)) return;
   clearMark(el);
-  const cs = getComputedStyle(el);
+  const cs = ctx.win.getComputedStyle(el);
   if (cs.display === "none") return;
   const dark = ctx.mode === "dark";
 
   let next = state;
   let hit = null;
-  if (el !== document.body) {
+  if (el !== ctx.body) {
     const { color, picture, gradient } = fillOf(cs);
     const measure = dark
       ? (picture ? !!gradient : !!color && (depth <= PAGE_MAX_DEPTH || isPaleTint(color)))
@@ -577,7 +579,7 @@ function paint(el, state, ctx, depth) {
     });
     // A glass card (backdrop-filter) becomes the containing block of any position:fixed
     // element inside it, so a modal there would cover only the card. Such a card stays solid.
-    if (hit && hit.glass && hasFixedDescendant(el)) {
+    if (hit && hit.glass && hasFixedDescendant(el, ctx.win)) {
       hit = { ...hit, glass: false, show: SHOW.card, paint: (PALETTE[ctx.mode] || PALETTE.light).card };
     }
     if (hit) {
@@ -607,19 +609,24 @@ function paint(el, state, ctx, depth) {
 let observer = null;
 let started = false;
 
-function ctxFor(mode) {
-  return { mode, vw: window.innerWidth, vh: window.innerHeight };
+// The context of one paint: the document's own window (its styles) and body, and the size of
+// the live window. An export's copy is sized by the live viewport, so its page-sized surfaces
+// are the ones the user sees on screen.
+function ctxFor(mode, doc = document, viewWin = window) {
+  return { mode, win: doc.defaultView, body: doc.body, vw: viewWin.innerWidth, vh: viewWin.innerHeight };
 }
 
-// Marks everything under `el` for the current mode. Does nothing without a mode. The marks
-// under `el` are cleared first, so the colours read are the page's own.
+// Marks everything under `el` for the mode of its document. Does nothing without a mode. The
+// marks under `el` are cleared first, so the colours read are the page's own.
 export function paintIosTree(el) {
-  const mode = currentMode();
-  if (!el || !mode || !el.isConnected) return;
+  if (!el || !el.isConnected) return;
+  const doc = el.ownerDocument;
+  const mode = currentMode(doc);
+  if (!mode) return;
   el.querySelectorAll(MARK_SELECTOR).forEach(clearMark);
-  paint(el, stateAbove(el, mode), ctxFor(mode), depthOf(el));
-  // Our own writes must not feed back into the observer.
-  observer?.takeRecords();
+  paint(el, stateAbove(el, mode), ctxFor(mode, doc), depthOf(el));
+  // Our own writes must not feed back into the observer, which watches the live page only.
+  if (doc === document) observer?.takeRecords();
 }
 
 function repaintAll() {
@@ -628,6 +635,39 @@ function repaintAll() {
   if (!mode) return;
   paint(document.body, { bg: PALETTE[mode].canvas, inside: false }, ctxFor(mode), 0);
   observer?.takeRecords();
+}
+
+// ── Exports and printing are always light ─────────────────────────────────────
+// A PNG or PDF export is drawn from a copy of the page (html2canvas, see html2canvasPlain.js).
+// When the page is dark, that copy is turned light and repainted in its own document, so the
+// export is light. A light page's copy is already right and is left as it is. The live page
+// is never touched here.
+export function paintLightCopy(doc) {
+  if (!doc || !doc.documentElement || !doc.body || !doc.defaultView) return;
+  if (currentMode(doc) !== "dark") return;
+  doc.documentElement.setAttribute("data-theme", "light");
+  doc.querySelectorAll(MARK_SELECTOR).forEach(clearMark);
+  paint(doc.body, { bg: PALETTE.light.canvas, inside: false }, ctxFor("light", doc), 0);
+}
+
+// Printing is light too: the browser prints the live page as it is, so a dark page would print
+// dark. The page turns light for the print and dark again after it. A page printed in its own
+// window (a new document) is light already.
+let printedFrom = null;
+
+export function lightForPrint() {
+  const mode = currentMode();
+  if (mode !== "dark" || printedFrom) return;
+  printedFrom = mode;
+  document.documentElement.setAttribute("data-theme", "light");
+  repaintAll();
+}
+
+export function restoreAfterPrint() {
+  if (!printedFrom) return;
+  document.documentElement.setAttribute("data-theme", printedFrom);
+  printedFrom = null;
+  repaintAll();
 }
 
 function hasAncestorIn(el, set) {
@@ -669,5 +709,7 @@ export function startIosSurfaces() {
   };
   window.addEventListener("resize", onResize);
   window.addEventListener("app:theme-changed", repaintAll);
+  window.addEventListener("beforeprint", lightForPrint);
+  window.addEventListener("afterprint", restoreAfterPrint);
   repaintAll();
 }

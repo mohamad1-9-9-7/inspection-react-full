@@ -3,7 +3,8 @@
 // tests give a size where it matters).
 import {
   appleFillFor, appleTextFor, classifyIos, contrast, fillOf, hexToRgb, hueFamily, inkFor,
-  isAccent, isNeutralLight, isWhite, paintIosTree, PALETTE, parseColor, tintOf,
+  isAccent, isNeutralLight, isWhite, lightForPrint, paintIosTree, paintLightCopy, PALETTE,
+  parseColor, restoreAfterPrint, tintOf,
 } from "./iosSurfaces";
 
 const BIG = { rect: { width: 1200, height: 900 }, depth: 2, vw: 1280, vh: 900, position: "static" };
@@ -326,4 +327,50 @@ test("a glass panel with a fixed child stays solid: a backdrop blur would trap t
   expect(pop.getAttribute("data-ios")).toBe("c");
   expect(pop.hasAttribute("data-ios-glass")).toBe(false);
   expect(pop.style.getPropertyValue("--ios-bg").trim()).toBe("var(--ios-card)");
+});
+
+test("an export of a dark page is painted light, in the copy's own document", () => {
+  const frame = document.createElement("iframe");
+  document.body.appendChild(frame);
+  const copy = frame.contentDocument;
+  copy.documentElement.setAttribute("data-theme", "dark");
+  copy.body.innerHTML = CARD_HTML;
+  paintIosTree(copy.getElementById("card"));
+  expect(copy.getElementById("title").getAttribute("data-ios-w")).toBe("title");
+
+  paintLightCopy(copy);
+
+  expect(copy.documentElement.getAttribute("data-theme")).toBe("light");
+  const card = copy.getElementById("card");
+  expect(card.getAttribute("data-ios")).toBe("c");
+  expect(card.hasAttribute("data-ios-glass")).toBe(true); // a light outer card is glass
+  expect(copy.getElementById("title").hasAttribute("data-ios-w")).toBe(false);
+  expect(card.style.getPropertyValue("--ios-border")).toBe("");
+  frame.remove();
+});
+
+test("printing is light: a dark page turns light for the print, and dark again after it", () => {
+  document.documentElement.setAttribute("data-theme", "dark");
+  document.body.innerHTML = CARD_HTML;
+  paintIosTree(document.getElementById("card"));
+  expect(document.getElementById("title").getAttribute("data-ios-w")).toBe("title");
+
+  lightForPrint();
+  expect(document.documentElement.getAttribute("data-theme")).toBe("light");
+  expect(document.getElementById("title").hasAttribute("data-ios-w")).toBe(false);
+  expect(document.getElementById("card").hasAttribute("data-ios-glass")).toBe(true);
+
+  restoreAfterPrint();
+  expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
+  expect(document.getElementById("title").getAttribute("data-ios-w")).toBe("title");
+});
+
+test("a print with nothing to restore changes nothing, and a light page is not switched", () => {
+  document.documentElement.setAttribute("data-theme", "light");
+  document.body.innerHTML = CARD_HTML;
+  restoreAfterPrint();
+  lightForPrint();
+  expect(document.documentElement.getAttribute("data-theme")).toBe("light");
+  restoreAfterPrint();
+  expect(document.documentElement.getAttribute("data-theme")).toBe("light");
 });
