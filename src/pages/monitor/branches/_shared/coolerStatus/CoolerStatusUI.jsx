@@ -38,7 +38,7 @@ const T = {
     change: "Change name or limits…", changeHint: "Kept in the log. Old reports stay as they were filed.",
     changeTitle: "Name and limits", limits: "Allowed limits °C", min: "Lowest", max: "Highest", noMin: "No limit", save: "Save",
     minHint: "Leave the lowest empty when there is no lower limit.",
-    qrHint: "The printed QR sticker still works. Print it again to show the new name.",
+    qrHint: "The new name shows on every screen by itself. Only the paper sticker on the cooler keeps the old name; it still scans, and reprinting it is optional.",
     allowed: "Allowed", nameWas: "Name", limitsWas: "Limits", kindWas: "Type",
     kinds: { chiller: "Chiller", freezer: "Freezer", production: "Production room" },
     err: {
@@ -71,7 +71,7 @@ const T = {
     change: "تغيير الاسم أو الحدود…", changeHint: "يُحفظ في السجل، وتبقى التقارير القديمة كما هي.",
     changeTitle: "الاسم والحدود", limits: "الحدود المسموحة °م", min: "الأدنى", max: "الأعلى", noMin: "بلا حد", save: "حفظ",
     minHint: "اترك الأدنى فارغاً إذا لا يوجد حد أدنى.",
-    qrHint: "ملصق QR المطبوع يبقى يعمل. اطبعه من جديد ليظهر الاسم الجديد.",
+    qrHint: "الاسم الجديد يظهر تلقائياً في كل الشاشات. فقط الورقة الملصقة على المبرد يبقى عليها الاسم القديم، ومسحها يبقى يعمل، وإعادة طباعتها اختيارية.",
     allowed: "المسموح", nameWas: "الاسم", limitsWas: "الحدود", kindWas: "النوع",
     kinds: { chiller: "مبرد", freezer: "فريزر", production: "غرفة إنتاج" },
     err: {
