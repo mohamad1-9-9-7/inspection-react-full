@@ -1,4 +1,4 @@
-// src/pages/inspection/ranking/rankingData.js
+// src/pages/inspection/rankingData.js
 // Branch Ranking — the data layer. Reads the feeds the engine needs and turns them into
 // one metrics object per branch. No scoring here (that is branchScoring.js).
 //
@@ -7,11 +7,12 @@
 //   findings .......... internal_multi_audit rows + NCR records (calendarData NCR_TYPES)
 //   temperature ....... daily temperature logs (readings) + alerts rule "temperature" (out of range)
 //   certificates ...... branch_certificates — the SGS validity dates (CERT_SITES, static)
+//   OHC ............... ohc_certificate — one record per employee (name, branch, expiry)
 //   maintenance ....... maintenance_request (status: Completed / Rejected)
 //   reports ........... any report type (returns + the custom ones the admin picked)
-//   alerts ............ /api/alerts (rule, branch, severity, status)
-// The saved criteria (weights, locks, bonuses, manual grades) live as one record of type
-// inspection_ranking_config in the same tenant-scoped /api/reports store.
+//   alerts ............ /api/alerts (rule, branch, severity, status, title, link)
+// The saved criteria (weights, locks, bonuses, manual grades, participation) live as one
+// record of type inspection_ranking_config in the same tenant-scoped /api/reports store.
 
 import API_BASE from "../../config/api";
 import { DAILY_LOG_BRANCHES } from "../../utils/dailyLogs";
@@ -28,7 +29,9 @@ import {
 export const CONFIG_TYPE = "inspection_ranking_config";
 const MAINTENANCE_TYPE = "maintenance_request";
 const RETURNS_TYPE = "returns";
+const OHC_TYPE = "ohc_certificate";
 const REPORTS_URL = `${API_BASE}/api/reports`;
+const ITEM_CAP = 300; // list entries kept per branch (the counts stay exact)
 
 /* ===================== Dates ===================== */
 
@@ -91,9 +94,9 @@ async function reportRows(type, from, to) {
   return unwrapList(json);
 }
 
-/** Every row of a type, no date filter (used for the saved config and the certificates). */
-async function allRows(type) {
-  const json = await getJson(`${REPORTS_URL}?type=${encodeURIComponent(type)}&limit=500`);
+/** Every row of a type, no date filter. */
+async function typeRowsAll(type) {
+  const json = await getJson(`${REPORTS_URL}?type=${encodeURIComponent(type)}&limit=5000`);
   return unwrapList(json);
 }
 
@@ -104,6 +107,15 @@ function branchOf(row) {
   if (r.known) return r.code;
   const loc = canonicalInspectionBranch(row?.payload?.location || "");
   return isKnownInspectionBranch(loc) ? loc : "";
+}
+
+/** Where a report type is worked on in the app (for the "open" links). */
+export function linkForReportType(type) {
+  if (type === RETURNS_TYPE) return "/returns/menu";
+  if (type === MAINTENANCE_TYPE) return "/maintenance-home";
+  if (type === AUDIT_TYPE) return "/monitor/internal-audit";
+  if (type === OHC_TYPE) return "/ohc/view";
+  return "/monitor";
 }
 
 /* ===================== Loader ===================== */
@@ -120,7 +132,7 @@ export async function loadRankingMetrics({ from, to, today = new Date(), reportT
   const dailyDefs = DAILY_LOG_BRANCHES.map((b) => ({ code: b.perm, types: b.types }));
   const dailyTypes = [...new Set(dailyDefs.flatMap((b) => b.types.map(([t]) => t)))];
 
-  const [kpi, audits, ncrRows, maint, alertsJson, ...typeRows] = await Promise.all([
+  const [kpi, audits, ncrRows, maint, alertsJson, ohcRows, ...typeRows] = await Promise.all([
     dailyTypes.length && days.length
       ? getJson(`${REPORTS_URL}/kpi-days?types=${encodeURIComponent(dailyTypes.join(","))}&from=${from}&to=${to}`)
       : Promise.resolve([]),
@@ -128,6 +140,7 @@ export async function loadRankingMetrics({ from, to, today = new Date(), reportT
     Promise.all(NCR_TYPES.map((t) => reportRows(t, from, to))).then((g) => g.flat()),
     reportRows(MAINTENANCE_TYPE, from, to),
     getJson(`${API_BASE}/api/alerts?status=all&limit=1000`),
+    typeRowsAll(OHC_TYPE),
     ...types.map((t) => reportRows(t, from, to)),
   ]);
 
@@ -138,6 +151,7 @@ export async function loadRankingMetrics({ from, to, today = new Date(), reportT
   const dailyByCode = {};
   for (const def of dailyDefs) {
     const byMonth = {};
+    const missing = [];
     let done = 0;
     let expected = 0;
     for (const day of days) {
@@ -149,10 +163,12 @@ export async function loadRankingMetrics({ from, to, today = new Date(), reportT
         if (filed.has(`${type}|${day}`)) {
           byMonth[ym].done += 1;
           done += 1;
+        } else if (missing.length < ITEM_CAP) {
+          missing.push({ type, day });
         }
       }
     }
-    dailyByCode[def.code] = expected ? { done, expected, byMonth } : null;
+    dailyByCode[def.code] = expected ? { done, expected, byMonth, missing } : null;
   }
   for (const r of kpiRows) {
     const def = dailyDefs.find((d) => d.types.some(([t, tag]) => t === r.type && tag === "temp"));
@@ -160,19 +176,35 @@ export async function loadRankingMetrics({ from, to, today = new Date(), reportT
     readings.set(def.code, (readings.get(def.code) || 0) + (Number(r.n) || 1));
   }
 
-  /* ---- alerts ---- */
+  /* ---- alerts: counts in the period, the open ones, and each alert as a line ---- */
   const alertList = unwrapList(alertsJson);
   const alerts = {};
   const criticalOpen = {};
+  const alertItems = {};
   for (const a of alertList) {
     const code = canonicalInspectionBranch(a?.branch || "");
     if (!isKnownInspectionBranch(code)) continue;
-    if (String(a?.severity || "").toLowerCase() === "critical" && String(a?.status || "").toLowerCase() === "open") {
+    const isOpen = String(a?.status || "").toLowerCase() === "open";
+    if (isOpen && String(a?.severity || "").toLowerCase() === "critical") {
       criticalOpen[code] = (criticalOpen[code] || 0) + 1;
     }
-    if (!inRange(parseReportDate(a?.created_at || a?.createdAt), from, to)) continue;
+    const when = parseReportDate(a?.created_at || a?.createdAt);
     const rule = String(a?.rule || "");
     if (!rule) continue;
+    if (isOpen || inRange(when, from, to)) {
+      (alertItems[code] = alertItems[code] || []).push({
+        id: a.id ?? null,
+        rule,
+        severity: String(a?.severity || "warning").toLowerCase(),
+        status: String(a?.status || ""),
+        title: String(a?.title || rule),
+        body: String(a?.body || ""),
+        link: String(a?.link || ""),
+        at: when,
+        open: isOpen,
+      });
+    }
+    if (!inRange(when, from, to)) continue;
     alerts[code] = alerts[code] || {};
     alerts[code][rule] = (alerts[code][rule] || 0) + 1;
   }
@@ -191,23 +223,32 @@ export async function loadRankingMetrics({ from, to, today = new Date(), reportT
         open: String(row?.status || "").toLowerCase() !== "closed",
         date,
         closedAt: parseReportDate(row?.closureDate || row?.closedAt || row?.closed_at),
+        title: String(row?.finding || row?.description || row?.item || row?.observation || row?.title || "Inspection finding"),
+        ref: String(header.reportNo || ""),
+        reportId: r.id ?? null,
+        link: linkForReportType(AUDIT_TYPE),
       });
     }
   }
   for (const r of ncrRows) {
     const p = r?.payload || {};
     const extras = p.correctiveActionExtras || {};
-    const date = parseReportDate(p.headRow?.reportDate || p.date || r.reportDate || r.created_at || r.createdAt);
+    const head = p.headRow || {};
+    const date = parseReportDate(head.reportDate || p.date || r.reportDate || r.created_at || r.createdAt);
     const code = branchOf(r);
     if (!code || !inRange(date, from, to)) continue;
     pushFinding(code, {
       open: !/closed/i.test(String(extras.status || "Open")),
       date,
       closedAt: parseReportDate(extras.closedAt || extras.closureDate),
+      title: String(r.title || p.title || "Non-conformance"),
+      ref: String(head.ncNo || head.ncNumber || p.ncNumber || ""),
+      reportId: r.id ?? null,
+      link: "/monitor",
     });
   }
 
-  /* ---- maintenance ---- */
+  /* ---- maintenance: counts, plus the open requests ---- */
   const maintenance = {};
   for (const r of maint) {
     const p = r?.payload || {};
@@ -216,13 +257,25 @@ export async function loadRankingMetrics({ from, to, today = new Date(), reportT
     if (!code || !inRange(date, from, to)) continue;
     const status = String(p.status || "");
     if (/rejected|مرفوض/i.test(status)) continue;
-    maintenance[code] = maintenance[code] || { done: 0, total: 0 };
+    maintenance[code] = maintenance[code] || { done: 0, total: 0, open: [] };
     maintenance[code].total += 1;
-    if (/completed|مكتمل/i.test(status)) maintenance[code].done += 1;
+    if (/completed|مكتمل/i.test(status)) {
+      maintenance[code].done += 1;
+    } else if (maintenance[code].open.length < ITEM_CAP) {
+      maintenance[code].open.push({
+        id: r.id ?? null,
+        ref: String(p.requestNo || p.ref || p.refNo || ""),
+        title: String(p.title || p.subject || p.description || p.problem || p.item || "Maintenance request"),
+        status: status || "New",
+        date,
+        link: linkForReportType(MAINTENANCE_TYPE),
+      });
+    }
   }
 
-  /* ---- report counts per type (returns + custom) ---- */
+  /* ---- report counts per type (returns + custom), with the records behind them ---- */
   const counts = {};
+  const reportItems = {};
   types.forEach((type, i) => {
     for (const r of typeRows[i]) {
       const date = parseReportDate(r?.payload?.date || r?.payload?.header?.date || r.reportDate || r.created_at || r.createdAt);
@@ -230,17 +283,40 @@ export async function loadRankingMetrics({ from, to, today = new Date(), reportT
       const items = Array.isArray(r?.payload?.items) ? r.payload.items : [];
       const itemBranches = items.map((it) => canonicalInspectionBranch(it?.branch || "")).filter((c) => isKnownInspectionBranch(c));
       const hits = itemBranches.length ? itemBranches : [branchOf(r)].filter(Boolean);
+      const title = String(r.title || r?.payload?.title || r?.payload?.item || type);
       for (const code of hits) {
         counts[code] = counts[code] || {};
         counts[code][type] = (counts[code][type] || 0) + 1;
+        reportItems[code] = reportItems[code] || {};
+        const list = (reportItems[code][type] = reportItems[code][type] || []);
+        if (list.length < ITEM_CAP) list.push({ id: r.id ?? null, date, title, link: linkForReportType(type) });
       }
     }
   });
 
+  /* ---- OHC: one record per employee certificate ---- */
+  const ohc = {};
+  for (const r of ohcRows) {
+    const p = r?.payload || {};
+    const code = branchOf(r);
+    if (!code) continue;
+    (ohc[code] = ohc[code] || []).push({
+      id: r.id ?? null,
+      name: String(p.fullName || p.name || p.employeeName || "—"),
+      expiry: parseReportDate(p.expiryDate || p.expiry),
+      link: linkForReportType(OHC_TYPE),
+    });
+  }
+
   /* ---- certificates (static validity dates from the SGS certificates) ---- */
   const certs = {};
   for (const [site, info] of Object.entries(CERT_SITES)) {
-    certs[site] = info.certs.map((c) => ({ validTo: parseReportDate(c.validTo) }));
+    certs[site] = info.certs.map((c) => ({
+      name: c.short || c.standard || "Certificate",
+      certNo: c.certNo || "",
+      validTo: parseReportDate(c.validTo),
+      link: "/monitor",
+    }));
   }
 
   /* ---- assemble per branch; include only branches with data in the period ---- */
@@ -256,15 +332,19 @@ export async function loadRankingMetrics({ from, to, today = new Date(), reportT
       findings: findings[code] || [],
       temperature: (temp || out) ? { readings: temp, outOfRange: out } : null,
       certs: certs[code] || null,
+      ohc: ohc[code] || [],
       maintenance: maintenance[code] || null,
       reports,
+      reportItems: reportItems[code] || {},
       alerts: alerts[code] || {},
+      alertItems: alertItems[code] || [],
       criticalOpen: criticalOpen[code] || 0,
     };
     const hasData = !!m.dailyLogs
       || m.findings.length > 0
       || !!m.temperature
       || !!m.certs
+      || m.ohc.length > 0
       || !!m.maintenance
       || Object.values(reports).some((n) => n > 0)
       || Object.keys(m.alerts).length > 0
@@ -282,7 +362,8 @@ export async function loadRankingMetrics({ from, to, today = new Date(), reportT
 
 /** The saved criteria record (newest), or null when none was saved yet. */
 export async function fetchRankingConfig() {
-  const rows = await allRows(CONFIG_TYPE);
+  const json = await getJson(`${REPORTS_URL}?type=${encodeURIComponent(CONFIG_TYPE)}&limit=500`);
+  const rows = unwrapList(json);
   const sorted = rows
     .map((r) => ({ row: r, at: new Date(r?.payload?.updatedAt || r?.updated_at || r?.created_at || 0).getTime() || 0 }))
     .sort((a, b) => b.at - a.at);

@@ -33,6 +33,7 @@ import {
   totalOf,
 } from "./branchScoring";
 import { fetchRankingConfig, loadRankingMetrics, rangeFromFilter, saveRankingConfig } from "./rankingData";
+import BranchBreakdownSheet from "./BranchBreakdownSheet";
 import { INSPECTION_BRANCHES, getInspectionBranchLabel, inspectionBranchIcon } from "./inspectionBranches";
 
 /* ===================== Config merge ===================== */
@@ -275,7 +276,6 @@ export default function InspectionRanking() {
   const printNow = () => window.print();
 
   const detail = openCode ? rows.find((r) => r.code === openCode) : null;
-  const detailCrit = (key) => cfg.criteria.find((c) => c.key === key);
 
   const filterChip = (mode, label) => (
     <button type="button" className={`ir-chip ${filter.mode === mode ? "on" : ""}`} onClick={() => setFilter((f) => ({ ...f, mode }))}>{label}</button>
@@ -587,86 +587,20 @@ export default function InspectionRanking() {
         <div className="ir-note">{tr("Click a branch for its full breakdown. N/A = no data for that criterion; its weight is shared by the rest.", "اضغط على الفرع لتفصيل كامل. N/A = لا بيانات لهذا المعيار، ويتوزع وزنه على الباقي.")}</div>
       </div>
 
-      {/* Branch breakdown sheet */}
+      {/* Branch breakdown — full report, issues, records (BranchBreakdownSheet.jsx) */}
       {detail && (
-        <div className="ir-overlay" onClick={() => setOpenCode(null)} role="dialog" aria-modal="true">
-          <div className="ir-sheet" onClick={(e) => e.stopPropagation()}>
-            <div className="ir-sheetHead">
-              <h2>{inspectionBranchIcon(detail.code)} {getInspectionBranchLabel(detail.code, isAr ? "ar" : "en")}</h2>
-              <button type="button" className="ir-x" onClick={() => setOpenCode(null)} aria-label="close"><FiX size={16} /></button>
-            </div>
-            <div className="ir-kpis" style={{ marginTop: 0 }}>
-              <div className="ir-card ir-kpi"><b style={{ color: STATUS_COLOR[statusOf(detail.final)] }}>{pctText(detail.final)}</b><span>{tr("final /100", "النتيجة النهائية /100")}</span></div>
-              <div className="ir-card ir-kpi"><b>{pctText(detail.base)}</b><span>{tr("base (criteria)", "الأساس (المعايير)")}</span></div>
-              <div className="ir-card ir-kpi"><b>{detail.bonus > 0 ? `+${detail.bonus}` : detail.bonus}</b><span>{tr("bonus / penalty", "بونص / خصم")}</span></div>
-              <div className="ir-card ir-kpi"><b>#{detail.rank ?? "—"}</b><span>{tr("rank", "الترتيب")}</span></div>
-            </div>
-            {detail.zeroTolerance && (
-              <div className="ir-err">🚩 {tr(`${detail.criticalOpen} critical alert(s) open and not handled — the branch stays in the table but is flagged.`, `${detail.criticalOpen} تنبيه حرج مفتوح غير معالج — الفرع يبقى في الجدول لكنه معلَّم.`)}</div>
-            )}
-
-            <div className="ir-section">{tr("Per criterion", "تفصيل كل معيار")}</div>
-            <div className="ir-detailGrid">
-              {detail.parts.map((p) => {
-                const c = detailCrit(p.key);
-                const color = p.na ? "#94a3b8" : STATUS_COLOR[statusOf(p.score)];
-                return (
-                  <div key={p.key} className="ir-detailRow">
-                    <div>{criterionName(c, isAr)} <span className="ir-weight">{p.weight}%</span></div>
-                    <div className="ir-bar"><i style={{ width: `${p.na ? 0 : p.score}%`, background: color }} /></div>
-                    <div>{p.na ? <span className="ir-na">N/A</span> : <b style={{ color }}>{pctText(p.score)}</b>}</div>
-                  </div>
-                );
-              })}
-            </div>
-            {detail.parts.some((p) => p.na) && (
-              <div className="ir-note">{tr("N/A criteria are left out: the rest are re-weighted, so a missing feed does not count as zero.", "المعايير N/A مستبعدة: الباقي يُعاد توزيعه، فغياب مصدر لا يُحسب صفراً.")}</div>
-            )}
-
-            <div className="ir-section">{tr("Bonus & penalties", "البونص والخصم")}</div>
-            {detail.bonuses.length === 0 ? (
-              <div className="ir-note">{tr("None applied this period.", "لا شيء في هذه الفترة.")}</div>
-            ) : (
-              <div className="ir-detailGrid">
-                {detail.bonuses.map((b) => (
-                  <div key={b.key} className="ir-detailRow">
-                    <div>{isAr ? BONUS_META[b.key].labelAr : BONUS_META[b.key].labelEn}</div>
-                    <div><small>×{b.count}</small></div>
-                    <div><b style={{ color: b.kind === "bonus" ? "#059669" : "#dc2626" }}>{b.kind === "bonus" ? "+" : "−"}{b.points * b.count}</b></div>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            <div className="ir-section">{tr("Strengths & gaps", "نقاط القوة والفجوات")}</div>
-            <div className="ir-note">
-              ✅ {detail.parts.filter((p) => !p.na && p.score >= 90).map((p) => criterionName(detailCrit(p.key), isAr)).join(" · ") || "—"}
-              <br />
-              ⚠️ {detail.parts.filter((p) => !p.na && p.score < 75).sort((a, b) => a.score - b.score).slice(0, 3).map((p) => criterionName(detailCrit(p.key), isAr)).join(" · ") || "—"}
-            </div>
-
-            {cfg.criteria.some((c) => c.enabled && c.mode === "manual") && (
-              <>
-                <div className="ir-section">{tr("Manual grades (0–100)", "التقييم اليدوي (0–100)")}</div>
-                <div className="ir-detailGrid">
-                  {cfg.criteria.filter((c) => c.enabled && c.mode === "manual").map((c) => (
-                    <div key={c.key} className="ir-detailRow">
-                      <div>{criterionName(c, isAr)} {c.direction === "lower" && <small>({tr("problem level", "مستوى الخلل")})</small>}</div>
-                      <input type="number" min={0} max={100} className="ir-input"
-                        defaultValue={cfg.manualScores?.[c.key]?.[detail.code] ?? ""}
-                        key={`${detail.code}-${c.key}`}
-                        onBlur={(e) => {
-                          const prev = cfg.manualScores?.[c.key]?.[detail.code] ?? "";
-                          if (String(e.target.value) !== String(prev)) setManual(c.key, detail.code, e.target.value);
-                        }} />
-                      <div><small>{tr("saved on blur", "يُحفظ عند الخروج من الخانة")}</small></div>
-                    </div>
-                  ))}
-                </div>
-              </>
-            )}
-          </div>
-        </div>
+        <BranchBreakdownSheet
+          detail={detail}
+          metrics={data?.metrics || {}}
+          criteria={cfg.criteria}
+          params={cfg.params}
+          asOf={now}
+          manualScores={cfg.manualScores}
+          isAr={isAr}
+          periodLabel={periodLabel}
+          onClose={() => setOpenCode(null)}
+          onSetManual={setManual}
+        />
       )}
 
       {/* Criteria manager */}
