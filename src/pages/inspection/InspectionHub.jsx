@@ -6,6 +6,7 @@ import { useNavigate } from "react-router-dom";
 import {
   FiArrowLeft,
   FiArrowRight,
+  FiAward,
   FiCalendar,
   FiClipboard,
   FiFileText,
@@ -53,6 +54,18 @@ const CARDS = [
     tone: "green",
     actionEn: "Register",
     actionAr: "سجل",
+  },
+  {
+    to: "/inspection/ranking",
+    Icon: FiAward,
+    emoji: "🏆",
+    en: "Branch Ranking",
+    ar: "ترتيب الفروع السنوي",
+    descEn: "Customizable weighted scorecard to rank branches",
+    descAr: "تحليل الأداء بنظام معايير وأوزان قابلة للتعديل",
+    tone: "gold",
+    actionEn: "Open",
+    actionAr: "افتح",
   },
   {
     to: "/ai-assistant",
@@ -206,6 +219,7 @@ export default function InspectionHub() {
         .ih-tone-teal{background:linear-gradient(135deg,#0f766e,#14b8a6)}
         .ih-tone-green{background:linear-gradient(135deg,#10b981,#059669)}
         .ih-tone-purple{background:linear-gradient(135deg,#8b5cf6,#6d28d9)}
+        .ih-tone-gold{background:linear-gradient(135deg,#f59e0b,#d97706);border-radius:12px}
         .ih-cardBody{flex:1}
         .ih-cardTop{display:flex;justify-content:flex-end;margin-top:-42px;pointer-events:none}
         [dir="rtl"] .ih-cardTop{justify-content:flex-start}
@@ -317,7 +331,7 @@ export default function InspectionHub() {
                     aria-label={isAr ? item.ar : item.en}
                   >
                     <div className={`ih-cardIcon ih-tone-${item.tone}`}>
-                      <Icon size={18} />
+                      {item.emoji ? <span aria-hidden="true" style={{ fontSize: 18, lineHeight: 1 }}>{item.emoji}</span> : <Icon size={18} />}
                     </div>
                     <div className="ih-cardBody">
                       <div className="ih-cardTop">

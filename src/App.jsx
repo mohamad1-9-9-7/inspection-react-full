@@ -39,6 +39,7 @@ const GenericIndustryApp = lazy(() => import("./pages/generic/GenericIndustryApp
 const Inspection = lazy(() => import("./pages/Inspection"));
 const InspectionHub = lazy(() => import("./pages/inspection/InspectionHub"));
 const InspectionAnnualPlan = lazy(() => import("./pages/inspection/InspectionAnnualPlan"));
+const InspectionRanking = lazy(() => import("./pages/inspection/InspectionRanking"));
 const InspectionEvidencePublic = lazy(() => import("./pages/InspectionEvidencePublic"));
 const DemoRequest = lazy(() => import("./pages/DemoRequest"));
 const ReadinessCheck = lazy(() => import("./pages/readiness/ReadinessCheck"));
@@ -1023,6 +1024,15 @@ export default function App() {
           element={
             <SectionRoute section="inspector">
               <InspectionAnnualPlan />
+            </SectionRoute>
+          }
+        />
+        {/* 🏆 Branch ranking — weighted scorecard; criteria saved per company (inspection_ranking_config) */}
+        <Route
+          path="/inspection/ranking"
+          element={
+            <SectionRoute section="inspector">
+              <InspectionRanking />
             </SectionRoute>
           }
         />
