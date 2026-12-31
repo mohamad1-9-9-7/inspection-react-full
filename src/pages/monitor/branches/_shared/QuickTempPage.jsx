@@ -46,6 +46,7 @@ import MonthlyTempReport from "./MonthlyTempReport";
 import QuickGoodsPanel from "./QuickGoodsPanel";
 import CalibrationExpiryBadge, { useCalibrations } from "../../../haccp-iso/Calibration/CalibrationExpiryBadge";
 import { useLangState, hideSectionLangToggle } from "../../../../utils/appLang";
+import { useHideGlobalTopBar } from "../../../../utils/topBarHide";
 
 /* ══════════════════════════════════════ Language (one per screen) */
 const LANG_KEY = "qcs_quick_lang";
@@ -805,6 +806,8 @@ function UnitEntry({ A, unit, t, lang, toggleLang }) {
 /* ══════════════════════════════════════ Page */
 export default function QuickTempPage({ A, unit }) {
   const [lang, toggleLang, t] = useLang();
+  // Phone entry screen: no global top bar, so the page stays wide and focused.
+  useHideGlobalTopBar();
   return (
     <div className={`cq cq${unit ? " has-dock" : ""}`} dir={lang === "ar" ? "rtl" : "ltr"}>
       <style>{CSS}</style>

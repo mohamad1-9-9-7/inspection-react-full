@@ -92,6 +92,11 @@ textarea {
   font-size: calc(12px * var(--app-fs, 1));
 }
 
+/* A page that asks for no top bar (utils/topBarHide.js: the phone QR entry screens). */
+html[data-topbar-off] .global-top-bar {
+  display: none !important;
+}
+
 /* Paper keeps the designed size whatever the screen text size is. */
 @media print {
   html { --app-fs: 1 !important; }
