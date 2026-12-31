@@ -2221,6 +2221,42 @@ const IA_CSS = `
 #root .ia.ia .ia-cmp-never > button { border:0; background:transparent; color:var(--blue); cursor:pointer; font-family:inherit; font-weight:500; padding:0; }
 #root .ia.ia .ia-cmp-never > button:hover { opacity:.75; }
 
+/* ── Dark, report list only (the left sidebar). Its colours come from the variables
+   set on the sidebar, so the report view on the right keeps its own look. The light
+   hovers and the white segment are replaced here too. */
+html[data-theme="dark"] #root .ia.ia aside.ia-panel {
+  --card:#1c1c1e; --sep:rgba(255,255,255,.08);
+  --ink:#ffffff; --ink2:#ebebf5; --mute:#8e8e93; --faint:rgba(235,235,245,.3);
+  --blue:#0a84ff; --blueSoft:rgba(10,132,255,.18); --green:#30d158; --red:#ff453a;
+  --fill:rgba(118,118,128,.24); --fill2:rgba(118,118,128,.36);
+  --accentSoft:rgba(10,132,255,.16); --line:rgba(255,255,255,.08);
+  background:#1c1c1e; border:0; box-shadow:none; color:#ffffff;
+}
+html[data-theme="dark"] #root .ia.ia aside.ia-panel .ia-list-tools { background:#1c1c1e; border-bottom-color:rgba(255,255,255,.08); }
+html[data-theme="dark"] #root .ia.ia aside.ia-panel .ia-item { background:#1c1c1e; border-top-color:rgba(255,255,255,.08); }
+html[data-theme="dark"] #root .ia.ia aside.ia-panel .ia-item:hover { background:#2c2c2e; }
+html[data-theme="dark"] #root .ia.ia aside.ia-panel .ia-item:active { background:#3a3a3c; }
+html[data-theme="dark"] #root .ia.ia aside.ia-panel .ia-item.on { background:rgba(10,132,255,.16); }
+html[data-theme="dark"] #root .ia.ia aside.ia-panel .ia-select,
+html[data-theme="dark"] #root .ia.ia aside.ia-panel .ia-search { background:#2c2c2e; color:#ffffff; }
+html[data-theme="dark"] #root .ia.ia aside.ia-panel .ia-select option { background:#1c1c1e; color:#ffffff; }
+html[data-theme="dark"] #root .ia.ia aside.ia-panel .ia-search input { color:#ffffff; }
+html[data-theme="dark"] #root .ia.ia aside.ia-panel .ia-search input::placeholder { color:#8e8e93; }
+html[data-theme="dark"] #root .ia.ia aside.ia-panel .ia-select:focus,
+html[data-theme="dark"] #root .ia.ia aside.ia-panel .ia-search:focus-within { box-shadow:0 0 0 3px rgba(10,132,255,.35); }
+html[data-theme="dark"] #root .ia.ia aside.ia-panel .ia-seg { background:#2c2c2e; }
+html[data-theme="dark"] #root .ia.ia aside.ia-panel .ia-seg button { color:#ffffff; }
+html[data-theme="dark"] #root .ia.ia aside.ia-panel .ia-seg button.on { background:#636366; color:#ffffff; box-shadow:none; }
+html[data-theme="dark"] #root .ia.ia aside.ia-panel .t-ok   { background:rgba(48,209,88,.18); color:#30d158; }
+html[data-theme="dark"] #root .ia.ia aside.ia-panel .t-warn { background:rgba(255,159,10,.18); color:#ffb340; }
+html[data-theme="dark"] #root .ia.ia aside.ia-panel .t-bad  { background:rgba(255,69,58,.18); color:#ff6961; }
+html[data-theme="dark"] #root .ia.ia aside.ia-panel .t-info { background:rgba(10,132,255,.18); color:#64d2ff; }
+html[data-theme="dark"] #root .ia.ia aside.ia-panel .ia-list { scrollbar-width:thin; scrollbar-color:rgba(255,255,255,.18) transparent; }
+html[data-theme="dark"] #root .ia.ia aside.ia-panel .ia-list::-webkit-scrollbar { width:8px; height:8px; background:transparent; }
+html[data-theme="dark"] #root .ia.ia aside.ia-panel .ia-list::-webkit-scrollbar-track { background:transparent; }
+html[data-theme="dark"] #root .ia.ia aside.ia-panel .ia-list::-webkit-scrollbar-thumb { background:rgba(255,255,255,.18); border-radius:99px; }
+html[data-theme="dark"] #root .ia.ia aside.ia-panel .ia-list::-webkit-scrollbar-corner { background:transparent; }
+
 @media (max-width: 1100px) {
   #root .ia.ia .ia-body { grid-template-columns:1fr; }
   #root .ia.ia .ia-list { max-height:360px; }
