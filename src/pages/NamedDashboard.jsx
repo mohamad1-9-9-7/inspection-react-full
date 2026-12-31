@@ -24,6 +24,7 @@ import { useDashPrefs, toggleFav, pushRecent } from "./dashboard/dashboardPrefs"
 import { normText, matches, buildReportIndex } from "./dashboard/dashboardSearch";
 import { HUB_CSS } from "./dashboard/hubCss";
 import CalendarReminders from "./calendar/CalendarReminders";
+import { branches, visibleDailyBranches } from "./monitor/dailyBranches";
 
 /* Every visible string, in both languages. The language is the ACCOUNT's
    (utils/appLang.js) — the ع|EN switcher flips this screen live. */
@@ -284,11 +285,33 @@ function useTick(ms) {
   }, [ms]);
 }
 
-function Clock() {
-  useTick(15_000);
+/* The one TODAY · DUBAI card (moved here from /monitor): date, time and how many
+   branches this account may open. Re-renders every 30 s so the time stays right. */
+const TODAY_CSS = `
+#root .ndx-today { background:var(--ios-elevated,#fff); border:1px solid var(--ios-hairline,#d6e6f5); border-radius:14px; padding:10px 14px; min-width:220px; box-shadow:var(--ios-shadow,0 4px 14px rgba(14,116,144,.09)); }
+#root .ndx-today-k { font-size:calc(11px * var(--app-fs, 1)) !important; font-weight:800; color:var(--ios-secondary,#64748b); letter-spacing:.08em; text-transform:uppercase; }
+#root .ndx-today-v { font-size:calc(16px * var(--app-fs, 1)) !important; font-weight:900; color:var(--ios-label,#0f172a); margin-top:3px; }
+#root .ndx-today-s { font-size:calc(12px * var(--app-fs, 1)) !important; font-weight:700; color:#0369a1; margin-top:6px; }
+`;
+
+function TodayCard() {
+  useTick(30_000);
+  const now = new Date();
+  const fmt = (opts) => now.toLocaleString("en-AE", { timeZone: "Asia/Dubai", ...opts });
+  const visible = visibleDailyBranches().length;
+  const branchLine = visible < branches.length
+    ? `${visible} assigned branch${visible === 1 ? "" : "es"}`
+    : `${visible} branches`;
   return (
-    <div className="ndx-clock">
-      {new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}
+    <div className="ndx-today">
+      <style>{TODAY_CSS}</style>
+      <div className="ndx-today-k">Today · Dubai</div>
+      <div className="ndx-today-v">{fmt({ weekday: "long", day: "numeric", month: "long" })}</div>
+      <div className="ndx-today-s">
+        🕒 {fmt({ hour: "2-digit", minute: "2-digit" })}
+        {" · "}
+        {branchLine}
+      </div>
     </div>
   );
 }
@@ -619,7 +642,7 @@ export default function NamedDashboard() {
               {live.waiting ? ` · ${t.waitingShort(live.waiting)}` : ""}
             </span>
           </div>
-          <Clock />
+          <TodayCard />
           <button
             type="button"
             className="ndx-more"

@@ -4,44 +4,10 @@
 // says what is recorded there and opens today's forms (/monitor/<slug>) or the
 // past reports (/admin/<slug>). It replaced the old "QMS Admin" card (/admin
 // now redirects here). Full width on purpose — the owner wants it full-screen.
-import React, { useState, useEffect } from "react";
+import React from "react";
 import { useNavigate } from "react-router-dom";
 import { branchAllowed, hasSection } from "../../utils/perms";
-
-/* Branches with a real entry page behind them. POS 7/14/16/17/18/21/25/31/34/
-   35/36/37/38/41/42/43/44/45 were listed here too, but /monitor/<slug> has no
-   route for any of them — every one of those tiles landed on the "هذه صفحة
-   مؤقتة" placeholder. POS 24 and POS 26 are gone because the branches closed
-   — their routes and past reports are still reachable by URL. POS 6 is kept on
-   purpose: the branch goes live later, and adding its route is all it needs.
-
-   `forms` = the main forms of that hub, shown as a preview on the card (the
-   hub itself is the full list). */
-const BUTCHERY_ABOUT = "Butchery shop — staff hygiene, cold storage, deliveries and product traceability.";
-const BUTCHERY_FORMS = ["Personal Hygiene", "Temperature", "Receiving Log", "Traceability", "Daily Cleaning", "Pest Control"];
-const branches = [
-  { id: "QCS",        label: "QCS",              type: "qcs",
-    about: "Central quality control — incoming shipments, cold rooms and non-conformances.",
-    forms: ["Raw Material Receipt", "Coolers Temperatures", "Personal Hygiene", "NCR / CAPA", "Stock Rotation"] },
-  { id: "PRODUCTION", label: "Production",       type: "prod",
-    about: "Production floor — hygiene, defrosting, cutting and sanitation.",
-    forms: ["Personal Hygiene", "Cleaning", "Defrosting", "Cutting", "Traceability", "Sanitizer"] },
-  { id: "POS 6",      label: "POS 6",            type: "pos",
-    about: BUTCHERY_ABOUT,
-    forms: ["Personal Hygiene", "Cleaning", "Equipment", "Receiving Log", "Coolers"] },
-  { id: "POS 10",     label: "POS 10",           type: "pos", about: BUTCHERY_ABOUT, forms: BUTCHERY_FORMS },
-  { id: "POS 11",     label: "POS 11",           type: "pos", about: BUTCHERY_ABOUT, forms: BUTCHERY_FORMS },
-  { id: "POS 15",     label: "POS 15",           type: "pos", about: BUTCHERY_ABOUT, forms: BUTCHERY_FORMS },
-  { id: "POS 19",     label: "Al Warqa Kitchen", type: "kitchen",
-    about: "Central kitchen — cooking, cooling, hot holding and HACCP critical points.",
-    forms: ["Receiving Log", "Cooking Temp", "Cooling", "Hot Holding", "Personal Hygiene", "Oil Quality"] },
-  { id: "FTR 1",      label: "FTR 1",            type: "ftr",
-    about: "Food truck — Mushrif Park.",
-    forms: ["Personal Hygiene", "Temperature", "Oil Calibration", "Receiving Log", "Cooking Temp"] },
-  { id: "FTR 2",      label: "FTR 2",            type: "ftr",
-    about: "Food truck — Mamzar Park.",
-    forms: ["Personal Hygiene", "Temperature", "Oil Calibration", "Receiving Log", "Cooking Temp"] },
-];
+import { branches } from "./dailyBranches";
 
 const toSlug = (id) => id.trim().toLowerCase().replace(/\s+/g, "");
 const CHIPS_SHOWN = 4;
@@ -83,13 +49,6 @@ const CSS = `
 #root .dm.dm .dm-eyebrow { font-size:${fs(11)}; font-weight:900; letter-spacing:.14em; color:#0369a1; text-transform:uppercase; }
 #root .dm.dm .dm-title { font-size:${fs(28)}; font-weight:900; color:#0f172a; margin:6px 0 0; line-height:1.15; }
 #root .dm.dm .dm-lead { font-size:${fs(14)}; color:#475569; font-weight:600; margin-top:8px; max-width:560px; line-height:1.55; }
-#root .dm.dm .dm-today { background:#fff; border:1px solid #d6e6f5; border-radius:14px; padding:12px 16px; min-width:220px; box-shadow:0 4px 14px rgba(14,116,144,.07); }
-#root .dm.dm .dm-today-k { font-size:${fs(11)}; font-weight:800; color:#64748b; letter-spacing:.08em; text-transform:uppercase; }
-#root .dm.dm .dm-today-v { font-size:${fs(16)}; font-weight:900; color:#0f172a; margin-top:3px; }
-#root .dm.dm .dm-today-s { font-size:${fs(12)}; font-weight:700; color:#0369a1; margin-top:6px; }
-#root .dm.dm .dm-today-tools { margin-top:10px; padding-top:10px; border-top:1px solid #e2edf7; }
-#root .dm.dm .dm-today-tools:empty { display:none; }
-#root .dm.dm .dm-today-tools .top-tools { background:transparent; border:0; padding:0; box-shadow:none; justify-content:flex-start; gap:6px; }
 
 #root .dm.dm .dm-guide { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr); gap:12px; margin-top:14px; }
 #root .dm.dm .dm-panel { background:#fff; border:1px solid #e2e8f0; border-radius:16px; padding:14px 16px; display:flex; flex-direction:column; }
@@ -151,24 +110,12 @@ const CSS = `
 }
 @media (max-width: 560px) {
   #root .dm.dm .dm-title { font-size:${fs(22)}; }
-  #root .dm.dm .dm-today { min-width:0; width:100%; }
   #root .dm.dm .dm-steps { grid-template-columns:1fr; }
 }
 `;
 
 export default function DailyMonitorDashboard() {
   const navigate = useNavigate();
-  const [now, setNow] = useState(() => new Date());
-
-  useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), 30_000);
-    return () => clearInterval(t);
-  }, []);
-
-  const dubai = (opts) => {
-    try { return now.toLocaleString("en-AE", { timeZone: "Asia/Dubai", ...opts }); }
-    catch { return now.toLocaleString("en-GB", opts); }
-  };
 
   /* perms.js is the single source of truth for allowedBranches. */
   /* Two doors per branch: "daily" = enter today's forms, "admin" = view past
@@ -177,7 +124,6 @@ export default function DailyMonitorDashboard() {
   const canEnter = (id) => hasSection("daily") && branchAllowed("daily", id);
   const canView  = (id) => hasSection("admin") && branchAllowed("admin", id);
   const visibleBranches = branches.filter((b) => canEnter(b.id) || canView(b.id));
-  const isRestrictedToBranches = visibleBranches.length < branches.length;
 
   /* QCS + Production share the "Central" row; the rest get one group each. */
   const sections = [];
@@ -200,15 +146,6 @@ export default function DailyMonitorDashboard() {
             <div className="dm-lead">
               Choose a branch to fill in today's checks or review its past reports.
               Accurate daily records are the evidence for every audit and inspection.
-            </div>
-          </div>
-          <div className="dm-today">
-            <div className="dm-today-k">Today · Dubai</div>
-            <div className="dm-today-v">{dubai({ weekday: "long", day: "numeric", month: "long" })}</div>
-            <div className="dm-today-s">
-              🕒 {dubai({ hour: "2-digit", minute: "2-digit" })}
-              {" · "}
-              {isRestrictedToBranches ? `${visibleBranches.length} assigned branch${visibleBranches.length === 1 ? "" : "es"}` : `${visibleBranches.length} branches`}
             </div>
           </div>
         </header>
