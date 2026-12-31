@@ -2122,6 +2122,7 @@ const IA_CSS = `
 #root .ia.ia[dir="rtl"] .ia-item::after { content:"‹"; }
 #root .ia.ia .ia-item > span { display:flex; }
 #root .ia.ia .ia-item-top { justify-content:space-between; gap:8px; align-items:baseline; }
+#root .ia.ia .ia-item-top > span:last-child { white-space:nowrap; flex:0 0 auto; }
 #root .ia.ia .ia-item-name { font-weight:600; font-size:${fs(16)}; }
 #root .ia.ia .ia-item-meta { color:var(--mute); margin-top:2px; font-size:${fs(13)}; }
 #root .ia.ia .ia-item-foot { justify-content:space-between; align-items:center; gap:8px; margin-top:8px; }
@@ -2179,13 +2180,14 @@ const IA_CSS = `
 #root .ia.ia .ia-sec-head { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:14px; }
 #root .ia.ia .ia-count { background:var(--fill); color:var(--ink2); border-radius:99px; padding:1px 9px; font-size:${fs(13)}; font-weight:600; }
 #root .ia.ia .ia-tbl-scroll { overflow-x:auto; -webkit-overflow-scrolling:touch; }
-#root .ia.ia .ia-tbl { min-width:1080px; background:var(--card); border-radius:14px; overflow:hidden; box-shadow:0 1px 2px rgba(0,0,0,.05); }
-#root .ia.ia .ia-tr { display:grid; grid-template-columns:46px 1.25fr 1fr 1.25fr 1fr 1.1fr 150px 170px; border-top:.5px solid var(--line); }
-#root .ia.ia .ia-tbl.editing .ia-tr { grid-template-columns:46px 1.25fr 1fr 1.25fr 1fr 1.1fr 170px 190px 52px; }
-#root .ia.ia .ia-tr > div { padding:12px 14px; white-space:pre-wrap; word-break:break-word; line-height:1.5; min-width:0; }
+#root .ia.ia .ia-tbl { min-width:760px; background:var(--card); border-radius:14px; overflow:hidden; box-shadow:0 1px 2px rgba(0,0,0,.05); }
+#root .ia.ia .ia-tr { display:grid; grid-template-columns:34px minmax(120px,1.5fr) minmax(110px,1.2fr) minmax(130px,1.5fr) minmax(90px,1fr) minmax(90px,1fr) 88px minmax(120px,1.1fr); border-top:.5px solid var(--line); }
+#root .ia.ia .ia-tbl.editing .ia-tr { grid-template-columns:34px minmax(120px,1.5fr) minmax(110px,1.2fr) minmax(130px,1.5fr) minmax(90px,1fr) minmax(90px,1fr) 88px minmax(120px,1.1fr) 44px; }
+#root .ia.ia .ia-tr .ia-pill { white-space:normal; overflow:visible; text-overflow:clip; line-height:1.3; text-align:start; }
+#root .ia.ia .ia-tr > div { padding:10px; font-size:${fs(13.5)}; white-space:pre-wrap; word-break:break-word; line-height:1.45; min-width:0; }
 #root .ia.ia .ia-tr > div + div { border-inline-start:.5px solid var(--line); }
 #root .ia.ia .ia-th { background:rgba(242,242,247,.92); border-top:0; }
-#root .ia.ia .ia-th > div { font-weight:600; color:var(--mute); font-size:${fs(13)}; padding:10px 14px; white-space:normal; }
+#root .ia.ia .ia-th > div { font-weight:600; color:var(--mute); font-size:${fs(13)}; padding:9px 10px; white-space:normal; }
 #root .ia.ia .ia-num { font-weight:700; color:var(--mute); text-align:center; }
 #root .ia.ia .ia-tr.b-open .ia-num { box-shadow:inset 3px 0 0 var(--red); }
 #root .ia.ia .ia-tr.b-awaiting .ia-num { box-shadow:inset 3px 0 0 var(--blue); }
