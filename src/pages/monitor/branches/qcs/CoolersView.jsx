@@ -35,6 +35,8 @@ import {
 } from "./coolerDefs";
 import { notify } from '../../../../utils/notify';
 import { useReportFormRef } from "../_shared/reportRules";
+import { CoolerStatusTag } from "../_shared/coolerStatus/CoolerStatusUI";
+import { isOffSlot, isRetired } from "../_shared/coolerStatus/coolerStatusCore";
 
 const TYPE_COOLERS = "qcs-coolers";
 
@@ -215,9 +217,9 @@ export default function CoolersView() {
 
   function hydrateEdit(rep) {
     const src = Array.isArray(rep?.coolers) ? rep.coolers : [];
-    setEditCoolers(src.map((c) => ({ remarks: c?.remarks || "", temps: { ...(c?.temps || {}) } })));
+    setEditCoolers(src.map((c) => ({ ...c, remarks: c?.remarks || "", temps: { ...(c?.temps || {}) } })));
     const la = rep?.loadingArea || { temps: {}, remarks: "" };
-    setEditLoadingArea({ remarks: la.remarks || "", temps: { ...(la.temps || {}) } });
+    setEditLoadingArea({ ...la, remarks: la.remarks || "", temps: { ...(la.temps || {}) } });
     const pv = Array.isArray(rep?.productVerifications) ? rep.productVerifications : [];
     setEditPV(pv.map((r) => ({ ...r })));
   }
@@ -379,14 +381,15 @@ export default function CoolersView() {
       ? { text: "PASS", color: "#065f46", bg: "#dcfce7", limit: limit.label }
       : { text: "FAIL", color: "#991b1b", bg: "#fee2e2", limit: limit.label };
   };
-  const sectionStatus = (temps, isInRange) => {
+  const sectionStatus = (row, isInRange) => {
     let filled = 0, out = 0;
     COOLER_TIMES.forEach((t) => {
-      const v = temps?.[t];
+      if (isOffSlot(row, t)) return;
+      const v = row?.temps?.[t];
       const n = Number(v);
       if (v !== "" && v != null && !Number.isNaN(n)) { filled += 1; if (!isInRange(n)) out += 1; }
     });
-    if (!filled) return { text: "No data", color: "#475569", bg: "#f1f5f9" };
+    if (!filled) return { text: row?.unitStatus?.allDay ? "No reading needed" : "No data", color: "#475569", bg: "#f1f5f9" };
     if (out) return { text: `${out} out of range`, color: "#991b1b", bg: "#fee2e2" };
     return { text: "All in range", color: "#065f46", bg: "#dcfce7" };
   };
@@ -502,10 +505,13 @@ export default function CoolersView() {
     );
   };
 
-  const renderTempGrid = (temps, onChange, def, color) => (
+  const renderTempGrid = (row, onChange, def, color) => (
     <div style={{ display: "flex", gap: "0.7rem", flexWrap: "wrap", alignItems: "flex-end" }}>
       {COOLER_TIMES.map((time) => {
-        const raw = temps?.[time];
+        const raw = row?.temps?.[time];
+        const off = isOffSlot(row, time);
+        const cell = tempInputStyle(off ? "" : raw ?? "", def);
+        const style = off ? { ...cell, background: "#f1f5f9", borderColor: "#e2e8f0", color: "#64748b" } : cell;
         return (
           <label key={time} style={{ display: "flex", flexDirection: "column", alignItems: "center", fontSize: "0.92rem", color, minWidth: 78 }}>
             <span style={{ marginBottom: 7, fontWeight: 600 }}>{time}</span>
@@ -514,11 +520,11 @@ export default function CoolersView() {
                 type="number" step="0.1" min="-50" max="50" placeholder="°C"
                 value={raw ?? ""}
                 onChange={(e) => onChange(time, e.target.value)}
-                style={tempInputStyle(raw ?? "", def)}
+                style={style}
               />
             ) : (
-              <div style={tempInputStyle(raw ?? "", def)}>
-                {raw === undefined || raw === "" || raw === null ? "—" : `${String(raw).trim()}°C`}
+              <div style={style}>
+                {raw === undefined || raw === "" || raw === null ? (off ? "Off" : "—") : `${String(raw).trim()}°C`}
               </div>
             )}
           </label>
@@ -580,9 +586,10 @@ export default function CoolersView() {
           ) : (
             <>
               {coolers.map((cooler, i) => {
+                if (!editing && isRetired(cooler, COOLER_TIMES)) return null;
                 const def = coolerDefs[i];
                 const accent = accentFor(i);
-                const status = sectionStatus(cooler?.temps, (n) => inRange(def, n));
+                const status = sectionStatus(cooler, (n) => inRange(def, n));
                 return (
                   <div key={i} style={{ marginBottom: "1.1rem", padding: "1rem 1.1rem", background: "#fff", borderRadius: 14, border: "1px solid #e2e8f0", borderLeft: `5px solid ${accent}`, boxShadow: "0 4px 16px rgba(2,132,199,.06)", breakInside: "avoid" }}>
                     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap", marginBottom: ".85rem" }}>
@@ -592,12 +599,13 @@ export default function CoolersView() {
                         <span style={{ ...rangeBadge, background: `${accent}14`, color: accent, border: `1px solid ${accent}55` }}>
                           {rangeLabel(def)}
                         </span>
+                        <CoolerStatusTag status={cooler?.unitStatus?.status} reason={cooler?.unitStatus?.reason} />
                       </div>
                       <span style={statusChip(status)}>{status.text}</span>
                     </div>
 
                     <span style={subLabel}>Temperatures (°C)</span>
-                    {renderTempGrid(cooler?.temps, (time, val) => setTemp(i, time, val), def, "#34495e")}
+                    {renderTempGrid(cooler, (time, val) => setTemp(i, time, val), def, "#34495e")}
 
                     <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 6, marginTop: 12 }}>
                       <span style={{ fontWeight: 600, color: "#475569" }}>Remarks</span>
@@ -611,9 +619,15 @@ export default function CoolersView() {
                 );
               })}
 
+              {!editing && coolers.some((c) => isRetired(c, COOLER_TIMES)) && (
+                <div style={{ color: "#475569", fontWeight: 600, padding: "0 2px 14px" }}>
+                  Out of service: {coolers.map((c, i) => (isRetired(c, COOLER_TIMES) ? coolerDefs[i]?.label : "")).filter(Boolean).join(" · ")}
+                </div>
+              )}
+
               {(loadingArea || editing) && (() => {
                 const accent = "#d97706";
-                const status = sectionStatus(loadingArea?.temps, (n) => inRange(loadingDef, n));
+                const status = sectionStatus(loadingArea, (n) => inRange(loadingDef, n));
                 return (
                   <div style={{ marginBottom: "1.1rem", padding: "1rem 1.1rem", background: "#fffbeb", borderRadius: 14, border: "1px solid #fde68a", borderLeft: `5px solid ${accent}`, boxShadow: "0 4px 16px rgba(217,119,6,.07)", breakInside: "avoid" }}>
                     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap", marginBottom: ".85rem" }}>
@@ -623,12 +637,13 @@ export default function CoolersView() {
                         <span style={{ ...rangeBadge, background: "#fef3c7", color: "#92400e", border: "1px solid #fcd34d" }}>
                           {rangeLabel(loadingDef)}
                         </span>
+                        <CoolerStatusTag status={loadingArea?.unitStatus?.status} reason={loadingArea?.unitStatus?.reason} />
                       </div>
                       <span style={statusChip(status)}>{status.text}</span>
                     </div>
 
                     <span style={{ ...subLabel, color: "#a16207" }}>Temperatures (°C)</span>
-                    {renderTempGrid(loadingArea?.temps, (time, val) => setLoadingTemp(time, val), loadingDef, "#92400e")}
+                    {renderTempGrid(loadingArea, (time, val) => setLoadingTemp(time, val), loadingDef, "#92400e")}
 
                     <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 6, marginTop: 12 }}>
                       <span style={{ fontWeight: 600, color: "#92400e" }}>Remarks</span>

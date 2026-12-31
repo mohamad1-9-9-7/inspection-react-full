@@ -117,7 +117,8 @@ export function stripSavedRows(shape, rows, saved) {
     if (shape === "grid") {
       const temps = {};
       Object.entries(r.temps || {}).forEach(([k, v]) => { if (!same(v, s.temps?.[k])) temps[k] = v; });
-      return { ...r, temps, remarks: same(r.remarks, s.remarks) ? "" : r.remarks };
+      const { unitStatus: _day, ...unit } = r; // the saved day's pause is not the next day's
+      return { ...unit, temps, remarks: same(r.remarks, s.remarks) ? "" : r.remarks };
     }
     const out = { ...r };
     POS19_READING_KEYS.forEach((k) => { if (same(r[k], s[k])) out[k] = ""; });

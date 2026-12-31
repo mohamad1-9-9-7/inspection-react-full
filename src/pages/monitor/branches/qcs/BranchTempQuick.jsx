@@ -11,7 +11,7 @@
 // its View page and its exports all show them.
 //
 // Units are the rows of today's record, or of the newest record, or the
-// sheet's default rows. Limits are the ones printed on the sheets:
+// sheet's default rows, plus the ones added from the app (cooler status log). Limits are the ones printed on the sheets:
 //   POS 10/11/15 — chiller ≤ 5°C · freezer -25…-12°C · preparation ≤ 10°C · loading ≤ 16°C
 //   POS 19       — same grid limits as POS 10/11/15 (Al Warqa Kitchen: 3 coolers + 1 freezer)
 //   FTR 1        — by the row's type (its unit editor): chiller 0…5°C · freezer -20…-16°C
@@ -25,6 +25,8 @@ import { getLatestReport, getReportRowByDate, payloadOf } from "../_shared/repor
 import { BRANCH_READING_KIND, postBranchReading } from "../../../../utils/reportOutbox";
 import { buildPublicUrl } from "../../../../config/publicOrigin";
 import { canReport } from "../../../../utils/reportPerms";
+import { addedUnits } from "../_shared/coolerStatus/useCoolerStatus";
+import { withAdded } from "../_shared/coolerStatus/coolerStatusCore";
 import { CALIB_LOGS, branchOfLog } from "../../../haccp-iso/Calibration/calibrationLink";
 import { GRID_TIMES as FTR1_TIMES, DEFAULT_UNITS as FTR1_UNITS, UNIT_TYPES as FTR1_TYPES, unitTypeOf as ftr1TypeOf } from "../ftr1/ftr1TempUnits";
 
@@ -155,7 +157,7 @@ export function makeBranchTempAdapter(code) {
       return best;
     },
     async load(date) {
-      const row = await getReportRowByDate(cfg.type, date);
+      const [row, added] = await Promise.all([getReportRowByDate(cfg.type, date), addedUnits(cfg.type)]);
       const payload = row ? payloadOf(row) : null;
       let rows = rowsOf(cfg, payload);
       if (!rows.length) {
@@ -163,6 +165,8 @@ export function makeBranchTempAdapter(code) {
         rows = rowsOf(cfg, last ? payloadOf(last) || last.payload : null);
       }
       if (!rows.length) rows = cfg.defaults.map((name) => ({ name, ...(cfg.defaultTypes ? { unitType: cfg.defaultTypes[name] } : {}) }));
+      // Units added from the app are on the sheet before its first save.
+      rows = withAdded(rows, added, date, (a) => ({ name: a.label, ...(cfg.typed ? { unitType: a.unitType } : {}) }));
       return { payload, units: rows.map((r) => ({ key: r.name, def: defOf(r), unitType: r.unitType })), extra: { rows } };
     },
     readingsOf(payload, key) {

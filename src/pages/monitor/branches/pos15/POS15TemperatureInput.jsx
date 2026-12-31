@@ -8,6 +8,10 @@ import CalibrationExpiryBadge, { useCalibrations } from "../../../haccp-iso/Cali
 import { CALIB_LOGS } from "../../../haccp-iso/Calibration/calibrationLink";
 import { notify } from '../../../../utils/notify';
 import { useReportFormRef } from "../_shared/reportRules";
+import { localDate } from "../qcs/coolerQuick";
+import useCoolerStatus from "../_shared/coolerStatus/useCoolerStatus";
+import { CoolerStatusBar } from "../_shared/coolerStatus/CoolerStatusUI";
+import { isIdleDay, isOffSlot, withAdded } from "../_shared/coolerStatus/coolerStatusCore";
 
 const CALIB_BRANCH = "Al Barsha Butchery";
 
@@ -60,7 +64,7 @@ function calculateKPI(coolers) {
   for (const c of coolers) {
     if (isFreezer(c.name)) continue;
     for (const [key, v] of Object.entries(c.temps || {})) {
-      if (key === "Corrective Action") continue;
+      if (key === "Corrective Action" || isOffSlot(c, key)) continue;
       const n = Number(v);
       if (v !== "" && !isNaN(n)) {
         all.push(n);
@@ -108,7 +112,16 @@ export default function POS15TemperatureInput() {
   const [dateTaken, setDateTaken] = useState(false);
   const [dateError, setDateError] = useState("");
 
-  const kpi = useMemo(() => calculateKPI(coolers), [coolers]);
+  /* Paused / out-of-service coolers: `live` is the sheet's rows with each
+     unit's status for the day (hours it was off are not judged). */
+  const cs = useCoolerStatus("pos15_temperature");
+  const day = toISODate(reportDate) || localDate();
+  const live = useMemo(() => cs.withStatus(coolers, day, gridTimes), [cs, coolers, day]);
+  useEffect(() => {
+    setCoolers((prev) => withAdded(prev, cs.added, day, (a) => ({ name: a.label, temps: {}, remarks: "" })));
+  }, [cs.added, coolers, day]);
+
+  const kpi = useMemo(() => calculateKPI(live), [live]);
 
   /* 📱 Phone readings (QR on each unit) land on the day's record, so a date
      that already has one is OPENED and saved as an update (_shared/branchTempDay). */
@@ -233,13 +246,13 @@ export default function POS15TemperatureInput() {
     if (!reportDate) return notify("⚠️ Please choose the report date first.");
     if (!checkedBy.trim() || !verifiedBy.trim()) return notify("⚠️ Checked By and Verified By are required");
     const matchCount = countValidMatches(productVerifications);
-    if (matchCount < MIN_MATCHES)
+    if (matchCount < MIN_MATCHES && !isIdleDay(live))
       return notify(`⚠️ At least ${MIN_MATCHES} product matches (product + temperature) are required before saving. You currently have ${matchCount}.`);
     try {
       setOpMsg("⏳ Saving...");
       const payload = {
         branch: "POS 15",
-        coolers,
+        coolers: cs.withStatus(coolers, day, gridTimes, { until: Date.now() }),
         productVerifications,
         times,
         reportDate: toISODate(reportDate),
@@ -328,8 +341,10 @@ export default function POS15TemperatureInput() {
       {/* Cards: temperatures + integrated product matching */}
       <div style={{ marginTop: 6 }}>
         <h4 style={{ color: "#2980b9", margin: "0 0 4px", fontWeight: 900, textAlign: "center" }}>Temperatures & Product Matching</h4>
+        <CoolerStatusBar cs={cs} units={live.map((c) => ({ key: c.name, label: c.name }))} />
         <TemperatureMatchingReport
-          units={coolers}
+          units={live}
+          cs={cs}
           unitBadge={(unit) => (
             <CalibrationExpiryBadge records={calibrations} branch={CALIB_BRANCH} log={CALIB_LOGS[CALIB_BRANCH].log} unitKey={unit?.name} label={unit?.name} />
           )}

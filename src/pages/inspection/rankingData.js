@@ -6,6 +6,8 @@
 //   daily logs ........ /api/reports/kpi-days  (count per day per log type, DAILY_LOG_BRANCHES)
 //   findings .......... internal_multi_audit rows + NCR records (calendarData NCR_TYPES)
 //   temperature ....... daily temperature logs (readings) + alerts rule "temperature" (out of range)
+//   cooler status ..... /api/cooler-status/off-days (days every cooler of a sheet was paused
+//                       or out of service: no log is expected, nothing is scored)
 //   certificates ...... branch_certificates — the SGS validity dates (CERT_SITES, static)
 //   OHC ............... ohc_certificate — one record per employee (name, branch, expiry)
 //   maintenance ....... maintenance_request (status: Completed / Rejected)
@@ -132,10 +134,13 @@ export async function loadRankingMetrics({ from, to, today = new Date(), reportT
   const dailyDefs = DAILY_LOG_BRANCHES.map((b) => ({ code: b.perm, types: b.types }));
   const dailyTypes = [...new Set(dailyDefs.flatMap((b) => b.types.map(([t]) => t)))];
 
-  const [kpi, audits, ncrRows, maint, alertsJson, ohcRows, ...typeRows] = await Promise.all([
+  const [kpi, offDays, audits, ncrRows, maint, alertsJson, ohcRows, ...typeRows] = await Promise.all([
     dailyTypes.length && days.length
       ? getJson(`${REPORTS_URL}/kpi-days?types=${encodeURIComponent(dailyTypes.join(","))}&from=${from}&to=${to}`)
       : Promise.resolve([]),
+    // Not readable → every day is expected, as before.
+    getJson(`${API_BASE}/api/cooler-status/off-days?from=${from}&to=${to}`)
+      .then((j) => j?.data || {}).catch(() => ({})),
     reportRows(AUDIT_TYPE, from, to),
     Promise.all(NCR_TYPES.map((t) => reportRows(t, from, to))).then((g) => g.flat()),
     reportRows(MAINTENANCE_TYPE, from, to),
@@ -146,6 +151,7 @@ export async function loadRankingMetrics({ from, to, today = new Date(), reportT
 
   /* ---- daily logs (kpi-days: [{type, day, n}]) ---- */
   const kpiRows = Array.isArray(kpi) ? kpi : unwrapList(kpi);
+  const idle = new Set(Object.entries(offDays).flatMap(([type, list]) => (list || []).map((day) => `${type}|${day}`)));
   const filed = new Set(kpiRows.map((r) => `${r.type}|${String(r.day).slice(0, 10)}`));
   const readings = new Map(); // code → temperature readings in the period
   const dailyByCode = {};
@@ -157,10 +163,12 @@ export async function loadRankingMetrics({ from, to, today = new Date(), reportT
     for (const day of days) {
       const ym = day.slice(0, 7);
       for (const [type] of def.types) {
+        const key = `${type}|${day}`;
+        if (idle.has(key) && !filed.has(key)) continue; // every cooler was off that day
         byMonth[ym] = byMonth[ym] || { done: 0, expected: 0 };
         byMonth[ym].expected += 1;
         expected += 1;
-        if (filed.has(`${type}|${day}`)) {
+        if (filed.has(key)) {
           byMonth[ym].done += 1;
           done += 1;
         } else if (missing.length < ITEM_CAP) {
@@ -172,7 +180,7 @@ export async function loadRankingMetrics({ from, to, today = new Date(), reportT
   }
   for (const r of kpiRows) {
     const def = dailyDefs.find((d) => d.types.some(([t, tag]) => t === r.type && tag === "temp"));
-    if (!def) continue;
+    if (!def || idle.has(`${r.type}|${String(r.day).slice(0, 10)}`)) continue;
     readings.set(def.code, (readings.get(def.code) || 0) + (Number(r.n) || 1));
   }
 

@@ -5,6 +5,7 @@ import {
   COLORS, BORDER_BLACK, fillSolid, center, left,
   addDocHeader, addFooter, formatDMY, extractDate,
   pageSetupLandscape, rowsOf } from "./_lib";
+import { isOffSlot } from "../../monitor/branches/_shared/coolerStatus/coolerStatusCore";
 
 const DEFAULT_TIMES = [
   "4:00 AM","6:00 AM","8:00 AM","10:00 AM","12:00 PM",
@@ -82,13 +83,13 @@ export function makeFtrTempBuilder(branchLabel) {
           const raw = c?.temps?.[t];
           const cell = ws.getCell(r, ti + 2);
           if (raw === undefined || raw === null || raw === "") {
-            cell.value = "—";
+            cell.value = isOffSlot(c, t) ? "Off" : "—";
             cell.font = { color: { argb: COLORS.TEXT_MUTED }, size: 10 };
           } else {
             cell.value = `${String(raw).trim()}°C`;
             cell.font = { size: 10 };
             const n = parseFloat(raw);
-            if (!isNaN(n) && n >= 5) {
+            if (!isNaN(n) && n >= 5 && !isOffSlot(c, t)) {
               cell.font = { bold: true, color: { argb: COLORS.RED }, size: 10 };
               cell.fill = fillSolid(COLORS.RED_BG);
             }

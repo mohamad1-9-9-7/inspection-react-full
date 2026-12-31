@@ -32,8 +32,10 @@ export const COOLERS_CONFIG_TYPE = "qcs_coolers_config";
 const CONFIG_KEY = "config";
 export const COOLERS_CONFIG_CACHE_KEY = "qcs_coolers_config_cache_v1";
 
-/** How many storage units the sheet has. The paper form has eight rows. */
+/** The storage units the sheet starts with: the paper form has eight rows.
+    More can be added from the app (server: UNIT_RE accepts cooler-0 … cooler-19). */
 export const COOLER_COUNT = 8;
+export const COOLER_MAX = 20;
 
 /* ══════════════════════════════════════ أنواع التخزين
    Storage kinds. `min`/`max` are the STARTING band for a unit of that kind —
@@ -135,10 +137,11 @@ export function normalizeDef(raw, fallback) {
   };
 }
 
-/** The eight unit definitions, padded/trimmed to COOLER_COUNT. */
-export function normalizeCoolerDefs(raw) {
+/** Every unit's definition: at least COOLER_COUNT (or `atLeast`), at most COOLER_MAX. */
+export function normalizeCoolerDefs(raw, atLeast = COOLER_COUNT) {
   const list = Array.isArray(raw) ? raw : [];
-  return Array.from({ length: COOLER_COUNT }, (_, i) =>
+  const length = Math.min(COOLER_MAX, Math.max(COOLER_COUNT, atLeast, list.length));
+  return Array.from({ length }, (_, i) =>
     normalizeDef(list[i], defaultCoolerDef(i))
   );
 }
@@ -151,7 +154,8 @@ export function normalizeLoadingDef(raw) {
 export function defsFromPayload(payload) {
   const p = payload || {};
   return {
-    coolerDefs: normalizeCoolerDefs(p.coolerDefs),
+    // A unit added during the day has a row before the day's definitions know it.
+    coolerDefs: normalizeCoolerDefs(p.coolerDefs, Array.isArray(p.coolers) ? p.coolers.length : 0),
     loadingDef: normalizeLoadingDef(p.loadingDef),
   };
 }

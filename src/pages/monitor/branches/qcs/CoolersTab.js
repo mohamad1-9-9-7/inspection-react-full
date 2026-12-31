@@ -7,6 +7,8 @@ import { saveReport } from "../../../../utils/reportOutbox";
 import CoolerSetupPanel from "./CoolerSetupPanel";
 import {
   COOLER_COUNT,
+  COOLER_MAX,
+  STORAGE_TYPES,
   accentOf,
   emojiOf,
   fetchCoolerConfig,
@@ -21,6 +23,7 @@ import {
   rangeOf,
   saveCoolerConfig,
   storageOptions,
+  storageType,
   warnBandOf,
 } from "./coolerDefs";
 import { canEdit, getCurrentUser } from "../../../../utils/perms";
@@ -29,6 +32,9 @@ import { LATE_GRACE_MIN, QUICK_HUB_PATH, dayStatus, fetchDay, localDate, mergeSe
 import { QCS_BRANCH, QCS_COOLERS_LOG } from "../../../haccp-iso/Calibration/calibrationLink";
 import CalibrationExpiryBadge, { useCalibrations } from "../../../haccp-iso/Calibration/CalibrationExpiryBadge";
 import { notify } from '../../../../utils/notify';
+import useCoolerStatus from "../_shared/coolerStatus/useCoolerStatus";
+import { CoolerStatusBar, CoolerStatusControl, DecommissionedCoolers } from "../_shared/coolerStatus/CoolerStatusUI";
+import { isIdleDay, isOffSlot, isRetired } from "../_shared/coolerStatus/coolerStatusCore";
 import { useDocMeta } from "../_shared/reportRules";
 
 /* ===== Draft (localStorage) ===== */
@@ -74,8 +80,11 @@ const BASE_TMP_HEADER = {
   approvedBy: "Hussam O. Sarhan",
 };
 
-const makeDefaultCoolers = () =>
-  Array(COOLER_COUNT)
+/** The kinds a new unit can be (the loading area is its own fixed card). */
+const ADD_KINDS = STORAGE_TYPES.filter((t) => t.key !== "ambient");
+
+const makeDefaultCoolers = (count = COOLER_COUNT) =>
+  Array(count)
     .fill(null)
     .map(() => ({
       temps: TIMES.reduce((acc, t) => {
@@ -119,7 +128,7 @@ function calcCoolersKPI(coolers, coolerDefs) {
     TIMES.forEach((t) => {
       const v = c?.temps?.[t];
       const n = Number(v);
-      if (v !== "" && !Number.isNaN(n)) {
+      if (v !== "" && v != null && !Number.isNaN(n) && !isOffSlot(c, t)) {
         all.push(n);
         if (!inRange(defs[ci], n)) outOfRange += 1;
       }
@@ -285,7 +294,8 @@ function tempInputStyle(temp, def) {
 function clearTemps(block) {
   const temps = {};
   TIMES.forEach((t) => { temps[t] = ""; });
-  return { ...(block || {}), temps, remarks: "" };
+  const { unitStatus: _day, ...rest } = block || {}; // a pause belongs to its own day
+  return { ...rest, temps, remarks: "" };
 }
 
 /* ================================================================== */
@@ -376,6 +386,47 @@ export default function CoolersTab(props) {
   const dataCoolers = useExternalCoolers ? coolers : localCoolers;
   const updateCoolers = useExternalCoolers ? setCoolers : setLocalCoolers;
 
+  /* A unit added to the setup gets its row on the open sheet. */
+  const unitCount = coolerDefs.length;
+  useEffect(() => {
+    if ((dataCoolers || []).length >= unitCount) return;
+    updateCoolers((prev) => [...(prev || []), ...makeDefaultCoolers(Math.max(0, unitCount - (prev || []).length))]);
+  }, [dataCoolers, unitCount, updateCoolers]);
+
+  /* ---- Status: running / paused / out of service ----
+     `live` holds the rows with each unit's status for the day; hours a unit was
+     off are not judged and need no reading (_shared/coolerStatus). */
+  const cs = useCoolerStatus(COOLERS_TYPE);
+  const liveCoolers = useMemo(
+    () => cs.withStatus(dataCoolers, date, TIMES, { keyOf: (_, i) => `cooler-${i}` }),
+    [cs, dataCoolers, date]
+  );
+  const liveLoading = useMemo(
+    () => cs.withStatus([loadingArea], date, TIMES, { keyOf: () => "loading-area" })[0],
+    [cs, loadingArea, date]
+  );
+  /* Units added after the open date are not part of that day's sheet. */
+  const notYet = useMemo(() => new Set(cs.added.filter((a) => a.day > date).map((a) => a.key)), [cs.added, date]);
+  const defAt = (i) => coolerDefs[i] || normalizeCoolerDefs(coolerDefs, i + 1)[i];
+  const statusUnits = [
+    ...liveCoolers.map((c, i) => ({ key: `cooler-${i}`, label: defAt(i).label, row: c })),
+    { key: "loading-area", label: loadingDef.label, row: liveLoading },
+  ].filter((u) => !notYet.has(u.key));
+  const retiredUnits = statusUnits.filter((u) => isRetired(u.row, TIMES));
+  const isHidden = (key) => notYet.has(key) || retiredUnits.some((u) => u.key === key);
+
+  /** + Add cooler: the unit joins the setup first, then the status log. */
+  async function addStorageUnit(kind, name) {
+    const fresh = (await fetchCoolerConfig()) || defs; // another device may have added one
+    const i = fresh.coolerDefs.length;
+    if (i >= COOLER_MAX) throw Object.assign(new Error("unit_limit"), { code: "unit_limit" });
+    const t = storageType(kind);
+    const next = [...fresh.coolerDefs, { type: t.key, label: name, min: t.min, max: t.max }];
+    await saveCoolerConfig(next, fresh.loadingDef, getCurrentUser()?.username || "");
+    setDefs({ coolerDefs: next, loadingDef: fresh.loadingDef });
+    await cs.addUnit(`cooler-${i}`, name, t.key);
+  }
+
   /* ---- 📱 Readings taken from phones (QR quick entry) ----
      They land on the server record of the day. The sheet pulls them into its
      empty cells when the date is opened, and again right before saving, so a
@@ -425,7 +476,14 @@ export default function CoolersTab(props) {
   const firstOpenRef = useRef(true);
   const loadSeqRef = useRef(0);
   const savedSnapRef = useRef(null);
-  const sheetSnap = (c, l, pv) => JSON.stringify({ c, l, pv });
+  const hasText = (v) => String(v ?? "").trim() !== "";
+  // The day's status and blank rows at the end are not the user's typing.
+  const sheetSnap = (c, l, pv) => {
+    const rows = [...(c || []), l].map((r) => ({ temps: r?.temps || {}, remarks: r?.remarks || "" }));
+    const area = rows.pop();
+    while (rows.length && !hasText(rows[rows.length - 1].remarks) && !Object.values(rows[rows.length - 1].temps).some(hasText)) rows.pop();
+    return JSON.stringify({ c: rows, l: area, pv });
+  };
   const hasReadings = (c, l, pv) =>
     [...(c || []), l].some((b) => Object.values(b?.temps || {}).some((v) => String(v ?? "").trim() !== "")) ||
     (pv || []).some((r) => String(r?.productTemp ?? "").trim() !== "");
@@ -441,7 +499,7 @@ export default function CoolersTab(props) {
       let nextCoolers, nextLoading, nextChecks;
       if (day) {
         const saved = Array.isArray(day.coolers) ? day.coolers : [];
-        nextCoolers = makeDefaultCoolers().map((blank, i) => ({
+        nextCoolers = makeDefaultCoolers(Math.max(coolerDefs.length, saved.length)).map((blank, i) => ({
           ...blank,
           ...(saved[i] || {}),
           temps: { ...blank.temps, ...(saved[i]?.temps || {}) },
@@ -454,7 +512,7 @@ export default function CoolersTab(props) {
         setVerifiedByManager(day.verifiedByManager || "");
         if (day.headers?.tmpHeader && !useExternalHeader) setLocalHeader({ ...defaultTMPHeader, ...day.headers.tmpHeader });
       } else {
-        nextCoolers = makeDefaultCoolers().map((blank, i) => (dataCoolers[i] ? clearTemps(dataCoolers[i]) : blank));
+        nextCoolers = makeDefaultCoolers(coolerDefs.length).map((blank, i) => (dataCoolers[i] ? clearTemps(dataCoolers[i]) : blank));
         nextLoading = clearTemps(loadingArea);
         nextChecks = (productVerifications || []).map((r) => makeProductVerificationRow({ ...r, productTemp: "", remarks: "" }));
       }
@@ -498,12 +556,12 @@ export default function CoolersTab(props) {
   const isToday = date === localDate();
   const lateStatus = useMemo(() => {
     const view = { coolers: dataCoolers, loadingArea, quickReadings: serverDay?.quickReadings };
-    const st = dayStatus(view, coolerDefs, loadingDef, clock, isToday);
+    const st = dayStatus(view, coolerDefs, loadingDef, clock, isToday, cs, date);
     return {
       late: st.filter((x) => x.late.length),
       overdue: st.filter((x) => x.recheck?.overdue),
     };
-  }, [dataCoolers, loadingArea, serverDay, coolerDefs, loadingDef, clock, isToday]);
+  }, [dataCoolers, loadingArea, serverDay, coolerDefs, loadingDef, clock, isToday, cs, date]);
 
   const header = useExternalHeader ? tmpHeader : localHeader;
 
@@ -513,7 +571,7 @@ export default function CoolersTab(props) {
   );
   const optionForKey = (key) => storageOpts.find((x) => x.key === key);
 
-  const computedKpi = useMemo(() => calcCoolersKPI(dataCoolers, coolerDefs), [dataCoolers, coolerDefs]);
+  const computedKpi = useMemo(() => calcCoolersKPI(liveCoolers, coolerDefs), [liveCoolers, coolerDefs]);
   const safeKPI = kpi || computedKpi || { avg: "—", min: "—", max: "—", outOfRange: 0 };
 
   /* Auto-save draft to localStorage */
@@ -624,14 +682,15 @@ export default function CoolersTab(props) {
   };
 
   /* Per-section live status (in-range summary) */
-  const sectionStatus = (temps, isInRange) => {
+  const sectionStatus = (row, isInRange) => {
     let filled = 0, out = 0;
     TIMES.forEach((t) => {
-      const v = temps?.[t];
+      if (isOffSlot(row, t)) return;
+      const v = row?.temps?.[t];
       const n = Number(v);
       if (v !== "" && v != null && !Number.isNaN(n)) { filled += 1; if (!isInRange(n)) out += 1; }
     });
-    if (!filled) return { text: "No data", color: "#475569", bg: "#f1f5f9" };
+    if (!filled) return { text: row?.unitStatus?.allDay ? "No reading needed" : "No data", color: "#475569", bg: "#f1f5f9" };
     if (out) return { text: `${out} out of range`, color: "#991b1b", bg: "#fee2e2" };
     return { text: "All in range", color: "#065f46", bg: "#dcfce7" };
   };
@@ -655,7 +714,7 @@ export default function CoolersTab(props) {
 
       const prevCoolers = Array.isArray(p.coolers) ? p.coolers : [];
       updateCoolers(
-        makeDefaultCoolers().map((c, i) => (prevCoolers[i] ? clearTemps(prevCoolers[i]) : c))
+        makeDefaultCoolers(coolerDefs.length).map((c, i) => (prevCoolers[i] ? clearTemps(prevCoolers[i]) : c))
       );
       setLoadingArea(p.loadingArea ? clearTemps(p.loadingArea) : makeDefaultLoadingArea());
 
@@ -694,7 +753,7 @@ export default function CoolersTab(props) {
 
   async function saveCoolersToServer() {
     const matchCount = countValidMatches(productVerifications);
-    if (matchCount < MIN_MATCHES) {
+    if (matchCount < MIN_MATCHES && !isIdleDay([...liveCoolers, liveLoading])) {
       notify(`⚠️ At least ${MIN_MATCHES} product matches (product + temperature) are required before saving. You currently have ${matchCount}.`);
       return;
     }
@@ -729,8 +788,8 @@ export default function CoolersTab(props) {
 
       const payload = {
         reportDate: date,
-        coolers: sheetCoolers,
-        loadingArea: sheetLoading,
+        coolers: cs.withStatus(sheetCoolers, date, TIMES, { keyOf: (_, i) => `cooler-${i}`, until: Date.now() }),
+        loadingArea: cs.withStatus([sheetLoading], date, TIMES, { keyOf: () => "loading-area", until: Date.now() })[0],
         ...(quickReadings ? { quickReadings } : {}),
         productVerifications,
         headers: { tmpHeader: header },
@@ -863,8 +922,6 @@ export default function CoolersTab(props) {
     cursor: "pointer",
     lineHeight: 1,
   };
-
-  const accentFor = (i) => accentOf(coolerDefs[i]);
 
   /* The ⚙️ that opens the setup panel for one unit. */
   const setupBtn = (key, accent) => (
@@ -1048,26 +1105,31 @@ export default function CoolersTab(props) {
   };
 
   /* ---- Temperature time-grid (shared by coolers & loading area) ---- */
-  const renderTempGrid = (temps, onChange, styleFn, color) => (
+  const renderTempGrid = (row, onChange, styleFn, color) => (
     <div style={{ display: "flex", gap: "0.7rem", flexWrap: "wrap", alignItems: "flex-end" }}>
-      {TIMES.map((time) => (
-        <label
-          key={time}
-          style={{ display: "flex", flexDirection: "column", alignItems: "center", fontSize: "0.92rem", color, minWidth: 78 }}
-        >
-          <span style={{ marginBottom: 7, fontWeight: 600 }}>{time}</span>
-          <input
-            type="number"
-            value={temps?.[time] ?? ""}
-            onChange={(e) => onChange(time, e.target.value)}
-            style={styleFn(temps?.[time] ?? "")}
-            placeholder="°C"
-            min="-50"
-            max="50"
-            step="0.1"
-          />
-        </label>
-      ))}
+      {TIMES.map((time) => {
+        const v = row?.temps?.[time] ?? "";
+        const off = isOffSlot(row, time);
+        return (
+          <label
+            key={time}
+            style={{ display: "flex", flexDirection: "column", alignItems: "center", fontSize: "0.92rem", color, minWidth: 78 }}
+          >
+            <span style={{ marginBottom: 7, fontWeight: 600 }}>{time}</span>
+            <input
+              type="number"
+              value={v}
+              onChange={(e) => onChange(time, e.target.value)}
+              disabled={off && v === ""}
+              style={off ? { ...styleFn(""), background: "#f1f5f9", border: "1.7px solid #e2e8f0", color: "#64748b" } : styleFn(v)}
+              placeholder={off ? "—" : "°C"}
+              min="-50"
+              max="50"
+              step="0.1"
+            />
+          </label>
+        );
+      })}
     </div>
   );
 
@@ -1153,10 +1215,12 @@ export default function CoolersTab(props) {
       </div>
 
       {/* Coolers (each with its own inline product matching) */}
-      {(dataCoolers || []).map((cooler, i) => {
-        const def = coolerDefs[i] || makeDefaultCoolerDefs()[i];
-        const accent = accentFor(i);
-        const status = sectionStatus(cooler?.temps, (n) => inRange(def, n));
+      <CoolerStatusBar cs={cs} units={statusUnits} kinds={ADD_KINDS} onAdd={addStorageUnit} />
+      {liveCoolers.map((cooler, i) => {
+        if (isHidden(`cooler-${i}`)) return null;
+        const def = defAt(i);
+        const accent = accentOf(def);
+        const status = sectionStatus(cooler, (n) => inRange(def, n));
         return (
           <div
             key={i}
@@ -1180,6 +1244,7 @@ export default function CoolersTab(props) {
                 <CalibrationExpiryBadge records={calibrations} branch={QCS_BRANCH} log={QCS_COOLERS_LOG} unitKey={`cooler-${i}`} label={def.label} />
               </div>
               <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                <CoolerStatusControl cs={cs} unit={`cooler-${i}`} label={def.label} />
                 <span style={statusChip(status)}>{status.text}</span>
                 {canEditSetup ? setupBtn(`cooler-${i}`, accent) : null}
               </div>
@@ -1196,7 +1261,7 @@ export default function CoolersTab(props) {
             ) : null}
 
             <span style={sectionSubLabel}>Temperatures (°C)</span>
-            {renderTempGrid(cooler?.temps, (time, val) => handleCoolerChange(i, time, val), (t) => tempInputStyle(t, def), "#34495e")}
+            {renderTempGrid(cooler, (time, val) => handleCoolerChange(i, time, val), (t) => tempInputStyle(t, def), "#34495e")}
 
             <label style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 6, marginTop: 12 }}>
               <span style={{ fontWeight: 600, color: "#475569" }}>Remarks</span>
@@ -1215,9 +1280,9 @@ export default function CoolersTab(props) {
       })}
 
       {/* Loading Area (with its own inline product matching) */}
-      {(() => {
+      {!isHidden("loading-area") && (() => {
         const accent = accentOf(loadingDef);
-        const status = sectionStatus(loadingArea?.temps, (n) => inRange(loadingDef, n));
+        const status = sectionStatus(liveLoading, (n) => inRange(loadingDef, n));
         return (
           <div
             style={{
@@ -1240,6 +1305,7 @@ export default function CoolersTab(props) {
                 <CalibrationExpiryBadge records={calibrations} branch={QCS_BRANCH} log={QCS_COOLERS_LOG} unitKey="loading-area" label={loadingDef.label} hideWhenNone />
               </div>
               <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                <CoolerStatusControl cs={cs} unit="loading-area" label={loadingDef.label} />
                 <span style={statusChip(status)}>{status.text}</span>
                 {canEditSetup ? setupBtn("loading-area", accent) : null}
               </div>
@@ -1256,7 +1322,7 @@ export default function CoolersTab(props) {
             ) : null}
 
             <span style={{ ...sectionSubLabel, color: "#a16207" }}>Temperatures (°C)</span>
-            {renderTempGrid(loadingArea?.temps, handleLoadingChange, (t) => tempInputStyle(t, loadingDef), "#92400e")}
+            {renderTempGrid(liveLoading, handleLoadingChange, (t) => tempInputStyle(t, loadingDef), "#92400e")}
 
             <label style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 6, marginTop: 12 }}>
               <span style={{ fontWeight: 600, color: "#92400e" }}>Remarks</span>
@@ -1273,6 +1339,8 @@ export default function CoolersTab(props) {
           </div>
         );
       })()}
+
+      <DecommissionedCoolers cs={cs} units={retiredUnits} />
 
       {/* Verification statement */}
       <div

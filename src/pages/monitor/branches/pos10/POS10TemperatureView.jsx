@@ -1,6 +1,7 @@
 // src/pages/monitor/branches/pos10/POS10TemperatureView.jsx
 import React, { useEffect, useState, useRef, useMemo } from "react";
 import SignatureName from "../../../shared/SignatureName";
+import { isOffSlot } from "../_shared/coolerStatus/coolerStatusCore";
 import TemperatureMatchingReport from "../_shared/TemperatureMatchingReport";
 import {
   getId,
@@ -41,7 +42,7 @@ function calculateKPI(coolers = []) {
   for (const c of coolers) {
     if (isFreezer(c.name)) continue;
     for (const [key, v] of Object.entries(c.temps || {})) {
-      if (key === "Corrective Action") continue;
+      if (key === "Corrective Action" || isOffSlot(c, key)) continue;
       const n = Number(v);
       if (v !== "" && !isNaN(n)) {
         all.push(n);

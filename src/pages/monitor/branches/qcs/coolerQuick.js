@@ -18,7 +18,7 @@ import { buildPublicUrl } from "../../../../config/publicOrigin";
 import { getReportRowByDate, payloadOf } from "../_shared/reportApi";
 import { COOLER_READING_KIND, newOutboxId, postCoolerReading } from "../../../../utils/reportOutbox";
 import { enqueue, isTransient } from "../../../../utils/offlineOutbox";
-import { COOLER_COUNT, inRange, normalizeCoolerDefs, normalizeLoadingDef } from "./coolerDefs";
+import { inRange, normalizeCoolerDefs, normalizeLoadingDef } from "./coolerDefs";
 
 export const COOLERS_TYPE = "qcs-coolers";
 
@@ -84,8 +84,9 @@ export const timeLabel = (iso) => {
 
 /* ══════════════════════════════════════ Units */
 
-export const UNIT_KEYS = [
-  ...Array.from({ length: COOLER_COUNT }, (_, i) => `cooler-${i}`),
+/** Every unit of the sheet: the coolers in the setup, then the loading area. */
+export const unitKeysOf = (coolerDefs) => [
+  ...normalizeCoolerDefs(coolerDefs).map((_, i) => `cooler-${i}`),
   "loading-area",
 ];
 
@@ -127,12 +128,14 @@ const filled = (v) => v !== "" && v != null && !Number.isNaN(Number(v));
  * Returns [{ unit, def, readings: {slot: value}, late: [slot], out: [slot],
  *            recheck: null | { due, value, slot, overdue } }]
  * `now` = null for a past day: every slot counts as due.
+ * `cs` = the cooler status (useCoolerStatus): a unit that was switched off at
+ * a slot is neither late nor out of range there, and asks for no recheck.
  */
-export function dayStatus(payload, coolerDefs, loadingDef, now = new Date(), isToday = true) {
+export function dayStatus(payload, coolerDefs, loadingDef, now = new Date(), isToday = true, cs = null, date = localDate(now)) {
   const p = payload || {};
   const log = Array.isArray(p.quickReadings) ? p.quickReadings : [];
   const mins = uaeMinutes(now);
-  return UNIT_KEYS.map((unit) => {
+  return unitKeysOf(coolerDefs).map((unit) => {
     const def = unitDef(unit, coolerDefs, loadingDef);
     const temps = unitBlock(p, unit)?.temps || {};
     const late = [];
@@ -140,15 +143,15 @@ export function dayStatus(payload, coolerDefs, loadingDef, now = new Date(), isT
     COOLER_TIMES.forEach((slot, i) => {
       const v = temps[slot];
       if (filled(v)) {
-        if (!inRange(def, v)) out.push(slot);
+        if (!inRange(def, v) && !cs?.offAt(unit, date, slot)) out.push(slot);
       } else if (!isToday || SLOT_HOURS[i] * 60 + LATE_GRACE_MIN <= mins) {
-        late.push(slot);
+        if (!cs?.excused(unit, date, slot)) late.push(slot);
       }
     });
 
     // The newest out-of-range reading of this unit still waiting for a recheck.
     let recheck = null;
-    const mine = log.filter((r) => r && r.unit === unit);
+    const mine = cs && cs.of(unit).status !== "active" ? [] : log.filter((r) => r && r.unit === unit);
     for (let i = mine.length - 1; i >= 0; i -= 1) {
       const r = mine[i];
       // A newer in-range reading of the unit (recheck or not) closes it.
@@ -218,8 +221,10 @@ export function mergeServerDay({ coolers, loadingArea }, serverPayload, seenIds 
   const sp = serverPayload || {};
   const log = Array.isArray(sp.quickReadings) ? sp.quickReadings : [];
   let changed = 0;
-  const outCoolers = (coolers || []).map((c) => {
-    const l = { temps: {}, remarks: "", ...(c || {}) };
+  // As many rows as the server's record: a phone may have recorded a new unit.
+  const count = Math.max((coolers || []).length, Array.isArray(sp.coolers) ? sp.coolers.length : 0);
+  const outCoolers = Array.from({ length: count }, (_, i) => {
+    const l = { temps: {}, remarks: "", ...(coolers?.[i] || {}) };
     l.temps = { ...(l.temps || {}) };
     return l;
   });

@@ -13,6 +13,8 @@
 //   namesOf?(p)     unit keys found in one day's payload (branch sheets)
 //   defOf?(key)     the def of a unit found that way
 //   remarksOf(p, k) the unit's remarks / corrective action text that day
+// `cs` = the cooler status: hours a unit was paused or out of service are not
+// due, and a reading taken then is not judged.
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -29,9 +31,10 @@ const num = (v) => (v === "" || v == null || Number.isNaN(Number(v)) ? null : Nu
 const fmt = (n) => (n == null ? "—" : (Math.round(n * 10) / 10).toFixed(1));
 
 /* ── one unit's month ── */
-function unitMonth(A, unit, days, ym, lastDay) {
+function unitMonth(A, unit, days, ym, lastDay, cs) {
   const points = [];
   const outs = [];
+  const taken = new Set();
   days.forEach(({ day, payload }) => {
     const readings = A.readingsOf(payload, unit.key) || {};
     const log = Array.isArray(payload?.quickReadings) ? payload.quickReadings : [];
@@ -39,8 +42,9 @@ function unitMonth(A, unit, days, ym, lastDay) {
       const v = num(readings[sl.key]);
       if (v == null) return;
       const x = day - 1 + si / A.slots.length;
-      const ok = A.inRange(unit.def, v);
+      const ok = A.inRange(unit.def, v) || cs.offAt(unit.key, `${ym}-${pad(day)}`, sl.key);
       points.push({ x, v, ok });
+      taken.add(`${day}|${sl.key}`);
       if (!ok) {
         const q = [...log].reverse().find((r) => r && A.sameUnit(r.unit, unit.key) && r.slot === sl.key && r.kind !== "recheck");
         const recheck = log.find((r) => r && A.sameUnit(r.unit, unit.key) && r.kind === "recheck" && q && r.at > q.at);
@@ -56,14 +60,15 @@ function unitMonth(A, unit, days, ym, lastDay) {
     });
   });
   const vals = points.map((p) => p.v);
-  const due = lastDay * A.slots.length;
+  const due = Array.from({ length: lastDay }, (_, i) => i + 1).reduce((n, d) => n + A.slots
+    .filter((sl) => taken.has(`${d}|${sl.key}`) || !cs.excused(unit.key, `${ym}-${pad(d)}`, sl.key)).length, 0);
   return {
     unit,
     points,
     outs,
     recorded: points.length,
     due,
-    pct: due ? Math.round((points.length / due) * 100) : 0,
+    pct: due ? Math.round((points.length / due) * 100) : lastDay ? 100 : 0,
     min: vals.length ? Math.min(...vals) : null,
     max: vals.length ? Math.max(...vals) : null,
     avg: vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null,
@@ -180,7 +185,7 @@ function PdfDoc({ A, ym, months, nodeRef }) {
   );
 }
 
-export default function MonthlyTempReport({ A, units, onClose, t }) {
+export default function MonthlyTempReport({ A, units, cs, onClose, t }) {
   const [ym, setYm] = useState(() => localDate().slice(0, 7));
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -214,8 +219,9 @@ export default function MonthlyTempReport({ A, units, onClose, t }) {
     }
     const today = localDate();
     const lastDay = today.startsWith(ym) ? Number(today.slice(8, 10)) : today < ym ? 0 : daysIn(ym);
-    return list.map((u) => unitMonth(A, u, days, ym, lastDay));
-  }, [A, rows, units, ym]);
+    // A unit that was out of service all month has nothing to report.
+    return list.map((u) => unitMonth(A, u, days, ym, lastDay, cs)).filter((m) => m.due || m.recorded || !lastDay);
+  }, [A, rows, units, ym, cs]);
 
   const download = async () => {
     if (!nodeRef.current) return;

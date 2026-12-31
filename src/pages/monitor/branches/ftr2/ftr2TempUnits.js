@@ -10,6 +10,7 @@
 // sheet; FTR 2's old sheet was all coolers, so that guess is not used here.)
 
 import { UNIT_TYPES } from "../ftr1/ftr1TempUnits";
+import { isOffSlot } from "../_shared/coolerStatus/coolerStatusCore";
 
 export { UNIT_TYPES };
 
@@ -47,7 +48,7 @@ export function outOfRange(units, times = GRID_TIMES) {
     const { range } = UNIT_TYPES[unitTypeOf(u)];
     times.forEach((t) => {
       const v = u?.temps?.[t];
-      if (!filled(v)) return;
+      if (!filled(v) || isOffSlot(u, t)) return;
       const n = Number(v);
       if (n < range.min || n > range.max) out.push({ unit: u, index: i, time: t, value: n, range });
     });
@@ -58,15 +59,17 @@ export function outOfRange(units, times = GRID_TIMES) {
 /** KPI across every unit, each judged by its own range. */
 export function calcKPI(units, times = GRID_TIMES) {
   const all = [];
+  let totalSlots = 0; // hours a unit was paused or out of service need no reading
   (units || []).forEach((u) => {
     times.forEach((t) => {
+      if (isOffSlot(u, t)) return;
+      totalSlots += 1;
       const v = u?.temps?.[t];
       if (filled(v)) all.push(Number(v));
     });
   });
   const out = outOfRange(units, times).length;
   const filledSlots = all.length;
-  const totalSlots = (units || []).length * times.length;
   return {
     readings: filledSlots,
     total: totalSlots,

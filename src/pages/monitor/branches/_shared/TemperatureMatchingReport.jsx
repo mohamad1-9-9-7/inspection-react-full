@@ -11,9 +11,16 @@
 //
 // Product matches live in a flat array `productVerifications`, each tagged with
 // storageKey = `unit-<index>` so it renders under the right card.
+//
+// A unit that was paused or out of service carries `unitStatus` on its row
+// (_shared/coolerStatus): its switched-off hours are not judged and need no
+// reading, and a retired unit leaves the cards for a closed list at the end.
+// Its row stays in `units`, because the product matches count by index.
 
 import React, { useMemo } from "react";
 import ProductPicker from "./ProductPicker";
+import { CoolerStatusControl, CoolerStatusTag, DecommissionedCoolers } from "./coolerStatus/CoolerStatusUI";
+import { isOffSlot, isRetired } from "./coolerStatus/coolerStatusCore";
 
 const productLimit = (type) =>
   type === "frozen"
@@ -40,6 +47,7 @@ export default function TemperatureMatchingReport({
   classify = defaultClassify,
   readOnly = false,
   unitBadge, // optional (unit, index) => node shown beside the unit's name (e.g. calibration expiry)
+  cs, // optional useCoolerStatus(type): the pause / restart controls (input pages)
   onTemp,
   onRemarks,
   onAddPV,
@@ -78,27 +86,29 @@ export default function TemperatureMatchingReport({
       : { text: "FAIL", color: "#991b1b", bg: "#fee2e2", limit: limit.label };
   };
 
-  const sectionStatus = (temps, range) => {
+  const sectionStatus = (unit, range) => {
     let filled = 0, out = 0;
     times.forEach((t) => {
-      const v = temps?.[t];
+      if (isOffSlot(unit, t)) return;
+      const v = unit?.temps?.[t];
       const n = Number(v);
       if (v !== "" && v != null && !Number.isNaN(n)) {
         filled += 1;
         if (n < range.min || n > range.max) out += 1;
       }
     });
-    if (!filled) return { text: "No data", color: "#475569", bg: "#f1f5f9" };
+    if (!filled) return { text: unit?.unitStatus?.allDay ? "No reading needed" : "No data", color: "#475569", bg: "#f1f5f9" };
     if (out) return { text: `${out} out of range`, color: "#991b1b", bg: "#fee2e2" };
     return { text: "All in range", color: "#065f46", bg: "#dcfce7" };
   };
 
-  const tempStyle = (val, range) => {
+  const tempStyle = (val, range, off) => {
     const base = {
       width: 80, padding: "6px 8px", borderRadius: 8, border: "1.7px solid #94a3b8",
       textAlign: "center", fontWeight: 600, color: "#111827", background: "#fff", boxSizing: "border-box",
     };
     const t = Number(val);
+    if (off) return { ...base, background: "#f1f5f9", border: "1.7px solid #e2e8f0", color: "#64748b" };
     if (val === "" || val == null || Number.isNaN(t)) return base;
     if (t < range.min || t > range.max) return { ...base, background: "#fee2e2", borderColor: "#ef4444", color: "#991b1b", fontWeight: 700 };
     if (t >= range.max - (range.max - range.min <= 6 ? 1 : 2)) return { ...base, background: "#e0f2fe", borderColor: "#38bdf8", color: "#075985" };
@@ -226,40 +236,52 @@ export default function TemperatureMatchingReport({
     );
   };
 
+  const retired = units.map((unit, i) => ({ unit, i })).filter(({ unit }) => isRetired(unit, times));
+  const retiredAt = new Set(retired.map((r) => r.i));
+  const nameOf = (unit, i) => unit?.name || `Unit ${i + 1}`;
+
   return (
     <div>
       {units.map((unit, i) => {
+        if (retiredAt.has(i)) return null;
         const info = classify(unit?.name, i);
         const accent = info.accent;
         const range = info.range;
-        const status = sectionStatus(unit?.temps, range);
+        const status = sectionStatus(unit, range);
         return (
           <div key={i} style={{ marginBottom: "1.1rem", padding: "1rem 1.1rem", background: "#fff", borderRadius: 14, border: "1px solid #e2e8f0", borderLeft: `5px solid ${accent}`, boxShadow: "0 4px 16px rgba(2,132,199,.06)", breakInside: "avoid" }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap", marginBottom: ".85rem" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
                 <span style={{ fontSize: "1.15rem" }}>{info.icon}</span>
-                <strong style={{ fontSize: "1.08rem", color: "#0f172a" }}>{unit?.name || `Unit ${i + 1}`}</strong>
+                <strong style={{ fontSize: "1.08rem", color: "#0f172a" }}>{nameOf(unit, i)}</strong>
                 <span style={rangeBadge}>{`${range.min}°C to ${range.max}°C`}</span>
                 {unitBadge ? unitBadge(unit, i) : null}
+                {!cs && unit?.unitStatus ? <CoolerStatusTag status={unit.unitStatus.status} reason={unit.unitStatus.reason} /> : null}
               </div>
-              <span style={statusChip(status)}>{status.text}</span>
+              <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                {cs && unit?.name ? <CoolerStatusControl cs={cs} unit={unit.name} label={unit.name} /> : null}
+                <span style={statusChip(status)}>{status.text}</span>
+              </div>
             </div>
 
             <span style={subLabel}>Temperatures (°C)</span>
             <div style={{ display: "flex", gap: "0.7rem", flexWrap: "wrap", alignItems: "flex-end" }}>
               {times.map((time) => {
                 const raw = unit?.temps?.[time];
+                const off = isOffSlot(unit, time);
+                const empty = raw === undefined || raw === null || raw === "";
                 return (
                   <label key={time} style={{ display: "flex", flexDirection: "column", alignItems: "center", fontSize: "0.92rem", color: "#34495e", minWidth: 78 }}>
                     <span style={{ marginBottom: 7, fontWeight: 600 }}>{time}</span>
                     {readOnly ? (
-                      <div style={tempStyle(raw ?? "", range)}>{raw === undefined || raw === "" || raw === null ? "—" : `${String(raw).trim()}°C`}</div>
+                      <div style={tempStyle(raw ?? "", range, off)}>{empty ? (off ? "Off" : "—") : `${String(raw).trim()}°C`}</div>
                     ) : (
                       <input
-                        type="number" step="0.1" min="-50" max="50" placeholder="°C"
+                        type="number" step="0.1" min="-50" max="50" placeholder={off ? "—" : "°C"}
+                        disabled={off && empty}
                         value={raw ?? ""}
                         onChange={(e) => onTemp && onTemp(i, time, e.target.value)}
-                        style={tempStyle(raw ?? "", range)}
+                        style={tempStyle(raw ?? "", range, off)}
                       />
                     )}
                   </label>
@@ -280,6 +302,13 @@ export default function TemperatureMatchingReport({
           </div>
         );
       })}
+      {retired.length > 0 && (cs ? (
+        <DecommissionedCoolers cs={cs} units={retired.map(({ unit, i }) => ({ key: unit?.name || "", label: nameOf(unit, i) }))} />
+      ) : (
+        <div style={{ color: "#475569", fontWeight: 600, padding: "4px 2px 10px" }}>
+          Out of service: {retired.map(({ unit, i }) => nameOf(unit, i)).join(" · ")}
+        </div>
+      ))}
     </div>
   );
 }

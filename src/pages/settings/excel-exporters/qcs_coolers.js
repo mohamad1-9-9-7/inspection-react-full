@@ -10,6 +10,7 @@ import {
   productLimitFor,
   rangeLabel,
 } from "../../monitor/branches/qcs/coolerDefs";
+import { isOffSlot } from "../../monitor/branches/_shared/coolerStatus/coolerStatusCore";
 
 const COOLER_TIMES = [
   "4:00 AM","6:00 AM","8:00 AM","10:00 AM","12:00 PM",
@@ -120,14 +121,14 @@ export default async function build(wb, record, ctx) {
         const raw = c?.temps?.[t];
         const cell = ws.getCell(r, ti + 2);
         if (raw === undefined || raw === null || raw === "") {
-          cell.value = "—";
+          cell.value = isOffSlot(c, t) ? "Off" : "—";
           cell.font = { color: { argb: COLORS.TEXT_MUTED }, size: 10 };
         } else {
           cell.value = `${String(raw).trim()}°C`;
           cell.font = { size: 10 };
           const n = parseFloat(raw);
           // Out of THIS unit's band — a dry store at 20°C is not a breach.
-          if (!isNaN(n) && !inRange(def, n)) {
+          if (!isNaN(n) && !inRange(def, n) && !isOffSlot(c, t)) {
             cell.font = { bold: true, color: { argb: COLORS.RED }, size: 10 };
             cell.fill = fillSolid(COLORS.RED_BG);
           }
@@ -157,13 +158,13 @@ export default async function build(wb, record, ctx) {
       const raw = la?.temps?.[t];
       const cell = ws.getCell(r, ti + 2);
       if (raw === undefined || raw === null || raw === "") {
-        cell.value = "—";
+        cell.value = isOffSlot(la, t) ? "Off" : "—";
         cell.font = { color: { argb: COLORS.TEXT_MUTED }, size: 10 };
       } else {
         cell.value = `${String(raw).trim()}°C`;
         cell.font = { size: 10 };
         const n = parseFloat(raw);
-        if (!isNaN(n) && !inRange(loadingDef, n)) {
+        if (!isNaN(n) && !inRange(loadingDef, n) && !isOffSlot(la, t)) {
           cell.font = { bold: true, color: { argb: COLORS.RED }, size: 10 };
           cell.fill = fillSolid(COLORS.RED_BG);
         }

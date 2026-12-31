@@ -15,6 +15,7 @@
 //
 // Adapter A = {
 //   label, hubPath, sheetPath, printTitle,
+//   type                              the report type; its status log says which units are paused
 //   allowed()                         → may this account record here
 //   slots: [{ key, label, short, hour }]
 //   slotForNow(date) → slot key
@@ -44,6 +45,9 @@ import { getCurrentUser } from "../../../../utils/perms";
 import { uploadImage } from "../../../../utils/imageUpload";
 import MonthlyTempReport from "./MonthlyTempReport";
 import QuickGoodsPanel from "./QuickGoodsPanel";
+import useCoolerStatus from "./coolerStatus/useCoolerStatus";
+import { CoolerStatusBar, CoolerStatusControl, DecommissionedCoolers } from "./coolerStatus/CoolerStatusUI";
+import { isRetired } from "./coolerStatus/coolerStatusCore";
 import CalibrationExpiryBadge, { useCalibrations } from "../../../haccp-iso/Calibration/CalibrationExpiryBadge";
 import { useLangState, hideSectionLangToggle } from "../../../../utils/appLang";
 import { useHideGlobalTopBar } from "../../../../utils/topBarHide";
@@ -102,6 +106,7 @@ const T = {
     recheckWord: "recheck",
     tabTemp: "🌡️ Temperature",
     tabGoods: "📦 Products",
+    unitOff: "This unit is switched off: no reading is needed and no alert is sent. Restart it to record a temperature.",
     noUnits: "No units yet — fill the full sheet once (or add the units there) and they appear here with their QR.",
   },
   ar: {
@@ -155,6 +160,7 @@ const T = {
     recheckWord: "إعادة فحص",
     tabTemp: "🌡️ الحرارة",
     tabGoods: "📦 المنتجات",
+    unitOff: "هذه الوحدة موقوفة: لا قراءة مطلوبة ولا تنبيهات. أعد تشغيلها لتسجيل درجة الحرارة.",
     noUnits: "لا توجد وحدات بعد — عبّئ السجل الكامل مرة واحدة (أو أضف الوحدات هناك) لتظهر هنا مع رمز QR.",
   },
 };
@@ -326,8 +332,10 @@ function QrPrintPages({ A, units, layout = "page" }) {
 /* ══════════════════════════════════════ Day status (any adapter)
    Late = a slot whose time (UAE) + LATE_GRACE_MIN passed with no reading.
    Recheck = the newest out-of-range reading of the unit with no newer
-   in-range one; overdue once its recheck time has passed. */
-function computeStatus(A, units, payload, now) {
+   in-range one; overdue once its recheck time has passed.
+   A unit that was paused or out of service at a slot is neither late nor out
+   of range there, and is not asked for a recheck while it is off. */
+function computeStatus(A, units, payload, now, cs, date) {
   const mins = uaeMinutes(now);
   const log = Array.isArray(payload?.quickReadings) ? payload.quickReadings : [];
   return units.map(({ key, def }) => {
@@ -337,25 +345,29 @@ function computeStatus(A, units, payload, now) {
     A.slots.forEach((sl) => {
       const v = readings[sl.key];
       if (v !== "" && v != null && !Number.isNaN(Number(v))) {
-        if (!A.inRange(def, v)) out.push(sl.key);
+        if (!A.inRange(def, v) && !cs.offAt(key, date, sl.key)) out.push(sl.key);
       } else if (sl.hour * 60 + LATE_GRACE_MIN <= mins) {
-        late.push(sl.key);
+        if (!cs.excused(key, date, sl.key)) late.push(sl.key);
       }
     });
     let recheck = null;
-    const mine = log.filter((r) => r && A.sameUnit(r.unit, key));
+    const state = cs.of(key).status;
+    const mine = state === "active" ? log.filter((r) => r && A.sameUnit(r.unit, key)) : [];
     for (let i = mine.length - 1; i >= 0; i -= 1) {
       const r = mine[i];
       if (!r.outOfRange || !r.recheckDue) break; // a newer in-range reading closed it
       recheck = { due: r.recheckDue, value: r.value, slot: r.slot, overdue: new Date(r.recheckDue).getTime() <= now.getTime() };
       break;
     }
-    return { unit: key, def, readings, late, out, recheck };
+    const slots = A.slots.map((sl) => sl.key);
+    const retired = state === "disabled" && isRetired({ temps: readings, unitStatus: cs.snapshot(key, date, slots) }, slots);
+    return { unit: key, def, readings, late, out, recheck, state, retired };
   });
 }
 
 function useDayData(A) {
   const date = localDate();
+  const cs = useCoolerStatus(A.type);
   const [data, setData] = useState({ payload: null, units: [], extra: null });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -385,8 +397,8 @@ function useDayData(A) {
     return () => { clearInterval(id); document.removeEventListener("visibilitychange", onVis); };
   }, [reload]);
 
-  const status = useMemo(() => computeStatus(A, data.units, data.payload, now), [A, data, now]);
-  return { date, data, payload: data.payload, units: data.units, status, loading, error, reload };
+  const status = useMemo(() => computeStatus(A, data.units, data.payload, now, cs, date), [A, data, now, cs, date]);
+  return { date, cs, data, payload: data.payload, units: data.units, status, loading, error, reload };
 }
 
 const userName = () => {
@@ -398,7 +410,8 @@ const userName = () => {
 const slotLabel = (A, key) => A.slots.find((sl) => sl.key === key)?.label || key;
 
 function Hub({ A, t, lang, toggleLang }) {
-  const { date, units, status, loading, error, reload } = useDayData(A);
+  const { date, cs, units: allUnits, status, loading, error, reload } = useDayData(A);
+  const units = allUnits.filter((u) => cs.of(u.key).status !== "disabled"); // no sticker for a unit out of service
   const calibrations = useCalibrations();
   const [printing, setPrinting] = useState(false);
   const [layout, setLayout] = useState("page"); // page = one unit per A4 · sheet = all on one A4
@@ -407,7 +420,7 @@ function Hub({ A, t, lang, toggleLang }) {
   const late = status.filter((s) => s.late.length);
   const overdue = status.filter((s) => s.recheck?.overdue);
 
-  if (monthly) return <MonthlyTempReport A={A} units={units} t={t} onClose={() => setMonthly(false)} />;
+  if (monthly) return <MonthlyTempReport A={A} units={allUnits} cs={cs} t={t} onClose={() => setMonthly(false)} />;
 
   if (printing) {
     return (
@@ -471,13 +484,18 @@ function Hub({ A, t, lang, toggleLang }) {
         !loading && !overdue.length && <div className="alert ok">✅ {t.allGood}</div>
       )}
 
-      {!loading && !units.length && <div className="alert warn">{t.noUnits}</div>}
+      {!loading && !allUnits.length && <div className="alert warn">{t.noUnits}</div>}
 
+      {allUnits.length > 0 && (
+        <CoolerStatusBar cs={cs} units={allUnits.map((u) => ({ key: u.key, label: u.def.label }))} kinds={[]} lang={lang} />
+      )}
       {status.map((s) => {
+        if (s.retired) return null;
         const filledSlots = A.slots.filter((sl) => String(s.readings[sl.key] ?? "").trim() !== "").map((sl) => sl.key);
         const lastSlot = filledSlots[filledSlots.length - 1];
         return (
-          <Link key={s.unit} className="card" to={`${A.hubPath}/${encodeURIComponent(s.unit)}`}>
+          <div key={s.unit}>
+          <Link className="card" to={`${A.hubPath}/${encodeURIComponent(s.unit)}`}>
             <div className="row">
               <div>
                 <div className="t2">{A.emoji(s.def)} {s.def.label}</div>
@@ -506,7 +524,7 @@ function Hub({ A, t, lang, toggleLang }) {
             <div className="grid" style={{ gridTemplateColumns: `repeat(${A.slots.length}, 1fr)` }}>
               {A.slots.map((sl) => {
                 const v = String(s.readings[sl.key] ?? "").trim();
-                const cls = v ? (A.inRange(s.def, v) ? "ok" : "bad") : s.late.includes(sl.key) ? "warn" : "muted";
+                const cls = v ? (A.inRange(s.def, v) ? "ok" : s.out.includes(sl.key) ? "bad" : "muted") : s.late.includes(sl.key) ? "warn" : "muted";
                 return (
                   <div key={sl.key} className={`cell ${cls}`} title={sl.label}>
                     {v || sl.short}
@@ -515,8 +533,15 @@ function Hub({ A, t, lang, toggleLang }) {
               })}
             </div>
           </Link>
+          {s.state !== "active" && (
+            <div style={{ margin: "-2px 0 14px" }}>
+              <CoolerStatusControl cs={cs} unit={s.unit} label={s.def.label} lang={lang} />
+            </div>
+          )}
+          </div>
         );
       })}
+      <DecommissionedCoolers cs={cs} units={status.filter((s) => s.retired).map((s) => ({ key: s.unit, label: s.def.label }))} lang={lang} />
     </div>
   );
 }
@@ -525,7 +550,7 @@ function Hub({ A, t, lang, toggleLang }) {
 function UnitEntry({ A, unit, t, lang, toggleLang }) {
   const navigate = useNavigate();
   const calibrations = useCalibrations();
-  const { date, data, units, payload, status, loading, reload } = useDayData(A);
+  const { date, cs, data, units, payload, status, loading, reload } = useDayData(A);
   const def = units.find((u) => u.key === unit)?.def || null;
   const st = status.find((s) => s.unit === unit);
 
@@ -639,8 +664,10 @@ function UnitEntry({ A, unit, t, lang, toggleLang }) {
     setMsg(null); setDone(false); setSlot(A.slotForNow(new Date()));
   };
 
+  // The next unit to record: the ones switched off are skipped.
   const idx = units.findIndex((u) => u.key === unit);
-  const next = units[(idx + 1) % Math.max(units.length, 1)] || null;
+  const next = [...units.slice(idx + 1), ...units.slice(0, idx)].find((u) => cs.of(u.key).status === "active") || null;
+  const isOff = cs.of(unit).status !== "active";
 
   return (
     <div>
@@ -654,6 +681,9 @@ function UnitEntry({ A, unit, t, lang, toggleLang }) {
       <div className="card">
         <div className="t1">{A.emoji(def)} {def.label}</div>
         <div className="sm">{A.label} · {date} · {t.range}: {A.rangeLabel(def)}</div>
+        <div style={{ marginTop: 10 }}>
+          <CoolerStatusControl cs={cs} unit={unit} label={def.label} lang={lang} />
+        </div>
         {A.calib && def && (
           <div style={{ marginTop: 8 }}>
             <CalibrationExpiryBadge records={calibrations} branch={A.calib.branch} log={A.calib.log}
@@ -686,6 +716,8 @@ function UnitEntry({ A, unit, t, lang, toggleLang }) {
           <div style={{ height: 10 }} />
           <button className="btn full" onClick={resetForm}>{t.another}</button>
         </div>
+      ) : isOff ? (
+        <div className="card"><div className="t2">{t.unitOff}</div></div>
       ) : (
         <div className="card">
           {isRecheck ? (
@@ -767,7 +799,7 @@ function UnitEntry({ A, unit, t, lang, toggleLang }) {
 
         </div>
       )}
-      {!done && (
+      {!done && !isOff && (
         <div className="dock">
           <button
             className="btn pri full"

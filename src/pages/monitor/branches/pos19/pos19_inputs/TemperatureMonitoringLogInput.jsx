@@ -28,6 +28,10 @@ import { CALIB_LOGS } from "../../../../haccp-iso/Calibration/calibrationLink";
 import { notify } from '../../../../../utils/notify';
 
 import { useReportFormRef } from "../../_shared/reportRules";
+import { localDate } from "../../qcs/coolerQuick";
+import useCoolerStatus from "../../_shared/coolerStatus/useCoolerStatus";
+import { CoolerStatusBar } from "../../_shared/coolerStatus/CoolerStatusUI";
+import { isIdleDay, isOffSlot, withAdded } from "../../_shared/coolerStatus/coolerStatusCore";
 // Calibration records name this site "Al Warqa Kitchen" (old ones "Motor City", mapped in calibrationLink.js).
 const CALIB_BRANCH = "Al Warqa Kitchen";
 
@@ -62,7 +66,7 @@ function calculateKPI(coolers) {
   for (const c of coolers) {
     if (isFreezer(c.name)) continue;
     for (const [key, v] of Object.entries(c.temps || {})) {
-      if (key === "Corrective Action") continue;
+      if (key === "Corrective Action" || isOffSlot(c, key)) continue;
       const n = Number(v);
       if (v !== "" && v != null && !isNaN(n)) {
         all.push(n);
@@ -107,7 +111,16 @@ export default function TemperatureMonitoringLogInput() {
     ? { text: "📱 Phone readings only — this day is NOT filed until you save the sheet", tone: "warn" }
     : dateStatus.note;
 
-  const kpi = useMemo(() => calculateKPI(coolers), [coolers]);
+  /* Paused / out-of-service units: `live` is the sheet's rows with each
+     unit's status for the day (hours it was off are not judged). */
+  const cs = useCoolerStatus(TYPE);
+  const day = reportDate || localDate();
+  const live = useMemo(() => cs.withStatus(coolers, day, POS19_TIMES), [cs, coolers, day]);
+  useEffect(() => {
+    setCoolers((prev) => withAdded(prev, cs.added, day, (a) => ({ name: a.label, temps: {}, remarks: "" })));
+  }, [cs.added, coolers, day]);
+
+  const kpi = useMemo(() => calculateKPI(live), [live]);
 
   useEffect(() => {
     let stop = false;
@@ -192,10 +205,10 @@ export default function TemperatureMonitoringLogInput() {
   async function handleSave() {
     if (!reportDate) { notify("⚠️ Please choose the report date first."); return; }
     // An out-of-range reading needs the corrective action in that unit's remarks.
-    for (const c of coolers) {
+    for (const c of live) {
       const fz = isFreezer(c.name);
       const bad = POS19_TIMES.some((t) => {
-        const v = c.temps?.[t];
+        const v = isOffSlot(c, t) ? "" : c.temps?.[t];
         if (v === "" || v == null) return false;
         const n = Number(v);
         return Number.isFinite(n) && (fz ? n < -25 || n > -12 : n < 0 || n > 5);
@@ -206,7 +219,7 @@ export default function TemperatureMonitoringLogInput() {
       }
     }
     const matchCount = countValidMatches(productVerifications);
-    if (matchCount < MIN_MATCHES) {
+    if (matchCount < MIN_MATCHES && !isIdleDay(live)) {
       notify(`⚠️ At least ${MIN_MATCHES} product matches (product + temperature) are required before saving. You currently have ${matchCount}.`);
       return;
     }
@@ -218,7 +231,7 @@ export default function TemperatureMonitoringLogInput() {
         branch: BRANCH,
         formRef: FORM_REF,
         layout: "grid",
-        coolers,
+        coolers: cs.withStatus(coolers, day, POS19_TIMES, { until: Date.now() }),
         productVerifications,
         times: TIMES,
         reportDate,
@@ -260,7 +273,7 @@ export default function TemperatureMonitoringLogInput() {
           { label: "Branch", value: BRANCH },
           { label: "Section", value: "Kitchen" },
           { label: "Report Date", type: "date", value: reportDate, onChange: setReportDate, note: dateNote },
-          { label: "Units", value: "3 coolers + 1 freezer" },
+          { label: "Units", value: `${coolers.filter((c) => !isFreezer(c.name)).length} coolers + ${coolers.filter((c) => isFreezer(c.name)).length} freezer` },
         ]}
       />
 
@@ -280,8 +293,10 @@ export default function TemperatureMonitoringLogInput() {
       </div>
 
       <div style={{ marginTop: 6 }}>
+        <CoolerStatusBar cs={cs} units={live.map((c) => ({ key: c.name, label: c.name }))} kinds={["chiller", "freezer"]} />
         <TemperatureMatchingReport
-          units={coolers}
+          units={live}
+          cs={cs}
           unitBadge={(unit) => (
             <CalibrationExpiryBadge records={calibrations} branch={CALIB_BRANCH} log={CALIB_LOGS[CALIB_BRANCH].log} unitKey={unit?.name} label={unit?.name} />
           )}

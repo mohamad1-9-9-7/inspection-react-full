@@ -2,6 +2,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import API_BASE from "../../../../config/api";
 import SignatureName from "../../../shared/SignatureName";
+import { isOffSlot } from "../_shared/coolerStatus/coolerStatusCore";
 import TemperatureMatchingReport from "../_shared/TemperatureMatchingReport";
 import {
   safe,
@@ -35,7 +36,7 @@ function calculateKPI(rows = []) {
   for (const r of rows) {
     if (!isChiller(r.name) || isFreezer(r.name) || isRoom(r.name)) continue;
     for (const [k, v] of Object.entries(r.temps || {})) {
-      if (k === "Corrective Action") continue;
+      if (k === "Corrective Action" || isOffSlot(r, k)) continue;
       const n = Number(v);
       if (v !== "" && !isNaN(n)) {
         all.push(n);

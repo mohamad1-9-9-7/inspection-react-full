@@ -11,6 +11,7 @@ import { buildPos6Sheet } from "./_pos6";
 // from the sheet the branch filled in.
 import { RANGES, isOutOfRange } from "../../monitor/branches/pos6/pos6CoolerRanges";
 import { rowsOf } from "./_lib";
+import { isOffSlot } from "../../monitor/branches/_shared/coolerStatus/coolerStatusCore";
 
 const columnsFor = (p) => [
   { key: "sNo",       label: "S.No",   width: 7 },
@@ -25,6 +26,7 @@ const rowsFor = (p) =>
     const row = {
       sNo: i + 1,
       kind: u.kind,
+      unitStatus: u.unitStatus,
       kindLabel: u.kind === "freezer" ? "Freezer" : "Chiller",
       name: u.name,
       remarks: u.remarks,
@@ -49,6 +51,7 @@ export default async function build(wb, record, ctx) {
     cellWarn: ({ value, key, row }) => {
       if (!String(key).startsWith("slot_")) return undefined;
       if (value === "" || value === undefined) return undefined;
+      if (isOffSlot(row, String(key).slice(5))) return undefined;
       return isOutOfRange(row.kind, value) ? "red" : "green";
     },
   });

@@ -15,6 +15,9 @@ import { GUIDANCE } from "./pos6Guidance";
 // three agree on what a failing reading is.
 import { RANGES, isOutOfRange } from "./pos6CoolerRanges";
 import { notify } from '../../../../utils/notify';
+import useCoolerStatus from "../_shared/coolerStatus/useCoolerStatus";
+import { CoolerStatusBar, CoolerStatusControl, DecommissionedCoolers } from "../_shared/coolerStatus/CoolerStatusUI";
+import { isIdleDay, isOffSlot, isRetired, withAdded } from "../_shared/coolerStatus/coolerStatusCore";
 
 /** Document control for this sheet — shared with the viewer (pos6Api.DOCS). */
 const DOC = DOCS[TYPES.coolers];
@@ -164,13 +167,27 @@ export default function POS6CoolersTemperatureInput() {
     );
   };
 
+  /* ── status ──
+     `live` is the sheet's units with each one's status for the day: hours a
+     unit was paused or out of service are not judged. A unit added from the
+     status bar stays on every day's sheet; one from the toolbar is today's. */
+  const cs = useCoolerStatus(TYPES.coolers);
+  const live = useMemo(() => cs.withStatus(units, date, slots), [cs, units, date, slots]);
+  useEffect(() => {
+    setUnits((prev) => withAdded(prev, cs.added, date, (a) => makeUnit(a.unitType === "freezer" ? "freezer" : "chiller", a.label)));
+  }, [cs.added, units, date]);
+  const retired = live.filter((u) => isRetired(u, slots));
+  // The status log follows the unit's name, so a unit it knows keeps its name.
+  const isLocked = (u) => cs.of(u.name).status !== "active" || cs.added.some((a) => a.key === cs.keyOf(u.name));
+
   /* ── stats ── */
   const stats = useMemo(() => {
     let readings = 0;
     let out = 0;
     let sum = 0;
-    units.forEach((u) => {
+    live.forEach((u) => {
       slots.forEach((s) => {
+        if (isOffSlot(u, s)) return;
         const v = u.temps[s];
         const n = Number(v);
         if (v === "" || v === undefined || Number.isNaN(n)) return;
@@ -184,11 +201,11 @@ export default function POS6CoolersTemperatureInput() {
       out,
       avg: readings ? (sum / readings).toFixed(1) : "—",
     };
-  }, [units, slots]);
+  }, [live, slots]);
 
   const handleSave = async () => {
     if (!date) return notify("⚠️ " + t("hdr_report_date"));
-    if (stats.readings === 0) return notify("⚠️ " + t("cl_req_unit"));
+    if (stats.readings === 0 && !isIdleDay(live)) return notify("⚠️ " + t("cl_req_unit"));
     if (!checkedBy.trim() || !verifiedBy.trim())
       return notify("⚠️ " + t("sig_checked_by") + " / " + t("sig_verified_by"));
 
@@ -198,7 +215,7 @@ export default function POS6CoolersTemperatureInput() {
       reportDate: date,
       slots,
       // uid is a client-side key only — it has no meaning once stored.
-      units: units.map(({ uid, ...unit }) => unit),
+      units: cs.withStatus(units, date, slots, { until: Date.now() }).map(({ uid, ...unit }) => unit),
       summary: stats,
       checkedBy,
       verifiedBy,
@@ -283,6 +300,8 @@ export default function POS6CoolersTemperatureInput() {
         </div>
       </div>
 
+      <CoolerStatusBar cs={cs} units={live.map((u) => ({ key: u.name, label: u.name }))} kinds={["chiller", "freezer"]} lang={isAr ? "ar" : "en"} />
+
       {units.length === 0 ? (
         <div className="ph-empty">{t("cl_no_units")}</div>
       ) : (
@@ -315,7 +334,7 @@ export default function POS6CoolersTemperatureInput() {
               </tr>
             </thead>
             <tbody>
-              {units.map((u, i) => (
+              {live.map((u, i) => retired.includes(u) ? null : (
                 <tr key={u.uid}>
                   <td className="ph-num">{i + 1}</td>
                   <td>
@@ -327,23 +346,31 @@ export default function POS6CoolersTemperatureInput() {
                         type="text"
                         value={u.name}
                         onChange={(e) => setUnitField(u.uid, "name", e.target.value)}
+                        disabled={isLocked(u)}
                         className="ph-input"/>
                     </div>
+                    {u.name.trim() && (
+                      <div style={{ marginTop: 6 }}>
+                        <CoolerStatusControl cs={cs} unit={u.name} label={u.name} lang={isAr ? "ar" : "en"} />
+                      </div>
+                    )}
                   </td>
 
                   {slots.map((slot, idx) => {
                     const v = u.temps[slot] ?? "";
-                    const bad = isOutOfRange(u.kind, v);
+                    const off = isOffSlot(u, slot);
+                    const bad = !off && isOutOfRange(u.kind, v);
                     return (
                       <td key={idx}>
                         <input
                           type="number"
                           step="0.1"
                           value={v}
+                          disabled={off && v === ""}
                           onChange={(e) => setTemp(u.uid, slot, e.target.value)}
                           className={`ph-input ph-temp ${bad ? "ph-temp-bad" : ""}`}
                           title={bad ? `${t("cl_out_of_range")} — ${RANGES[u.kind].label}` : ""}
-                          placeholder="°C"/>
+                          placeholder={off ? "—" : "°C"}/>
                       </td>
                     );
                   })}
@@ -359,6 +386,7 @@ export default function POS6CoolersTemperatureInput() {
                   <td className="no-print">
                     <button
                       onClick={() => removeUnit(u.uid)}
+                      disabled={isLocked(u)}
                       className="ph-btn-icon ph-btn-danger"
                       title={t("btn_remove")}>
                       ×
@@ -370,6 +398,8 @@ export default function POS6CoolersTemperatureInput() {
           </table>
         </div>
       )}
+
+      <DecommissionedCoolers cs={cs} units={retired.map((u) => ({ key: u.name, label: u.name }))} lang={isAr ? "ar" : "en"} />
 
       <SignatureFooter
         t={t}

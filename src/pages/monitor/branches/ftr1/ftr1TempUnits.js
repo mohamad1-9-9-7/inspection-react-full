@@ -7,6 +7,8 @@
 // have none, so the type falls back to the name ("FREEZER 1" → freezer) and,
 // for the original 8-row sheet, to rows 7 and 8.
 
+import { isOffSlot } from "../_shared/coolerStatus/coolerStatusCore";
+
 export const TYPE = "ftr1_temperature";
 
 /* Time slots printed on the sheet — the truck opens 1 PM – 10 PM, a reading
@@ -56,7 +58,7 @@ export function outOfRange(units, times = GRID_TIMES) {
     const { range } = UNIT_TYPES[unitTypeOf(u, i, units.length)];
     times.forEach((t) => {
       const v = u?.temps?.[t];
-      if (!filled(v)) return;
+      if (!filled(v) || isOffSlot(u, t)) return;
       const n = Number(v);
       if (n < range.min || n > range.max) out.push({ unit: u, index: i, time: t, value: n, range });
     });
@@ -67,15 +69,17 @@ export function outOfRange(units, times = GRID_TIMES) {
 /** KPI across every unit, each judged by its own range. */
 export function calcKPI(units, times = GRID_TIMES) {
   const all = [];
+  let totalSlots = 0; // hours a unit was paused or out of service need no reading
   (units || []).forEach((u) => {
     times.forEach((t) => {
+      if (isOffSlot(u, t)) return;
+      totalSlots += 1;
       const v = u?.temps?.[t];
       if (filled(v)) all.push(Number(v));
     });
   });
   const out = outOfRange(units, times).length;
   const filledSlots = all.length;
-  const totalSlots = (units || []).length * times.length;
   return {
     readings: filledSlots,
     total: totalSlots,

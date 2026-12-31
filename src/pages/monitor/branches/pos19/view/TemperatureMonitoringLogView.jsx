@@ -7,6 +7,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import SignatureName from "../../../../shared/SignatureName";
 import API_BASE from "../../../../../config/api";
 import { canDelete } from "../../../../../utils/perms";
+import { isOffSlot } from "../../_shared/coolerStatus/coolerStatusCore";
 import TemperatureMatchingReport from "../../_shared/TemperatureMatchingReport";
 import { formatDMY, IsoShell, ISO_UI, DateTreeSidebar, SidebarLayout, EmptyState } from "../../_shared/branchViewKit";
 import { listReportDates, getReportById, getReportRowByDate, reportId, reportDateOf, payloadOf } from "../../_shared/reportApi";
@@ -25,7 +26,7 @@ function calculateKPI(coolers = []) {
   for (const c of coolers) {
     if (isFreezer(c.name)) continue;
     for (const [key, v] of Object.entries(c.temps || {})) {
-      if (key === "Corrective Action") continue;
+      if (key === "Corrective Action" || isOffSlot(c, key)) continue;
       const n = Number(v);
       if (v !== "" && v != null && !isNaN(n)) { all.push(n); if (n < 0 || n > 5) out++; }
     }

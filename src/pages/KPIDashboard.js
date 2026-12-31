@@ -16,6 +16,7 @@ import API_BASE from "../config/api";
 import { BRANCHES as CATALOG_BRANCHES } from "./settings/reportTypeCatalog";
 import { DAILY_LOG_BRANCHES } from "../utils/dailyLogs";
 import { defsFromPayload, inRange as tempInRange } from "./monitor/branches/qcs/coolerDefs";
+import { isOffSlot } from "./monitor/branches/_shared/coolerStatus/coolerStatusCore";
 
 /* ============================================================
    السجلات اليومية المطلوبة من كل فرع
@@ -203,14 +204,15 @@ function coolerReadings(rec) {
   const p = rec?.payload || {};
   const { coolerDefs, loadingDef } = defsFromPayload(p);
   const out = [];
-  const take = (def, temps) => Object.entries(temps || {}).forEach(([time, v]) => {
-    if (v === "" || v == null) return;
+  // Hours a unit was paused or out of service are not judged.
+  const take = (def, row) => Object.entries(row?.temps || {}).forEach(([time, v]) => {
+    if (v === "" || v == null || isOffSlot(row, time)) return;
     const n = Number(v);
     if (!Number.isFinite(n)) return;
     out.push({ unit: def.label, def, time, value: n, ok: tempInRange(def, n) });
   });
-  (Array.isArray(p.coolers) ? p.coolers : []).forEach((c, i) => take(coolerDefs[i], c?.temps));
-  if (p.loadingArea) take(loadingDef, p.loadingArea.temps);
+  (Array.isArray(p.coolers) ? p.coolers : []).forEach((c, i) => take(coolerDefs[i], c));
+  if (p.loadingArea) take(loadingDef, p.loadingArea);
   return out;
 }
 

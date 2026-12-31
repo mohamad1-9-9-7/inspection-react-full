@@ -28,6 +28,10 @@ import {
 } from "./ftr2TempUnits";
 import { notify } from '../../../../utils/notify';
 import { useReportFormRef } from "../_shared/reportRules";
+import { localDate } from "../qcs/coolerQuick";
+import useCoolerStatus from "../_shared/coolerStatus/useCoolerStatus";
+import { CoolerStatusBar } from "../_shared/coolerStatus/CoolerStatusUI";
+import { isIdleDay } from "../_shared/coolerStatus/coolerStatusCore";
 
 /** Calibration records name this site "Al Mamzar Food Truck". */
 const CALIB_BRANCH = "Al Mamzar Food Truck";
@@ -90,8 +94,14 @@ export default function FTR2Temperature() {
   const savedRef = useRef(null); // the open day's saved payload (kept out of the draft)
 
   const classify = useMemo(() => classifySafe(units), [units]);
-  const kpi = useMemo(() => calcKPI(units), [units]);
-  const outs = useMemo(() => outOfRange(units), [units]);
+
+  /* Paused / out-of-service units: `live` is the sheet's rows with each
+     unit's status for the day (hours it was off are not judged). */
+  const cs = useCoolerStatus(TYPE);
+  const day = toISODate(reportDate) || localDate();
+  const live = useMemo(() => cs.withStatus(units, day, GRID_TIMES), [cs, units, day]);
+  const kpi = useMemo(() => calcKPI(live), [live]);
+  const outs = useMemo(() => outOfRange(live), [live]);
 
   /* First visit with no draft: start from the newest record's units, so a
      unit added or renamed once stays on the sheet the next day. */
@@ -176,6 +186,8 @@ export default function FTR2Temperature() {
       const n = prev.filter((u, i) => unitTypeOf(u, i, prev.length) === type).length + 1;
       return [...prev, blankUnit(type === "freezer" ? `FREEZER ${n}` : `Cooler ${n}`, type)];
     });
+  // The status log follows the unit's name, so a paused unit keeps its name.
+  const isOff = (u) => cs.of(u.name).status !== "active";
   const removeUnit = (i) => {
     const u = units[i];
     const hasData = GRID_TIMES.some((t) => String(u?.temps?.[t] ?? "").trim() !== "");
@@ -208,12 +220,13 @@ export default function FTR2Temperature() {
   if (!toISODate(reportDate)) sheetErrors.push("Choose the report date.");
   if (dateError) sheetErrors.push("The day could not be checked on the server — reload and try again.");
   if (units.some((u) => !String(u.name || "").trim())) sheetErrors.push("Every unit needs a name.");
-  if (kpi.readings === 0) sheetErrors.push("Enter at least one temperature reading.");
+  const idle = isIdleDay(live); // every unit was off all day: nothing to record
+  if (kpi.readings === 0 && !idle) sheetErrors.push("Enter at least one temperature reading.");
   units.forEach((u, i) => {
     if (outs.some((o) => o.index === i) && !String(u.remarks || "").trim())
       sheetErrors.push(`${u.name || `Unit ${i + 1}`}: out-of-range reading — write the corrective action in Remarks.`);
   });
-  if (matchCount < MIN_MATCHES)
+  if (matchCount < MIN_MATCHES && !idle)
     sheetErrors.push(`Add at least ${MIN_MATCHES} product matches (product + temperature) — ${matchCount} so far.`);
   const errors = [...sheetErrors, ...sig.errors];
 
@@ -223,7 +236,8 @@ export default function FTR2Temperature() {
       return;
     }
     const d = toISODate(reportDate);
-    const coolers = units.map((u, i) => ({ ...u, type: unitTypeOf(u, i, units.length) }));
+    const coolers = cs.withStatus(units, d, GRID_TIMES, { until: Date.now() })
+      .map((u, i) => ({ ...u, type: unitTypeOf(u, i, units.length) }));
     const payload = {
       branch: "FTR 2",
       coolers,
@@ -324,13 +338,13 @@ export default function FTR2Temperature() {
           {units.map((u, i) => (
             <div key={i} style={editorRow}>
               <span style={{ width: 26, color: "#64748b", fontWeight: 700 }}>{i + 1}</span>
-              <input value={u.name} onChange={(e) => renameUnit(i, e.target.value)} placeholder="Unit name" style={{ ...fieldInput, flex: 1, minWidth: 160 }} />
+              <input value={u.name} onChange={(e) => renameUnit(i, e.target.value)} disabled={isOff(u)} title={isOff(u) ? "Restart the unit to rename it" : undefined} placeholder="Unit name" style={{ ...fieldInput, flex: 1, minWidth: 160 }} />
               <select value={unitTypeOf(u, i, units.length)} onChange={(e) => retypeUnit(i, e.target.value)} style={fieldInput}>
                 {Object.entries(UNIT_TYPES).map(([k, t]) => (
                   <option key={k} value={k}>{t.icon} {t.label} ({t.range.min}…{t.range.max}°C)</option>
                 ))}
               </select>
-              <button type="button" onClick={() => removeUnit(i)} disabled={units.length <= 1} style={removeBtn} title="Remove unit">✖</button>
+              <button type="button" onClick={() => removeUnit(i)} disabled={units.length <= 1 || isOff(u)} style={removeBtn} title="Remove unit">✖</button>
             </div>
           ))}
           <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
@@ -350,8 +364,15 @@ export default function FTR2Temperature() {
       </div>
 
       {/* Cards: temperatures + product matching */}
+      <CoolerStatusBar
+        cs={cs}
+        units={live.map((u) => ({ key: u.name, label: u.name }))}
+        kinds={["chiller", "freezer"]}
+        onAdd={(type, name) => setUnits((prev) => [...prev, blankUnit(name, type)])}
+      />
       <TemperatureMatchingReport
-        units={units}
+        units={live}
+        cs={cs}
         times={GRID_TIMES}
         classify={classify}
         unitBadge={(unit) => (

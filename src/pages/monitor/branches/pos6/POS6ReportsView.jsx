@@ -10,6 +10,7 @@ import { DOCS, EQUIPMENT_SLOTS, TYPES, equipmentSlotLabel } from "./pos6Api";
 import { RANGES, isOutOfRange, readingVerdict } from "./pos6CoolerRanges";
 import { vehicleTempSummary } from "../_shared/vehicleTemp";
 import RemarkPhotos from "../_shared/RemarkPhotos";
+import { isOffSlot, reasonText } from "../_shared/coolerStatus/coolerStatusCore";
 import { lazyRejectionView } from "../_shared/receivingRejectionTabs";
 
 const ReceivingRejectionView = lazyRejectionView("POS 6", "pos6");
@@ -147,7 +148,7 @@ const coolerColumns = (payload) => [
   ...(payload.slots || []).map((s) => ({
     key: `slot_${s}`,
     label: s,
-    render: (v, row) => <Reading value={v} ok={readingVerdict(row.kind, v)} />,
+    render: (v, row) => <Reading value={v} ok={isOffSlot(row, s) ? null : readingVerdict(row.kind, v)} />,
   })),
   { key: "remarks", label: "Remarks", labelAr: "ملاحظات" },
 ];
@@ -156,7 +157,12 @@ const coolerRows = (payload) =>
   (payload.units || []).map((u) => {
     const row = {
       kind: u.kind,
-      kindLabel: u.kind === "freezer" ? "Freezer" : "Chiller",
+      unitStatus: u.unitStatus,
+      kindLabel: [
+        u.kind === "freezer" ? "Freezer" : "Chiller",
+        u.unitStatus && (u.unitStatus.status === "disabled" ? "Out of service" : "Paused"),
+        reasonText(u.unitStatus?.reason),
+      ].filter(Boolean).join(" · "),
       name: u.name,
       remarks: u.remarks,
     };
@@ -183,6 +189,7 @@ const coolerWriteBack = (payload, rowIndex, key, value) => {
   let readings = 0, out = 0, sum = 0;
   units.forEach((u) => {
     (payload.slots || []).forEach((s) => {
+      if (isOffSlot(u, s)) return;
       const raw = u.temps?.[s];
       const n = Number(raw);
       if (raw === "" || raw === undefined || raw === null || Number.isNaN(n)) return;

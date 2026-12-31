@@ -117,6 +117,8 @@ const COMPANY_SCOPED_PATHS = [
   "/api/email",
   // uploads land in the company's own storage folder (routes/media.cjs)
   "/api/images",
+  // running / paused / out of service log of each company's coolers
+  "/api/cooler-status",
 ];
 
 function withActiveCompany(url) {

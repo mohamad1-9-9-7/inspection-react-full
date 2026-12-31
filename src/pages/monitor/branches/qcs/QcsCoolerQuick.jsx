@@ -4,10 +4,10 @@
 // QCS storage unit.
 //
 //   /monitor/qcs/coolers/quick            hub (late readings, QR printing)
-//   /monitor/qcs/coolers/quick/:unit      one unit (cooler-0 … cooler-7, loading-area)
+//   /monitor/qcs/coolers/quick/:unit      one unit (cooler-0 … cooler-19, loading-area)
 //
 // The screen itself is the shared _shared/QuickTempPage; this file is only
-// the QCS adapter: the eight units + loading area from coolerDefs, the 2-hour
+// the QCS adapter: the units + loading area from coolerDefs, the 2-hour
 // slots, and the save through POST /api/reports/qcs-coolers/reading.
 
 import React from "react";
@@ -26,13 +26,13 @@ import {
   COOLER_TIMES,
   QUICK_HUB_PATH,
   SLOT_HOURS,
-  UNIT_KEYS,
   fetchDay,
   quickUrl,
   saveQuickReading,
   slotForNow,
   unitBlock,
   unitDef,
+  unitKeysOf,
 } from "./coolerQuick";
 import { canReport } from "../../../../utils/reportPerms";
 import { QCS_BRANCH, QCS_COOLERS_LOG } from "../../../haccp-iso/Calibration/calibrationLink";
@@ -52,7 +52,7 @@ const QCS_ADAPTER = {
     const defs = cfg || loadDefsCache() || { coolerDefs: makeDefaultCoolerDefs(), loadingDef: defaultLoadingDef() };
     return {
       payload: day,
-      units: UNIT_KEYS.map((key) => ({ key, def: unitDef(key, defs.coolerDefs, defs.loadingDef) })),
+      units: unitKeysOf(defs.coolerDefs).map((key) => ({ key, def: unitDef(key, defs.coolerDefs, defs.loadingDef) })),
       extra: defs,
     };
   },
