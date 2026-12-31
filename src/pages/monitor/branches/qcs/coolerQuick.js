@@ -231,7 +231,7 @@ export function mergeServerDay({ coolers, loadingArea }, serverPayload, seenIds 
     let block = null;
     if (r.unit === "loading-area") block = outLoading;
     else {
-      const m = String(r.unit || "").match(/^cooler-(d+)$/);
+      const m = String(r.unit || "").match(/^cooler-(\d+)$/);
       if (m) block = outCoolers[Number(m[1])] || null;
     }
     if (!block) return;
