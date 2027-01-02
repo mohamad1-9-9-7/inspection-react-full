@@ -17,6 +17,9 @@ import { BRANCHES as CATALOG_BRANCHES } from "./settings/reportTypeCatalog";
 import { DAILY_LOG_BRANCHES } from "../utils/dailyLogs";
 import { defsFromPayload, inRange as tempInRange } from "./monitor/branches/qcs/coolerDefs";
 import { isOffSlot } from "./monitor/branches/_shared/coolerStatus/coolerStatusCore";
+import { motion } from "motion/react";
+import NumberFlow from "@number-flow/react";
+import { fadeUp, stagger, SPRING_SNAPPY } from "../utils/motion";
 
 /* ============================================================
    السجلات اليومية المطلوبة من كل فرع
@@ -317,19 +320,22 @@ function Delta({ cur, prev, unit, higherIsBetter = true }) {
 
 function KpiCard({ icon, title, value, unit, tone, sub, target, delta }) {
   const t = TONE[tone] || TONE.none;
+  const hasValue = Number.isFinite(value);
   return (
-    <div className="kp-kpi" style={{ borderColor: t.bd }}>
+    <motion.div className="kp-kpi" style={{ borderColor: t.bd }} variants={fadeUp}>
       <div className="kp-kpi-top">
         <span className="kp-kpi-ic" style={{ background: t.bg }}>{icon}</span>
         <span className="kp-kpi-title">{title}</span>
       </div>
       <div className="kp-kpi-val" style={{ color: t.fg }}>
-        {value == null ? "—" : value}<small>{value == null ? "" : unit}</small>
+        {/* NumberFlow counts up on mount and rolls digits when the period changes.
+            locale en-US keeps Western digits, the same as the rest of the page. */}
+        {hasValue ? <NumberFlow value={value} locale="en-US" /> : "—"}<small>{hasValue ? unit : ""}</small>
       </div>
       <div className="kp-kpi-sub">{sub}</div>
       {delta}
       {target && <div className="kp-kpi-target">{target}</div>}
-    </div>
+    </motion.div>
   );
 }
 
@@ -553,9 +559,15 @@ export default function KPIDashboard() {
       <section className="kp-period">
         <div className="kp-chips">
           {PRESETS.map(([k, label]) => (
-            <button key={k} type="button" className={`kp-chip ${preset === k ? "on" : ""}`} onClick={() => setPreset(k)}>{label}</button>
+            <button key={k} type="button" className={`kp-chip ${preset === k ? "on" : ""}`} onClick={() => setPreset(k)}>
+              {preset === k && <motion.span layoutId="kp-chip-pill" className="kp-chip-pill" transition={SPRING_SNAPPY} />}
+              {label}
+            </button>
           ))}
-          <button type="button" className={`kp-chip ${preset === "custom" ? "on" : ""}`} onClick={() => { setCustom(range); setPreset("custom"); }}>📅 فترة مخصصة</button>
+          <button type="button" className={`kp-chip ${preset === "custom" ? "on" : ""}`} onClick={() => { setCustom(range); setPreset("custom"); }}>
+            {preset === "custom" && <motion.span layoutId="kp-chip-pill" className="kp-chip-pill" transition={SPRING_SNAPPY} />}
+            📅 فترة مخصصة
+          </button>
         </div>
         {preset === "custom" && (
           <div className="kp-custom">
@@ -570,7 +582,7 @@ export default function KPIDashboard() {
       {error && <div className="kp-alert">{error}</div>}
 
       {/* ── المؤشرات الأربعة ── */}
-      <section className="kp-kpis">
+      <motion.section className="kp-kpis" variants={stagger(0.06)} initial="hidden" animate="show">
         <KpiCard
           icon="🗂️" title="التزام الفروع بالسجلات اليومية"
           value={compPct} unit="٪" tone={compTone}
@@ -599,7 +611,7 @@ export default function KPIDashboard() {
           target="كل ما قلّ كان أحسن"
           delta={<Delta cur={retCur.length} prev={returns.length ? retPrev.length : null} unit="" higherIsBetter={false} />}
         />
-      </section>
+      </motion.section>
 
       {/* ── بحاجة لانتباهك ── */}
       <section className="kp-card">
@@ -799,7 +811,9 @@ const CSS = `
 #root .kp.kp .kp-chips { display:flex; gap:8px; flex-wrap:wrap; }
 #root .kp.kp .kp-chip { font-size:${fs(14)}; font-weight:800; font-family:inherit; cursor:pointer; padding:8px 14px; border-radius:999px;
   border:1px solid #dbe7f3; background:#fff; color:#334155; }
-#root .kp.kp .kp-chip.on { background:#2563eb; border-color:#2563eb; color:#fff; }
+#root .kp.kp .kp-chip { position:relative; isolation:isolate; }
+#root .kp.kp .kp-chip.on { background:transparent; border-color:#2563eb; color:#fff; }
+#root .kp.kp .kp-chip-pill { position:absolute; inset:-1px; z-index:-1; border-radius:999px; background:#2563eb; }
 #root .kp.kp .kp-custom { display:flex; gap:14px; align-items:center; flex-wrap:wrap; font-size:${fs(14)}; font-weight:700; color:#475569; }
 #root .kp.kp .kp-custom input { margin-inline-start:6px; padding:7px 10px; border:1px solid #dbe7f3; border-radius:8px; font-size:${fs(14)}; font-family:inherit; }
 #root .kp.kp .kp-compare { font-size:${fs(13)}; font-weight:700; color:#64748b; }

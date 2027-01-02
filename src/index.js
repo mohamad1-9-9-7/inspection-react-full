@@ -10,6 +10,7 @@ import { startIosSurfaces } from './utils/iosSurfaces';
 import { applyFontStep } from './utils/fontScale';
 import { installNativeDownloads } from './utils/nativeDownloads';
 import { Toaster } from 'react-hot-toast';
+import { MotionConfig } from 'motion/react';
 
 // Android app: blob/data downloads (Excel, PDF, ZIP) → share sheet.
 installNativeDownloads();
@@ -30,10 +31,12 @@ const Router = isElectron ? HashRouter : BrowserRouter;
 const root = ReactDOM.createRoot(document.getElementById('root'));
 root.render(
   <React.StrictMode>
-    <Router future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-      <App />
-      <Toaster position="top-center" containerStyle={{ zIndex: 100000 }} />
-    </Router>
+    <MotionConfig reducedMotion="user">
+      <Router future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <App />
+        <Toaster position="top-center" containerStyle={{ zIndex: 100000 }} />
+      </Router>
+    </MotionConfig>
   </React.StrictMode>
 );
 
