@@ -8,6 +8,8 @@
 //   dashboard/OperatorPicker.jsx  "who is working now?"
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { useNavigate } from "react-router-dom";
+import { motion } from "motion/react";
+import { SPRING_SNAPPY } from "../utils/motion";
 import logo from "../assets/almawashi-logo.jpg";
 import API_BASE from "../config/api";
 import { clearAppSession } from "../utils/authFetch";
@@ -559,11 +561,13 @@ export default function NamedDashboard() {
     return out.length ? out : <span>{role.href ? t.openPortal : t.open}</span>;
   };
 
-  const renderCard = (role) => {
+  // i is the card's position in its grid (map passes it). The cards already fade
+  // in with CSS (ndxIn); the delay makes the grid arrive in a wave, capped at ~0.4s.
+  const renderCard = (role, i = 0) => {
     const txt = roleText(role, lang);
     const pinned = prefs.favs.includes(role.id);
     return (
-      <div key={role.id} className={`ndx-card${role.big ? " big" : ""}`} style={{ "--glow": role.glow }}>
+      <div key={role.id} className={`ndx-card${role.big ? " big" : ""}`} style={{ "--glow": role.glow, animationDelay: `${Math.min(i, 12) * 35}ms` }}>
         <button type="button" className="ndx-cmain" onClick={() => openRole(role)}>
           <span className="ndx-ico" style={{ background: role.grad }} aria-hidden="true">{role.icon}</span>
           <span className="ndx-ctxt">
@@ -707,10 +711,12 @@ export default function NamedDashboard() {
               <button
                 key={g}
                 type="button"
-                className={`ndx-chip${group === g ? " on" : ""}`}
+                className={`ndx-chip ndx-chip--pill${group === g ? " on" : ""}`}
                 aria-pressed={group === g}
                 onClick={() => setGroup(g)}
               >
+                {/* One highlight shared by all chips: it slides to the chosen one. */}
+                {group === g && <motion.span layoutId="ndx-chip-pill" className="ndx-chip-pill" transition={SPRING_SNAPPY} />}
                 {g === "all" ? t.all : t[`g_${g}`]}
               </button>
             ))}

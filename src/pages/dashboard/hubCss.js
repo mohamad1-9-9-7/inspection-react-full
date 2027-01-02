@@ -80,6 +80,11 @@ const HUB_LIGHT_CSS = `
   font-weight:800; cursor:pointer; }
 .ndx-chip:hover { border-color:#93c5fd; }
 .ndx-chip.on { background:#2563eb; border-color:#2563eb; color:#fff; }
+/* Sliding highlight (NamedDashboard): the chip goes transparent and a shared
+   pill, layoutId="ndx-chip-pill", carries the blue behind the chosen one. */
+.ndx-chip--pill { position:relative; isolation:isolate; }
+.ndx-chip--pill.on { background:transparent; }
+.ndx-chip-pill { position:absolute; inset:-1px; z-index:-1; border-radius:999px; background:#2563eb; }
 #root .ndx.ndx .ndx-chip { font-size:${fs(13.5)}; }
 
 /* ── sections ── */
@@ -292,6 +297,8 @@ html[data-theme="dark"] .ndx .ndx-chip:hover { background:rgba(72,72,74,.8) !imp
 html[data-theme="dark"] .ndx .ndx-hbtn.danger { background:rgba(255,69,58,.18) !important; border-color:transparent !important; color:#ff6961 !important; }
 html[data-theme="dark"] .ndx .ndx-chip { color:#ebebf5 !important; }
 html[data-theme="dark"] .ndx .ndx-chip.on { background:#0a84ff !important; border-color:transparent !important; color:#ffffff !important; }
+html[data-theme="dark"] .ndx .ndx-chip--pill.on { background:transparent !important; }
+html[data-theme="dark"] .ndx .ndx-chip-pill { background:#0a84ff; }
 html[data-theme="dark"] .ndx .ndx-search input { color:#ffffff !important; background:transparent !important; }
 html[data-theme="dark"] .ndx .ndx-search:focus-within { border-color:rgba(10,132,255,.6) !important; box-shadow:0 0 0 3px rgba(10,132,255,.25) !important; }
 html[data-theme="dark"] .ndx .ndx-sbtn { background:#0a84ff !important; border:0 !important; border-radius:999px !important; color:#ffffff !important; }
