@@ -22,7 +22,17 @@ export function getDashPrefs() {
   return {
     favs: Array.isArray(p?.favs) ? p.favs.filter((x) => typeof x === "string") : [],
     recent: Array.isArray(p?.recent) ? p.recent.filter((x) => x && x.k && x.r) : [],
+    // the account's own order of the cards (ids); cards not listed keep their default place
+    order: Array.isArray(p?.order) ? p.order.filter((x) => typeof x === "string") : [],
   };
+}
+
+/** Cards in the account's order. Cards it has not arranged yet keep their
+ *  default order and come after the arranged ones. */
+export function sortByOrder(list, order) {
+  const rank = new Map(order.map((id, i) => [id, i]));
+  const at = (id) => (rank.has(id) ? rank.get(id) : order.length);
+  return [...list].sort((a, b) => at(a.id) - at(b.id));
 }
 
 let saveTimer = null;
@@ -61,6 +71,27 @@ export function moveFav(fromId, toId) {
   const [item] = favs.splice(from, 1);
   favs.splice(to, 0, item);
   save({ ...p, favs });
+}
+
+/** Drag reorder inside one section (a group, or the search results).
+ *  sectionIds = the section's cards in the order they are shown now.
+ *  Only the section's own slots in the account order change; cards in other
+ *  sections keep their places. */
+export function moveCard(fromId, toId, sectionIds) {
+  const from = sectionIds.indexOf(fromId);
+  const to = sectionIds.indexOf(toId);
+  if (from < 0 || to < 0 || from === to) return;
+  const next = [...sectionIds];
+  const [item] = next.splice(from, 1);
+  next.splice(to, 0, item);
+
+  const p = getDashPrefs();
+  const inSection = new Set(sectionIds);
+  const base = [...new Set(p.order)];
+  for (const id of sectionIds) if (!base.includes(id)) base.push(id);
+  let q = 0;
+  const order = base.map((id) => (inSection.has(id) ? next[q++] : id));
+  save({ ...p, order: order.slice(0, 200) });
 }
 
 /** entry = { k: unique key, l: label (reports only), r: in-app route } */

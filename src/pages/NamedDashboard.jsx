@@ -22,8 +22,8 @@ import { SEVERITY } from "../utils/alertsApi";
 import TodayFoodSafetyStrip from "./dashboard/TodayFoodSafetyStrip";
 import OperatorPicker from "./dashboard/OperatorPicker";
 import { useDashboardLive, alertCardId } from "./dashboard/dashboardLive";
-import { useDashPrefs, toggleFav, pushRecent } from "./dashboard/dashboardPrefs";
-import SortableFavs from "./dashboard/SortableFavs";
+import { useDashPrefs, toggleFav, pushRecent, moveFav, moveCard, sortByOrder } from "./dashboard/dashboardPrefs";
+import SortableCards from "./dashboard/SortableCards";
 import { normText, matches, buildReportIndex } from "./dashboard/dashboardSearch";
 import { HUB_CSS } from "./dashboard/hubCss";
 import CalendarReminders from "./calendar/CalendarReminders";
@@ -482,8 +482,10 @@ export default function NamedDashboard() {
     [currentUser.username, permKey]
   );
   const hays = useMemo(() => new Map(ALL_ROLES.map((r) => [r.id, roleHay(r)])), []);
-  const filteredRoles = visibleRoles.filter(
-    (role) => (q ? matches(hays.get(role.id), q) : group === "all" || role.group === group)
+  // the account's own order of the cards (drag reorder), then the default order
+  const filteredRoles = sortByOrder(
+    visibleRoles.filter((role) => (q ? matches(hays.get(role.id), q) : group === "all" || role.group === group)),
+    prefs.order
   );
   const reportHits = q.length >= 2 ? reportIndex.filter((e) => matches(e.hay, q)).slice(0, 8) : [];
 
@@ -748,9 +750,12 @@ export default function NamedDashboard() {
         /* searching: one flat list of cards, then matching reports */
         <>
           {filteredRoles.length > 0 && (
-            <section aria-label={t.sectionsAria} className="ndx-grid" style={{ marginTop: 14 }}>
-              {filteredRoles.map((r, i) => renderCard(r, i))}
-            </section>
+            <SortableCards
+              roles={filteredRoles}
+              renderCard={renderCard}
+              onMove={(a, b) => moveCard(a, b, filteredRoles.map((r) => r.id))}
+              sectionProps={{ "aria-label": t.sectionsAria, style: { marginTop: 14 } }}
+            />
           )}
           {reportHits.length > 0 && (
             <>
@@ -793,7 +798,7 @@ export default function NamedDashboard() {
           {group === "all" && favRoles.length > 0 && (
             <>
               <h2 className="ndx-gtitle">⭐ {t.favs}</h2>
-              <SortableFavs roles={favRoles} renderCard={renderCard} />
+              <SortableCards roles={favRoles} renderCard={renderCard} onMove={moveFav} />
             </>
           )}
 
@@ -808,7 +813,12 @@ export default function NamedDashboard() {
                   {g === "tools" ? (
                     <div className="ndx-tools">{roles.map(renderTool)}</div>
                   ) : (
-                    <section className="ndx-grid" aria-label={t[`g_${g}`]}>{roles.map((r, i) => renderCard(r, i))}</section>
+                    <SortableCards
+                      roles={roles}
+                      renderCard={renderCard}
+                      onMove={(a, b) => moveCard(a, b, roles.map((r) => r.id))}
+                      sectionProps={{ "aria-label": t[`g_${g}`] }}
+                    />
                   )}
                 </React.Fragment>
               );
