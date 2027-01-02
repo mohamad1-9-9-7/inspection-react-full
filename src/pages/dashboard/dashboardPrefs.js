@@ -50,6 +50,19 @@ export function toggleFav(id) {
   save({ ...p, favs });
 }
 
+/** Drag reorder of the pinned cards: the card dragged from fromId takes toId's place.
+ *  Works on the full saved list, so pins that are hidden for this account keep their slot. */
+export function moveFav(fromId, toId) {
+  const p = getDashPrefs();
+  const from = p.favs.indexOf(fromId);
+  const to = p.favs.indexOf(toId);
+  if (from < 0 || to < 0 || from === to) return;
+  const favs = [...p.favs];
+  const [item] = favs.splice(from, 1);
+  favs.splice(to, 0, item);
+  save({ ...p, favs });
+}
+
 /** entry = { k: unique key, l: label (reports only), r: in-app route } */
 export function pushRecent(entry) {
   if (!entry?.k || !String(entry.r || "").startsWith("/")) return;

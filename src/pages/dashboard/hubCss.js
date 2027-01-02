@@ -104,6 +104,7 @@ const HUB_LIGHT_CSS = `
 /* the everyday card: double width, icon beside the text */
 @media (min-width: 620px) {
   .ndx-card.big { grid-column:span 2; }
+  .ndx-sortable.big { grid-column:span 2; }
   .ndx-card.big .ndx-cmain { flex-direction:row; flex-wrap:wrap; align-items:center; column-gap:14px; }
   .ndx-card.big .ndx-ico { width:64px; height:64px; border-radius:16px; }
   .ndx-card.big .ndx-ctxt { flex:1; min-width:0; padding-inline-end:36px; }
@@ -132,6 +133,15 @@ const HUB_LIGHT_CSS = `
   background:none; color:#cbd5e1; cursor:pointer; display:grid; place-items:center; }
 .ndx-star:hover { background:#f1f5f9; color:#f59e0b; }
 .ndx-star.on { color:#f59e0b; }
+/* drag-to-reorder for pinned cards (SortableFavs): the grip sits left of the star */
+.ndx-sortable { display:grid; min-width:0; }
+.ndx-sortable.dragging { z-index:2; }
+.ndx-sortable.dragging .ndx-card { box-shadow:0 18px 36px rgba(15,23,42,.18); border-color:#93c5fd; }
+.ndx-grip { position:absolute; top:10px; inset-inline-end:50px; width:36px; height:36px; border-radius:10px; border:none; background:none;
+  color:#94a3b8; cursor:grab; touch-action:none; display:grid; place-items:center; font-size:18px; line-height:1; padding:0; }
+.ndx-grip:hover { background:#f1f5f9; color:#475569; }
+.ndx-grip:active { cursor:grabbing; }
+.ndx-grip:focus-visible { outline:3px solid rgba(59,130,246,.45); outline-offset:2px; }
 #root .ndx.ndx .ndx-star { font-size:${fs(20)}; line-height:1; }
 
 /* small one-line cards: tools, recent */
@@ -263,6 +273,8 @@ html[data-theme="dark"] .ndx .ndx-x,
 html[data-theme="dark"] .ndx .ndx-star { color:#8e8e93 !important; }
 html[data-theme="dark"] .ndx .ndx-star:hover { background:rgba(255,255,255,.08) !important; color:#ffd60a !important; }
 html[data-theme="dark"] .ndx .ndx-star.on { color:#ffd60a !important; }
+html[data-theme="dark"] .ndx .ndx-grip { color:#8e8e93 !important; }
+html[data-theme="dark"] .ndx .ndx-grip:hover { background:rgba(255,255,255,.08) !important; color:#ebebf5 !important; }
 
 /* status: tints at 18%, no outline, Apple's colours for the words */
 html[data-theme="dark"] .ndx .ndx-badge,

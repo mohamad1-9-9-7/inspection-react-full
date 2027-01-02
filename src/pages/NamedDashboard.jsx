@@ -23,6 +23,7 @@ import TodayFoodSafetyStrip from "./dashboard/TodayFoodSafetyStrip";
 import OperatorPicker from "./dashboard/OperatorPicker";
 import { useDashboardLive, alertCardId } from "./dashboard/dashboardLive";
 import { useDashPrefs, toggleFav, pushRecent } from "./dashboard/dashboardPrefs";
+import SortableFavs from "./dashboard/SortableFavs";
 import { normText, matches, buildReportIndex } from "./dashboard/dashboardSearch";
 import { HUB_CSS } from "./dashboard/hubCss";
 import CalendarReminders from "./calendar/CalendarReminders";
@@ -51,7 +52,7 @@ const T = {
     // groups
     all: "All", g_ops: "Operations", g_quality: "Quality", g_mgmt: "Management", g_tools: "Tools",
     favs: "Pinned", recent: "Continue where you left off", reports: "Reports",
-    pin: (name) => `Pin ${name}`, unpin: (name) => `Unpin ${name}`,
+    pin: (name) => `Pin ${name}`, unpin: (name) => `Unpin ${name}`, reorder: "Drag to reorder",
     enter: "Enter", view: "View",
     // live
     attention: "Needs your attention today",
@@ -90,7 +91,7 @@ const T = {
     footer: "تطوير م. محمد عبدالله",
     all: "الكل", g_ops: "العمليات", g_quality: "الجودة", g_mgmt: "الإدارة", g_tools: "أدوات",
     favs: "المفضلة", recent: "تابع من حيث توقفت", reports: "التقارير",
-    pin: (name) => `تثبيت ${name}`, unpin: (name) => `إلغاء تثبيت ${name}`,
+    pin: (name) => `تثبيت ${name}`, unpin: (name) => `إلغاء تثبيت ${name}`, reorder: "اسحب لإعادة الترتيب",
     enter: "إدخال", view: "عرض",
     attention: "يحتاج انتباهك اليوم",
     allClear: "كل شيء تمام — لا يوجد تنبيه مفتوح.",
@@ -563,7 +564,8 @@ export default function NamedDashboard() {
 
   // i is the card's position in its grid (map passes it). The cards already fade
   // in with CSS (ndxIn); the delay makes the grid arrive in a wave, capped at ~0.4s.
-  const renderCard = (role, i = 0) => {
+  // handle comes from SortableFavs (pinned cards only): it makes the ⠿ grip drag the card.
+  const renderCard = (role, i = 0, handle = null) => {
     const txt = roleText(role, lang);
     const pinned = prefs.favs.includes(role.id);
     return (
@@ -589,6 +591,19 @@ export default function NamedDashboard() {
         >
           {pinned ? "★" : "☆"}
         </button>
+        {handle && (
+          <button
+            type="button"
+            ref={handle.setActivatorNodeRef}
+            {...handle.attributes}
+            {...handle.listeners}
+            className="ndx-grip"
+            aria-label={`${t.reorder}: ${txt.label}`}
+            title={t.reorder}
+          >
+            ⠿
+          </button>
+        )}
       </div>
     );
   };
@@ -734,7 +749,7 @@ export default function NamedDashboard() {
         <>
           {filteredRoles.length > 0 && (
             <section aria-label={t.sectionsAria} className="ndx-grid" style={{ marginTop: 14 }}>
-              {filteredRoles.map(renderCard)}
+              {filteredRoles.map((r, i) => renderCard(r, i))}
             </section>
           )}
           {reportHits.length > 0 && (
@@ -778,7 +793,7 @@ export default function NamedDashboard() {
           {group === "all" && favRoles.length > 0 && (
             <>
               <h2 className="ndx-gtitle">⭐ {t.favs}</h2>
-              <section className="ndx-grid">{favRoles.map(renderCard)}</section>
+              <SortableFavs roles={favRoles} renderCard={renderCard} />
             </>
           )}
 
@@ -793,7 +808,7 @@ export default function NamedDashboard() {
                   {g === "tools" ? (
                     <div className="ndx-tools">{roles.map(renderTool)}</div>
                   ) : (
-                    <section className="ndx-grid" aria-label={t[`g_${g}`]}>{roles.map(renderCard)}</section>
+                    <section className="ndx-grid" aria-label={t[`g_${g}`]}>{roles.map((r, i) => renderCard(r, i))}</section>
                   )}
                 </React.Fragment>
               );
