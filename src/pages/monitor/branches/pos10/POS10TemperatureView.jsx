@@ -2,6 +2,7 @@
 import React, { useEffect, useState, useRef, useMemo } from "react";
 import SignatureName from "../../../shared/SignatureName";
 import { isOffSlot, isOut } from "../_shared/coolerStatus/coolerStatusCore";
+import useCoolerStatus from "../_shared/coolerStatus/useCoolerStatus";
 import TemperatureMatchingReport from "../_shared/TemperatureMatchingReport";
 import {
   getId,
@@ -182,7 +183,10 @@ export default function POS10TemperatureView() {
     [reports]
   );
 
-  const kpi = useMemo(() => calculateKPI(selectedReport?.payload?.coolers), [selectedReport]);
+  // The units' status as the log has it now: one may have been paused after the save.
+  const { onRecord } = useCoolerStatus("pos10_temperature");
+  const coolers = useMemo(() => onRecord(selectedReport?.payload, gridTimes)?.coolers || [], [onRecord, selectedReport]);
+  const kpi = useMemo(() => calculateKPI(coolers), [coolers]);
 
   return (
     <GlassShell
@@ -278,7 +282,7 @@ export default function POS10TemperatureView() {
 
             {/* Temperatures + integrated product matching */}
             <TemperatureMatchingReport
-              units={selectedReport?.payload?.coolers || []}
+              units={coolers}
               times={gridTimes}
               productVerifications={selectedReport?.payload?.productVerifications || []}
               readOnly

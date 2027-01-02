@@ -37,6 +37,7 @@ import { notify } from '../../../../utils/notify';
 import { useReportFormRef } from "../_shared/reportRules";
 import { CoolerStatusTag } from "../_shared/coolerStatus/CoolerStatusUI";
 import { isOffSlot, isRetired } from "../_shared/coolerStatus/coolerStatusCore";
+import useCoolerStatus from "../_shared/coolerStatus/useCoolerStatus";
 
 const TYPE_COOLERS = "qcs-coolers";
 
@@ -351,8 +352,14 @@ export default function CoolersView() {
   }, [allRows]);
 
   /* ===== Display data ===== */
-  const coolers = editing ? editCoolers : (Array.isArray(report?.coolers) ? report.coolers : []);
-  const loadingArea = editing ? editLoadingArea : (report?.loadingArea || null);
+  // The units' status as the log has it now: one may have been paused after the save.
+  const { onRecord } = useCoolerStatus(TYPE_COOLERS);
+  const shown = useMemo(
+    () => onRecord(editing ? { ...report, coolers: editCoolers, loadingArea: editLoadingArea } : report),
+    [onRecord, editing, report, editCoolers, editLoadingArea]
+  );
+  const coolers = Array.isArray(shown?.coolers) ? shown.coolers : [];
+  const loadingArea = shown?.loadingArea || null;
   const pvList = editing ? editPV : (Array.isArray(report?.productVerifications) ? report.productVerifications : []);
 
   /* The setup this sheet was recorded against — never today's setup. */

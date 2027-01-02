@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import API_BASE from "../../../../../config/api";
 import { getCurrentUser } from "../../../../../utils/perms";
-import { statusKey, statusReader } from "./coolerStatusCore";
+import { STATUS_LOGS, statusKey, statusReader } from "./coolerStatusCore";
 
 const EMPTY = [];
 
@@ -56,6 +56,14 @@ export async function readCoolerStatus(type) {
   let events;
   try { events = (await fetchCoolerStatus(type)).events; } catch { events = readCache(type); }
   return statusReader(type, events);
+}
+
+/** Saved reports of a sheet with their units' status as the log has it now (the
+    Excel backup). Other types, and a log that cannot be read, leave them as saved. */
+export async function recordsWithStatus(type, records) {
+  if (!STATUS_LOGS[type] || !records.length) return records;
+  const { onRecord } = await readCoolerStatus(type);
+  return records.map((r) => (r?.payload ? { ...r, payload: onRecord(r.payload) } : r));
 }
 
 export default function useCoolerStatus(type) {

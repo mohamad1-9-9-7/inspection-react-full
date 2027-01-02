@@ -2,7 +2,7 @@
 // POS 6 — daily viewer hub, opened from the Admin branch tile.
 // Column specs live here; POS6ReportView does the fetching and drawing.
 
-import React from "react";
+import React, { useCallback } from "react";
 import BranchDailyView from "../_shared/BranchDailyView";
 import BranchDashboard from "../_shared/BranchDashboard";
 import POS6ReportView, { Reading } from "./POS6ReportView";
@@ -11,6 +11,7 @@ import { RANGES, isOutOfRange, rangeFor, readingVerdict } from "./pos6CoolerRang
 import { vehicleTempSummary } from "../_shared/vehicleTemp";
 import RemarkPhotos from "../_shared/RemarkPhotos";
 import { isOffSlot, reasonText } from "../_shared/coolerStatus/coolerStatusCore";
+import useCoolerStatus from "../_shared/coolerStatus/useCoolerStatus";
 import { lazyRejectionView } from "../_shared/receivingRejectionTabs";
 
 const ReceivingRejectionView = lazyRejectionView("POS 6", "pos6");
@@ -187,7 +188,12 @@ const coolerWriteBack = (payload, rowIndex, key, value) => {
     return payload;
   }
   units[rowIndex] = unit;
+  return withSummary({ ...payload, units });
+};
 
+/* Counts only the hours each unit was running. */
+function withSummary(payload) {
+  const { units = [] } = payload;
   let readings = 0, out = 0, sum = 0;
   units.forEach((u) => {
     (payload.slots || []).forEach((s) => {
@@ -203,10 +209,9 @@ const coolerWriteBack = (payload, rowIndex, key, value) => {
 
   return {
     ...payload,
-    units,
     summary: { readings, out, avg: readings ? (sum / readings).toFixed(1) : "—" },
   };
-};
+}
 
 const DASH_TYPES = [
   { type: TYPES.personalHygiene,     key: "hygiene",   icon: "🧑‍🔬", titleEn: "Personal Hygiene",     titleAr: "النظافة الشخصية",        accent: "#0ea5e9" },
@@ -258,6 +263,12 @@ const TABS = [
 
 /* Its own component because the columns depend on the record being shown. */
 function POS6CoolersView() {
+  // The units' status as the log has it now: one may have been paused after the save.
+  const { onRecord } = useCoolerStatus(TYPES.coolers);
+  const prepare = useCallback((p) => {
+    const now = onRecord(p);
+    return now === p ? p : withSummary(now);
+  }, [onRecord]);
   return (
     <POS6ReportView
       type={TYPES.coolers}
@@ -266,6 +277,7 @@ function POS6CoolersView() {
       titleAr="سجل درجات حرارة البرادات"
       columnsOf={coolerColumns}
       rows={coolerRows}
+      prepare={prepare}
       writeBack={coolerWriteBack}
       meta={(p, isAr) => [
         docMeta(p, isAr, TYPES.coolers),

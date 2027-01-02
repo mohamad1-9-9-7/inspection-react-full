@@ -17,7 +17,7 @@
 // every name it has had, and a day keeps the name and the limits it was
 // recorded with.
 
-import { LATE_GRACE_MIN, localDate } from "../../qcs/coolerQuick";
+import { COOLER_TIMES, LATE_GRACE_MIN, localDate } from "../../qcs/coolerQuick";
 
 /* type → the branch and report id its permission is checked under */
 export const STATUS_LOGS = {
@@ -248,8 +248,30 @@ export function statusReader(type, events) {
     };
   };
 
+  /** A saved report with each unit's status read from the log: the one saved on
+      it is from the moment of saving, and a unit may have been paused since.
+      Names, limits and readings stay as they were recorded. `slots`: the hours
+      the screen shows, when it does not take them from the report. */
+  const onRecord = (payload, slots) => {
+    const day = String(payload?.reportDate || payload?.date || "").slice(0, 10);
+    if (!payload || !all.length || Number.isNaN(Date.parse(`${day}T00:00:00Z`))) return payload;
+    const overlay = (r, unit) => {
+      if (!r || typeof r !== "object" || !lineOf(unit)) return r;
+      const own = (slots || payload.slots || payload.times || (byName ? Object.keys(r.temps || {}) : COOLER_TIMES)).filter((s) => slotMs(day, s) != null);
+      const snap = snapshot(unit, day, own);
+      if (!snap && !r.unitStatus) return r;
+      const { unitStatus: _old, ...rest } = r;
+      return snap ? { ...rest, unitStatus: snap } : rest;
+    };
+    const field = Array.isArray(payload.units) ? "units" : "coolers";
+    const out = { ...payload };
+    if (Array.isArray(payload[field])) out[field] = payload[field].map((r, i) => overlay(r, byName ? r?.name : `cooler-${i}`));
+    if (!byName && payload.loadingArea) out.loadingArea = overlay(payload.loadingArea, "loading-area");
+    return out;
+  };
+
   return {
-    of, offAt, excused, snapshot, same, sync, nameOn, limitsOn, added,
+    of, offAt, excused, snapshot, same, sync, nameOn, limitsOn, added, onRecord,
     known: (unit) => !!lineOf(unit),
     /** "Cooler 5": the first number from `n` up that no unit has, or had. */
     freeName: (label, n, names) => {

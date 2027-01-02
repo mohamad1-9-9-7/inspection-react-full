@@ -3,6 +3,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import API_BASE from "../../../../config/api";
 import SignatureName from "../../../shared/SignatureName";
 import { isChillerName, isOffSlot, isOut } from "../_shared/coolerStatus/coolerStatusCore";
+import useCoolerStatus from "../_shared/coolerStatus/useCoolerStatus";
 import TemperatureMatchingReport from "../_shared/TemperatureMatchingReport";
 import {
   safe,
@@ -119,7 +120,9 @@ export default function POS11TemperatureView() {
   const selected = selectedFull;
   const payload = selected?.payload ?? {};
   const times = (payload?.times || []).filter((t) => t !== "Corrective Action");
-  const rows = payload?.coolers || [];
+  // The units' status as the log has it now: one may have been paused after the save.
+  const { onRecord } = useCoolerStatus(TYPE);
+  const rows = useMemo(() => onRecord(selected?.payload)?.coolers || [], [onRecord, selected]);
   const kpi = useMemo(() => calculateKPI(rows), [rows]);
 
   /* Build treeItems from reports */

@@ -507,7 +507,7 @@ function Hub({ A, t, lang, toggleLang }) {
                 <div className="t2">{A.emoji(s.def)} {s.def.label}</div>
                 <div className="sm">
                   {t.range}: <bdi dir="ltr">{A.rangeLabel(s.def)}</bdi> ·{" "}
-                  {lastSlot ? `${t.last}: ${s.readings[lastSlot]}°C @ ${slotLabel(A, lastSlot)}` : t.noneYet}
+                  {lastSlot ? <>{t.last}: <bdi dir="ltr">{s.readings[lastSlot]}°C @ {slotLabel(A, lastSlot)}</bdi></> : t.noneYet}
                 </div>
                 {A.calib && (
                   <div style={{ marginTop: 6 }}>
@@ -539,7 +539,7 @@ function Hub({ A, t, lang, toggleLang }) {
               })}
             </div>
           </Link>
-          {s.state !== "active" && (
+          {(s.state !== "active" || cs.canOperate) && (
             <div style={{ margin: "-2px 0 14px" }}>
               <CoolerStatusControl cs={cs} unit={s.unit} label={s.def.label} lang={lang} setup={setupOf(A, allUnits.find((u) => u.key === s.unit))} />
             </div>

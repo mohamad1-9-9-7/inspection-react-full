@@ -88,6 +88,8 @@ const entriesWriteBack = (payload, rowIndex, key, value) => {
  * @param {function} [columnsOf] payload → columns, for sheets whose shape the branch chooses
  * @param {function} [rows]  payload → array of row objects (defaults to payload.entries)
  * @param {function} [meta]  (payload, isAr) → [{ label, value }] shown above the table
+ * @param {function} [prepare] payload → payload, for display only: an edit starts from,
+ *                           and saves, the stored record
  * @param {function} [writeBack] (payload, rowIndex, key, value) → payload, for sheets
  *                           whose rows are derived (see entriesWriteBack)
  */
@@ -100,6 +102,7 @@ export default function POS6ReportView({
   columnsOf,
   rows: rowsOf = (p) => p.entries || [],
   meta: metaOf,
+  prepare,
   writeBack = entriesWriteBack,
 }) {
   const { isAr, dir } = useLang();
@@ -132,7 +135,7 @@ export default function POS6ReportView({
   }, [treeItems]);
 
   const stored = selected ? payloadOf(selected) : null;
-  const payload = draft || stored;
+  const payload = draft || (stored && prepare ? prepare(stored) : stored);
   const rows = payload ? rowsOf(payload) : [];
   const cols = payload && columnsOf ? columnsOf(payload) : columns;
   const metaRows = payload && metaOf ? metaOf(payload, isAr) : [];

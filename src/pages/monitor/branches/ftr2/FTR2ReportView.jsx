@@ -6,6 +6,8 @@ import BranchDashboard from "../_shared/BranchDashboard";
 import FTR2UnifiedReportView from "./FTR2UnifiedReportView";
 import FTR2ReceivingLogView from "./FTR2ReceivingLogView";
 import { lazyRejectionView } from "../_shared/receivingRejectionTabs";
+import useCoolerStatus from "../_shared/coolerStatus/useCoolerStatus";
+import { isOffSlot, limitsText, reasonText } from "../_shared/coolerStatus/coolerStatusCore";
 
 // Same tasting viewer as FTR 1, on FTR 2's own report types.
 const FoodTastingView = lazy(() => import("../ftr1/FTR1FoodTastingView"));
@@ -49,16 +51,39 @@ const clockMinutes = (t) => {
   if (!m) return Infinity;
   return ((Number(m[1]) % 12) + (m[3].toUpperCase() === "PM" ? 12 : 0)) * 60 + Number(m[2]);
 };
+/** "Paused — Maintenance / Breakdown" for a unit that was off that day (the column drops when none was). */
+const unitStatusText = (row) => {
+  const s = row?.unitStatus;
+  if (!s) return "";
+  return [s.status === "disabled" ? "Out of service" : "Paused", reasonText(s.reason)].filter(Boolean).join(" — ");
+};
 const temperatureColumns = (payload) => {
   const times = new Set(Array.isArray(payload?.times) ? payload.times : []);
   (payload?.coolers || []).forEach((c) => Object.keys(c?.temps || {}).forEach((t) => times.add(t)));
   const ordered = [...times].filter((t) => t !== "Corrective Action").sort((a, b) => clockMinutes(a) - clockMinutes(b));
   return [
     { key: "name", label: "Cooler", always: true },
-    ...ordered.map((t) => ({ key: `temps.${t}`, label: t, get: (row) => row?.temps?.[t] })),
+    { key: "unitStatus", label: "Status", get: unitStatusText },
+    { key: "limits", label: "Limits", get: (row) => (row?.limits ? limitsText(row.limits) : "") },
+    ...ordered.map((t) => ({ key: `temps.${t}`, label: t, get: (row) => row?.temps?.[t] || (isOffSlot(row, t) ? "Off" : "") })),
     { key: "remarks", label: "Remarks", get: (row) => row?.remarks || row?.temps?.["Corrective Action"] },
   ];
 };
+
+/* The units' status as the log has it now: one may have been paused after the save. */
+function TemperatureLog() {
+  const { onRecord } = useCoolerStatus("ftr2_temperature");
+  return (
+    <FTR2UnifiedReportView
+      type="ftr2_temperature"
+      title="Temperature Log"
+      documentTitle="Temperature Control Record"
+      accent="#3b82f6"
+      columns={temperatureColumns}
+      prepare={onRecord}
+    />
+  );
+}
 
 /* Daily Cleanliness: Sl-No is the item letter (a, b, c…) under its section
    heading, as on the sheet — not separate "Sec no" / "Section" columns. */
@@ -107,15 +132,7 @@ const TABS = [
     key: "temperature",
     icon: "🌡️",
     label: "Temperature Log",
-    element: (
-      <FTR2UnifiedReportView
-        type="ftr2_temperature"
-        title="Temperature Log"
-        documentTitle="Temperature Control Record"
-        accent="#3b82f6"
-        columns={temperatureColumns}
-      />
-    ),
+    element: <TemperatureLog />,
   },
   {
     key: "cleanliness",

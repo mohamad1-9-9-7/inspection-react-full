@@ -3,6 +3,7 @@ import React, { useEffect, useState, useRef, useMemo } from "react";
 import API_BASE from "../../../../config/api";
 import SignatureName from "../../../shared/SignatureName";
 import CreatorBadge from "./CreatorBadge";
+import useCoolerStatus from "../_shared/coolerStatus/useCoolerStatus";
 import TemperatureMatchingReport from "../_shared/TemperatureMatchingReport";
 import { GRID_TIMES, makeClassify, calcKPI } from "./ftr1TempUnits";
 import {
@@ -20,6 +21,13 @@ import { notify } from '../../../../utils/notify';
 import { useReportFormRef } from "../_shared/reportRules";
 
 const TYPE = "ftr1_temperature";
+
+/* The units to show. The oldest sheets had a spare ninth row that was never
+   used; those rows have no `type`. A real ninth unit carries one. */
+const unitsOf = (payload) =>
+  (payload?.coolers || [])
+    .map((c, idx) => ({ ...c, __idx: idx, __name: String(c?.name || c?.label || `Cooler ${idx + 1}`) }))
+    .filter((c) => c.type || (c.__idx !== 8 && c.__name.trim().toLowerCase().replace(/\s+/g, "") !== "cooler9"));
 
 const toDate = (v) => {
   const d = v ? new Date(v) : null;
@@ -118,15 +126,7 @@ export default function FTR1TemperatureView() {
         "4:00 AM","6:00 AM","8:00 AM","10:00 AM","12:00 PM","2:00 PM","4:00 PM","6:00 PM","8:00 PM",
       ]).filter((t) => String(t).toLowerCase() !== "corrective action");
 
-    const coolersRaw = (selectedReport?.payload?.coolers || []).map((c, idx) => ({
-      ...c,
-      __idx: idx,
-      __name: String(c?.name || c?.label || `Cooler ${idx + 1}`),
-    }));
-    const coolers = coolersRaw.filter((c) => {
-      const nm = c.__name.trim().toLowerCase().replace(/\s+/g, "");
-      return nm !== "cooler9" && c.__idx !== 8;
-    });
+    const coolers = unitsOf(selectedReport?.payload);
 
     const header = ["Cooler", ...times, "Remarks"];
     const rows = [header, ...coolers.map((c) => [
@@ -282,17 +282,9 @@ export default function FTR1TemperatureView() {
     ]).filter((t) => String(t).toLowerCase() !== "corrective action"),
   [selectedReport]);
 
-  const coolers = useMemo(() => {
-    const coolersRaw = (selectedReport?.payload?.coolers || []).map((c, idx) => ({
-      ...c,
-      __idx: idx,
-      __name: String(c?.name || c?.label || `Cooler ${idx + 1}`),
-    }));
-    return coolersRaw.filter((c) => {
-      const nm = c.__name.trim().toLowerCase().replace(/\s+/g, "");
-      return nm !== "cooler9" && c.__idx !== 8;
-    });
-  }, [selectedReport]);
+  // The units' status as the log has it now: one may have been paused after the save.
+  const { onRecord } = useCoolerStatus(TYPE);
+  const coolers = useMemo(() => unitsOf(onRecord(selectedReport?.payload)), [onRecord, selectedReport]);
 
   // Old records carry their own time list; new ones use the sheet's slots.
   const sheetTimes = times.length ? times : GRID_TIMES;

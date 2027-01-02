@@ -31,6 +31,7 @@ import {
 import { getRefNo } from "../../utils/reportRef";
 import { getCurrentUser } from "../../utils/perms";
 import { ensureReportRules } from "../monitor/branches/_shared/reportRules";
+import { recordsWithStatus } from "../monitor/branches/_shared/coolerStatus/useCoolerStatus";
 
 /* ═══════════════════════════════════════════════════════════════
    DATE FILTER
@@ -653,6 +654,8 @@ export default function ExcelBackupTab({ cardIds = null, brand = "Al Mawashi" } 
               }
             },
           });
+          // A cooler paused after its report was saved reads as paused in the file too.
+          page = { ...page, rows: await recordsWithStatus(typeKey, page.rows) };
           fetchCache.set(typeKey, page);
           totalFetched += page.rows.length;
           if (page.serverFiltered) serverFiltered++;

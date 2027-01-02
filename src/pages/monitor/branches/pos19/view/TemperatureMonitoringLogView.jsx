@@ -8,6 +8,7 @@ import SignatureName from "../../../../shared/SignatureName";
 import API_BASE from "../../../../../config/api";
 import { canDelete } from "../../../../../utils/perms";
 import { isOffSlot, isOut } from "../../_shared/coolerStatus/coolerStatusCore";
+import useCoolerStatus from "../../_shared/coolerStatus/useCoolerStatus";
 import TemperatureMatchingReport from "../../_shared/TemperatureMatchingReport";
 import { formatDMY, IsoShell, ISO_UI, DateTreeSidebar, SidebarLayout, EmptyState } from "../../_shared/branchViewKit";
 import { listReportDates, getReportById, getReportRowByDate, reportId, reportDateOf, payloadOf } from "../../_shared/reportApi";
@@ -88,6 +89,9 @@ export default function TemperatureMonitoringLogView() {
       .sort((a, b) => String(b.dateISO).localeCompare(String(a.dateISO)));
   }, [index]);
 
+  // The units' status as the log has it now: one may have been paused after the save.
+  const { onRecord } = useCoolerStatus(TYPE);
+  const shown = useMemo(() => onRecord(payloadOf(selected)) || {}, [onRecord, selected]);
   const selectedKey = selected ? reportId(selected) || normISO(reportDateOf(selected)) || "" : "";
 
   function exportPDF() {
@@ -141,7 +145,7 @@ export default function TemperatureMonitoringLogView() {
         {!loading && !loadingReport && !selected && <EmptyState text="No report selected" />}
         {!loadingReport && selected && (
           <div style={{ overflowX: "auto" }}>
-            <ReportSheet ref={sheetRef} data={payloadOf(selected) || {}} />
+            <ReportSheet ref={sheetRef} data={shown} />
           </div>
         )}
       </SidebarLayout>

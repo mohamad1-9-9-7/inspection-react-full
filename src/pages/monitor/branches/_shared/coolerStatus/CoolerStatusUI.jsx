@@ -454,6 +454,7 @@ function StatusSheet({ cs, unit, label, setup, lang, onClose }) {
     );
   }
   const mayRestart = cur.status === "paused" ? cs.canOperate : cur.status === "disabled" && cs.canManage;
+  const mayPause = cs.canOperate && cur.status !== "disabled";
   const item = (key, text, hint, onClick, cls) => (
     <button key={key} type="button" className={`cst-item ${cls}`} disabled={busy} onClick={onClick}>
       <span>{text}<span className="cst-sub">{hint}</span></span>
@@ -475,11 +476,11 @@ function StatusSheet({ cs, unit, label, setup, lang, onClose }) {
           {setup?.limits && <div className="cst-sub">{t.allowed}: {limitsText(setup.limits, lang)}</div>}
         </div>
       </div>
-      {(mayRestart || cs.canManage) && (
+      {(mayRestart || mayPause || cs.canManage) && (
         <div className="cst-group" style={{ marginTop: 14 }}>
           {mayRestart && item("go", busy ? t.saving : t.restart, t.restartHint, restart, "go")}
-          {cs.canManage && cur.status === "active" && item("pause", t.pause, t.pauseHint, () => setForm("paused"), "")}
-          {cs.canManage && cur.status === "paused" && item("edit", t.edit, t.pauseHint, () => setForm("paused"), "")}
+          {mayPause && cur.status === "active" && item("pause", t.pause, t.pauseHint, () => setForm("paused"), "")}
+          {mayPause && cur.status === "paused" && item("edit", t.edit, t.pauseHint, () => setForm("paused"), "")}
           {cs.canManage && setup?.limits && item("change", t.change, t.changeHint, () => setForm("edit"), "")}
           {cs.canManage && cur.status !== "disabled" && item("off", t.disable, t.disableHint, () => setForm("disabled"), "bad")}
         </div>
@@ -503,7 +504,7 @@ export function CoolerStatusControl({ cs, unit, label, setup, lang: langProp }) 
   const cur = cs.of(unit);
   const name = label || unit;
   // Running, and this account cannot change it: nothing to show.
-  if (cur.status === "active" && !cs.canManage && !open) return null;
+  if (cur.status === "active" && !cs.canOperate && !open) return null;
 
   const restart = async () => {
     setBusy(true);

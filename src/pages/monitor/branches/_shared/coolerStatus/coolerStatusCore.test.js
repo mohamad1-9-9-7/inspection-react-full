@@ -35,6 +35,34 @@ test("a row carries its status; a save leaves the hours to come open", () => {
   expect(statusReader(TYPE, []).withStatus([live], DAY, SLOTS)[0].unitStatus).toBeUndefined();
 });
 
+test("a saved report shows a pause made after it was saved, and nothing else changes", () => {
+  const cs = statusReader(TYPE, [
+    ev("paused", at("12:00"), { reason: "defrost" }),
+    { unit: "chest", label: "Freezer 1", event: "edited", status: "active", at: at("09:00", "2026-12-31"), detail: { key: "freezer 1", name: ["Freezer 1", "Chest"], limits: [null, { min: -30, max: -20 }] } },
+  ]);
+  const saved = { reportDate: DAY, times: [...SLOTS, "Corrective Action"], checkedBy: "A", coolers: [{ name: "Freezer 1", temps: { "8:00 AM": "-18" } }, { name: "Cooler 1", temps: {} }] };
+  const out = cs.onRecord(saved);
+  expect(out.coolers[0]).toMatchObject({ name: "Freezer 1", temps: { "8:00 AM": "-18" }, unitStatus: { status: "paused", reason: "defrost", offSlots: ["2:00 PM", "5:00 PM"] } });
+  expect(out.coolers[0].limits).toBeUndefined();
+  expect(out.coolers[1]).toBe(saved.coolers[1]);
+  expect(saved.coolers[0].unitStatus).toBeUndefined();
+  // The day before it ran; without a log, or a date, the record stays as it was saved.
+  expect(cs.onRecord({ ...saved, reportDate: "2026-12-29" }).coolers[0].unitStatus).toBeUndefined();
+  expect(statusReader(TYPE, []).onRecord(saved)).toBe(saved);
+  expect(cs.onRecord(null)).toBe(null);
+  expect(cs.onRecord({ coolers: [] })).toEqual({ coolers: [] });
+});
+
+test("saved reports of the other two shapes: POS 6 units and the QCS places", () => {
+  const six = statusReader("pos6_coolers_temperature", [ev("paused", at("10:00"))]);
+  expect(six.onRecord({ reportDate: DAY, slots: ["08:00", "14:00"], units: [{ name: "Freezer 1", temps: {} }] }).units[0].unitStatus.offSlots).toEqual(["14:00"]);
+  const qcs = statusReader("qcs-coolers", [{ ...ev("disabled", at("09:00", "2026-12-01")), unit: "cooler-1" }, { ...ev("paused", at("17:00")), unit: "loading-area" }]);
+  const out = qcs.onRecord({ reportDate: DAY, coolers: [{ temps: {} }, { temps: {} }], loadingArea: { temps: {} } });
+  expect(out.coolers[0].unitStatus).toBeUndefined();
+  expect(out.coolers[1].unitStatus).toMatchObject({ status: "disabled", allDay: true });
+  expect(out.loadingArea.unitStatus.offSlots).toEqual(["6:00 PM", "8:00 PM"]);
+});
+
 test("out of service all day: off the sheet, unless it holds a reading", () => {
   const cs = statusReader(TYPE, [ev("disabled", at("09:00", "2026-12-01"))]);
   const [row] = cs.withStatus([{ name: "Freezer 1", temps: {} }], DAY, SLOTS);

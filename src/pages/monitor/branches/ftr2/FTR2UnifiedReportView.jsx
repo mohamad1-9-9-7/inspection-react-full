@@ -335,6 +335,7 @@ export default function FTR2UnifiedReportView({
   // record's main table (the first one found); rowNumbers adds a # column.
   columns: columnSpec,
   rowNumbers = false,
+  prepare, // optional payload → payload, for display only
 }) {
   const [reports, setReports] = useState([]);
   const [selectedId, setSelectedId] = useState("");
@@ -375,7 +376,8 @@ export default function FTR2UnifiedReportView({
     load();
   }, [type]);
 
-  const payload = selectedReport?.payload || {};
+  const saved = selectedReport?.payload || {};
+  const payload = prepare ? prepare(saved) : saved;
   const summary = pickSummaryFields(payload);
   const tables = findTables(payload);
   const mainSpec = typeof columnSpec === "function" ? columnSpec(payload) : columnSpec;

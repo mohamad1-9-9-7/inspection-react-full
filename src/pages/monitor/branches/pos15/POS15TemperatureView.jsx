@@ -4,6 +4,7 @@ import SignatureName from "../../../shared/SignatureName";
 import API_BASE from "../../../../config/api";
 import { canDelete, canWrite } from "../../../../utils/perms";
 import { isOffSlot, isOut } from "../_shared/coolerStatus/coolerStatusCore";
+import useCoolerStatus from "../_shared/coolerStatus/useCoolerStatus";
 import TemperatureMatchingReport from "../_shared/TemperatureMatchingReport";
 import {
   formatDMY,
@@ -117,7 +118,10 @@ export default function POS15TemperatureView() {
       .sort((a, b) => String(b.dateISO).localeCompare(String(a.dateISO)));
   }, [index]);
 
-  const kpi = useMemo(() => calculateKPI(selected?.payload?.coolers), [selected]);
+  // The units' status as the log has it now: one may have been paused after the save.
+  const { onRecord } = useCoolerStatus(TYPE);
+  const shown = useMemo(() => (selected ? onRecord(payloadOf(selected), GRID_TIMES) : null), [onRecord, selected]);
+  const kpi = useMemo(() => calculateKPI(shown?.coolers), [shown]);
 
   function exportPDF() {
     if (!sheetRef.current || !selected) return;
@@ -234,7 +238,7 @@ export default function POS15TemperatureView() {
         {!loading && !loadingReport && !selected && <EmptyState text="No report selected" />}
         {!loadingReport && selected && (
           <div style={{ overflowX: "auto" }}>
-            <ReportSheet ref={sheetRef} data={payloadOf(selected)} kpi={kpi} />
+            <ReportSheet ref={sheetRef} data={shown} kpi={kpi} />
           </div>
         )}
       </SidebarLayout>
